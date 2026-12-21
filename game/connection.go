@@ -286,14 +286,14 @@ func (c *Connection) renderMovement(m *movement) error {
 
 	var src, dst *structs.Perspective
 	if m.Source != nil {
-		if neigh.Location.GetId() == *m.Source {
+		if neigh.Location.GetID() == *m.Source {
 			src = &structs.Perspective{Here: true}
 		} else if exit := neigh.Location.FindExit(*m.Source); exit != nil {
 			src = &structs.Perspective{Exit: exit}
 		}
 	}
 	if m.Destination != nil {
-		if neigh.Location.GetId() == *m.Destination {
+		if neigh.Location.GetID() == *m.Destination {
 			dst = &structs.Perspective{Here: true}
 		} else if exit := neigh.Location.FindExit(*m.Destination); exit != nil {
 			dst = &structs.Perspective{Exit: exit}
@@ -609,7 +609,7 @@ func (c *Connection) basicCommands() commands {
 			names: m("l", "look"),
 			f: c.identifyingCommand(defaultLoc, 0, func(c *Connection, obj *structs.Object, _ string, targets ...*structs.Object) error {
 				for _, target := range targets {
-					if obj.GetLocation() == target.GetId() {
+					if obj.GetLocation() == target.GetID() {
 						if err := c.look(); err != nil {
 							return juicemud.WithStack(err)
 						}
@@ -690,11 +690,11 @@ func (o objectAttempter) handleExitChallengeFailed(c *Connection, loc *structs.O
 			Content: content,
 		}, nil)
 		if err != nil {
-			log.Printf("renderExitFailed callback error for %s: %v", loc.GetId(), err)
+			log.Printf("renderExitFailed callback error for %s: %v", loc.GetID(), err)
 		} else if value != nil {
 			var resp exitFailedRenderedResponse
 			if err := json.Unmarshal([]byte(*value), &resp); err != nil {
-				log.Printf("renderExitFailed: invalid JSON from %s: %v", loc.GetId(), err)
+				log.Printf("renderExitFailed: invalid JSON from %s: %v", loc.GetID(), err)
 			} else if resp.Message != "" {
 				fmt.Fprintln(c.term, resp.Message)
 			}
@@ -708,7 +708,7 @@ func (o objectAttempter) handleExitChallengeFailed(c *Connection, loc *structs.O
 	if err != nil {
 		return juicemud.WithStack(err)
 	}
-	return juicemud.WithStack(c.game.emitJSON(c.ctx, c.game.storage.Queue().After(0), loc.GetId(), "exitFailed", string(exitFailedJSON)))
+	return juicemud.WithStack(c.game.emitJSON(c.ctx, c.game.storage.Queue().After(0), loc.GetID(), "exitFailed", string(exitFailedJSON)))
 }
 
 // handleExitMovement handles moving an object through an exit.
@@ -728,7 +728,7 @@ func (o objectAttempter) handleExitMovement(c *Connection, obj *structs.Object, 
 			return nil
 		}
 		// JS error - log for debugging, fall through to default movement
-		log.Printf("handleMovement callback error for %s: %v", obj.GetId(), err)
+		log.Printf("handleMovement callback error for %s: %v", obj.GetID(), err)
 	}
 	return juicemud.WithStack(c.game.moveObject(c.ctx, obj, exit.Destination))
 }
@@ -774,7 +774,7 @@ func (o objectAttempter) attempt(c *Connection, name string, line string) (found
 
 	// Check if the command matches an exit (with direction alias expansion)
 	if exit := findExitByDirection(loc.GetExits(), name); exit != nil {
-		score, blamedSkill := exit.UseChallenge.CheckWithDetails(c.game.Context(c.ctx), obj, loc.GetId())
+		score, blamedSkill := exit.UseChallenge.CheckWithDetails(c.game.Context(c.ctx), obj, loc.GetID())
 		if score > 0 {
 			return true, o.handleExitMovement(c, obj, exit, score)
 		}
@@ -907,7 +907,7 @@ func (c *Connection) loginUser() error {
 			// Record failed attempt for rate limiting
 			c.game.loginRateLimiter.recordFailure(user.Name)
 			c.game.storage.AuditLog(c.ctx, "LOGIN_FAILED", storage.AuditLoginFailed{
-				User:   storage.Ref(user.Id, user.Name),
+				User:   storage.Ref(user.ID, user.Name),
 				Remote: c.sess.RemoteAddr().String(),
 			})
 			fmt.Fprintln(c.term, "Invalid credentials!")
@@ -925,7 +925,7 @@ func (c *Connection) loginUser() error {
 	}
 	c.ctx = storage.AuthenticateUser(c.ctx, c.user)
 	c.game.storage.AuditLog(c.ctx, "USER_LOGIN", storage.AuditUserLogin{
-		User:   storage.Ref(c.user.Id, c.user.Name),
+		User:   storage.Ref(c.user.ID, c.user.Name),
 		Remote: c.sess.RemoteAddr().String(),
 	})
 	fmt.Fprintf(c.term, "Welcome back, %v!\n\n", c.user.Name)
@@ -1023,7 +1023,7 @@ func (c *Connection) createUser() error {
 	}
 	obj.Unsafe.SourcePath = userSource
 	obj.Unsafe.Location = c.game.getSpawnLocation(c.ctx)
-	user.Object = obj.Unsafe.Id
+	user.Object = obj.Unsafe.ID
 	user.SetLastLogin(time.Now().UTC())
 	if err := c.game.storage.StoreUser(c.ctx, user, false, c.sess.RemoteAddr().String()); err != nil {
 		return juicemud.WithStack(err)
@@ -1045,7 +1045,7 @@ func (c *Connection) createUser() error {
 	}
 	c.ctx = storage.AuthenticateUser(c.ctx, c.user)
 	c.game.storage.AuditLog(c.ctx, "USER_LOGIN", storage.AuditUserLogin{
-		User:   storage.Ref(c.user.Id, c.user.Name),
+		User:   storage.Ref(c.user.ID, c.user.Name),
 		Remote: c.sess.RemoteAddr().String(),
 	})
 	fmt.Fprintf(c.term, "Welcome %s!\n\n", c.user.Name)

@@ -341,13 +341,13 @@ func (tc *terminalClient) Close() {
 // Only includes fields we need for testing.
 // Note: Object.MarshalJSON serializes the Unsafe fields directly (no wrapper).
 type inspectResult struct {
-	Id         string
+	ID         string
 	Location   string
 	SourcePath string
 }
 
 // Helper methods to access fields
-func (r *inspectResult) GetID() string         { return r.Id }
+func (r *inspectResult) GetID() string         { return r.ID }
 func (r *inspectResult) GetLocation() string   { return r.Location }
 func (r *inspectResult) GetSourcePath() string { return r.SourcePath }
 

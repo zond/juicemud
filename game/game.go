@@ -156,12 +156,12 @@ setDescriptions([
 func initialObjects() map[string]*structs.ObjectDO {
 	return map[string]*structs.ObjectDO{
 		genesisID: {
-			Id:         genesisID,
+			ID:         genesisID,
 			Location:   emptyID,
 			SourcePath: genesisSource,
 		},
 		emptyID: {
-			Id:         emptyID,
+			ID:         emptyID,
 			Location:   emptyID,
 			Content:    map[string]bool{genesisID: true},
 			SourcePath: emptySource,
@@ -475,7 +475,7 @@ func (g *Game) HandleSession(sess ssh.Session) {
 	// Log session end if user was authenticated
 	if env.user != nil {
 		g.storage.AuditLog(env.ctx, "SESSION_END", storage.AuditSessionEnd{
-			User:   storage.Ref(env.user.Id, env.user.Name),
+			User:   storage.Ref(env.user.ID, env.user.Name),
 			Remote: sess.RemoteAddr().String(),
 		})
 	}

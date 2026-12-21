@@ -19,7 +19,7 @@ func fakeObject(t testing.TB, g *Game) *structs.Object {
 	if err != nil {
 		log.Panic(err)
 	}
-	res.Unsafe.Id = juicemud.NextUniqueID()
+	res.Unsafe.ID = juicemud.NextUniqueID()
 	res.Unsafe.SourcePath = userSource
 	res.Unsafe.Content = map[string]bool{}
 	res.Unsafe.Location = genesisID
@@ -35,7 +35,7 @@ func populate(t testing.TB, g *Game, obj *structs.Object, num int) []*structs.Ob
 	res := []*structs.Object{}
 	for range num {
 		child := fakeObject(t, g)
-		if err := g.moveObject(context.Background(), child, obj.Unsafe.Id); err != nil {
+		if err := g.moveObject(context.Background(), child, obj.Unsafe.ID); err != nil {
 			t.Fatal(err)
 		}
 		res = append(res, child)
@@ -45,10 +45,10 @@ func populate(t testing.TB, g *Game, obj *structs.Object, num int) []*structs.Ob
 
 func connect(t testing.TB, g *Game, obj1, obj2 *structs.Object) {
 	obj1.Unsafe.Exits = append(obj1.Unsafe.Exits, structs.Exit{
-		Destination: obj2.Unsafe.Id,
+		Destination: obj2.Unsafe.ID,
 	})
 	obj2.Unsafe.Exits = append(obj2.Unsafe.Exits, structs.Exit{
-		Destination: obj1.Unsafe.Id,
+		Destination: obj1.Unsafe.ID,
 	})
 	if err := g.storage.CreateObject(context.Background(), obj1); err != nil {
 		t.Fatal(err)
@@ -104,7 +104,7 @@ func BenchmarkLoadNeighbourhood(b *testing.B) {
 		connect(b, g, self, neighbour4)
 		b.StartTimer()
 		for i := 0; i < b.N; i++ {
-			if _, _, err := g.loadDeepNeighbourhoodOf(context.Background(), self.Unsafe.Id); err != nil {
+			if _, _, err := g.loadDeepNeighbourhoodOf(context.Background(), self.Unsafe.ID); err != nil {
 				b.Fatal(err)
 			}
 		}
@@ -124,7 +124,7 @@ func BenchmarkCall(b *testing.B) {
 		obj.Unsafe.Location = genesisID
 		b.StartTimer()
 		for i := 0; i < b.N; i++ {
-			if _, _, err := g.loadRun(ctx, obj.Unsafe.Id, &structs.AnyCall{
+			if _, _, err := g.loadRun(ctx, obj.Unsafe.ID, &structs.AnyCall{
 				Name:    connectedEventType,
 				Tag:     emitEventTag,
 				Content: map[string]any{},

@@ -988,7 +988,7 @@ setExits([
 addCallback('exitFailed', ['emit'], (msg) => {
 	// Update room description to confirm we received the event
 	var exitName = msg.Exit && msg.Exit.Descriptions && msg.Exit.Descriptions[0] ? msg.Exit.Descriptions[0].Short : 'unknown';
-	var subjectId = msg.Subject && msg.Subject.Id ? msg.Subject.Id : 'unknown';
+	var subjectId = msg.Subject && msg.Subject.ID ? msg.Subject.ID : 'unknown';
 	setDescriptions([{
 		Short: 'Exit Failed Test Room (saw: ' + exitName + ', by: ' + subjectId.substring(0, 8) + ')',
 		Unique: true,
@@ -2517,7 +2517,7 @@ setExits([{Descriptions: [{Short: 'out'}], Destination: 'genesis'}]);
 	observerPath := uniqueSourcePath("observer")
 	observerSource := `setDescriptions([{Short: 'watcher orb (watching)'}]);
 addCallback('movement', ['emit'], (msg) => {
-	const id = msg.Object ? msg.Object.Id : 'unknown';
+	const id = msg.Object ? msg.Object.ID : 'unknown';
 	setDescriptions([{Short: 'watcher orb (saw: ' + id + ')'}]);
 });
 `
@@ -2885,8 +2885,8 @@ func TestAddDelWiz(t *testing.T) {
 	if !ok {
 		t.Fatalf("/inspect did not complete: %q", output)
 	}
-	// Non-wizards should NOT see JSON output from /inspect (check for Id field in JSON)
-	if strings.Contains(output, "\"Id\":") {
+	// Non-wizards should NOT see JSON output from /inspect (check for ID field in JSON)
+	if strings.Contains(output, "\"ID\":") {
 		t.Fatalf("non-wizard should not see /inspect output: %q", output)
 	}
 
@@ -2919,7 +2919,7 @@ func TestAddDelWiz(t *testing.T) {
 		t.Fatalf("/inspect as wizard did not complete: %q", output)
 	}
 	// Wizards should see JSON output from /inspect
-	if !strings.Contains(output, "\"Id\":") {
+	if !strings.Contains(output, "\"ID\":") {
 		t.Fatalf("wizard should see /inspect output: %q", output)
 	}
 
@@ -2949,7 +2949,7 @@ func TestAddDelWiz(t *testing.T) {
 		t.Fatalf("/inspect after revoke did not complete: %q", output)
 	}
 	// Revoked user should NOT see JSON output from /inspect
-	if strings.Contains(output, "\"Id\":") {
+	if strings.Contains(output, "\"ID\":") {
 		t.Fatalf("revoked user should not see /inspect output: %q", output)
 	}
 
@@ -4152,7 +4152,7 @@ func TestMessageEvent(t *testing.T) {
 	tc.ensureInGenesis(t)
 
 	// Get the wizard's object ID using "self" keyword
-	output, ok := tc.sendCommand("/inspect self Id", defaultWaitTimeout)
+	output, ok := tc.sendCommand("/inspect self ID", defaultWaitTimeout)
 	if !ok {
 		t.Fatalf("/inspect self did not complete: %q", output)
 	}
@@ -4210,7 +4210,7 @@ func TestErrorCases(t *testing.T) {
 			t.Fatalf("/inspect did not complete: %q", output)
 		}
 		// Should get an error, not valid JSON output
-		if strings.Contains(output, `"Id":`) {
+		if strings.Contains(output, `"ID":`) {
 			t.Fatalf("/inspect should fail for invalid ID: %q", output)
 		}
 	})

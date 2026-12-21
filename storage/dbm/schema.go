@@ -124,7 +124,7 @@ func (obj *Obj) UnmarshalPlain(tn int, b []byte) (n int, err error) {
 
 // Struct - LiveDO
 type LiveDO struct {
-    Id string
+    ID string
     I int
     S string
 }
@@ -139,7 +139,7 @@ func (liveDO *LiveDO) Size() int {
 
 // Nested Size - LiveDO
 func (liveDO *LiveDO) size(id uint16) (s int) {
-    s += bstd.SizeString(liveDO.Id) + 2
+    s += bstd.SizeString(liveDO.ID) + 2
     s += bstd.SizeInt(liveDO.I) + 2
     s += bstd.SizeString(liveDO.S) + 2
 
@@ -153,7 +153,7 @@ func (liveDO *LiveDO) size(id uint16) (s int) {
 
 // SizePlain - LiveDO
 func (liveDO *LiveDO) SizePlain() (s int) {
-    s += bstd.SizeString(liveDO.Id)
+    s += bstd.SizeString(liveDO.ID)
     s += bstd.SizeInt(liveDO.I)
     s += bstd.SizeString(liveDO.S)
     return
@@ -168,7 +168,7 @@ func (liveDO *LiveDO) Marshal(b []byte) {
 func (liveDO *LiveDO) marshal(tn int, b []byte, id uint16) (n int) {
     n = bgenimpl.MarshalTag(tn, b, bgenimpl.Container, id)
     n = bgenimpl.MarshalTag(n, b, bgenimpl.Bytes, 1)
-    n = bstd.MarshalString(n, b, liveDO.Id)
+    n = bstd.MarshalString(n, b, liveDO.ID)
     n = bgenimpl.MarshalTag(n, b, bgenimpl.Varint, 2)
     n = bstd.MarshalInt(n, b, liveDO.I)
     n = bgenimpl.MarshalTag(n, b, bgenimpl.Bytes, 3)
@@ -183,7 +183,7 @@ func (liveDO *LiveDO) marshal(tn int, b []byte, id uint16) (n int) {
 // MarshalPlain - LiveDO
 func (liveDO *LiveDO) MarshalPlain(tn int, b []byte) (n int) {
     n = tn
-    n = bstd.MarshalString(n, b, liveDO.Id)
+    n = bstd.MarshalString(n, b, liveDO.ID)
     n = bstd.MarshalInt(n, b, liveDO.I)
     n = bstd.MarshalString(n, b, liveDO.S)
     return n
@@ -211,7 +211,7 @@ func (liveDO *LiveDO) unmarshal(tn int, b []byte, r []uint16, id uint16) (n int,
         return
     }
     if ok {
-        if n, liveDO.Id, err = bstd.UnmarshalString(n, b); err != nil {
+        if n, liveDO.ID, err = bstd.UnmarshalString(n, b); err != nil {
             return
         }
     }
@@ -244,7 +244,7 @@ func (liveDO *LiveDO) unmarshal(tn int, b []byte, r []uint16, id uint16) (n int,
 // UnmarshalPlain - LiveDO
 func (liveDO *LiveDO) UnmarshalPlain(tn int, b []byte) (n int, err error) {
     n = tn
-    if n, liveDO.Id, err = bstd.UnmarshalString(n, b); err != nil {
+    if n, liveDO.ID, err = bstd.UnmarshalString(n, b); err != nil {
         return
     }
     if n, liveDO.I, err = bstd.UnmarshalInt(n, b); err != nil {

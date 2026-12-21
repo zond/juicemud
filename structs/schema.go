@@ -887,7 +887,7 @@ func (bodyPartState *BodyPartState) UnmarshalPlain(tn int, b []byte) (n int, err
 
 // Struct - StatusEffect
 type StatusEffect struct {
-    Id string
+    ID string
     ConfigID string
     AppliedAt uint64
     ExpiresAt uint64
@@ -904,7 +904,7 @@ func (statusEffect *StatusEffect) Size() int {
 
 // Nested Size - StatusEffect
 func (statusEffect *StatusEffect) size(id uint16) (s int) {
-    s += bstd.SizeString(statusEffect.Id) + 2
+    s += bstd.SizeString(statusEffect.ID) + 2
     s += bstd.SizeString(statusEffect.ConfigID) + 2
     s += bstd.SizeUint64() + 2
     s += bstd.SizeUint64() + 2
@@ -920,7 +920,7 @@ func (statusEffect *StatusEffect) size(id uint16) (s int) {
 
 // SizePlain - StatusEffect
 func (statusEffect *StatusEffect) SizePlain() (s int) {
-    s += bstd.SizeString(statusEffect.Id)
+    s += bstd.SizeString(statusEffect.ID)
     s += bstd.SizeString(statusEffect.ConfigID)
     s += bstd.SizeUint64()
     s += bstd.SizeUint64()
@@ -937,7 +937,7 @@ func (statusEffect *StatusEffect) Marshal(b []byte) {
 func (statusEffect *StatusEffect) marshal(tn int, b []byte, id uint16) (n int) {
     n = bgenimpl.MarshalTag(tn, b, bgenimpl.Container, id)
     n = bgenimpl.MarshalTag(n, b, bgenimpl.Bytes, 1)
-    n = bstd.MarshalString(n, b, statusEffect.Id)
+    n = bstd.MarshalString(n, b, statusEffect.ID)
     n = bgenimpl.MarshalTag(n, b, bgenimpl.Bytes, 2)
     n = bstd.MarshalString(n, b, statusEffect.ConfigID)
     n = bgenimpl.MarshalTag(n, b, bgenimpl.Fixed64, 3)
@@ -956,7 +956,7 @@ func (statusEffect *StatusEffect) marshal(tn int, b []byte, id uint16) (n int) {
 // MarshalPlain - StatusEffect
 func (statusEffect *StatusEffect) MarshalPlain(tn int, b []byte) (n int) {
     n = tn
-    n = bstd.MarshalString(n, b, statusEffect.Id)
+    n = bstd.MarshalString(n, b, statusEffect.ID)
     n = bstd.MarshalString(n, b, statusEffect.ConfigID)
     n = bstd.MarshalUint64(n, b, statusEffect.AppliedAt)
     n = bstd.MarshalUint64(n, b, statusEffect.ExpiresAt)
@@ -986,7 +986,7 @@ func (statusEffect *StatusEffect) unmarshal(tn int, b []byte, r []uint16, id uin
         return
     }
     if ok {
-        if n, statusEffect.Id, err = bstd.UnmarshalString(n, b); err != nil {
+        if n, statusEffect.ID, err = bstd.UnmarshalString(n, b); err != nil {
             return
         }
     }
@@ -1041,7 +1041,7 @@ func (statusEffect *StatusEffect) unmarshal(tn int, b []byte, r []uint16, id uin
 // UnmarshalPlain - StatusEffect
 func (statusEffect *StatusEffect) UnmarshalPlain(tn int, b []byte) (n int, err error) {
     n = tn
-    if n, statusEffect.Id, err = bstd.UnmarshalString(n, b); err != nil {
+    if n, statusEffect.ID, err = bstd.UnmarshalString(n, b); err != nil {
         return
     }
     if n, statusEffect.ConfigID, err = bstd.UnmarshalString(n, b); err != nil {
@@ -1215,7 +1215,7 @@ func (wound *Wound) UnmarshalPlain(tn int, b []byte) (n int, err error) {
 
 // Struct - ObjectDO
 type ObjectDO struct {
-    Id string
+    ID string
     State string
     SourcePath string
     SourceModTime int64
@@ -1245,7 +1245,7 @@ func (objectDO *ObjectDO) Size() int {
 
 // Nested Size - ObjectDO
 func (objectDO *ObjectDO) size(id uint16) (s int) {
-    s += bstd.SizeString(objectDO.Id) + 2
+    s += bstd.SizeString(objectDO.ID) + 2
     s += bstd.SizeString(objectDO.State) + 2
     s += bstd.SizeString(objectDO.SourcePath) + 2
     s += bstd.SizeInt64() + 2
@@ -1274,7 +1274,7 @@ func (objectDO *ObjectDO) size(id uint16) (s int) {
 
 // SizePlain - ObjectDO
 func (objectDO *ObjectDO) SizePlain() (s int) {
-    s += bstd.SizeString(objectDO.Id)
+    s += bstd.SizeString(objectDO.ID)
     s += bstd.SizeString(objectDO.State)
     s += bstd.SizeString(objectDO.SourcePath)
     s += bstd.SizeInt64()
@@ -1304,7 +1304,7 @@ func (objectDO *ObjectDO) Marshal(b []byte) {
 func (objectDO *ObjectDO) marshal(tn int, b []byte, id uint16) (n int) {
     n = bgenimpl.MarshalTag(tn, b, bgenimpl.Container, id)
     n = bgenimpl.MarshalTag(n, b, bgenimpl.Bytes, 1)
-    n = bstd.MarshalString(n, b, objectDO.Id)
+    n = bstd.MarshalString(n, b, objectDO.ID)
     n = bgenimpl.MarshalTag(n, b, bgenimpl.Bytes, 2)
     n = bstd.MarshalString(n, b, objectDO.State)
     n = bgenimpl.MarshalTag(n, b, bgenimpl.Bytes, 3)
@@ -1348,7 +1348,7 @@ func (objectDO *ObjectDO) marshal(tn int, b []byte, id uint16) (n int) {
 // MarshalPlain - ObjectDO
 func (objectDO *ObjectDO) MarshalPlain(tn int, b []byte) (n int) {
     n = tn
-    n = bstd.MarshalString(n, b, objectDO.Id)
+    n = bstd.MarshalString(n, b, objectDO.ID)
     n = bstd.MarshalString(n, b, objectDO.State)
     n = bstd.MarshalString(n, b, objectDO.SourcePath)
     n = bstd.MarshalInt64(n, b, objectDO.SourceModTime)
@@ -1391,7 +1391,7 @@ func (objectDO *ObjectDO) unmarshal(tn int, b []byte, r []uint16, id uint16) (n 
         return
     }
     if ok {
-        if n, objectDO.Id, err = bstd.UnmarshalString(n, b); err != nil {
+        if n, objectDO.ID, err = bstd.UnmarshalString(n, b); err != nil {
             return
         }
     }
@@ -1581,7 +1581,7 @@ func (objectDO *ObjectDO) unmarshal(tn int, b []byte, r []uint16, id uint16) (n 
 // UnmarshalPlain - ObjectDO
 func (objectDO *ObjectDO) UnmarshalPlain(tn int, b []byte) (n int, err error) {
     n = tn
-    if n, objectDO.Id, err = bstd.UnmarshalString(n, b); err != nil {
+    if n, objectDO.ID, err = bstd.UnmarshalString(n, b); err != nil {
         return
     }
     if n, objectDO.State, err = bstd.UnmarshalString(n, b); err != nil {

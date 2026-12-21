@@ -38,10 +38,10 @@ func BenchmarkHash(b *testing.B) {
 	WithHash(b, func(h *Hash) {
 		b.StartTimer()
 		for i := 0; i < b.N; i++ {
-			if err := h.Set(fakeObject.GetId(), by, true); err != nil {
+			if err := h.Set(fakeObject.GetID(), by, true); err != nil {
 				b.Fatal(err)
 			}
-			_, err := h.Get(fakeObject.GetId())
+			_, err := h.Get(fakeObject.GetID())
 			if err != nil {
 				b.Fatal(err)
 			}
@@ -55,10 +55,10 @@ func BenchmarkStructHash(b *testing.B) {
 	WithTypeHash(b, func(h *TypeHash[structs.Object, *structs.Object]) {
 		b.StartTimer()
 		for i := 0; i < b.N; i++ {
-			if err := h.Set(fakeObject.GetId(), &fakeObject, true); err != nil {
+			if err := h.Set(fakeObject.GetID(), &fakeObject, true); err != nil {
 				b.Fatal(err)
 			}
-			_, err := h.Get(fakeObject.GetId())
+			_, err := h.Get(fakeObject.GetID())
 			if err != nil {
 				b.Fatal(err)
 			}
@@ -176,16 +176,16 @@ func TestGetStruct(t *testing.T) {
 func TestLiveTypeHash(t *testing.T) {
 	WithLiveTypeHash(t, func(lh *LiveTypeHash[Live, *Live]) {
 		to := &Live{Unsafe: &LiveDO{}}
-		to.Unsafe.Id = "id"
+		to.Unsafe.ID = "id"
 		if err := lh.Set(to); err != nil {
 			t.Fatal(err)
 		}
-		cpy1, err := lh.Get(to.GetId())
+		cpy1, err := lh.Get(to.GetID())
 		if err != nil {
 			t.Fatal(err)
 		}
 		cpy1.SetS("aaa")
-		cpy2, err := lh.Get(to.GetId())
+		cpy2, err := lh.Get(to.GetID())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -202,7 +202,7 @@ func TestLiveTypeHashDel(t *testing.T) {
 	WithLiveTypeHash(t, func(lh *LiveTypeHash[Live, *Live]) {
 		// Create and flush an object
 		to := &Live{Unsafe: &LiveDO{}}
-		to.Unsafe.Id = "deltest"
+		to.Unsafe.ID = "deltest"
 		to.Unsafe.S = "original"
 		if err := lh.Set(to); err != nil {
 			t.Fatal(err)
@@ -256,7 +256,7 @@ func TestLiveTypeHashProcDelete(t *testing.T) {
 	WithLiveTypeHash(t, func(lh *LiveTypeHash[Live, *Live]) {
 		// Create and flush an object
 		to := &Live{Unsafe: &LiveDO{}}
-		to.Unsafe.Id = "procdeltest"
+		to.Unsafe.ID = "procdeltest"
 		if err := lh.Set(to); err != nil {
 			t.Fatal(err)
 		}
@@ -294,7 +294,7 @@ func TestLiveTypeHashDeletePreventsRewrite(t *testing.T) {
 	WithLiveTypeHash(t, func(lh *LiveTypeHash[Live, *Live]) {
 		// Create and flush an object
 		to := &Live{Unsafe: &LiveDO{}}
-		to.Unsafe.Id = "rewritetest"
+		to.Unsafe.ID = "rewritetest"
 		to.Unsafe.S = "original"
 		if err := lh.Set(to); err != nil {
 			t.Fatal(err)

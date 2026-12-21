@@ -304,13 +304,13 @@ func (l *LiveTypeHash[T, S]) runFlushLoop(ctx context.Context) {
 func (l *LiveTypeHash[T, S]) updated(t *T) {
 	l.updatesMutex.Lock()
 	defer l.updatesMutex.Unlock()
-	id := S(t).GetId()
+	id := S(t).GetID()
 	l.updates[id] = true
 }
 
 // SetIfMissing adds a value only if the key doesn't exist.
 func (l *LiveTypeHash[T, S]) SetIfMissing(t *T) error {
-	id := S(t).GetId()
+	id := S(t).GetID()
 
 	// Fast path: read-only check (safe with RLock, doesn't modify stage)
 	l.stageMutex.RLock()
@@ -338,7 +338,7 @@ func (l *LiveTypeHash[T, S]) SetIfMissing(t *T) error {
 // setNOLOCK stores a value without acquiring stageMutex.
 // IMPORTANT: Caller must already hold stageMutex (write lock).
 func (l *LiveTypeHash[T, S]) setNOLOCK(t *T) error {
-	id := S(t).GetId()
+	id := S(t).GetID()
 
 	S(t).SetPostUnlock(l.updated)
 	l.stage[id] = t

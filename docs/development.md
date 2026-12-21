@@ -81,8 +81,14 @@ After changing one, regenerate the Go code:
 go generate ./structs ./storage/dbm
 ```
 
-This needs the `bencgen` tool from <https://github.com/deneonet/benc>. It
-produces two files per package, which you must never edit by hand:
+This needs the `bencgen` tool, version 1.1.3. Newer versions use a different
+schema syntax.
+
+```bash
+go install github.com/deneonet/benc/cmd/bencgen@v1.1.3
+```
+
+It produces two files per package, which you must never edit by hand:
 
 - `schema.go`: the binary encoding.
 - `decorated.go`: a wrapper type with a lock and locked getters and setters,

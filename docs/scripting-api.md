@@ -171,7 +171,7 @@ These two functions are also available in `boot.js`.
 Every name the server gives to a script starts with a capital letter, exactly
 as shown: in the data shapes below, in event data, and in what handlers return.
 A name ending in `ID` holds an object's ID; a name without it holds the whole
-object. The one exception is an object's own ID field, which is spelled `Id`.
+object.
 
 ### Description
 

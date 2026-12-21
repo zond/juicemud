@@ -124,8 +124,8 @@ func (c *Connection) wizCommands() commands {
 
 				// Audit log the deletion
 				c.game.storage.AuditLog(c.ctx, "USER_DELETE", storage.AuditUserDelete{
-					User:      storage.Ref(user.Id, user.Name),
-					DeletedBy: storage.Ref(c.user.Id, c.user.Name),
+					User:      storage.Ref(user.ID, user.Name),
+					DeletedBy: storage.Ref(c.user.ID, c.user.Name),
 					ObjectID:  user.Object,
 				})
 
@@ -141,7 +141,7 @@ func (c *Connection) wizCommands() commands {
 			names: m("/move"),
 			f: c.identifyingCommand(defaultNone, 0, func(c *Connection, self *structs.Object, _ string, targets ...*structs.Object) error {
 				if len(targets) == 1 {
-					obj, err := c.game.accessObject(c.ctx, targets[0].GetId())
+					obj, err := c.game.accessObject(c.ctx, targets[0].GetID())
 					if err != nil {
 						return juicemud.WithStack(err)
 					}
@@ -160,12 +160,12 @@ func (c *Connection) wizCommands() commands {
 				}
 				dest := targets[len(targets)-1]
 				for _, target := range targets[:len(targets)-1] {
-					if dest.GetId() != target.GetLocation() {
-						obj, err := c.game.accessObject(c.ctx, target.GetId())
+					if dest.GetID() != target.GetLocation() {
+						obj, err := c.game.accessObject(c.ctx, target.GetID())
 						if err != nil {
 							return juicemud.WithStack(err)
 						}
-						if err := c.game.moveObject(c.ctx, obj, dest.GetId()); err != nil {
+						if err := c.game.moveObject(c.ctx, obj, dest.GetID()); err != nil {
 							return juicemud.WithStack(err)
 						}
 					}
@@ -177,14 +177,14 @@ func (c *Connection) wizCommands() commands {
 			names: m("/remove"),
 			f: c.identifyingCommand(defaultNone, 0, func(c *Connection, self *structs.Object, _ string, targets ...*structs.Object) error {
 				for _, target := range targets {
-					if target.GetId() == self.GetLocation() {
+					if target.GetID() == self.GetLocation() {
 						return errors.New("Can't remove current location.")
 					}
-					if target.GetId() == self.GetId() {
+					if target.GetID() == self.GetID() {
 						return errors.New("Can't remove yourself.")
 					}
 					var err error
-					if target, err = c.game.accessObject(c.ctx, target.GetId()); err != nil {
+					if target, err = c.game.accessObject(c.ctx, target.GetID()); err != nil {
 						return juicemud.WithStack(err)
 					}
 					if err := c.game.removeObject(c.ctx, target); err != nil {
@@ -236,11 +236,11 @@ func (c *Connection) wizCommands() commands {
 				if _, err := c.game.run(c.ctx, obj, &structs.AnyCall{
 					Name:    createdEventType,
 					Tag:     emitEventTag,
-					Content: &createdContent{CreatorID: self.GetId()},
+					Content: &createdContent{CreatorID: self.GetID()},
 				}, nil); err != nil {
 					return juicemud.WithStack(err)
 				}
-				fmt.Fprintf(c.term, "Created #%s\n", obj.GetId())
+				fmt.Fprintf(c.term, "Created #%s\n", obj.GetID())
 				return nil
 			},
 		},
@@ -287,7 +287,7 @@ func (c *Connection) wizCommands() commands {
 			names: m("/debug"),
 			f: c.identifyingCommand(defaultSelf, 0, func(c *Connection, _ *structs.Object, _ string, targets ...*structs.Object) error {
 				for _, target := range targets {
-					objectID := target.GetId()
+					objectID := target.GetID()
 					// Dump buffered messages first
 					if buffered := c.game.consoleSwitchboard.GetBuffered(objectID); len(buffered) > 0 {
 						fmt.Fprintf(c.term, "---- buffered console output for #%s/%s ----\n", target.Name(), objectID)
@@ -306,8 +306,8 @@ func (c *Connection) wizCommands() commands {
 			names: m("/undebug"),
 			f: c.identifyingCommand(defaultSelf, 0, func(c *Connection, _ *structs.Object, _ string, targets ...*structs.Object) error {
 				for _, target := range targets {
-					c.game.consoleSwitchboard.Detach(target.GetId(), c.term)
-					fmt.Fprintf(c.term, "#%s/%s disconnected from console\n", target.Name(), target.GetId())
+					c.game.consoleSwitchboard.Detach(target.GetID(), c.term)
+					fmt.Fprintf(c.term, "#%s/%s disconnected from console\n", target.Name(), target.GetID())
 				}
 				return nil
 			}),
@@ -320,14 +320,14 @@ func (c *Connection) wizCommands() commands {
 					return nil
 				}
 				target := targets[0]
-				if obj.GetId() == target.GetId() {
+				if obj.GetID() == target.GetID() {
 					fmt.Fprintln(c.term, "Unable to climb into your own navel.")
 					return nil
 				}
-				if obj.GetLocation() == target.GetId() {
+				if obj.GetLocation() == target.GetID() {
 					return nil
 				}
-				return juicemud.WithStack(c.game.moveObject(c.ctx, obj, target.GetId()))
+				return juicemud.WithStack(c.game.moveObject(c.ctx, obj, target.GetID()))
 			}),
 		},
 		{
@@ -603,7 +603,7 @@ func (c *Connection) wizCommands() commands {
 				}
 
 				// A target found by name is a filtered copy; load the real object to change it.
-				target, err := c.game.accessObject(c.ctx, targets[0].GetId())
+				target, err := c.game.accessObject(c.ctx, targets[0].GetID())
 				if err != nil {
 					return juicemud.WithStack(err)
 				}
@@ -645,7 +645,7 @@ func (c *Connection) wizCommands() commands {
 				}
 
 				// Special validation for root object (server config)
-				isServerConfig := target.GetId() == ""
+				isServerConfig := target.GetID() == ""
 				if isServerConfig {
 					var config structs.ServerConfig
 					if err := goccy.Unmarshal(newState, &config); err != nil {
@@ -679,7 +679,7 @@ func (c *Connection) wizCommands() commands {
 						panic(fmt.Sprintf("audit log marshal newValue failed: %v", err))
 					}
 					c.game.storage.AuditLog(c.ctx, "SERVER_CONFIG_CHANGE", storage.AuditServerConfigChange{
-						ChangedBy: storage.Ref(c.user.Id, c.user.Name),
+						ChangedBy: storage.Ref(c.user.ID, c.user.Name),
 						Path:      path,
 						OldValue:  string(oldJSON),
 						NewValue:  string(newJSON),
@@ -694,7 +694,7 @@ func (c *Connection) wizCommands() commands {
 			names: m("/skills"),
 			f: c.identifyingCommand(defaultSelf, 1, func(c *Connection, _ *structs.Object, rest string, targets ...*structs.Object) error {
 				// A target found by name is a filtered copy; load the real object to change it.
-				target, err := c.game.accessObject(c.ctx, targets[0].GetId())
+				target, err := c.game.accessObject(c.ctx, targets[0].GetID())
 				if err != nil {
 					return juicemud.WithStack(err)
 				}
@@ -704,7 +704,7 @@ func (c *Connection) wizCommands() commands {
 				if len(args) == 0 {
 					skills := target.GetSkills()
 					if len(skills) == 0 {
-						fmt.Fprintf(c.term, "#%s has no skills\n", target.GetId())
+						fmt.Fprintf(c.term, "#%s has no skills\n", target.GetID())
 						return nil
 					}
 					t := table.New("Skill", "Theoretical", "Practical", "Base", "LastUsed").WithWriter(c.term)
@@ -750,7 +750,7 @@ func (c *Connection) wizCommands() commands {
 				target.Unsafe.Skills[skillName] = skill
 				target.Unlock()
 
-				fmt.Fprintf(c.term, "Set %s on #%s: theoretical=%.1f practical=%.1f\n", skillName, target.GetId(), theoretical, practical)
+				fmt.Fprintf(c.term, "Set %s on #%s: theoretical=%.1f practical=%.1f\n", skillName, target.GetID(), theoretical, practical)
 				return nil
 			}),
 		},
@@ -797,7 +797,7 @@ func (c *Connection) wizCommands() commands {
 				// Queue the event
 				if err := c.game.storage.Queue().Push(c.ctx, &structs.Event{
 					At:     uint64(c.game.storage.Queue().After(0)),
-					Object: target.GetId(),
+					Object: target.GetID(),
 					Call: structs.Call{
 						Name:    eventName,
 						Message: messageStr,
@@ -807,7 +807,7 @@ func (c *Connection) wizCommands() commands {
 					return juicemud.WithStack(err)
 				}
 
-				fmt.Fprintf(c.term, "Emitted %q (%s) to #%s\n", eventName, tag, target.GetId())
+				fmt.Fprintf(c.term, "Emitted %q (%s) to #%s\n", eventName, tag, target.GetID())
 				return nil
 			}),
 		},
@@ -893,11 +893,11 @@ func (c *Connection) printTreeFlat(obj *structs.Object) {
 	content := obj.GetContent()
 
 	if len(content) == 0 {
-		fmt.Fprintf(c.term, "#%s  %s (empty)\n", obj.GetId(), name)
+		fmt.Fprintf(c.term, "#%s  %s (empty)\n", obj.GetID(), name)
 		return
 	}
 
-	fmt.Fprintf(c.term, "#%s  %s (%d items)\n", obj.GetId(), name, len(content))
+	fmt.Fprintf(c.term, "#%s  %s (%d items)\n", obj.GetID(), name, len(content))
 
 	children := c.loadAndSortChildren(obj)
 	for i, child := range children {
@@ -905,7 +905,7 @@ func (c *Connection) printTreeFlat(obj *structs.Object) {
 		if i == len(children)-1 {
 			prefix = "└── "
 		}
-		fmt.Fprintf(c.term, "%s#%s  %s\n", prefix, child.GetId(), child.Name())
+		fmt.Fprintf(c.term, "%s#%s  %s\n", prefix, child.GetID(), child.Name())
 	}
 }
 
@@ -915,13 +915,13 @@ func (c *Connection) printTreeRecursive(obj *structs.Object, indent string, isLa
 
 	// Print current node
 	if currentDepth == 0 {
-		fmt.Fprintf(c.term, "#%s  %s\n", obj.GetId(), name)
+		fmt.Fprintf(c.term, "#%s  %s\n", obj.GetID(), name)
 	} else {
 		connector := "├── "
 		if isLast {
 			connector = "└── "
 		}
-		fmt.Fprintf(c.term, "%s%s#%s  %s\n", indent, connector, obj.GetId(), name)
+		fmt.Fprintf(c.term, "%s%s#%s  %s\n", indent, connector, obj.GetID(), name)
 	}
 
 	// Stop if at max depth
@@ -1090,6 +1090,6 @@ func (c *Connection) printSourceFile(path string) {
 		if i == len(objects)-1 {
 			prefix = "└── "
 		}
-		fmt.Fprintf(c.term, "%s#%s  %s\n", prefix, obj.GetId(), obj.Name())
+		fmt.Fprintf(c.term, "%s#%s  %s\n", prefix, obj.GetID(), obj.Name())
 	}
 }

@@ -122,7 +122,7 @@ func TestValidateAndSwitchSources(t *testing.T) {
 		// Create an object using this source
 		obj := &structs.Object{
 			Unsafe: &structs.ObjectDO{
-				Id:         "test-obj",
+				ID:         "test-obj",
 				Location:   "",
 				SourcePath: sourcePath,
 			},

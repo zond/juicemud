@@ -84,7 +84,7 @@ type Snapshottable[T any] interface {
 	RLock()
 	RUnlock()
 	SetPostUnlock(func(t *T))
-	GetId() string
+	GetID() string
 	Describe() string
 	UnsafeShallowCopy() *T
 }
@@ -200,7 +200,7 @@ func (o *ObjectDO) PostUnmarshal() {
 func MakeObject(ctx context.Context) (*Object, error) {
 	obj := &Object{
 		Unsafe: &ObjectDO{
-			Id: juicemud.NextUniqueID(),
+			ID: juicemud.NextUniqueID(),
 		},
 	}
 	obj.Unsafe.PostUnmarshal()
@@ -234,7 +234,7 @@ func (c *Challenge) Check(ctx Context, challenger *Object, targetID string, rng 
 
 	// Generate RNG if not provided
 	if rng == nil {
-		rng = multiSkillRng(ctx, c.Skills, challenger.Unsafe.Id, targetID)
+		rng = multiSkillRng(ctx, c.Skills, challenger.Unsafe.ID, targetID)
 	}
 
 	// Your roll (also applies side effects: learning, state updates)
@@ -252,7 +252,7 @@ func (c *Challenge) Check(ctx Context, challenger *Object, targetID string, rng 
 // Blame is probabilistic, weighted by inverse effective level (weaker skills blamed more often).
 func (c *Challenge) CheckWithDetails(ctx Context, challenger *Object, targetID string) (float64, string) {
 	// Generate RNG once, use for both check and blame
-	rng := multiSkillRng(ctx, c.Skills, challenger.Unsafe.Id, targetID)
+	rng := multiSkillRng(ctx, c.Skills, challenger.Unsafe.ID, targetID)
 
 	score := c.Check(ctx, challenger, targetID, rng)
 	if score > 0 {
@@ -426,7 +426,7 @@ func (o *Object) EffectiveSkills(ctx Context, skills map[string]bool) float64 {
 // IMPORTANT: Caller must hold write access to the object (modifies Skills).
 func (o *Object) Roll(ctx Context, skills map[string]bool, target string, precomputedEffective, opposingEffective float64, rng *rand.Rand) float64 {
 	if rng == nil {
-		rng = multiSkillRng(ctx, skills, o.Unsafe.Id, target)
+		rng = multiSkillRng(ctx, skills, o.Unsafe.ID, target)
 	}
 
 	at := Stamp(ctx.Now())
@@ -469,11 +469,11 @@ func (o *Object) Filter(ctx Context, viewer *Object) (*Object, error) {
 		return nil, juicemud.WithStack(err)
 	}
 
-	cpy.Unsafe.Descriptions = Descriptions(cpy.Unsafe.Descriptions).Detect(ctx, viewer, cpy.Unsafe.Id)
+	cpy.Unsafe.Descriptions = Descriptions(cpy.Unsafe.Descriptions).Detect(ctx, viewer, cpy.Unsafe.ID)
 
 	exits := Exits{}
 	for _, exit := range cpy.Unsafe.Exits {
-		exitDescs := Descriptions(exit.Descriptions).Detect(ctx, viewer, cpy.Unsafe.Id)
+		exitDescs := Descriptions(exit.Descriptions).Detect(ctx, viewer, cpy.Unsafe.ID)
 		if len(exitDescs) > 0 {
 			exit.Descriptions = exitDescs
 			exits = append(exits, exit)
@@ -573,7 +573,7 @@ func (l *Location) Filter(ctx Context, viewer *Object) (*Location, error) {
 		Content: Content{},
 	}
 	for id := range l.Content {
-		if id == viewer.GetId() {
+		if id == viewer.GetID() {
 			result.Content[id] = l.Content[id]
 		} else if cont, err := l.Content[id].Filter(ctx, viewer); err != nil {
 			return nil, juicemud.WithStack(err)
@@ -656,7 +656,7 @@ type LocationEmit struct {
 func (l *Location) Observers(ctx Context, targetID string, challenge Challenge) iter.Seq[*Object] {
 	return func(yield func(*Object) bool) {
 		for viewer := range l.All() {
-			if viewer.GetId() != targetID {
+			if viewer.GetID() != targetID {
 				// No challenge = always pass, or check the challenge
 				if !challenge.HasChallenge() || challenge.Check(ctx, viewer, targetID, nil) > 0 {
 					if !yield(viewer) {
@@ -700,7 +700,7 @@ func (n *DeepNeighbourhood) Observers(ctx Context, targetID string, baseChalleng
 			// Combine base challenge with exit's TransmitChallenge
 			combined := baseChallenge.Merge(exit.TransmitChallenge)
 			// Find the return exit (observer→source) for perspective
-			returnExit := neighbour.Container.FindExit(n.Location.Container.GetId())
+			returnExit := neighbour.Container.FindExit(n.Location.Container.GetID())
 			perspective := Perspective{Here: false, Exit: returnExit}
 			for viewer := range neighbour.Observers(ctx, targetID, combined) {
 				if !yield(&Observation{
@@ -728,7 +728,7 @@ type Detection struct {
 func (l *Location) Detections(ctx Context, target *Object, perspective Perspective) iter.Seq2[*Detection, error] {
 	return func(yield func(*Detection, error) bool) {
 		for viewer := range l.All() {
-			if viewer.GetId() != target.GetId() {
+			if viewer.GetID() != target.GetID() {
 				if filtered, err := target.Filter(ctx, viewer); err != nil {
 					if !yield(nil, juicemud.WithStack(err)) {
 						return
@@ -770,7 +770,7 @@ func (n *DeepNeighbourhood) Detections(ctx Context, target *Object) iter.Seq2[*D
 				continue
 			}
 			// Perspective: observer→source exit (nil if no return exit found)
-			returnExit := neighbour.Container.FindExit(n.Location.Container.GetId())
+			returnExit := neighbour.Container.FindExit(n.Location.Container.GetID())
 			perspective := Perspective{Here: false, Exit: returnExit}
 			for det, err := range neighbour.Detections(ctx, challenged, perspective) {
 				if !yield(det, err) {
@@ -1068,7 +1068,7 @@ func (o Objects) Len() int {
 }
 
 func (o Objects) Less(i, j int) bool {
-	return strings.Compare(o[i].GetId(), o[j].GetId()) < 0
+	return strings.Compare(o[i].GetID(), o[j].GetID()) < 0
 }
 
 func (o Objects) Swap(i, j int) {

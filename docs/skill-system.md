@@ -225,13 +225,13 @@ blockEff  := defender.EffectiveSkills(ctx, map[string]bool{"block": true})
 
 // Generate rolls
 // Note: opposingEffective affects learning, not roll generation
-attackRoll := attacker.Roll(ctx, map[string]bool{"swords": true}, defender.Id,
+attackRoll := attacker.Roll(ctx, map[string]bool{"swords": true}, defender.ID,
                             attackEff, max(parryEff, dodgeEff, blockEff), nil)
-parryRoll  := defender.Roll(ctx, map[string]bool{"parry": true}, attacker.Id,
+parryRoll  := defender.Roll(ctx, map[string]bool{"parry": true}, attacker.ID,
                             parryEff, attackEff, nil)
-dodgeRoll  := defender.Roll(ctx, map[string]bool{"dodge": true}, attacker.Id,
+dodgeRoll  := defender.Roll(ctx, map[string]bool{"dodge": true}, attacker.ID,
                             dodgeEff, attackEff, nil)
-blockRoll  := defender.Roll(ctx, map[string]bool{"block": true}, attacker.Id,
+blockRoll  := defender.Roll(ctx, map[string]bool{"block": true}, attacker.ID,
                             blockEff, attackEff, nil)
 
 // Compare via log ratios

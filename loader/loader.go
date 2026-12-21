@@ -55,7 +55,7 @@ func main() {
 
 		for _, obj := range d.Objects {
 			if err := store.UNSAFEEnsureObject(ctx, &structs.Object{Unsafe: &obj}); err != nil {
-				log.Fatalf("storing obj %q: %v", obj.Id, err)
+				log.Fatalf("storing obj %q: %v", obj.ID, err)
 			}
 		}
 		log.Printf("Restored %d objects", len(d.Objects))

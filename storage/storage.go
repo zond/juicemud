@@ -323,7 +323,7 @@ func (s *Storage) RemoveObject(ctx context.Context, obj *structs.Object) error {
 		return errors.Errorf("can't remove object not known to storage: %v", obj)
 	}
 
-	id := obj.GetId()
+	id := obj.GetID()
 	locID := obj.GetLocation()
 	sourcePath := obj.GetSourcePath()
 
@@ -378,7 +378,7 @@ func (s *Storage) CreateObject(ctx context.Context, obj *structs.Object) error {
 	// Set default movement: use Go-based rendering with "moves" verb
 	obj.SetMovement(structs.Movement{Active: true, Verb: "moves"})
 
-	id := obj.GetId()
+	id := obj.GetID()
 	locID := obj.GetLocation()
 
 	loc, err := s.objects.Get(locID)
@@ -389,7 +389,7 @@ func (s *Storage) CreateObject(ctx context.Context, obj *structs.Object) error {
 	s.sourceObjectsMu.Lock()
 	defer s.sourceObjectsMu.Unlock()
 
-	if err := s.sourceObjects.SubSet(obj.Unsafe.SourcePath, obj.Unsafe.Id, nil); err != nil {
+	if err := s.sourceObjects.SubSet(obj.Unsafe.SourcePath, obj.Unsafe.ID, nil); err != nil {
 		return juicemud.WithStack(err)
 	}
 
@@ -414,8 +414,8 @@ func (s *Storage) CreateObject(ctx context.Context, obj *structs.Object) error {
 		// This is safe because object IDs are unique and an object can only be created once.
 		// If rollback fails, log but don't compound errors - the primary error is more important,
 		// and orphaned sourceObjects entries are cleaned up by EachSourceObject.
-		if delerr := s.sourceObjects.SubDel(obj.Unsafe.SourcePath, obj.Unsafe.Id); delerr != nil && !errors.Is(delerr, os.ErrNotExist) {
-			log.Printf("CreateObject rollback failed for %q/%q: %v", obj.Unsafe.SourcePath, obj.Unsafe.Id, delerr)
+		if delerr := s.sourceObjects.SubDel(obj.Unsafe.SourcePath, obj.Unsafe.ID); delerr != nil && !errors.Is(delerr, os.ErrNotExist) {
+			log.Printf("CreateObject rollback failed for %q/%q: %v", obj.Unsafe.SourcePath, obj.Unsafe.ID, delerr)
 		}
 		return juicemud.WithStack(err)
 	}
@@ -487,7 +487,7 @@ func (s *Storage) ChangeSource(ctx context.Context, obj *structs.Object, newSour
 	s.sourceObjectsMu.Lock()
 	defer s.sourceObjectsMu.Unlock()
 
-	if err := s.sourceObjects.SubSet(newSourcePath, obj.Unsafe.Id, nil); err != nil {
+	if err := s.sourceObjects.SubSet(newSourcePath, obj.Unsafe.ID, nil); err != nil {
 		return juicemud.WithStack(err)
 	}
 
@@ -498,7 +498,7 @@ func (s *Storage) ChangeSource(ctx context.Context, obj *structs.Object, newSour
 		return juicemud.WithStack(err)
 	}
 
-	return juicemud.WithStack(s.sourceObjects.SubDel(oldSourcePath, obj.Unsafe.Id))
+	return juicemud.WithStack(s.sourceObjects.SubDel(oldSourcePath, obj.Unsafe.ID))
 }
 
 // ErrCircularContainer is returned when trying to move an object into itself or
@@ -558,7 +558,7 @@ func (s *Storage) MoveObject(ctx context.Context, obj *structs.Object, destID st
 		return errors.New("cannot move objects to root container (only genesis belongs there)")
 	}
 
-	id := obj.GetId()
+	id := obj.GetID()
 	sourceID := obj.GetLocation()
 
 	// Quick check for circular containment before acquiring locks.
@@ -627,7 +627,7 @@ func (s *Storage) LoadObjects(ctx context.Context, ids map[string]bool, ref Refr
 			// Continue on refresh errors - the object is still usable with old state.
 			// JS errors are also recorded in jsStats by run().
 			if err := s.maybeRefresh(ctx, obj, ref); err != nil {
-				log.Printf("refresh error for object %s (%s): %v", obj.GetId(), obj.GetSourcePath(), err)
+				log.Printf("refresh error for object %s (%s): %v", obj.GetID(), obj.GetSourcePath(), err)
 			}
 		}
 	}
@@ -646,7 +646,7 @@ func (s *Storage) AccessObject(ctx context.Context, id string, ref Refresh) (*st
 	// Continue on refresh errors - the object is still usable with old state.
 	// JS errors are also recorded in jsStats by run().
 	if err := s.maybeRefresh(ctx, res, ref); err != nil {
-		log.Printf("refresh error for object %s (%s): %v", res.GetId(), res.GetSourcePath(), err)
+		log.Printf("refresh error for object %s (%s): %v", res.GetID(), res.GetSourcePath(), err)
 	}
 	return res, nil
 }
@@ -663,14 +663,14 @@ func (s *Storage) UNSAFEEnsureObject(ctx context.Context, obj *structs.Object) e
 	s.sourceObjectsMu.Lock()
 	defer s.sourceObjectsMu.Unlock()
 
-	if err := s.sourceObjects.SubSet(obj.GetSourcePath(), obj.GetId(), nil); err != nil {
+	if err := s.sourceObjects.SubSet(obj.GetSourcePath(), obj.GetID(), nil); err != nil {
 		return juicemud.WithStack(err)
 	}
 	return juicemud.WithStack(s.objects.SetIfMissing(obj))
 }
 
 type User struct {
-	Id           int64  `sqly:"pkey"`
+	ID           int64  `sqly:"pkey"`
 	Name         string `sqly:"unique"`
 	PasswordHash string
 	Owner        bool
@@ -786,7 +786,7 @@ func (s *Storage) ListUsers(ctx context.Context, filter UserFilter, sortBy UserS
 	case UserSortByName:
 		orderBy = "Name ASC"
 	case UserSortByID:
-		orderBy = "Id ASC"
+		orderBy = "ID ASC"
 	case UserSortByLastLogin:
 		orderBy = "LastLoginAt DESC"
 	case UserSortByLastLoginAsc:
@@ -849,7 +849,7 @@ func (s *Storage) StoreUser(ctx context.Context, user *User, overwrite bool, rem
 	}
 	if !overwrite {
 		s.audit.Log(ctx, "USER_CREATE", AuditUserCreate{
-			User:   Ref(user.Id, user.Name),
+			User:   Ref(user.ID, user.Name),
 			Remote: remote,
 		})
 	}
@@ -871,10 +871,10 @@ func (s *Storage) DeleteUser(ctx context.Context, username string) (*User, error
 	if user.Owner {
 		return nil, errors.New("cannot delete an owner")
 	}
-	if user.Id == caller.Id {
+	if user.ID == caller.ID {
 		return nil, errors.New("cannot delete yourself")
 	}
-	if _, err := s.sql.ExecContext(ctx, "DELETE FROM User WHERE Id = ?", user.Id); err != nil {
+	if _, err := s.sql.ExecContext(ctx, "DELETE FROM User WHERE ID = ?", user.ID); err != nil {
 		return nil, juicemud.WithStack(err)
 	}
 	return user, nil
@@ -896,8 +896,8 @@ func (s *Storage) SetUserWizard(ctx context.Context, username string, wizard boo
 		return juicemud.WithStack(err)
 	}
 	// Audit log the change
-	targetRef := Ref(user.Id, user.Name)
-	callerRef := Ref(caller.Id, caller.Name)
+	targetRef := Ref(user.ID, user.Name)
+	callerRef := Ref(caller.ID, caller.Name)
 	if wizard {
 		s.audit.Log(ctx, "WIZARD_GRANT", AuditWizardGrant{
 			Target:    targetRef,
@@ -933,7 +933,7 @@ func (s *Storage) ValidateSources(ctx context.Context, rootDir string) ([]Missin
 		}
 		sourcePath := obj.GetSourcePath()
 		if sourcePath != "" {
-			sourceToObjects[sourcePath] = append(sourceToObjects[sourcePath], obj.GetId())
+			sourceToObjects[sourcePath] = append(sourceToObjects[sourcePath], obj.GetID())
 		}
 	}
 

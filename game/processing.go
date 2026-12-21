@@ -313,10 +313,10 @@ func (g *Game) emitMovement(ctx context.Context, obj *structs.Object, source *st
 			if err != nil {
 				return juicemud.WithStack(err)
 			}
-			if _, found := firstDetections[det.Subject.GetId()]; !found {
-				firstDetections[det.Subject.GetId()] = det.Object
+			if _, found := firstDetections[det.Subject.GetID()]; !found {
+				firstDetections[det.Subject.GetID()] = det.Object
 			}
-			fromDetectors.Set(det.Subject.GetId())
+			fromDetectors.Set(det.Subject.GetID())
 		}
 	}
 
@@ -329,10 +329,10 @@ func (g *Game) emitMovement(ctx context.Context, obj *structs.Object, source *st
 			if err != nil {
 				return juicemud.WithStack(err)
 			}
-			if _, found := firstDetections[det.Subject.GetId()]; !found {
-				firstDetections[det.Subject.GetId()] = det.Object
+			if _, found := firstDetections[det.Subject.GetID()]; !found {
+				firstDetections[det.Subject.GetID()] = det.Object
 			}
-			toDetectors.Set(det.Subject.GetId())
+			toDetectors.Set(det.Subject.GetID())
 		}
 	}
 
@@ -440,10 +440,10 @@ func (g *Game) moveObject(ctx context.Context, obj *structs.Object, destination 
 		return juicemud.WithStack(err)
 	}
 	// Auto-look for connected users after movement
-	if conn, found := g.connectionByObjectID.GetHas(obj.GetId()); found {
+	if conn, found := g.connectionByObjectID.GetHas(obj.GetID()); found {
 		if err := conn.look(); err != nil {
 			// Log but don't fail - movement succeeded
-			log.Printf("moveObject: auto-look failed for %s: %v", obj.GetId(), err)
+			log.Printf("moveObject: auto-look failed for %s: %v", obj.GetID(), err)
 		}
 	}
 	return nil
@@ -642,7 +642,7 @@ func (g *Game) addEventCallbacks(ctx context.Context, object *structs.Object, ca
 		// If challenge provided, check recipient's skills
 		// challenge.Check(recipient, emitterID) - can recipient perceive event from emitter?
 		if challenge.HasChallenge() {
-			if challenge.Check(g.Context(ctx), recipient, object.GetId(), nil) <= 0 {
+			if challenge.Check(g.Context(ctx), recipient, object.GetID(), nil) <= 0 {
 				// Recipient fails challenge - silently don't emit
 				return nil
 			}
@@ -688,13 +688,13 @@ func (g *Game) addEventCallbacks(ctx context.Context, object *structs.Object, ca
 		}
 
 		at := g.storage.Queue().After(defaultReactionDelay)
-		emitterId := object.GetId()
+		emitterId := object.GetID()
 
 		// Iterate over all observers who pass the challenge
 		for obs := range neighbourhood.Observers(g.Context(ctx), emitterId, challenge) {
 			if err := g.storage.Queue().Push(ctx, &structs.AnyEvent{
 				At:     at,
-				Object: obs.Subject.GetId(),
+				Object: obs.Subject.GetID(),
 				Caller: &structs.AnyCall{
 					Name: eventName,
 					Tag:  emitEventTag,
@@ -704,7 +704,7 @@ func (g *Game) addEventCallbacks(ctx context.Context, object *structs.Object, ca
 					},
 				},
 			}); err != nil {
-				return rc.Throw("emitting to %v: %v", obs.Subject.GetId(), err)
+				return rc.Throw("emitting to %v: %v", obs.Subject.GetID(), err)
 			}
 		}
 
@@ -724,8 +724,8 @@ func (g *Game) addTimerCallbacks(ctx context.Context, object *structs.Object, ca
 			return rc.Throw("trying to serialize %v: %v", args[2], err)
 		}
 		delay := time.Duration(args[0].Integer()) * time.Millisecond
-		if err := g.emitJSON(ctx, g.storage.Queue().After(delay), object.GetId(), args[1].String(), message); err != nil {
-			return rc.Throw("trying to enqueue %v for %v: %v", message, object.GetId(), err)
+		if err := g.emitJSON(ctx, g.storage.Queue().After(delay), object.GetID(), args[1].String(), message); err != nil {
+			return rc.Throw("trying to enqueue %v for %v: %v", message, object.GetID(), err)
 		}
 		return nil
 	}
@@ -747,7 +747,7 @@ func (g *Game) addTimerCallbacks(ctx context.Context, object *structs.Object, ca
 			return rc.Throw("trying to serialize %v: %v", args[2], err)
 		}
 
-		objectID := object.GetId()
+		objectID := object.GetID()
 
 		// Check per-object interval limit
 		count, err := g.storage.Intervals().CountForObject(objectID)
@@ -796,7 +796,7 @@ func (g *Game) addTimerCallbacks(ctx context.Context, object *structs.Object, ca
 		}
 
 		intervalID := args[0].String()
-		objectID := object.GetId()
+		objectID := object.GetID()
 
 		// Delete the interval - next fire check will find it gone
 		// Ignore not found - interval may have already been cleared
@@ -810,7 +810,7 @@ func (g *Game) addTimerCallbacks(ctx context.Context, object *structs.Object, ca
 // addLifecycleCallbacks registers getNeighbourhood, getId, createObject, removeObject, and print.
 func (g *Game) addLifecycleCallbacks(ctx context.Context, object *structs.Object, callbacks js.Callbacks) {
 	callbacks["getNeighbourhood"] = func(rc *js.RunContext, info *v8go.FunctionCallbackInfo) *v8go.Value {
-		_, neighbourhood, err := g.loadDeepNeighbourhoodOf(ctx, object.GetId())
+		_, neighbourhood, err := g.loadDeepNeighbourhoodOf(ctx, object.GetID())
 		if err != nil {
 			return rc.Throw("trying to load Object neighbourhood: %v", err)
 		}
@@ -822,7 +822,7 @@ func (g *Game) addLifecycleCallbacks(ctx context.Context, object *structs.Object
 	}
 
 	callbacks["getId"] = func(rc *js.RunContext, info *v8go.FunctionCallbackInfo) *v8go.Value {
-		return rc.String(object.GetId())
+		return rc.String(object.GetID())
 	}
 
 	// createObject(sourcePath, location) - creates a new object from a source file.
@@ -836,7 +836,7 @@ func (g *Game) addLifecycleCallbacks(ctx context.Context, object *structs.Object
 
 		sourcePath := args[0].String()
 		location := args[1].String()
-		creatorID := object.GetId()
+		creatorID := object.GetID()
 
 		// Rate limit check and record atomically (consume the slot upfront)
 		if !g.createLimiter.checkAndRecord(creatorID) {
@@ -886,12 +886,12 @@ func (g *Game) addLifecycleCallbacks(ctx context.Context, object *structs.Object
 		createdJSON, err := goccy.Marshal(&createdContent{CreatorID: creatorID})
 		if err != nil {
 			log.Printf("createObject: failed to marshal created event: %v", err)
-		} else if err := g.emitJSON(ctx, g.storage.Queue().After(0), newObj.GetId(), createdEventType, string(createdJSON)); err != nil {
+		} else if err := g.emitJSON(ctx, g.storage.Queue().After(0), newObj.GetID(), createdEventType, string(createdJSON)); err != nil {
 			// Log but don't fail - object was created successfully
 			log.Printf("createObject: failed to emit created event: %v", err)
 		}
 
-		return rc.String(newObj.GetId())
+		return rc.String(newObj.GetID())
 	}
 
 	// removeObject(objectId) - removes an object by ID.
@@ -904,7 +904,7 @@ func (g *Game) addLifecycleCallbacks(ctx context.Context, object *structs.Object
 		}
 
 		targetId := args[0].String()
-		callerId := object.GetId()
+		callerId := object.GetID()
 
 		// Cannot remove current location (would leave caller in invalid state)
 		if targetId == object.GetLocation() {
@@ -939,7 +939,7 @@ func (g *Game) addLifecycleCallbacks(ctx context.Context, object *structs.Object
 			return rc.Throw("print takes [string] argument (message)")
 		}
 		message := args[0].String()
-		if conn, found := g.connectionByObjectID.GetHas(object.GetId()); found {
+		if conn, found := g.connectionByObjectID.GetHas(object.GetID()); found {
 			fmt.Fprintln(conn.term, message)
 		}
 		return nil
@@ -1013,7 +1013,7 @@ func (g *Game) run(ctx context.Context, object *structs.Object, caller structs.C
 	object.JSLock()
 	defer object.JSUnlock()
 
-	id := object.GetId()
+	id := object.GetID()
 	sourcePath := object.GetSourcePath()
 
 	if caller != nil {

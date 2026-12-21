@@ -97,15 +97,15 @@ func (v *Object) UnmarshalJSON(data []byte) error {
 	}
 	return gojson.Unmarshal(data, v.Unsafe)
 }
-func (v *Object) GetId() string {
+func (v *Object) GetID() string {
 	v.RLock()
 	defer v.RUnlock()
-	return v.Unsafe.Id
+	return v.Unsafe.ID
 }
-func (v *Object) SetId(p string) {
+func (v *Object) SetID(p string) {
 	v.Lock()
 	defer v.Unlock()
-	v.Unsafe.Id = p
+	v.Unsafe.ID = p
 }
 func (v *Object) GetState() string {
 	v.RLock()

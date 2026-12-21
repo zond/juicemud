@@ -295,7 +295,7 @@ or removed.
 // A shopkeeper who greets arrivals
 addCallback('movement', ['emit'], (msg) => {
     if (msg.Destination === getLocation()) {
-        emit(msg.Object.Id, 'message', {Text: 'Welcome to my shop!'});
+        emit(msg.Object.ID, 'message', {Text: 'Welcome to my shop!'});
     }
 });
 ```

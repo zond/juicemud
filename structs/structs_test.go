@@ -203,7 +203,7 @@ func TestLocationIdentify(t *testing.T) {
 	makeObj := func(id, short string) *Object {
 		return &Object{
 			Unsafe: &ObjectDO{
-				Id:           id,
+				ID:           id,
 				Descriptions: []Description{{Short: short}},
 			},
 		}
@@ -346,8 +346,8 @@ func TestLocationIdentify(t *testing.T) {
 			} else {
 				if err != nil {
 					t.Errorf("unexpected error: %v", err)
-				} else if result.GetId() != tt.expectedID {
-					t.Errorf("expected object %q, got %q", tt.expectedID, result.GetId())
+				} else if result.GetID() != tt.expectedID {
+					t.Errorf("expected object %q, got %q", tt.expectedID, result.GetID())
 				}
 			}
 		})
@@ -380,7 +380,7 @@ func TestMulti(t *testing.T) {
 			}
 			obj := &Object{
 				Unsafe: &ObjectDO{
-					Id:     "tester",
+					ID:     "tester",
 					Skills: skills,
 				},
 			}
@@ -422,7 +422,7 @@ func TestChallengeCheck(t *testing.T) {
 	// Create a test object with some skills
 	obj := &Object{
 		Unsafe: &ObjectDO{
-			Id: "tester",
+			ID: "tester",
 			Skills: map[string]Skill{
 				"climbing": {Name: "climbing", Practical: 50, Theoretical: 50},
 				"jumping":  {Name: "jumping", Practical: 10, Theoretical: 10},
@@ -518,7 +518,7 @@ func TestLevel(t *testing.T) {
 		for range count {
 			obj := &Object{
 				Unsafe: &ObjectDO{
-					Id: "tester",
+					ID: "tester",
 					Skills: map[string]Skill{
 						"TestLevel": {Name: "TestLevel", Practical: skillLevel, Theoretical: skillLevel},
 					},
@@ -565,7 +565,7 @@ func TestRechargeWithoutReuse(t *testing.T) {
 
 			obj := &Object{
 				Unsafe: &ObjectDO{
-					Id: "tester",
+					ID: "tester",
 					Skills: map[string]Skill{
 						"TestRechargeSkill": {
 							Name:        "TestRechargeSkill",
@@ -611,7 +611,7 @@ func TestForget(t *testing.T) {
 	t.Run("forgetting reduces effective level", func(t *testing.T) {
 		obj := &Object{
 			Unsafe: &ObjectDO{
-				Id: "tester",
+				ID: "tester",
 				Skills: map[string]Skill{
 					"TestForget": {
 						Name:        "TestForget",
@@ -635,7 +635,7 @@ func TestForget(t *testing.T) {
 	t.Run("forgetting persists to Practical", func(t *testing.T) {
 		obj := &Object{
 			Unsafe: &ObjectDO{
-				Id: "tester",
+				ID: "tester",
 				Skills: map[string]Skill{
 					"TestForget": {
 						Name:        "TestForget",
@@ -677,7 +677,7 @@ func TestLearn(t *testing.T) {
 	timeTo := func(startPractical, startTheoretical, target float32, multiple float64) time.Duration {
 		obj := &Object{
 			Unsafe: &ObjectDO{
-				Id:       "learner",
+				ID:       "learner",
 				Learning: true, // Enable learning
 				Skills: map[string]Skill{
 					"TestLearn": {
@@ -762,7 +762,7 @@ func TestRechargeWithReuse(t *testing.T) {
 			t1 := time.Unix(0, rand.Int64())
 			obj := &Object{
 				Unsafe: &ObjectDO{
-					Id: "tester",
+					ID: "tester",
 					Skills: map[string]Skill{
 						"TestReuseSkill": {
 							Name:        "TestReuseSkill",
@@ -1072,7 +1072,7 @@ func TestSetBodyType(t *testing.T) {
 	t.Run("sets body type and initializes parts", func(t *testing.T) {
 		obj := &Object{
 			Unsafe: &ObjectDO{
-				Id: "test",
+				ID: "test",
 			},
 		}
 
@@ -1141,7 +1141,7 @@ func TestSetBodyType(t *testing.T) {
 	t.Run("replaces existing body parts", func(t *testing.T) {
 		obj := &Object{
 			Unsafe: &ObjectDO{
-				Id:           "test",
+				ID:           "test",
 				BodyConfigID: "humanoid",
 				MaxHealth:    50,
 				Health:       25,
@@ -1173,7 +1173,7 @@ func TestSetBodyType(t *testing.T) {
 func TestClearBodyType(t *testing.T) {
 	obj := &Object{
 		Unsafe: &ObjectDO{
-			Id:           "test",
+			ID:           "test",
 			BodyConfigID: "humanoid",
 			MaxHealth:    100,
 			Health:       75,
@@ -1239,7 +1239,7 @@ func TestTakeDamage(t *testing.T) {
 
 	t.Run("applies damage to body part and central health equally", func(t *testing.T) {
 		ctx := newTestContext(cfg, time.Now())
-		obj := &Object{Unsafe: &ObjectDO{Id: "test"}}
+		obj := &Object{Unsafe: &ObjectDO{ID: "test"}}
 		if err := obj.SetBodyType(ctx, "humanoid", 100); err != nil {
 			t.Fatal(err)
 		}
@@ -1266,7 +1266,7 @@ func TestTakeDamage(t *testing.T) {
 
 	t.Run("returns error for severed body part", func(t *testing.T) {
 		ctx := newTestContext(cfg, time.Now())
-		obj := &Object{Unsafe: &ObjectDO{Id: "test"}}
+		obj := &Object{Unsafe: &ObjectDO{ID: "test"}}
 		if err := obj.SetBodyType(ctx, "humanoid", 100); err != nil {
 			t.Fatal(err)
 		}
@@ -1284,7 +1284,7 @@ func TestTakeDamage(t *testing.T) {
 
 	t.Run("returns error for non-combatant", func(t *testing.T) {
 		ctx := newTestContext(cfg, time.Now())
-		obj := &Object{Unsafe: &ObjectDO{Id: "test"}}
+		obj := &Object{Unsafe: &ObjectDO{ID: "test"}}
 
 		_, err := obj.TakeDamage(ctx, "torso", 10, "slashing", Stamp(ctx.Now()))
 		if err == nil {
@@ -1294,7 +1294,7 @@ func TestTakeDamage(t *testing.T) {
 
 	t.Run("zero damage does nothing", func(t *testing.T) {
 		ctx := newTestContext(cfg, time.Now())
-		obj := &Object{Unsafe: &ObjectDO{Id: "test"}}
+		obj := &Object{Unsafe: &ObjectDO{ID: "test"}}
 		if err := obj.SetBodyType(ctx, "humanoid", 100); err != nil {
 			t.Fatal(err)
 		}
@@ -1315,7 +1315,7 @@ func TestTakeDamage(t *testing.T) {
 
 	t.Run("death when central health reaches zero", func(t *testing.T) {
 		ctx := newTestContext(cfg, time.Now())
-		obj := &Object{Unsafe: &ObjectDO{Id: "test"}}
+		obj := &Object{Unsafe: &ObjectDO{ID: "test"}}
 		if err := obj.SetBodyType(ctx, "humanoid", 100); err != nil {
 			t.Fatal(err)
 		}
@@ -1335,7 +1335,7 @@ func TestTakeDamage(t *testing.T) {
 
 	t.Run("incapacitation when vital part reaches zero", func(t *testing.T) {
 		ctx := newTestContext(cfg, time.Now())
-		obj := &Object{Unsafe: &ObjectDO{Id: "test"}}
+		obj := &Object{Unsafe: &ObjectDO{ID: "test"}}
 		if err := obj.SetBodyType(ctx, "humanoid", 100); err != nil {
 			t.Fatal(err)
 		}
@@ -1356,7 +1356,7 @@ func TestTakeDamage(t *testing.T) {
 
 	t.Run("creates wound on bleeding damage", func(t *testing.T) {
 		ctx := newTestContext(cfg, time.Now())
-		obj := &Object{Unsafe: &ObjectDO{Id: "test"}}
+		obj := &Object{Unsafe: &ObjectDO{ID: "test"}}
 		if err := obj.SetBodyType(ctx, "humanoid", 100); err != nil {
 			t.Fatal(err)
 		}
@@ -1386,7 +1386,7 @@ func TestTakeDamage(t *testing.T) {
 
 	t.Run("no wound from non-bleeding damage type", func(t *testing.T) {
 		ctx := newTestContext(cfg, time.Now())
-		obj := &Object{Unsafe: &ObjectDO{Id: "test"}}
+		obj := &Object{Unsafe: &ObjectDO{ID: "test"}}
 		if err := obj.SetBodyType(ctx, "humanoid", 100); err != nil {
 			t.Fatal(err)
 		}
@@ -1418,7 +1418,7 @@ func TestTakeDamage(t *testing.T) {
 
 		for _, tt := range tests {
 			ctx := newTestContext(cfg, time.Now())
-			obj := &Object{Unsafe: &ObjectDO{Id: "test"}}
+			obj := &Object{Unsafe: &ObjectDO{ID: "test"}}
 			if err := obj.SetBodyType(ctx, "humanoid", 100); err != nil {
 				t.Fatal(err)
 			}
@@ -1439,7 +1439,7 @@ func TestTakeDamage(t *testing.T) {
 
 	t.Run("severing removes wounds and adds severance wound", func(t *testing.T) {
 		ctx := newTestContext(cfg, time.Now())
-		obj := &Object{Unsafe: &ObjectDO{Id: "test"}}
+		obj := &Object{Unsafe: &ObjectDO{ID: "test"}}
 		if err := obj.SetBodyType(ctx, "humanoid", 100); err != nil {
 			t.Fatal(err)
 		}
@@ -1480,7 +1480,7 @@ func TestTakeDamage(t *testing.T) {
 
 	t.Run("severing vital part causes death", func(t *testing.T) {
 		ctx := newTestContext(cfg, time.Now())
-		obj := &Object{Unsafe: &ObjectDO{Id: "test"}}
+		obj := &Object{Unsafe: &ObjectDO{ID: "test"}}
 		if err := obj.SetBodyType(ctx, "humanoid", 100); err != nil {
 			t.Fatal(err)
 		}
@@ -1527,7 +1527,7 @@ func TestSelectBodyPart(t *testing.T) {
 
 	t.Run("selects body parts weighted by HitWeight", func(t *testing.T) {
 		ctx := newTestContext(cfg, time.Now())
-		obj := &Object{Unsafe: &ObjectDO{Id: "test"}}
+		obj := &Object{Unsafe: &ObjectDO{ID: "test"}}
 		if err := obj.SetBodyType(ctx, "humanoid", 100); err != nil {
 			t.Fatal(err)
 		}
@@ -1561,7 +1561,7 @@ func TestSelectBodyPart(t *testing.T) {
 
 	t.Run("excludes severed parts", func(t *testing.T) {
 		ctx := newTestContext(cfg, time.Now())
-		obj := &Object{Unsafe: &ObjectDO{Id: "test"}}
+		obj := &Object{Unsafe: &ObjectDO{ID: "test"}}
 		if err := obj.SetBodyType(ctx, "humanoid", 100); err != nil {
 			t.Fatal(err)
 		}
@@ -1585,7 +1585,7 @@ func TestSelectBodyPart(t *testing.T) {
 
 	t.Run("returns error when all parts severed", func(t *testing.T) {
 		ctx := newTestContext(cfg, time.Now())
-		obj := &Object{Unsafe: &ObjectDO{Id: "test"}}
+		obj := &Object{Unsafe: &ObjectDO{ID: "test"}}
 		if err := obj.SetBodyType(ctx, "humanoid", 100); err != nil {
 			t.Fatal(err)
 		}
@@ -1605,7 +1605,7 @@ func TestSelectBodyPart(t *testing.T) {
 
 	t.Run("returns error for non-combatant", func(t *testing.T) {
 		ctx := newTestContext(cfg, time.Now())
-		obj := &Object{Unsafe: &ObjectDO{Id: "test"}}
+		obj := &Object{Unsafe: &ObjectDO{ID: "test"}}
 
 		rng := rand.New(rand.NewPCG(42, 0))
 		_, err := obj.SelectBodyPart(ctx, rng)
