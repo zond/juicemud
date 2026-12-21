@@ -28,6 +28,7 @@ Stop handling `event`.
 
 A global object. Whatever it holds when a run ends is saved, and loaded again
 before the next run. It must be convertible to JSON, and may be at most 1 MB.
+Otherwise the run fails, and the previously saved state is kept.
 
 ## Output
 

@@ -84,6 +84,9 @@ Because the whole script runs each time, a script is stateless code plus a
 JSON state. That makes live code updates trivial: the next run simply uses the
 new file. The cost is that every event pays for parsing and running the file.
 
+Because the contexts are reused, everything a run hands from V8 to Go is
+released when the run ends. Otherwise the leftovers would slowly fill the heap.
+
 V8 gives no way (through the Go binding used) to limit a script's memory. The
 time limit and the 1 MB state limit are the only defences, so script authors
 have to be trusted. The comment in `js/js.go` has the details.

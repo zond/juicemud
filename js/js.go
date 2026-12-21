@@ -37,37 +37,29 @@ func init() {
 type machine struct {
 	iso                    *v8go.Isolate
 	vctx                   *v8go.Context
+	global                 *v8go.Object
 	unableToGenerateString *v8go.Value
+	functions              map[string]*v8go.Function // Go functions exposed to JavaScript, by global name
+	rc                     *RunContext               // the current run, which functions dispatch to
 }
 
 const (
 	maxStateSize = 1024 * 1024 // 1 MB
+
 )
 
 func newMachine() (*machine, error) {
-	// MEMORY LIMITATION: The v8go library does not expose V8's ResourceConstraints API,
-	// which means we CANNOT limit memory usage of JavaScript execution. V8 internally
-	// supports heap size limits via Isolate::CreateParams::constraints, but v8go's
-	// NewIsolate() doesn't accept these parameters.
-	//
-	// Mitigations in place:
-	// - Execution timeout (200ms) limits how long scripts can allocate memory
-	// - State size limit (maxStateSize = 1MB) bounds persistent state
-	// - Isolate pool (NumCPU isolates) limits concurrent memory pressure
-	//
-	// Risks accepted:
-	// - A malicious script could allocate large amounts of memory within the timeout
-	// - Memory is only reclaimed when the isolate is garbage collected
-	// - We rely on the OS/container limits as the ultimate backstop
-	//
-	// Potential future fixes:
-	// - Fork v8go to expose ResourceConstraints
-	// - Switch to a different JS engine with memory limits (goja, otto)
-	// - Use cgroups/containers to enforce memory limits externally
+	// There is no limit on the memory a script uses while it runs. The V8
+	// binding has no way to set one, and a maintained fork that has
+	// (github.com/tommie/v8go) aborts the whole process on a script that
+	// allocates in a tight loop, where this one just times out. The execution
+	// timeout and maxStateSize are the only bounds, so scripts must be trusted.
 	m := &machine{
-		iso: v8go.NewIsolate(),
+		iso:       v8go.NewIsolate(),
+		functions: map[string]*v8go.Function{},
 	}
 	m.vctx = v8go.NewContext(m.iso)
+	m.global = m.vctx.Global()
 	var err error
 	if m.unableToGenerateString, err = v8go.NewValue(m.iso, "unable to generate exception"); err != nil {
 		return nil, juicemud.WithStack(err)
@@ -101,7 +93,28 @@ type RunContext struct {
 	r         *Result
 	t         *Target
 	callbacks map[string]*v8go.Function // JS callbacks registered via addCallback()
+	functions Callbacks                 // Go functions available to this run
+	values    []*v8go.Value             // values to release when the run ends
 	remaining time.Duration             // remaining JS execution budget
+}
+
+// track marks a value for release when the run ends, and returns it.
+//
+// The V8 context keeps every value handed to Go alive until it is released.
+// Since the context is reused, unreleased values would slowly fill the heap.
+func (rc *RunContext) track(v *v8go.Value) *v8go.Value {
+	if v != nil {
+		rc.values = append(rc.values, v)
+	}
+	return v
+}
+
+// release frees all values tracked during the run.
+func (rc *RunContext) release() {
+	for _, v := range rc.values {
+		v.Release()
+	}
+	rc.values = nil
 }
 
 // JSFromGo converts a Go value to a V8 value by JSON marshaling and parsing.
@@ -114,7 +127,7 @@ func (rc *RunContext) JSFromGo(x any) (*v8go.Value, error) {
 	if err != nil {
 		return nil, juicemud.WithStack(err)
 	}
-	return res, nil
+	return rc.track(res), nil
 }
 
 // Copy converts a V8 value to a Go value by JSON stringifying and unmarshaling into dst.
@@ -137,14 +150,14 @@ func (rc *RunContext) Context() *v8go.Context {
 // String creates a V8 string value from a Go string.
 func (rc *RunContext) String(s string) *v8go.Value {
 	if res, err := v8go.NewValue(rc.m.iso, s); err == nil {
-		return res
+		return rc.track(res)
 	}
 	return rc.m.unableToGenerateString
 }
 
 // Throw throws a JavaScript exception with the given formatted message.
 func (rc *RunContext) Throw(format string, args ...any) *v8go.Value {
-	return rc.Context().Isolate().ThrowException(rc.String(fmt.Sprintf(format, args...)))
+	return rc.track(rc.m.iso.ThrowException(rc.String(fmt.Sprintf(format, args...))))
 }
 
 // Null returns a JavaScript null value.
@@ -213,21 +226,36 @@ func logFunc(w io.Writer) func(*RunContext, *v8go.FunctionCallbackInfo) *v8go.Va
 }
 
 // addCallback registers a Go function as a global JavaScript function.
+//
+// The JavaScript function is created once per machine and looks up the Go
+// function of the current run, because V8 keeps every function made from a
+// template for as long as the context lives.
 func (rc *RunContext) addCallback(
 	name string,
 	f func(*RunContext, *v8go.FunctionCallbackInfo) *v8go.Value,
 ) error {
-	return juicemud.WithStack(
-		rc.m.vctx.Global().Set(
-			name,
-			v8go.NewFunctionTemplate(
-				rc.m.iso,
-				func(info *v8go.FunctionCallbackInfo) *v8go.Value {
-					return f(rc, info)
-				},
-			).GetFunction(rc.m.vctx),
-		),
-	)
+	rc.functions[name] = f
+	m := rc.m
+	fun, found := m.functions[name]
+	if !found {
+		fun = v8go.NewFunctionTemplate(
+			m.iso,
+			func(info *v8go.FunctionCallbackInfo) *v8go.Value {
+				rc := m.rc
+				rc.track(info.This().Value)
+				for _, arg := range info.Args() {
+					rc.track(arg)
+				}
+				f, found := rc.functions[name]
+				if !found {
+					return rc.Throw("%s is not available", name)
+				}
+				return f(rc, info)
+			},
+		).GetFunction(m.vctx)
+		m.functions[name] = fun
+	}
+	return juicemud.WithStack(m.global.Set(name, fun))
 }
 
 // prepareV8Context sets up the V8 context with all callbacks and initial state.
@@ -271,7 +299,8 @@ func (rc *RunContext) prepareV8Context() error {
 	if err != nil {
 		return juicemud.WithStack(err)
 	}
-	if err := rc.m.vctx.Global().Set(stateName, stateValue); err != nil {
+	rc.track(stateValue)
+	if err := rc.m.global.Set(stateName, stateValue); err != nil {
 		return juicemud.WithStack(err)
 	}
 
@@ -289,6 +318,7 @@ type timedResult struct {
 }
 
 // withTimeout runs f with the remaining JS execution budget, respecting context cancellation.
+// It doesn't return until f has, since the machine is reused right after.
 func (rc *RunContext) withTimeout(ctx context.Context, f func() (*v8go.Value, error)) (*v8go.Value, error) {
 	if rc.remaining <= 0 {
 		return nil, juicemud.WithStack(ErrTimeout)
@@ -304,12 +334,14 @@ func (rc *RunContext) withTimeout(ctx context.Context, f func() (*v8go.Value, er
 	select {
 	case res := <-results:
 		rc.remaining -= res.elapsed
-		return res.value, juicemud.WithStack(res.err)
+		return rc.track(res.value), juicemud.WithStack(res.err)
 	case <-ctx.Done():
 		rc.m.iso.TerminateExecution()
+		rc.track((<-results).value)
 		return nil, juicemud.WithStack(ctx.Err())
 	case <-time.After(rc.remaining):
 		rc.m.iso.TerminateExecution()
+		rc.track((<-results).value)
 		return nil, juicemud.WithStack(ErrTimeout)
 	}
 }
@@ -343,8 +375,11 @@ func (t Target) Run(ctx context.Context, caller structs.Caller, timeout time.Dur
 		},
 		t:         &t,
 		callbacks: map[string]*v8go.Function{},
+		functions: Callbacks{},
 		remaining: timeout,
 	}
+	m.rc = rc
+	defer rc.release()
 
 	if err := rc.prepareV8Context(); err != nil {
 		return nil, juicemud.WithStack(err)
@@ -393,13 +428,14 @@ func (rc *RunContext) invokeCallback(ctx context.Context, caller structs.Caller)
 		if arg, err = v8go.JSONParse(rc.m.vctx, call.Message); err != nil {
 			return nil, juicemud.WithStack(err)
 		}
+		rc.track(arg)
 	}
 
 	val, err := rc.withTimeout(ctx, func() (*v8go.Value, error) {
 		if arg != nil {
-			return jsCB.Call(rc.m.vctx.Global(), arg)
+			return jsCB.Call(rc.m.global, arg)
 		}
-		return jsCB.Call(rc.m.vctx.Global())
+		return jsCB.Call(rc.m.global)
 	})
 	if err != nil {
 		return nil, juicemud.WithStack(err)
@@ -408,6 +444,8 @@ func (rc *RunContext) invokeCallback(ctx context.Context, caller structs.Caller)
 }
 
 var (
+	ErrStateNotSerializable = fmt.Errorf("state can't be converted to JSON")
+
 	ErrStateTooLarge = fmt.Errorf("state exceeds maximum size of %d bytes", maxStateSize)
 )
 
@@ -422,12 +460,18 @@ func (rc *RunContext) collectResult(value *v8go.Value) (*Result, error) {
 		}
 		rc.r.Value = &str
 	}
-	stateValue, err := rc.m.vctx.Global().Get(stateName)
+	stateValue, err := rc.m.global.Get(stateName)
 	if err != nil {
 		return nil, juicemud.WithStack(err)
 	}
+	rc.track(stateValue)
 	if rc.r.State, err = v8go.JSONStringify(rc.m.vctx, stateValue); err != nil {
 		return nil, juicemud.WithStack(err)
+	}
+	// JSONStringify reports failure, such as a circular state, only as an
+	// empty string. Saving that would erase the state.
+	if rc.r.State == "" {
+		return nil, juicemud.WithStack(ErrStateNotSerializable)
 	}
 	if len(rc.r.State) > maxStateSize {
 		return nil, juicemud.WithStack(ErrStateTooLarge)
