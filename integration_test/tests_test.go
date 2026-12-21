@@ -323,8 +323,8 @@ func TestCreatedEvent(t *testing.T) {
 	// Create an object that captures creator info on creation
 	createdSource := `setDescriptions([{Short: 'witness stone (waiting)'}]);
 addCallback('created', ['emit'], (msg) => {
-	if (msg.creator) {
-		setDescriptions([{Short: 'witness stone (created by ' + msg.creator.Id + ')'}]);
+	if (msg.CreatorID) {
+		setDescriptions([{Short: 'witness stone (created by ' + msg.CreatorID + ')'}]);
 	} else {
 		setDescriptions([{Short: 'witness stone (no creator info)'}]);
 	}
@@ -1442,7 +1442,7 @@ func TestCreateRemoveObject(t *testing.T) {
 setDescriptions([{Short: 'gold coin'}]);
 
 addCallback('created', ['emit'], (msg) => {
-	state.creatorId = msg.creatorId;
+	state.creatorId = msg.CreatorID;
 });
 `
 	if err := ts.WriteSource(coinPath, coinSource); err != nil {

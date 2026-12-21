@@ -228,6 +228,11 @@ type contentChange struct {
 	Object *structs.Object // the object that was added/removed
 }
 
+// createdContent is the content of the 'created' event sent to a new object.
+type createdContent struct {
+	CreatorID string // the object that called createObject(), or the wizard that ran /create
+}
+
 // renderMovementRequest is sent to a moving object when Movement.Active is false.
 // The callback should return a movementRenderedResponse with the custom message.
 type renderMovementRequest struct {
@@ -853,10 +858,7 @@ func (g *Game) addLifecycleCallbacks(ctx context.Context, object *structs.Object
 		}
 
 		// Fire 'created' event with creator info (async via queue)
-		createdData := map[string]any{
-			"creatorId": creatorID,
-		}
-		createdJSON, err := goccy.Marshal(createdData)
+		createdJSON, err := goccy.Marshal(&createdContent{CreatorID: creatorID})
 		if err != nil {
 			log.Printf("createObject: failed to marshal created event: %v", err)
 		} else if err := g.emitJSON(ctx, g.storage.Queue().After(0), newObj.GetId(), createdEventType, string(createdJSON)); err != nil {

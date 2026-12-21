@@ -236,9 +236,7 @@ func (c *Connection) wizCommands() commands {
 				if _, err := c.game.run(c.ctx, obj, &structs.AnyCall{
 					Name: createdEventType,
 					Tag:  emitEventTag,
-					Content: map[string]any{
-						"creator": self,
-					},
+					Content: &createdContent{CreatorID: self.GetId()},
 				}, nil); err != nil {
 					return juicemud.WithStack(err)
 				}
