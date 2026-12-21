@@ -12,10 +12,10 @@ import (
 // All fields are private and accessed via getters/setters that handle locking.
 type ServerConfig struct {
 	mu                 sync.RWMutex
-	spawn              string                    // Container ID for spawning new users
-	skillConfigs       map[string]SkillConfig    // Per-skill configs (Recharge, Reuse, Forget)
-	challengeDurations map[string]SkillDuration  // Per-skill-combo durations, keyed by SkillsKey()
-	bodyConfigs        map[string]BodyConfig     // Body type configs (humanoid, quadruped, etc.)
+	spawn              string                      // Container ID for spawning new users
+	skillConfigs       map[string]SkillConfig      // Per-skill configs (Recharge, Reuse, Forget)
+	challengeDurations map[string]SkillDuration    // Per-skill-combo durations, keyed by SkillsKey()
+	bodyConfigs        map[string]BodyConfig       // Body type configs (humanoid, quadruped, etc.)
 	damageTypes        map[string]DamageTypeConfig // Damage type configs (slashing, piercing, etc.)
 }
 

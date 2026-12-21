@@ -70,7 +70,6 @@ const (
 	actionEventTag = "action"
 )
 
-
 const (
 	userSource    = "/user.js"
 	genesisSource = "/genesis.js"
@@ -82,7 +81,6 @@ const (
 	genesisID = "genesis"
 	emptyID   = ""
 )
-
 
 const (
 	// maxEventWorkers is the number of worker goroutines that process queue events.
@@ -179,19 +177,19 @@ type gameContext struct {
 	serverConfig *structs.ServerConfig
 }
 
-func (c *gameContext) Now() time.Time                  { return c.nowFn() }
+func (c *gameContext) Now() time.Time                      { return c.nowFn() }
 func (c *gameContext) ServerConfig() *structs.ServerConfig { return c.serverConfig }
 
 type Game struct {
 	storage              *storage.Storage
 	jsStats              *JSStats
 	loginRateLimiter     *loginRateLimiter
-	createLimiter        *createRateLimiter                      // Rate limiter for createObject() JS API
-	workChan             chan *structs.Event                     // Unbuffered channel for event handoff to workers
-	workerWG             sync.WaitGroup                          // Tracks in-flight event workers
-	connectionByObjectID *juicemud.SyncMap[string, *Connection]  // Maps object ID to active connection
-	consoleSwitchboard   *Switchboard                            // Debug console routing and buffering
-	serverConfig         *structs.ServerConfig                   // Thread-safe server configuration
+	createLimiter        *createRateLimiter                     // Rate limiter for createObject() JS API
+	workChan             chan *structs.Event                    // Unbuffered channel for event handoff to workers
+	workerWG             sync.WaitGroup                         // Tracks in-flight event workers
+	connectionByObjectID *juicemud.SyncMap[string, *Connection] // Maps object ID to active connection
+	consoleSwitchboard   *Switchboard                           // Debug console routing and buffering
+	serverConfig         *structs.ServerConfig                  // Thread-safe server configuration
 }
 
 // GetServerConfig returns the server config. Thread-safe access is handled

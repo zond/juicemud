@@ -172,8 +172,8 @@ func TestStatsCommand(t *testing.T) {
 			either: []string{"No objects", "Object ID"},
 		},
 		{
-			name:   "perf slow",
-			cmd:    "/stats perf slow",
+			name: "perf slow",
+			cmd:  "/stats perf slow",
 			// Output is either "No slow executions recorded." or "[HH:MM:SS] #objID path Xms"
 			either: []string{"No slow executions", "ms"},
 		},

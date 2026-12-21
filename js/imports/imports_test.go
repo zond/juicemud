@@ -309,9 +309,9 @@ func TestResolve_MissingImport(t *testing.T) {
 
 func TestResolve_RelativeImports(t *testing.T) {
 	sources := map[string]string{
-		"/lib/util.js":  "var util = 'util';",
-		"/mobs/dog.js":  "// @import ../lib/util.js\nvar dog = util + '-dog';",
-		"/mobs/cat.js":  "// @import ./dog.js\nvar cat = dog + '-cat';",
+		"/lib/util.js": "var util = 'util';",
+		"/mobs/dog.js": "// @import ../lib/util.js\nvar dog = util + '-dog';",
+		"/mobs/cat.js": "// @import ./dog.js\nvar cat = dog + '-cat';",
 	}
 
 	r := NewResolver()
@@ -533,4 +533,3 @@ func TestResolve_CancelledContext(t *testing.T) {
 		t.Fatal("Resolve() expected error for cancelled context, got nil")
 	}
 }
-

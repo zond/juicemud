@@ -86,7 +86,6 @@ func verifyPassword(password, encodedHash string) bool {
 	return subtle.ConstantTimeCompare(hash, expectedHash) == 1
 }
 
-
 const (
 	loginAttemptInterval = 10 * time.Second
 	loginAttemptCleanup  = 1 * time.Minute
@@ -743,8 +742,8 @@ func (o objectAttempter) attempt(c *Connection, name string, line string) (found
 	// CallerID lets a handler respond to whoever typed the command.
 	content := &commandContent{Name: name, Line: line, CallerID: o.id}
 	value, err := c.game.run(c.ctx, obj, &structs.AnyCall{
-		Name: name,
-		Tag:  commandEventTag,
+		Name:    name,
+		Tag:     commandEventTag,
 		Content: content,
 	}, nil)
 	if value != nil {
@@ -754,8 +753,8 @@ func (o objectAttempter) attempt(c *Connection, name string, line string) (found
 	// JS errors are already recorded in jsStats by run().
 
 	actionCall := &structs.AnyCall{
-		Name: name,
-		Tag:  actionEventTag,
+		Name:    name,
+		Tag:     actionEventTag,
 		Content: content,
 	}
 

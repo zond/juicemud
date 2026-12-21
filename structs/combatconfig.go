@@ -165,11 +165,11 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 // DefaultDamageTypes returns the built-in damage type configurations.
 func DefaultDamageTypes() map[string]DamageTypeConfig {
 	return map[string]DamageTypeConfig{
-		"slashing": {SeverMult: 1.0, BleedingMult: 1.0},
-		"piercing": {SeverMult: 0.5, BleedingMult: 1.2},
+		"slashing":    {SeverMult: 1.0, BleedingMult: 1.0},
+		"piercing":    {SeverMult: 0.5, BleedingMult: 1.2},
 		"bludgeoning": {SeverMult: 0.2, BleedingMult: 0.5},
-		"fire": {SeverMult: 0.8, BleedingMult: 0},    // Burns, cauterizes
-		"cold": {SeverMult: 0.4, BleedingMult: 0},    // Frostbite, shatter
-		"electric": {SeverMult: 0, BleedingMult: 0.3}, // Shock
+		"fire":        {SeverMult: 0.8, BleedingMult: 0}, // Burns, cauterizes
+		"cold":        {SeverMult: 0.4, BleedingMult: 0}, // Frostbite, shatter
+		"electric":    {SeverMult: 0, BleedingMult: 0.3}, // Shock
 	}
 }

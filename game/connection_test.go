@@ -176,7 +176,7 @@ func TestNavigatePath(t *testing.T) {
 				"level2": "deep value",
 			},
 		},
-		"array": []any{"a", "b", "c"},
+		"array":  []any{"a", "b", "c"},
 		"number": 42,
 	}
 
@@ -417,4 +417,3 @@ func copyMap(m map[string]any) map[string]any {
 	}
 	return result
 }
-

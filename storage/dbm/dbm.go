@@ -708,7 +708,7 @@ type SubBProc struct {
 	F            func([]byte) ([]byte, error)
 }
 
-func (p *SubBProc) Key() string                            { return string(p.compositeKey) }
+func (p *SubBProc) Key() string                             { return string(p.compositeKey) }
 func (p *SubBProc) Proc(_ string, v []byte) ([]byte, error) { return p.F(v) }
 
 // SubBProc creates a byte-level Proc for hierarchical keys. Use with Hash.Proc().

@@ -341,7 +341,7 @@ func TestGetMostRecentLogin(t *testing.T) {
 		alice := &User{Name: "alice", PasswordHash: "hash", Object: "obj1"}
 		alice.SetLastLogin(now.Add(-2 * time.Hour))
 		bob := &User{Name: "bob", PasswordHash: "hash", Object: "obj2"}
-		bob.SetLastLogin(now.Add(-1 * time.Hour)) // Most recent
+		bob.SetLastLogin(now.Add(-1 * time.Hour))                               // Most recent
 		charlie := &User{Name: "charlie", PasswordHash: "hash", Object: "obj3"} // Never logged in
 
 		for _, u := range []*User{alice, bob, charlie} {

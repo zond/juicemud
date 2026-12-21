@@ -422,7 +422,6 @@ func (s *Storage) CreateObject(ctx context.Context, obj *structs.Object) error {
 	return nil
 }
 
-
 func (s *Storage) CountSourceObjects(ctx context.Context, path string) (int, error) {
 	c := 0
 	for _, err := range s.EachSourceObject(ctx, path) {
@@ -738,7 +737,6 @@ func AuthenticatedUser(ctx context.Context) (*User, bool) {
 func AuthenticateUser(ctx context.Context, u *User) context.Context {
 	return context.WithValue(ctx, authenticatedUser, u)
 }
-
 
 func (s *Storage) LoadUser(ctx context.Context, name string) (*User, error) {
 	user := &User{}

@@ -568,10 +568,10 @@ func TestRechargeWithoutReuse(t *testing.T) {
 					Id: "tester",
 					Skills: map[string]Skill{
 						"TestRechargeSkill": {
-							Name:       "TestRechargeSkill",
-							Practical:  10,
+							Name:        "TestRechargeSkill",
+							Practical:   10,
 							Theoretical: 10,
-							LastUsedAt: Stamp(lastUsed).Uint64(),
+							LastUsedAt:  Stamp(lastUsed).Uint64(),
 						},
 					},
 				},
@@ -765,11 +765,11 @@ func TestRechargeWithReuse(t *testing.T) {
 					Id: "tester",
 					Skills: map[string]Skill{
 						"TestReuseSkill": {
-							Name:       "TestReuseSkill",
-							Practical:  10,
+							Name:        "TestReuseSkill",
+							Practical:   10,
 							Theoretical: 10,
-							LastBase:   1, // Fresh skill starts with full recharge
-							LastUsedAt: 0,
+							LastBase:    1, // Fresh skill starts with full recharge
+							LastUsedAt:  0,
 						},
 					},
 				},
@@ -1410,9 +1410,9 @@ func TestTakeDamage(t *testing.T) {
 			damage        float32
 			expectedLevel int32
 		}{
-			{2, WoundLevelLight},    // 2% of 100 = 0.02
-			{5, WoundLevelModerate}, // 5% of 100 = 0.05
-			{10, WoundLevelHeavy},   // 10% of 100 = 0.10
+			{2, WoundLevelLight},     // 2% of 100 = 0.02
+			{5, WoundLevelModerate},  // 5% of 100 = 0.05
+			{10, WoundLevelHeavy},    // 10% of 100 = 0.10
 			{20, WoundLevelCritical}, // 20% of 100 = 0.20
 		}
 

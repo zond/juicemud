@@ -48,7 +48,7 @@ func SkillsKey(skills map[string]bool) string {
 // during maintenance. The implementation lives in the game package.
 type Context interface {
 	context.Context
-	Now() time.Time           // Game time (may differ from wall clock)
+	Now() time.Time // Game time (may differ from wall clock)
 	ServerConfig() *ServerConfig
 }
 
@@ -931,7 +931,6 @@ func (s *Skill) specificRecharge(at Timestamp, recharge SkillDuration) float64 {
 	// Square curve: recharges fast at the end, at 0.5 gives 0.25, at 1.0 gives 1.0
 	return math.Min(1, rechargeFraction*rechargeFraction)
 }
-
 
 // learningGains calculates skill improvement split into recovery and growth.
 // Learning uses max(6 minutes, configured Recharge) to prevent speed-learning exploits.

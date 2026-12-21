@@ -49,7 +49,6 @@ func (w *failingWriter) Write(p []byte) (int, error) {
 	return 0, io.ErrClosedPipe
 }
 
-
 func TestSwitchboardAttachDetach(t *testing.T) {
 	s := NewSwitchboard(context.Background())
 	terminal1, _ := testTerminal(t)
