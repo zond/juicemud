@@ -86,7 +86,7 @@ type Snapshottable[T any] interface {
 	SetPostUnlock(func(t *T))
 	GetID() string
 	Describe() string
-	UnsafeShallowCopy() *T
+	Serialized() []byte
 }
 
 func Clone[T any, S Serializable[T]](t *T) (*T, error) {

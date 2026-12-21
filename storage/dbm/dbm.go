@@ -206,22 +206,16 @@ func (l *LiveTypeHash[T, S]) Flush() error {
 
 	procs := make([]Proc, 0, len(l.updates)+len(l.deletes))
 
-	// Build update operations (skip keys pending deletion)
+	changed := make([]*T, 0, len(l.updates))
 	for key := range l.updates {
 		if l.deletes[key] {
 			continue
 		}
-		obj, found := l.stage[key]
-		if !found {
-			continue
+		if obj, found := l.stage[key]; found {
+			changed = append(changed, obj)
 		}
-		objCopy := S(obj).UnsafeShallowCopy()
-		procs = append(procs, l.hash.SProc(key, func(k string, v *T) (*T, error) {
-			return objCopy, nil
-		}))
 	}
 
-	// Build delete operations
 	for key := range l.deletes {
 		procs = append(procs, l.hash.SProc(key, func(k string, v *T) (*T, error) {
 			return nil, nil
@@ -234,6 +228,17 @@ func (l *LiveTypeHash[T, S]) Flush() error {
 
 	l.updatesMutex.Unlock()
 	l.stageMutex.RUnlock()
+
+	// Serialized holds the object's lock while it works, so that a change made
+	// during the flush can't leave half of it in the saved bytes. It is called
+	// after releasing the locks above, since code holding an object's lock may
+	// be waiting for them.
+	for _, obj := range changed {
+		value := S(obj).Serialized()
+		procs = append(procs, &BProc{K: S(obj).GetID(), F: func(string, []byte) ([]byte, error) {
+			return value, nil
+		}})
+	}
 
 	if len(procs) == 0 {
 		return nil

@@ -30,12 +30,6 @@ type Live struct {
 	jsMutex sync.Mutex
 }
 
-func (v *Live) UnsafeShallowCopy() *Live {
-	return &Live{
-		Unsafe:     v.Unsafe,
-		PostUnlock: v.PostUnlock,
-	}
-}
 func (v *Live) Describe() string {
 	b, _ := gojson.MarshalIndent(v.Unsafe, "", "  ")
 	return string(b)
@@ -58,6 +52,16 @@ func (v *Live) JSLock() {
 }
 func (v *Live) JSUnlock() {
 	v.jsMutex.Unlock()
+}
+
+// Serialized returns the value in its stored form. Unlike Size followed by
+// Marshal, it holds the lock for both, so the value can't change in between.
+func (v *Live) Serialized() []byte {
+	v.RLock()
+	defer v.RUnlock()
+	b := make([]byte, v.Unsafe.Size())
+	v.Unsafe.Marshal(b)
+	return b
 }
 func (v *Live) Size() int {
 	v.RLock()

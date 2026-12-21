@@ -83,16 +83,6 @@ func main() {
 					f.Type().Id(backendName).Struct(fields...)
 					f.Func().Params(
 						jen.Id("v").Op("*").Id(backendName),
-					).Id("UnsafeShallowCopy").Params().Op("*").Id(backendName).Block(
-						jen.Return(
-							jen.Op("&").Id(backendName).Block(
-								jen.Id("Unsafe").Op(":").Id("v").Dot("Unsafe").Op(","),
-								jen.Id("PostUnlock").Op(":").Id("v").Dot("PostUnlock").Op(","),
-							),
-						),
-					)
-					f.Func().Params(
-						jen.Id("v").Op("*").Id(backendName),
 					).Id("Describe").Params().Id("string").Block(
 						jen.Id("b").Op(",").Id("_").Op(":=").Qual("github.com/goccy/go-json", "MarshalIndent").Call(
 							jen.Id("v").Dot("Unsafe"),
@@ -133,6 +123,17 @@ func main() {
 						jen.Id("v").Op("*").Id(backendName),
 					).Id("JSUnlock").Params().Block(
 						jen.Id("v").Dot("jsMutex").Dot("Unlock").Call(),
+					)
+					f.Comment("Serialized returns the value in its stored form. Unlike Size followed by")
+					f.Comment("Marshal, it holds the lock for both, so the value can't change in between.")
+					f.Func().Params(
+						jen.Id("v").Op("*").Id(backendName),
+					).Id("Serialized").Params().Id("[]byte").Block(
+						jen.Id("v").Dot("RLock").Call(),
+						jen.Defer().Id("v").Dot("RUnlock").Call(),
+						jen.Id("b").Op(":=").Make(jen.Id("[]byte"), jen.Id("v").Dot("Unsafe").Dot("Size").Call()),
+						jen.Id("v").Dot("Unsafe").Dot("Marshal").Call(jen.Id("b")),
+						jen.Return(jen.Id("b")),
 					)
 					f.Func().Params(
 						jen.Id("v").Op("*").Id(backendName),

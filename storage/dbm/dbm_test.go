@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/bxcodec/faker/v4"
@@ -194,6 +195,51 @@ func TestLiveTypeHash(t *testing.T) {
 		}
 		if cpy2.GetS() != "aaa" {
 			t.Errorf("got %q, want 'aaa'", cpy2.GetS())
+		}
+	})
+}
+
+// TestLiveTypeHashFlushDuringChange tests that flushing while an object is
+// being changed saves a consistent object. Run with -race to see the data
+// race this guards against.
+func TestLiveTypeHashFlushDuringChange(t *testing.T) {
+	WithLiveTypeHash(t, func(lh *LiveTypeHash[Live, *Live]) {
+		obj := &Live{Unsafe: &LiveDO{ID: "id"}}
+		if err := lh.Set(obj); err != nil {
+			t.Fatal(err)
+		}
+		live, err := lh.Get("id")
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			for i := 0; i < 2000; i++ {
+				live.SetS(strings.Repeat("x", i%512))
+			}
+		}()
+		for flushing := true; flushing; {
+			select {
+			case <-done:
+				flushing = false
+			default:
+			}
+			if err := lh.Flush(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := lh.Flush(); err != nil {
+			t.Fatal(err)
+		}
+
+		stored, err := lh.hash.Get("id")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if stored.Unsafe.S != live.GetS() {
+			t.Errorf("stored %d bytes, want %d", len(stored.Unsafe.S), len(live.GetS()))
 		}
 	})
 }
