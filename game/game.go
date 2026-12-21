@@ -131,11 +131,11 @@ var (
 		userSource: `// This code runs all connected users.
 
 addCallback('connected', ['emit'], (obj) => {
-    state.username = obj.username;
-    state.object = obj.object;
+    state.username = obj.Username;
+    state.object = obj.ObjectID;
 	setDescriptions([
 		{
-			Short: obj.username,
+			Short: obj.Username,
 			Unique: true,
 		}
 	]);

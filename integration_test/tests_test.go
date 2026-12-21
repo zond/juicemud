@@ -501,10 +501,10 @@ addCallback('pong', ['emit'], (msg) => {
 		t.Fatalf("failed to create %s: %v", receiverPath, err)
 	}
 
-	// Sender takes target ID from msg.line and emits to it
+	// Sender takes target ID from msg.Line and emits to it
 	senderSource := `setDescriptions([{Short: 'sender orb'}]);
 addCallback('ping', ['action'], (msg) => {
-	const targetId = msg.line.replace(/^ping\s+/, '');
+	const targetId = msg.Line.replace(/^ping\s+/, '');
 	emit(targetId, 'pong', {message: 'hello'});
 	setDescriptions([{Short: 'sender orb (sent)'}]);
 });
@@ -987,8 +987,8 @@ setExits([
 ]);
 addCallback('exitFailed', ['emit'], (msg) => {
 	// Update room description to confirm we received the event
-	var exitName = msg.exit && msg.exit.Descriptions && msg.exit.Descriptions[0] ? msg.exit.Descriptions[0].Short : 'unknown';
-	var subjectId = msg.subject && msg.subject.Id ? msg.subject.Id : 'unknown';
+	var exitName = msg.Exit && msg.Exit.Descriptions && msg.Exit.Descriptions[0] ? msg.Exit.Descriptions[0].Short : 'unknown';
+	var subjectId = msg.Subject && msg.Subject.Id ? msg.Subject.Id : 'unknown';
 	setDescriptions([{
 		Short: 'Exit Failed Test Room (saw: ' + exitName + ', by: ' + subjectId.substring(0, 8) + ')',
 		Unique: true,
@@ -1112,7 +1112,7 @@ setExits([
 ]);
 addCallback('renderExitFailed', ['emit'], (msg) => {
 	// Return custom message using blamedSkill
-	var blamedSkill = msg.blamedSkill || 'unknown skill';
+	var blamedSkill = msg.BlamedSkill || 'unknown skill';
 	return {Message: 'Your weak ' + blamedSkill + ' prevents you from passing!'};
 });
 `
@@ -1909,7 +1909,7 @@ addCallback('secret', ['emit'], (msg) => {
 	senderPath := uniqueSourcePath("challenge_sender")
 	challengeSenderSource := `setDescriptions([{Short: 'whisperer orb'}]);
 addCallback('whisper', ['action'], (msg) => {
-	const parts = msg.line.split(' ');
+	const parts = msg.Line.split(' ');
 	const targetId = parts[1];
 	emit(targetId, 'secret', {secret: 'hidden'}, {Skills: {perception: true}, Level: 50});
 	setDescriptions([{Short: 'whisperer orb (sent)'}]);
@@ -3014,7 +3014,7 @@ func TestRoomAndSiblingActionHandlers(t *testing.T) {
 	actionRoomSource := `setDescriptions([{Short: 'shaky chamber', Long: 'A small room with unstable walls.'}]);
 setExits([{Descriptions: [{Short: 'out'}], Destination: 'genesis'}]);
 addCallback('shake', ['action'], (msg) => {
-	setDescriptions([{Short: 'shaky chamber (shaken by ' + msg.callerId + ')', Long: 'The walls have just been shaken!'}]);
+	setDescriptions([{Short: 'shaky chamber (shaken by ' + msg.CallerID + ')', Long: 'The walls have just been shaken!'}]);
 });
 `
 	if err := ts.WriteSource(actionRoomPath, actionRoomSource); err != nil {
@@ -3054,7 +3054,7 @@ addCallback('shake', ['action'], (msg) => {
 	pokeablePath := uniqueSourcePath("pokeable")
 	pokeableSource := `setDescriptions([{Short: 'pokeable orb'}]);
 addCallback('poke', ['action'], (msg) => {
-	setDescriptions([{Short: 'pokeable orb (poked by ' + msg.callerId + ')'}]);
+	setDescriptions([{Short: 'pokeable orb (poked by ' + msg.CallerID + ')'}]);
 });
 `
 	if err := ts.WriteSource(pokeablePath, pokeableSource); err != nil {
@@ -3231,7 +3231,7 @@ func TestDebugLog(t *testing.T) {
 	sourcePath := uniqueSourcePath("logger")
 	loggerSource := `setDescriptions([{Short: 'logger stone'}]);
 addCallback('trigger', ['action'], (msg) => {
-	log('DEBUG: trigger received with line:', msg.line);
+	log('DEBUG: trigger received with line:', msg.Line);
 	setDescriptions([{Short: 'logger stone (triggered)'}]);
 });
 `

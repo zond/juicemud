@@ -228,6 +228,31 @@ type contentChange struct {
 	Object *structs.Object // the object that was added/removed
 }
 
+// commandContent is the content of the event sent when a player types a command.
+type commandContent struct {
+	Name     string // the first word of the line, which is also the event name
+	Line     string // the whole line as typed
+	CallerID string // the object of the player who typed it
+}
+
+// connectedContent is the content of the 'connected' event sent to a player's object.
+type connectedContent struct {
+	Remote   string // the player's network address
+	Username string
+	ObjectID string // the player's object
+	Cause    string // "login" or "create"
+}
+
+// exitFailedContent is the content of the 'renderExitFailed' and 'exitFailed'
+// events sent to a room when someone fails an exit's UseChallenge.
+type exitFailedContent struct {
+	Subject     *structs.Object   // who tried to use the exit
+	Exit        *structs.Exit     // the exit they tried
+	Score       float64           // how badly they failed (zero or below)
+	Challenge   structs.Challenge // the challenge they failed
+	BlamedSkill string            // one of the challenge's skills, weaker ones more likely
+}
+
 // createdContent is the content of the 'created' event sent to a new object.
 type createdContent struct {
 	CreatorID string // the object that called createObject(), or the wizard that ran /create
@@ -236,7 +261,7 @@ type createdContent struct {
 // renderMovementRequest is sent to a moving object when Movement.Active is false.
 // The callback should return a movementRenderedResponse with the custom message.
 type renderMovementRequest struct {
-	Observer    string               // Observer's object ID (for reference, not for emit-back)
+	ObserverID  string               // Observer's object ID (for reference, not for emit-back)
 	Source      *structs.Perspective // nil if not visible
 	Destination *structs.Perspective // nil if not visible
 }

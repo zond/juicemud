@@ -139,13 +139,13 @@ and looks for something to handle it, in this order:
 The search stops at the first object that has a callback for the word. What
 the callback returns does not matter.
 
-The callback receives `{name, line}`: the first word and the whole line.
-`action` callbacks also get `callerId`, the ID of the player who typed it.
+The callback receives `{Name, Line, CallerID}`: the first word, the whole line,
+and the ID of the player who typed it.
 
 ```javascript
 // In /user.js: every player can now type "say hello there"
 addCallback('say', ['command'], (msg) => {
-    var words = msg.line.replace(/^say\s+/, '');
+    var words = msg.Line.replace(/^say\s+/, '');
     print('You say: ' + words);
 });
 ```
@@ -153,7 +153,7 @@ addCallback('say', ['command'], (msg) => {
 ```javascript
 // A statue that answers whoever touches it
 addCallback('touch', ['action'], (msg) => {
-    emit(msg.callerId, 'message', {Text: 'The stone is cold.'});
+    emit(msg.CallerID, 'message', {Text: 'The stone is cold.'});
 });
 ```
 

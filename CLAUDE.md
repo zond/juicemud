@@ -34,6 +34,8 @@ The goal is clean, maintainable, minimal code.
   allowed is `omitempty`, on fields that can be unset or nil.
 - When creating JSON from Go, use proper structs, not `map[string]any`, and
   keep the Go PascalCase field names.
+- Data passed to scripts follows the rules in `docs/development.md`
+  ("Data passed to scripts").
 - Always fix hints reported by gopls.
 
 ## Comments

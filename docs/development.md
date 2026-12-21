@@ -50,6 +50,24 @@ tail game.out
 It does not check the server's host key, so only use it against your own test
 servers. Stopping the program logs the user out.
 
+## Data passed to scripts
+
+Scripts see Go data as JSON. To keep that predictable for script authors:
+
+- Build every payload from a named Go struct with a doc comment, never from a
+  `map[string]any`. The struct is the documentation of the payload.
+- Don't rename fields with JSON tags. Scripts see the Go field names, so every
+  name starts with a capital letter.
+- A field that holds an object's ID ends in `ID` (`CallerID`, `ObserverID`).
+  A field that holds a whole object is named for what it is (`Subject`).
+  Fields that mirror an object's own fields keep those names: `Location`,
+  `Source`, and `Destination` hold IDs.
+- An event has one payload shape, whoever sends it.
+- Values that handlers return to the server follow the same rules
+  (`{Message: '...'}`).
+- When a payload changes, update [scripting-api.md](scripting-api.md) in the
+  same change.
+
 ## Changing the data types
 
 Objects and the other saved types are defined in `.benc` schema files:

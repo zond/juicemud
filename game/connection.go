@@ -323,7 +323,7 @@ func (c *Connection) renderMovement(m *movement) error {
 			Name: renderMovementEventType,
 			Tag:  emitEventTag,
 			Content: &renderMovementRequest{
-				Observer:    c.user.Object,
+				ObserverID:  c.user.Object,
 				Source:      src,
 				Destination: dst,
 			},
@@ -676,19 +676,19 @@ func findExitByDirection(exits []structs.Exit, name string) *structs.Exit {
 // It first checks for a custom renderExitFailed callback on the container,
 // then falls back to the exit's default message.
 func (o objectAttempter) handleExitChallengeFailed(c *Connection, loc *structs.Object, obj *structs.Object, exit *structs.Exit, score float64, blamedSkill string) error {
-	exitFailedContent := map[string]any{
-		"subject":     obj,
-		"exit":        exit,
-		"score":       score,
-		"challenge":   exit.UseChallenge,
-		"blamedSkill": blamedSkill,
+	content := &exitFailedContent{
+		Subject:     obj,
+		Exit:        exit,
+		Score:       score,
+		Challenge:   exit.UseChallenge,
+		BlamedSkill: blamedSkill,
 	}
 
 	if loc.HasCallback(renderExitFailedEventType, emitEventTag) {
 		value, err := c.game.run(c.ctx, loc, &structs.AnyCall{
 			Name:    renderExitFailedEventType,
 			Tag:     emitEventTag,
-			Content: exitFailedContent,
+			Content: content,
 		}, nil)
 		if err != nil {
 			log.Printf("renderExitFailed callback error for %s: %v", loc.GetId(), err)
@@ -705,7 +705,7 @@ func (o objectAttempter) handleExitChallengeFailed(c *Connection, loc *structs.O
 	}
 
 	// Emit async exitFailed event for additional handling
-	exitFailedJSON, err := json.Marshal(exitFailedContent)
+	exitFailedJSON, err := json.Marshal(content)
 	if err != nil {
 		return juicemud.WithStack(err)
 	}
@@ -740,13 +740,12 @@ func (o objectAttempter) attempt(c *Connection, name string, line string) (found
 		// Can't access own object - this is a real error
 		return false, juicemud.WithStack(err)
 	}
+	// CallerID lets a handler respond to whoever typed the command.
+	content := &commandContent{Name: name, Line: line, CallerID: o.id}
 	value, err := c.game.run(c.ctx, obj, &structs.AnyCall{
 		Name: name,
 		Tag:  commandEventTag,
-		Content: map[string]any{
-			"name": name,
-			"line": line,
-		},
+		Content: content,
 	}, nil)
 	if value != nil {
 		return true, err
@@ -757,12 +756,7 @@ func (o objectAttempter) attempt(c *Connection, name string, line string) (found
 	actionCall := &structs.AnyCall{
 		Name: name,
 		Tag:  actionEventTag,
-		Content: map[string]any{
-			"name": name,
-			"line": line,
-			// Lets the handler respond to whoever typed the command.
-			"callerId": o.id,
-		},
+		Content: content,
 	}
 
 	loc, value, err := c.game.loadRun(c.ctx, obj.GetLocation(), actionCall, nil)
@@ -951,11 +945,11 @@ func (c *Connection) loginUser() error {
 	if _, _, err := c.game.loadRun(c.ctx, c.user.Object, &structs.AnyCall{
 		Name: connectedEventType,
 		Tag:  emitEventTag,
-		Content: map[string]any{
-			"remote":   c.sess.RemoteAddr(),
-			"username": c.user.Name,
-			"object":   c.user.Object,
-			"cause":    "login",
+		Content: &connectedContent{
+			Remote:   c.sess.RemoteAddr().String(),
+			Username: c.user.Name,
+			ObjectID: c.user.Object,
+			Cause:    "login",
 		},
 	}, nil); err != nil {
 		return juicemud.WithStack(err)
@@ -1041,11 +1035,11 @@ func (c *Connection) createUser() error {
 	if _, err = c.game.run(c.ctx, obj, &structs.AnyCall{
 		Name: connectedEventType,
 		Tag:  emitEventTag,
-		Content: map[string]any{
-			"remote":   c.sess.RemoteAddr(),
-			"username": c.user.Name,
-			"object":   c.user.Object,
-			"cause":    "create",
+		Content: &connectedContent{
+			Remote:   c.sess.RemoteAddr().String(),
+			Username: c.user.Name,
+			ObjectID: c.user.Object,
+			Cause:    "create",
 		},
 	}, nil); err != nil {
 		return juicemud.WithStack(err)

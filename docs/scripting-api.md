@@ -168,7 +168,10 @@ These two functions are also available in `boot.js`.
 
 ## Data shapes
 
-Field names are capitalized, exactly as shown.
+Every name the server gives to a script starts with a capital letter, exactly
+as shown: in the data shapes below, in event data, and in what handlers return.
+A name ending in `ID` holds an object's ID; a name without it holds the whole
+object. The one exception is an object's own ID field, which is spelled `Id`.
 
 ### Description
 
@@ -232,16 +235,16 @@ All of these arrive with tag `emit`, except typed commands.
 
 | Event | Sent to | When | Data |
 |---|---|---|---|
-| a typed word | see the [guide](scripting-guide.md#how-a-typed-command-is-handled) | A player types a line. Tag is `command` or `action`. | `{name, line}`; with tag `action` also `callerId`, the typing player's ID |
+| a typed word | see the [guide](scripting-guide.md#how-a-typed-command-is-handled) | A player types a line. Tag is `command` or `action`. | `{Name, Line, CallerID}`: the first word, the whole line, and the ID of the player who typed it |
 | `created` | The new object | It was created. | `{CreatorID}`: ID of the object that called `createObject`, or of the wizard who ran `/create` |
-| `connected` | A player's object | The player logs in, or the user is first created. | `{remote, username, object, cause}`; `cause` is `'login'` or `'create'` |
+| `connected` | A player's object | The player logs in, or the user is first created. | `{Remote, Username, ObjectID, Cause}`; `Cause` is `'login'` or `'create'` |
 | `message` | Any object | A script emits it. If the receiver is a connected player, `Text` is printed on their terminal. | `{Text}` |
 | `movement` | Objects that perceive the mover | Something moved, appeared, or was removed nearby. | `{Object, Source, Destination}`; the last two are IDs or `null` |
 | `received` | A container | Something was put in it. Always sent. | `{Object}` |
 | `transmitted` | A container | Something left it. Always sent. | `{Object}` |
-| `renderMovement` | The moving object | A player sees it move, and its `Movement.Active` is `false`. | `{Observer, Source, Destination}` |
+| `renderMovement` | The moving object | A player sees it move, and its `Movement.Active` is `false`. | `{ObserverID, Source, Destination}` |
 | `handleMovement` | A player's object | The player uses an exit and passed its `UseChallenge`. | `{Exit, Score}` |
-| `renderExitFailed` | The room | A player failed an exit's `UseChallenge`. | `{subject, exit, score, challenge, blamedSkill}` |
+| `renderExitFailed` | The room | A player failed an exit's `UseChallenge`. | `{Subject, Exit, Score, Challenge, BlamedSkill}` |
 | `exitFailed` | The room | Same, sent afterwards. | same |
 
 ### `renderMovement`
@@ -288,13 +291,13 @@ player is told. If the room has no such handler, the player sees the exit's
 `exitFailed` is sent afterwards so the room can react, for example by telling
 others.
 
-In the data, `subject` is the player's object, `exit` the exit, `score` how
-badly they failed (zero or below), and `blamedSkill` one of the challenge's skills,
+In the data, `Subject` is the player's object, `Exit` the exit, `Score` how
+badly they failed (zero or below), and `BlamedSkill` one of the challenge's skills,
 picked at random with weaker skills more likely.
 
 ```javascript
 addCallback('renderExitFailed', ['emit'], (msg) => {
-    return {Message: 'Your ' + msg.blamedSkill + ' is not up to the task.'};
+    return {Message: 'Your ' + msg.BlamedSkill + ' is not up to the task.'};
 });
 ```
 
