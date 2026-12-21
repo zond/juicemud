@@ -760,6 +760,8 @@ func (o objectAttempter) attempt(c *Connection, name string, line string) (found
 		Content: map[string]any{
 			"name": name,
 			"line": line,
+			// Lets the handler respond to whoever typed the command.
+			"callerId": o.id,
 		},
 	}
 

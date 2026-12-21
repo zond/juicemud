@@ -232,7 +232,7 @@ All of these arrive with tag `emit`, except typed commands.
 
 | Event | Sent to | When | Data |
 |---|---|---|---|
-| a typed word | see the [guide](scripting-guide.md#how-a-typed-command-is-handled) | A player types a line. Tag is `command` or `action`. | `{name, line}` |
+| a typed word | see the [guide](scripting-guide.md#how-a-typed-command-is-handled) | A player types a line. Tag is `command` or `action`. | `{name, line}`; with tag `action` also `callerId`, the typing player's ID |
 | `created` | The new object | It was created. | `{CreatorID}`: ID of the object that called `createObject`, or of the wizard who ran `/create` |
 | `connected` | A player's object | The player logs in, or the user is first created. | `{remote, username, object, cause}`; `cause` is `'login'` or `'create'` |
 | `message` | Any object | A script emits it. If the receiver is a connected player, `Text` is printed on their terminal. | `{Text}` |

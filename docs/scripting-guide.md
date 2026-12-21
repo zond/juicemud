@@ -140,6 +140,7 @@ The search stops at the first object that has a callback for the word. What
 the callback returns does not matter.
 
 The callback receives `{name, line}`: the first word and the whole line.
+`action` callbacks also get `callerId`, the ID of the player who typed it.
 
 ```javascript
 // In /user.js: every player can now type "say hello there"
@@ -149,8 +150,12 @@ addCallback('say', ['command'], (msg) => {
 });
 ```
 
-A limitation to know about: an `action` callback is not told *who* typed the
-command.
+```javascript
+// A statue that answers whoever touches it
+addCallback('touch', ['action'], (msg) => {
+    emit(msg.callerId, 'message', {Text: 'The stone is cold.'});
+});
+```
 
 ## Describing things
 

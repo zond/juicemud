@@ -3014,7 +3014,7 @@ func TestRoomAndSiblingActionHandlers(t *testing.T) {
 	actionRoomSource := `setDescriptions([{Short: 'shaky chamber', Long: 'A small room with unstable walls.'}]);
 setExits([{Descriptions: [{Short: 'out'}], Destination: 'genesis'}]);
 addCallback('shake', ['action'], (msg) => {
-	setDescriptions([{Short: 'shaky chamber (shaken!)', Long: 'The walls have just been shaken!'}]);
+	setDescriptions([{Short: 'shaky chamber (shaken by ' + msg.callerId + ')', Long: 'The walls have just been shaken!'}]);
 });
 `
 	if err := ts.WriteSource(actionRoomPath, actionRoomSource); err != nil {
@@ -3044,7 +3044,7 @@ addCallback('shake', ['action'], (msg) => {
 	}
 
 	// Wait for the room's description to update
-	output, found := tc.waitForLookMatch("shaky chamber (shaken!)", defaultWaitTimeout)
+	output, found := tc.waitForLookMatch("shaky chamber (shaken by "+wizardUser.Object+")", defaultWaitTimeout)
 	if !found {
 		t.Fatalf("room action handler should have updated description: %q", output)
 	}
@@ -3054,7 +3054,7 @@ addCallback('shake', ['action'], (msg) => {
 	pokeablePath := uniqueSourcePath("pokeable")
 	pokeableSource := `setDescriptions([{Short: 'pokeable orb'}]);
 addCallback('poke', ['action'], (msg) => {
-	setDescriptions([{Short: 'pokeable orb (poked!)'}]);
+	setDescriptions([{Short: 'pokeable orb (poked by ' + msg.callerId + ')'}]);
 });
 `
 	if err := ts.WriteSource(pokeablePath, pokeableSource); err != nil {
@@ -3075,7 +3075,7 @@ addCallback('poke', ['action'], (msg) => {
 	}
 
 	// Wait for the sibling's description to update
-	output, found = tc.waitForLookMatch("pokeable orb (poked!)", defaultWaitTimeout)
+	output, found = tc.waitForLookMatch("pokeable orb (poked by "+wizardUser.Object+")", defaultWaitTimeout)
 	if !found {
 		t.Fatalf("sibling action handler should have updated description: %q", output)
 	}
