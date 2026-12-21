@@ -75,6 +75,11 @@ script:
    from a pool (one isolate per CPU). The time limit is 200 ms.
 5. Store the new state, callbacks, and script timestamp on the object.
 
+The V8 contexts in the pool are reused, because creating one costs far more
+than running a typical script. To keep one run's top-level names out of the
+next run, each script is wrapped in a strict-mode function. A script can still
+leak on purpose, by writing to `globalThis` or changing built-in objects.
+
 Because the whole script runs each time, a script is stateless code plus a
 JSON state. That makes live code updates trivial: the next run simply uses the
 new file. The cost is that every event pays for parsing and running the file.

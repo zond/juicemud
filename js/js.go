@@ -314,6 +314,22 @@ func (rc *RunContext) withTimeout(ctx context.Context, f func() (*v8go.Value, er
 	}
 }
 
+// isolateScript wraps a script in a strict-mode function.
+//
+// The V8 context is reused between runs, because creating one costs over ten
+// times more than running a typical script. Without the wrapper, everything a
+// script declares at its top level would stay in that shared context: other
+// objects' scripts would see it, and a top-level const or let would fail as a
+// redeclaration the next time the script ran on the same isolate. Inside a
+// function the declarations are local, and strict mode turns an assignment to
+// an undeclared name into an error instead of a new global.
+//
+// The opening is kept on the script's first line so that line numbers in
+// errors still match the source file.
+func isolateScript(source string) string {
+	return "(function(){'use strict';" + source + "\n})()"
+}
+
 // Run executes the JavaScript source, optionally invoking a callback if caller is provided.
 // Uses a pool of V8 isolates and enforces the given timeout for JS execution time only.
 func (t Target) Run(ctx context.Context, caller structs.Caller, timeout time.Duration) (*Result, error) {
@@ -335,7 +351,7 @@ func (t Target) Run(ctx context.Context, caller structs.Caller, timeout time.Dur
 	}
 
 	if _, err := rc.withTimeout(ctx, func() (*v8go.Value, error) {
-		return rc.m.vctx.RunScript(t.Source, t.Origin)
+		return rc.m.vctx.RunScript(isolateScript(t.Source), t.Origin)
 	}); err != nil {
 		return nil, juicemud.WithStack(err)
 	}

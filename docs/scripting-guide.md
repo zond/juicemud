@@ -103,6 +103,10 @@ if (!state.ready) {
 }
 ```
 
+Scripts run in JavaScript's strict mode. What a script declares at its top
+level (`var`, `let`, `const`, functions) belongs to that run only; other
+objects' scripts can't see it.
+
 A run may take at most 200 milliseconds. After that the server stops it, and
 its changes to `state` are not saved.
 
@@ -347,7 +351,8 @@ addCallback('greet', ['command'], (msg) => {
 - Each file is included once, even if several files import it.
 - Files may not import each other in a circle.
 
-Imported files are simply pasted in front, so they share one global space.
+Imported files are simply pasted in front, so they share one space of names
+with the importing file.
 A common way to avoid name clashes:
 
 ```javascript

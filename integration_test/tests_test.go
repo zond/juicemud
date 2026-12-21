@@ -4646,6 +4646,13 @@ addCallback('movement', ['emit'], (msg) => {
 		t.Fatalf("create unskilled observer: %v", err)
 	}
 
+	// The skilled observer also sees the unskilled one appear. Wait for that
+	// event first: events due close together can run in either order, and it
+	// would otherwise sometimes overwrite the description set by the move.
+	if output, found := tc.waitForLookMatch("skilled observer (saw: unskilled observer (watching))", defaultWaitTimeout); !found {
+		t.Fatalf("skilled observer should have seen the unskilled observer appear: %q", output)
+	}
+
 	// Move the object from room A to destination
 	// Observers in room B should only see this if they pass the TransmitChallenges
 	if err := tc.sendLine(fmt.Sprintf("/move #%s #%s", moveableID, destID)); err != nil {
