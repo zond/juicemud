@@ -29,6 +29,27 @@ Unit tests sit next to the code they test. The integration tests in
 `integration_test/` start a real server and drive it over SSH, the way players
 and wizards do.
 
+## Playing the game from scripts
+
+`juicemud-pipe` connects to a server over SSH and turns the session into two
+files. Everything the game prints is added to an output file. Every line
+written to a fifo is typed into the game. This lets a script or an AI agent,
+which can't use an interactive terminal, try things out in a running game.
+
+```bash
+go build -o juicemud-pipe ./bin/pipe
+./juicemud-pipe -addr 127.0.0.1:15000 -in game.in -out game.out &
+
+echo "login user" > game.in
+echo "myname"     > game.in
+echo "mypassword" > game.in
+echo "look"       > game.in
+tail game.out
+```
+
+It does not check the server's host key, so only use it against your own test
+servers. Stopping the program logs the user out.
+
 ## Changing the data types
 
 Objects and the other saved types are defined in `.benc` schema files:

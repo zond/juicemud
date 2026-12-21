@@ -32,6 +32,7 @@ saved by the storage layer.
 |---|---|
 | `bin/server` | The server program. Reads options and starts `server`. |
 | `bin/admin` | The `juicemud-admin` program. Talks to the running server over a socket. |
+| `bin/pipe` | The `juicemud-pipe` program. Bridges a game session to a file and a fifo, for scripts and agents. |
 | `server` | Starts and stops everything: storage, game, SSH listener, admin socket. |
 | `game` | The engine. Logins, command handling, the functions scripts can call, movement, script statistics. |
 | `js` | Runs one script once in V8 and returns its new state, registered callbacks, and return value. |
