@@ -145,6 +145,10 @@ type terminalClient struct {
 	readCh    chan readResult
 	done      chan struct{}
 	closeOnce sync.Once
+	// pendingEcho is the last sent line until the server has echoed it. Prompts
+	// before the echo are not the response: the terminal also redraws the prompt
+	// after each asynchronous notification, e.g. of a movement.
+	pendingEcho string
 }
 
 // readResult holds data from the background reader goroutine.
@@ -210,7 +214,19 @@ func newTerminalClient(addr string) (*terminalClient, error) {
 	return tc, nil
 }
 
+// sendLine sends a line that the server will echo. Use sendPassword for lines it won't.
 func (tc *terminalClient) sendLine(s string) error {
+	tc.pendingEcho = s
+	return tc.write(s)
+}
+
+// sendPassword sends a line typed at a password prompt, which is not echoed.
+func (tc *terminalClient) sendPassword(s string) error {
+	tc.pendingEcho = ""
+	return tc.write(s)
+}
+
+func (tc *terminalClient) write(s string) error {
 	if debugSSH {
 		fmt.Printf("[SSH DEBUG] sending: %q\n", s)
 	}
@@ -265,6 +281,9 @@ func (tc *terminalClient) readUntil(timeout time.Duration, match func(string) bo
 				fmt.Printf("[SSH DEBUG] received: %q\n", string(r.data))
 			}
 			result.Write(r.data)
+			if tc.pendingEcho != "" && strings.Contains(result.String(), tc.pendingEcho+"\r\n") {
+				tc.pendingEcho = ""
+			}
 			if match != nil && match(result.String()) {
 				return result.String()
 			}
@@ -280,12 +299,14 @@ func (tc *terminalClient) readUntil(timeout time.Duration, match func(string) bo
 
 // waitForPrompt waits for the command prompt to appear, indicating the server is ready for input.
 // Returns all output received up to and including the prompt.
-// Waits until the output ENDS with a prompt to avoid partial reads.
+// Waits until the output ENDS with a prompt to avoid partial reads, and ignores
+// prompts that come before the echo of the last sent line.
 func (tc *terminalClient) waitForPrompt(timeout time.Duration) (string, bool) {
-	output := tc.readUntil(timeout, func(s string) bool {
-		return strings.HasSuffix(s, "\n> ") || strings.HasSuffix(s, "\r\n> ")
-	})
-	return output, strings.HasSuffix(output, "\n> ") || strings.HasSuffix(output, "\r\n> ")
+	atPrompt := func(s string) bool {
+		return tc.pendingEcho == "" && strings.HasSuffix(s, "\n> ")
+	}
+	output := tc.readUntil(timeout, atPrompt)
+	return output, atPrompt(output)
 }
 
 // sendCommand sends a command and waits for the response.
@@ -567,7 +588,7 @@ func createUser(sshAddr, username, password string) (*terminalClient, error) {
 		tc.Close()
 		return nil, fmt.Errorf("username prompt did not appear")
 	}
-	if err := tc.sendLine(password); err != nil {
+	if err := tc.sendPassword(password); err != nil {
 		tc.Close()
 		return nil, err
 	}
@@ -575,7 +596,7 @@ func createUser(sshAddr, username, password string) (*terminalClient, error) {
 		tc.Close()
 		return nil, fmt.Errorf("password prompt did not appear")
 	}
-	if err := tc.sendLine(password); err != nil {
+	if err := tc.sendPassword(password); err != nil {
 		tc.Close()
 		return nil, err
 	}
@@ -620,7 +641,7 @@ func loginUser(sshAddr, username, password string) (*terminalClient, error) {
 		tc.Close()
 		return nil, fmt.Errorf("username prompt did not appear")
 	}
-	if err := tc.sendLine(password); err != nil {
+	if err := tc.sendPassword(password); err != nil {
 		tc.Close()
 		return nil, err
 	}

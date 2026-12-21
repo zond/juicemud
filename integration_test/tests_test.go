@@ -3,6 +3,7 @@ package integration_test
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"regexp"
 	"strings"
@@ -4390,7 +4391,7 @@ func TestAuthenticationErrors(t *testing.T) {
 			t.Fatal("password prompt did not appear")
 		}
 		// Send wrong password
-		if err := tc2.sendLine("wrongpassword"); err != nil {
+		if err := tc2.sendPassword("wrongpassword"); err != nil {
 			t.Fatalf("sendLine wrong password: %v", err)
 		}
 
@@ -4434,7 +4435,7 @@ func TestAuthenticationErrors(t *testing.T) {
 			t.Fatal("password prompt did not appear")
 		}
 		// Send any password
-		if err := tc.sendLine("anypassword"); err != nil {
+		if err := tc.sendPassword("anypassword"); err != nil {
 			t.Fatalf("sendLine password: %v", err)
 		}
 
@@ -5273,5 +5274,31 @@ func TestSetSpawnTakesEffectAtOnce(t *testing.T) {
 	output, found := tc.waitForLookMatch("spawnnewcomer", defaultWaitTimeout)
 	if !found {
 		t.Fatalf("the new user should have appeared in the spawn room: %q", output)
+	}
+}
+
+type nopWriteCloser struct{ io.Writer }
+
+func (nopWriteCloser) Close() error { return nil }
+
+// TestWaitForPromptIgnoresNotificationPrompt tests that the prompt redrawn after
+// an asynchronous notification isn't taken for the end of a command's response.
+func TestWaitForPromptIgnoresNotificationPrompt(t *testing.T) {
+	tc := &terminalClient{
+		stdin:  nopWriteCloser{io.Discard},
+		readCh: make(chan readResult, 2),
+	}
+	if err := tc.sendLine("/addwiz bob"); err != nil {
+		t.Fatal(err)
+	}
+	tc.readCh <- readResult{data: []byte("\x1b[2D\x1b[KA tiny item appears.\r\n> ")}
+	tc.readCh <- readResult{data: []byte("/addwiz bob\r\nGranted\r\n> ")}
+
+	output, ok := tc.waitForPrompt(defaultWaitTimeout)
+	if !ok {
+		t.Fatalf("no prompt found: %q", output)
+	}
+	if !strings.Contains(output, "Granted") {
+		t.Fatalf("should wait for the command's own prompt: %q", output)
 	}
 }
