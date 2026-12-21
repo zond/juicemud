@@ -602,7 +602,11 @@ func (c *Connection) wizCommands() commands {
 					value = valueStr
 				}
 
-				target := targets[0]
+				// A target found by name is a filtered copy; load the real object to change it.
+				target, err := c.game.accessObject(c.ctx, targets[0].GetId())
+				if err != nil {
+					return juicemud.WithStack(err)
+				}
 				// Serialize with JS execution to prevent race conditions on state updates
 				target.JSLock()
 				defer target.JSUnlock()
@@ -689,7 +693,11 @@ func (c *Connection) wizCommands() commands {
 		{
 			names: m("/skills"),
 			f: c.identifyingCommand(defaultSelf, 1, func(c *Connection, _ *structs.Object, rest string, targets ...*structs.Object) error {
-				target := targets[0]
+				// A target found by name is a filtered copy; load the real object to change it.
+				target, err := c.game.accessObject(c.ctx, targets[0].GetId())
+				if err != nil {
+					return juicemud.WithStack(err)
+				}
 				args := strings.Fields(rest)
 
 				// No args: show all skills

@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"errors"
 	"iter"
 	"os"
 
@@ -108,7 +109,7 @@ func (i *Intervals) DelAllForObject(objectID string) error {
 	for _, intervalID := range intervalIDs {
 		if err := i.Del(objectID, intervalID); err != nil {
 			// Ignore ErrNotExist in case of concurrent deletion
-			if !os.IsNotExist(err) {
+			if !errors.Is(err, os.ErrNotExist) {
 				return juicemud.WithStack(err)
 			}
 		}

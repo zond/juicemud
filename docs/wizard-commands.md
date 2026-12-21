@@ -53,7 +53,7 @@ Every object has an ID. `/tree` and `/inspect` show them.
 
 | Command | What it does |
 |---|---|
-| `/move <target>` | Bring the target to your room. If it is already here, push it out to whatever contains your room. |
+| `/move <target>` | Bring the target to your room; use its `#id`, since names only find things that are already here. If it is already here, push it out to whatever contains your room. |
 | `/move <target>... <destination>` | Put one or more targets inside the destination. |
 | `/enter <target>` | Go inside the target. Rooms are objects too, so `/enter #<room id>` takes you to any room. |
 | `/exit` | Step out of your room into whatever contains it. |

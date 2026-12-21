@@ -205,11 +205,14 @@ they are created.
 A new room starts inside whatever room you are standing in. Find its ID with
 `/tree`, then go there with `/enter #<id>`. Typing `up` takes you back.
 
+Players use an exit by typing its name, and only the first word they type is
+looked at. So an exit's name must be a single word: `door`, not `heavy door`.
+
 Exits can have two skill checks:
 
 ```javascript
 setExits([{
-    Descriptions: [{Short: 'heavy door'}],
+    Descriptions: [{Short: 'door'}],
     Destination: 'abc123',
     UseChallenge: {Skills: {strength: true}, Level: 60, Message: 'The door will not budge.'},
     TransmitChallenge: {Skills: {perception: true}, Level: 30},

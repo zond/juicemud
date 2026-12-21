@@ -312,8 +312,8 @@ func (g *Game) emitMovement(ctx context.Context, obj *structs.Object, source *st
 	}
 
 	bothDetectors := fromDetectors.Intersection(toDetectors)
-	fromDetectors.DelAll(toDetectors)
-	toDetectors.DelAll(fromDetectors)
+	fromDetectors.DelAll(bothDetectors)
+	toDetectors.DelAll(bothDetectors)
 
 	pushFunc := func(detectors juicemud.Set[string], source *string, destination *string) error {
 		for detectorID := range detectors {
@@ -775,7 +775,7 @@ func (g *Game) addTimerCallbacks(ctx context.Context, object *structs.Object, ca
 
 		// Delete the interval - next fire check will find it gone
 		// Ignore not found - interval may have already been cleared
-		if err := g.storage.Intervals().Del(objectID, intervalID); err != nil && !os.IsNotExist(err) {
+		if err := g.storage.Intervals().Del(objectID, intervalID); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return rc.Throw("deleting interval: %v", err)
 		}
 		return nil

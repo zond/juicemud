@@ -186,7 +186,7 @@ Field names are capitalized, exactly as shown.
 
 ```javascript
 {
-    Descriptions: [{Short: 'north'}],  // first Short is the word players type
+    Descriptions: [{Short: 'north'}],  // first Short is what players type; must be one word
     Destination: 'room-id',
     UseChallenge: {...},               // optional: needed to go through
     TransmitChallenge: {...},          // optional: makes perceiving through it harder

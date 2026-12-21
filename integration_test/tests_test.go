@@ -5032,3 +5032,155 @@ addCallback('handleMovement', ['emit'], (msg) => {
 		t.Fatal("user should be in room B after allowed movement")
 	}
 }
+
+// TestWizCommandsChangeNamedTargets tests that /setstate and /skills change the
+// real object when the target is given by name rather than by #id.
+func TestWizCommandsChangeNamedTargets(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping integration test in short mode")
+	}
+
+	tc := wizardClient
+	tc.ensureInGenesis(t)
+
+	sourcePath := uniqueSourcePath("named_target")
+	if err := testServer.WriteSource(sourcePath, `setDescriptions([{Short: 'zorkwidget'}]);`); err != nil {
+		t.Fatalf("failed to create %s: %v", sourcePath, err)
+	}
+	objID, err := tc.createObject(sourcePath)
+	if err != nil {
+		t.Fatalf("create zorkwidget: %v", err)
+	}
+
+	if output, ok := tc.sendCommand("/setstate zorkwidget Foo 7", defaultWaitTimeout); !ok || !strings.Contains(output, "OK") {
+		t.Fatalf("/setstate by name failed: %q", output)
+	}
+	output, ok := tc.sendCommand(fmt.Sprintf("/inspect #%s State", objID), defaultWaitTimeout)
+	if !ok || !strings.Contains(output, "Foo") {
+		t.Fatalf("/setstate by name should change the object's state: %q", output)
+	}
+
+	if output, ok := tc.sendCommand("/skills zorkwidget climbing 10 5", defaultWaitTimeout); !ok || !strings.Contains(output, "Set climbing") {
+		t.Fatalf("/skills by name failed: %q", output)
+	}
+	output, ok = tc.sendCommand(fmt.Sprintf("/skills #%s", objID), defaultWaitTimeout)
+	if !ok || !strings.Contains(output, "climbing") {
+		t.Fatalf("/skills by name should change the object's skills: %q", output)
+	}
+}
+
+// TestClearIntervalTwice tests that clearing an already cleared interval is not an error.
+func TestClearIntervalTwice(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping integration test in short mode")
+	}
+
+	tc := wizardClient
+	tc.ensureInGenesis(t)
+
+	sourcePath := uniqueSourcePath("clear_twice")
+	source := `addCallback('created', ['emit'], (msg) => {
+	state.timer = setInterval(60000, 'tick', {});
+	setDescriptions([{Short: 'twiceclock (running)'}]);
+});
+addCallback('stop', ['emit'], (msg) => {
+	clearInterval(state.timer);
+	clearInterval(state.timer);
+	setDescriptions([{Short: 'twiceclock (stopped)'}]);
+});
+`
+	if err := testServer.WriteSource(sourcePath, source); err != nil {
+		t.Fatalf("failed to create %s: %v", sourcePath, err)
+	}
+	objID, err := tc.createObject(sourcePath)
+	if err != nil {
+		t.Fatalf("create twiceclock: %v", err)
+	}
+
+	if output, ok := tc.sendCommand(fmt.Sprintf("/emit #%s stop emit {}", objID), defaultWaitTimeout); !ok {
+		t.Fatalf("/emit stop did not complete: %q", output)
+	}
+	if output, found := tc.waitForLookMatch("twiceclock (stopped)", defaultWaitTimeout); !found {
+		t.Fatalf("clearing an interval twice should not fail the callback: %q", output)
+	}
+}
+
+// TestMovementEventSentOnce tests that an observer who perceives both ends of
+// a move gets one movement event, not one per end.
+func TestMovementEventSentOnce(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping integration test in short mode")
+	}
+
+	tc := wizardClient
+	ts := testServer
+	tc.ensureInGenesis(t)
+
+	watcherPath := uniqueSourcePath("once_watcher")
+	watcherSource := `setDescriptions([{Short: 'oncewatcher'}]);
+addCallback('movement', ['emit'], (msg) => {
+	if (msg.Object.Descriptions[0].Short === 'oncemover') {
+		state.seen = (state.seen || 0) + 1;
+	}
+});
+addCallback('done', ['emit'], (msg) => {
+	setDescriptions([{Short: 'oncewatcher (final ' + state.seen + ')'}]);
+});
+`
+	if err := ts.WriteSource(watcherPath, watcherSource); err != nil {
+		t.Fatalf("failed to create %s: %v", watcherPath, err)
+	}
+	watcherID, err := tc.createObject(watcherPath)
+	if err != nil {
+		t.Fatalf("create watcher: %v", err)
+	}
+
+	// A side room whose exit leads back to genesis, so the watcher in genesis
+	// perceives things both leaving genesis and arriving in the side room.
+	roomPath := uniqueSourcePath("once_room")
+	roomSource := `setDescriptions([{Short: 'onceroom'}]);
+setExits([{Descriptions: [{Short: 'out'}], Destination: 'genesis'}]);
+`
+	if err := ts.WriteSource(roomPath, roomSource); err != nil {
+		t.Fatalf("failed to create %s: %v", roomPath, err)
+	}
+	roomID, err := tc.createObject(roomPath)
+	if err != nil {
+		t.Fatalf("create room: %v", err)
+	}
+
+	moverPath := uniqueSourcePath("once_mover")
+	if err := ts.WriteSource(moverPath, `setDescriptions([{Short: 'oncemover'}]);`); err != nil {
+		t.Fatalf("failed to create %s: %v", moverPath, err)
+	}
+	moverID, err := tc.createObject(moverPath)
+	if err != nil {
+		t.Fatalf("create mover: %v", err)
+	}
+
+	// Appearing is one movement, the move into the side room should be one more.
+	seen := func(n int) bool {
+		return waitForCondition(defaultWaitTimeout, 50*time.Millisecond, func() bool {
+			output, ok := tc.sendCommand(fmt.Sprintf("/inspect #%s State", watcherID), defaultWaitTimeout)
+			return ok && strings.Contains(output, fmt.Sprintf(`seen\":%d`, n))
+		})
+	}
+	if !seen(1) {
+		t.Fatal("watcher never saw the mover appear")
+	}
+	if output, ok := tc.sendCommand(fmt.Sprintf("/move #%s #%s", moverID, roomID), defaultWaitTimeout); !ok {
+		t.Fatalf("/move did not complete: %q", output)
+	}
+	if !seen(2) {
+		t.Fatal("watcher never saw the move")
+	}
+
+	// A duplicate would be queued for the same instant as the event just seen,
+	// so it runs before this later event reports the final count.
+	if output, ok := tc.sendCommand(fmt.Sprintf("/emit #%s done emit {}", watcherID), defaultWaitTimeout); !ok {
+		t.Fatalf("/emit done did not complete: %q", output)
+	}
+	if output, found := tc.waitForLookMatch("oncewatcher (final 2)", defaultWaitTimeout); !found {
+		t.Fatalf("watcher should have seen exactly two movements: %q", output)
+	}
+}

@@ -68,7 +68,7 @@ You have to mark your user as owner directly in the user database:
      "UPDATE User SET Owner = 1, Wizard = 1 WHERE Name = 'yourname';"
    ```
 
-3. Log out and back in.
+3. Log out and back in. There is no logout command; close the SSH connection.
 
 From then on you can make other users wizards from inside the game with
 `/addwiz <username>`.
@@ -113,9 +113,22 @@ The [scripting guide](scripting-guide.md) explains how to write them.
 
 ### Releasing a new version of the world
 
-Editing files in place is fine for a private test server. On a server with
-players, you usually want to change the whole world in one step and be able to
-go back. That is what the version directories are for.
+There are two ways to get new scripts onto a running server.
+
+**The simple way: pull in place.** Make `src/current` a git checkout of your
+world and run `git pull` in it. Objects pick up changed files the next time
+they handle an event. Nothing else is needed.
+
+This is fine for small worlds, with these limits:
+
+- The change is not applied in one step. For a moment during the pull, some
+  files are new and some are old.
+- Nothing checks the result. If the pull deletes a file that objects still
+  use, those objects keep running their old code until the server stops, and
+  then the server refuses to start until the file is back.
+
+**The careful way: version directories.** Change the whole world in one step,
+with a check first and an easy way back.
 
 1. Put the new scripts in a new directory next to the old one:
 
