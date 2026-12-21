@@ -1,0 +1,73 @@
+# Development
+
+For people working on the Go code. Read [architecture.md](architecture.md)
+first for how the pieces fit.
+
+The rules for code, comments, tests, and documentation are in
+[CLAUDE.md](../CLAUDE.md). They are written for AI agents but apply to
+everyone.
+
+## Setting up
+
+You need Go 1.24 or newer, a C/C++ compiler, and the tkrzw library. See
+[Running a server](running-a-server.md#what-you-need).
+
+```bash
+go build ./...
+```
+
+## Tests
+
+```bash
+go test ./...                          # everything
+go test ./structs                      # one package
+go test -v ./structs -run TestLevel    # one test
+go test ./integration_test             # only the integration tests
+```
+
+Unit tests sit next to the code they test. The integration tests in
+`integration_test/` start a real server and drive it over SSH, the way players
+and wizards do.
+
+## Changing the data types
+
+Objects and the other saved types are defined in `.benc` schema files:
+
+- `structs/schema.benc`
+- `storage/dbm/schema.benc` (test types only)
+
+After changing one, regenerate the Go code:
+
+```bash
+go generate ./structs ./storage/dbm
+```
+
+This needs the `bencgen` tool from <https://github.com/deneonet/benc>. It
+produces two files per package, which you must never edit by hand:
+
+- `schema.go`: the binary encoding.
+- `decorated.go`: a wrapper type with a lock and locked getters and setters,
+  made by `decorator/decorator.go`.
+
+Saved data has no version number. Only add fields with new numbers; never
+reuse or renumber existing ones, or existing worlds will not load.
+
+## Dumping and loading objects
+
+`loader` copies all objects between a data directory and a JSON file. Stop the
+server first.
+
+```bash
+go run ./loader -dir ~/.juicemud -backup -data objects.json
+go run ./loader -dir ~/.juicemud -restore -data objects.json
+```
+
+Restoring only adds objects that don't exist yet. It does not include users or
+script files.
+
+## Open work
+
+- [TODO.md](TODO.md): known issues and research.
+- [simplification-todo.md](simplification-todo.md): code that should be
+  simplified.
+- [combat-system.md](combat-system.md): the combat design, with a status table.
