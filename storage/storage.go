@@ -25,7 +25,9 @@ import (
 )
 
 func New(ctx context.Context, dir string) (*Storage, error) {
-	sql, err := sqly.Open("sqlite", filepath.Join(dir, "sqlite.db"))
+	// Without a busy timeout, SQLite fails a query at once when another
+	// connection in the pool holds the lock, e.g. a login during a user update.
+	sql, err := sqly.Open("sqlite", filepath.Join(dir, "sqlite.db")+"?_pragma=busy_timeout(5000)")
 	if err != nil {
 		return nil, juicemud.WithStack(err)
 	}

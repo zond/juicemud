@@ -363,3 +363,44 @@ func TestGetMostRecentLogin(t *testing.T) {
 		}
 	})
 }
+
+// TestConcurrentUserAccess tests that reading users while another connection
+// writes them waits for the write instead of failing with SQLITE_BUSY.
+func TestConcurrentUserAccess(t *testing.T) {
+	withStorage(t, func(s *Storage) {
+		ctx := context.Background()
+		user := &User{Name: "alice", PasswordHash: "hash", Object: "obj1"}
+		if err := s.StoreUser(ctx, user, false, "test"); err != nil {
+			t.Fatal(err)
+		}
+
+		errs := make(chan error, 8)
+		for i := 0; i < 4; i++ {
+			go func() {
+				for j := 0; j < 25; j++ {
+					u := *user
+					u.SetLastLogin(time.Now())
+					if err := s.StoreUser(ctx, &u, true, "test"); err != nil {
+						errs <- err
+						return
+					}
+				}
+				errs <- nil
+			}()
+			go func() {
+				for j := 0; j < 25; j++ {
+					if _, err := s.LoadUser(ctx, "alice"); err != nil {
+						errs <- err
+						return
+					}
+				}
+				errs <- nil
+			}()
+		}
+		for i := 0; i < 8; i++ {
+			if err := <-errs; err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
+}
