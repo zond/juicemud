@@ -12,6 +12,9 @@ everyone.
 You need Go 1.24 or newer, a C/C++ compiler, and the tkrzw library. See
 [Running a server](running-a-server.md#what-you-need).
 
+If you use [Nix](https://nixos.org/), `nix develop` in the repository gives you
+a shell with all of it, and you can skip installing anything by hand.
+
 ```bash
 go build ./...
 ```
