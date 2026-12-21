@@ -40,6 +40,10 @@ these ways:
 Names are matched against things in your room, and the room itself. If several
 things match and you don't pick one by number, the game asks you to.
 
+Capital letters count first: `Pip` means Pip and not an apple pip. If nothing
+matches that way, the game looks again without caring about capitals, so `pip`
+still finds Pip when he is the only one.
+
 Every object has an ID. `/tree` and `/inspect` show them.
 
 ## Creating and removing

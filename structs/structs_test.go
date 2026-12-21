@@ -1614,3 +1614,47 @@ func TestSelectBodyPart(t *testing.T) {
 		}
 	})
 }
+
+func TestLocationIdentifyCase(t *testing.T) {
+	object := func(id, short string) *Object {
+		return &Object{Unsafe: &ObjectDO{ID: id, Descriptions: []Description{{Short: short}}}}
+	}
+	loc := &Location{
+		Container: object("room", "Mess Hall"),
+		Content: Content{
+			"boy":  object("boy", "Pip"),
+			"seed": object("seed", "apple pip"),
+			"girl": object("girl", "Dolores"),
+		},
+	}
+
+	tests := []struct {
+		pattern string
+		wantID  string
+	}{
+		{"Pip", "boy"},  // the exact case wins over the other pip
+		{"pip", "seed"}, // and the other way round
+		{"dolores", "girl"},
+		{"DOL*", "girl"},
+		{"hall", "room"},
+		{"\"mess hall\"", ""}, // quotes are stripped by the caller, not here
+		{"mess hall", "room"},
+		{"PIP", ""}, // matches both once case is ignored
+		{"0.PIP", "boy"},
+		{"nobody", ""},
+	}
+	for _, tt := range tests {
+		got, err := loc.Identify(tt.pattern)
+		if tt.wantID == "" {
+			if err == nil {
+				t.Errorf("Identify(%q) = %q, want an error", tt.pattern, got.GetID())
+			}
+			continue
+		}
+		if err != nil {
+			t.Errorf("Identify(%q): %v", tt.pattern, err)
+		} else if got.GetID() != tt.wantID {
+			t.Errorf("Identify(%q) = %q, want %q", tt.pattern, got.GetID(), tt.wantID)
+		}
+	}
+}

@@ -329,14 +329,26 @@ func (c Challenge) Merge(other Challenge) Challenge {
 
 type Descriptions []Description
 
+// Matches reports whether pattern, which may hold glob wildcards, matches the
+// whole short description or one of its words in any of the descriptions.
 func (d Descriptions) Matches(pattern string) bool {
+	return d.matches(pattern, false)
+}
+
+// matches is Matches, ignoring case if foldCase is set.
+func (d Descriptions) matches(pattern string, foldCase bool) bool {
+	if foldCase {
+		pattern = strings.ToLower(pattern)
+	}
 	for _, desc := range d {
-		// First try exact/glob match against full Short description
-		if match, _ := filepath.Match(pattern, desc.Short); match {
+		short := desc.Short
+		if foldCase {
+			short = strings.ToLower(short)
+		}
+		if match, _ := filepath.Match(pattern, short); match {
 			return true
 		}
-		// Then try glob match against individual words
-		for _, word := range strings.Fields(desc.Short) {
+		for _, word := range strings.Fields(short) {
 			if match, _ := filepath.Match(pattern, word); match {
 				return true
 			}
@@ -601,9 +613,25 @@ func (l *Location) All() iter.Seq[*Object] {
 	}
 }
 
+// matching returns the container and then the content, in order of ID, whose
+// descriptions match pattern.
+func (l *Location) matching(pattern string, foldCase bool) []*Object {
+	objs := []*Object{}
+	if Descriptions(l.Container.GetDescriptions()).matches(pattern, foldCase) {
+		objs = append(objs, l.Container)
+	}
+	for _, cont := range l.Content.Sorted() {
+		if Descriptions(cont.GetDescriptions()).matches(pattern, foldCase) {
+			objs = append(objs, cont)
+		}
+	}
+	return objs
+}
+
 var indexRegexp = regexp.MustCompile(`^((\d+)\.)?(.*)$`)
 
 // Identify finds an object by pattern match. Supports "N.pattern" to select Nth match.
+// If nothing matches, it tries again ignoring case.
 func (l *Location) Identify(s string) (*Object, error) {
 	match := indexRegexp.FindStringSubmatch(s)
 	indexString, pattern := match[2], match[3]
@@ -614,14 +642,11 @@ func (l *Location) Identify(s string) (*Object, error) {
 			return nil, errors.Errorf("%q isn't a number", indexString)
 		}
 	}
-	objs := []*Object{}
-	if Descriptions(l.Container.GetDescriptions()).Matches(pattern) {
-		objs = append(objs, l.Container)
-	}
-	for _, cont := range l.Content.Sorted() {
-		if Descriptions(cont.GetDescriptions()).Matches(pattern) {
-			objs = append(objs, cont)
-		}
+	// Case only counts when it tells things apart: "Pip" picks Pip over a
+	// pip, but "pip" still finds Pip when nothing is called exactly that.
+	objs := l.matching(pattern, false)
+	if len(objs) == 0 {
+		objs = l.matching(pattern, true)
 	}
 	if len(objs) == 0 {
 		return nil, errors.Errorf("No %q found", pattern)
