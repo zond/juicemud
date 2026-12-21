@@ -655,16 +655,17 @@ type objectAttempter struct {
 	id string
 }
 
-// findExitByDirection returns the first exit matching the command name.
-// It expands direction aliases (e.g., "n" -> "north") and matches both
-// the original name and the expanded alias.
-func findExitByDirection(exits []structs.Exit, name string) *structs.Exit {
-	expandedName := name
+// findExit returns the first exit the typed line refers to. An exit matches
+// if its name is the first word (with direction aliases expanded, e.g. "n" ->
+// "north"), or if its name is the whole line, which is how exits with names of
+// several words are used.
+func findExit(exits []structs.Exit, name string, line string) *structs.Exit {
+	candidates := map[string]bool{name: true, strings.Join(strings.Fields(line), " "): true}
 	if alias, ok := directionAliases[name]; ok {
-		expandedName = alias
+		candidates[alias] = true
 	}
 	for i := range exits {
-		if exits[i].Name() == name || exits[i].Name() == expandedName {
+		if candidates[exits[i].Name()] {
 			return &exits[i]
 		}
 	}
@@ -773,7 +774,7 @@ func (o objectAttempter) attempt(c *Connection, name string, line string) (found
 	}
 
 	// Check if the command matches an exit (with direction alias expansion)
-	if exit := findExitByDirection(loc.GetExits(), name); exit != nil {
+	if exit := findExit(loc.GetExits(), name, line); exit != nil {
 		score, blamedSkill := exit.UseChallenge.CheckWithDetails(c.game.Context(c.ctx), obj, loc.GetID())
 		if score > 0 {
 			return true, o.handleExitMovement(c, obj, exit, score)

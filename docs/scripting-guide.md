@@ -132,7 +132,8 @@ and looks for something to handle it, in this order:
 1. Wizard commands, if the player is a wizard.
 2. The player's own object, with tag `command`.
 3. The room the player is in, with tag `action`.
-4. The room's exits. If the word names an exit, the player tries to go there.
+4. The room's exits. If the word, or the whole line, names an exit, the
+   player tries to go there.
 5. The other objects in the room, with tag `action`, in no fixed order.
 6. The built-in commands `look` and `scan`.
 
@@ -210,14 +211,15 @@ they are created.
 A new room starts inside whatever room you are standing in. Find its ID with
 `/tree`, then go there with `/enter #<id>`. Typing `up` takes you back.
 
-Players use an exit by typing its name, and only the first word they type is
-looked at. So an exit's name must be a single word: `door`, not `heavy door`.
+Players use an exit by typing its name. A one-word name may be followed by
+other words (`north quickly`). A name of several words, like `heavy door`,
+must be typed exactly.
 
 Exits can have two skill checks:
 
 ```javascript
 setExits([{
-    Descriptions: [{Short: 'door'}],
+    Descriptions: [{Short: 'heavy door'}],
     Destination: 'abc123',
     UseChallenge: {Skills: {strength: true}, Level: 60, Message: 'The door will not budge.'},
     TransmitChallenge: {Skills: {perception: true}, Level: 30},

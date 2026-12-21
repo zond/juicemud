@@ -2,7 +2,10 @@ package game
 
 import (
 	"reflect"
+	"strings"
 	"testing"
+
+	"github.com/zond/juicemud/structs"
 )
 
 func TestParseShellTokens(t *testing.T) {
@@ -416,4 +419,37 @@ func copyMap(m map[string]any) map[string]any {
 		}
 	}
 	return result
+}
+
+func TestFindExit(t *testing.T) {
+	exit := func(name string) structs.Exit {
+		return structs.Exit{Descriptions: []structs.Description{{Short: name}}}
+	}
+	exits := []structs.Exit{exit("north"), exit("heavy door"), exit("door")}
+
+	tests := []struct {
+		line string
+		want string // name of the expected exit, "" for none
+	}{
+		{"north", "north"},
+		{"n", "north"},
+		{"north quickly", "north"},
+		{"heavy door", "heavy door"},
+		{"  heavy   door ", "heavy door"},
+		{"door", "door"},
+		{"heavy", ""},
+		{"heavy door now", ""},
+		{"south", ""},
+	}
+	for _, tt := range tests {
+		words := strings.Fields(tt.line)
+		got := findExit(exits, words[0], tt.line)
+		if tt.want == "" {
+			if got != nil {
+				t.Errorf("findExit(%q) = %q, want none", tt.line, got.Name())
+			}
+		} else if got == nil || got.Name() != tt.want {
+			t.Errorf("findExit(%q) = %v, want %q", tt.line, got, tt.want)
+		}
+	}
 }

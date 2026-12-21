@@ -189,7 +189,7 @@ object.
 
 ```javascript
 {
-    Descriptions: [{Short: 'north'}],  // first Short is what players type; must be one word
+    Descriptions: [{Short: 'north'}],  // first Short is what players type
     Destination: 'room-id',
     UseChallenge: {...},               // optional: needed to go through
     TransmitChallenge: {...},          // optional: makes perceiving through it harder
