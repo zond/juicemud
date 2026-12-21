@@ -31,7 +31,7 @@ Options:
 |---|---|---|
 | `-ssh` | `127.0.0.1:15000` | Address and port players connect to. |
 | `-dir` | `~/.juicemud` | Where the server keeps all its data. |
-| `-logfile` | (none) | Write the server log to this file instead of the terminal. |
+| `-logfile` | (none) | Write the server log to this file instead of the terminal. The file is rotated, see below. |
 
 By default the server only accepts connections from the same machine. To let
 others in, listen on all addresses: `./juicemud -ssh 0.0.0.0:15000`.
@@ -89,6 +89,10 @@ From then on you can make other users wizards from inside the game with
 | `src/` | The world's script files. See below. |
 
 To back up a server, stop it and copy the whole directory.
+
+The audit log and the server log file are rotated: when one reaches 100 MB it
+is renamed with a timestamp and compressed, and a new file is started. The 10
+newest old files are kept, for at most a year.
 
 ## Script files
 
