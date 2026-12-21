@@ -268,6 +268,16 @@ func (s *Storage) LoadResolvedSource(ctx context.Context, path string) ([]byte, 
 // in a source's dependency tree. This is the fast path for checking if any file
 // in the dependency chain has been modified without loading the actual source.
 func (s *Storage) ResolvedSourceModTime(ctx context.Context, path string) (int64, error) {
+	// Before a source has been resolved, which is the case for every source
+	// after a restart, the files it imports aren't known. Resolving it here
+	// keeps a change in an imported file from going unnoticed.
+	if s.resolver.GetCachedMaxMtime(path) == 0 {
+		result, err := s.resolver.Resolve(ctx, path, s.LoadSource)
+		if err != nil {
+			return 0, juicemud.WithStack(err)
+		}
+		return result.MaxMtime, nil
+	}
 	deps := s.resolver.GetCachedDeps(path)
 	var maxMtime int64
 	for _, dep := range deps {
@@ -304,7 +314,8 @@ type Refresh func(ctx context.Context, object *structs.Object) error
 // maybeRefresh runs the Refresh callback if the object's source file has been modified.
 func (s *Storage) maybeRefresh(ctx context.Context, obj *structs.Object, ref Refresh) error {
 	if ref != nil {
-		t, err := s.SourceModTime(ctx, obj.GetSourcePath())
+		// Resolved, so that a change in an imported file counts too.
+		t, err := s.ResolvedSourceModTime(ctx, obj.GetSourcePath())
 		if err != nil {
 			return juicemud.WithStack(err)
 		}

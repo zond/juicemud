@@ -404,3 +404,59 @@ func TestConcurrentUserAccess(t *testing.T) {
 		}
 	})
 }
+
+// TestRefreshSeesImportedFileChange tests that an object is refreshed when a
+// file its source imports has changed, also in a server that has not yet run
+// the source, as is the case after a restart.
+func TestRefreshSeesImportedFileChange(t *testing.T) {
+	withStorage(t, func(s *Storage) {
+		ctx := context.Background()
+		if err := s.SetSource(ctx, "/lib.js", []byte("var lib = 1;\n")); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.SetSource(ctx, "/thing.js", []byte("// @import /lib.js\n")); err != nil {
+			t.Fatal(err)
+		}
+		thingTime, err := s.SourceModTime(ctx, "/thing.js")
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		obj, err := structs.MakeObject(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		obj.Unsafe.SourcePath = "/thing.js"
+		obj.Unsafe.SourceModTime = thingTime
+		if err := s.UNSAFEEnsureObject(ctx, obj); err != nil {
+			t.Fatal(err)
+		}
+
+		refreshes := 0
+		refresh := func(_ context.Context, object *structs.Object) error {
+			refreshes++
+			_, modTime, err := s.LoadResolvedSource(ctx, object.GetSourcePath())
+			object.Unsafe.SourceModTime = modTime
+			return err
+		}
+
+		// Later than the object's script, whatever the clock's resolution.
+		later := time.Unix(0, thingTime).Add(time.Hour)
+		if err := os.Chtimes(filepath.Join(s.SourcesDir(), "lib.js"), later, later); err != nil {
+			t.Fatal(err)
+		}
+
+		if _, err := s.AccessObject(ctx, obj.GetID(), refresh); err != nil {
+			t.Fatal(err)
+		}
+		if refreshes != 1 {
+			t.Fatalf("got %d refreshes after the imported file changed, want 1", refreshes)
+		}
+		if _, err := s.AccessObject(ctx, obj.GetID(), refresh); err != nil {
+			t.Fatal(err)
+		}
+		if refreshes != 1 {
+			t.Errorf("got %d refreshes, want no more once the object is up to date", refreshes)
+		}
+	})
+}
