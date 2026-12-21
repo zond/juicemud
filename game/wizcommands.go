@@ -663,6 +663,14 @@ func (c *Connection) wizCommands() commands {
 				// Update the object
 				target.SetState(string(newState))
 
+				// The server reads its config from memory, not from the root
+				// object, so without this the change would wait for a restart.
+				if isServerConfig {
+					if err := goccy.Unmarshal(newState, c.game.serverConfig); err != nil {
+						return juicemud.WithStack(err)
+					}
+				}
+
 				// Audit log server config changes after successful update
 				if isServerConfig {
 					oldValue := navigatePath(func() map[string]any {

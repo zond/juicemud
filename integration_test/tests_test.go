@@ -5237,3 +5237,41 @@ addCallback('unlatch', ['action'], (msg) => {
 		t.Fatalf("the gate that was not named should still be shut: %q", output)
 	}
 }
+
+// TestSetSpawnTakesEffectAtOnce tests that changing the spawn location with
+// /setstate decides where the next new user appears, without a restart.
+func TestSetSpawnTakesEffectAtOnce(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping integration test in short mode")
+	}
+
+	tc := wizardClient
+	ts := testServer
+
+	roomID, err := tc.enterIsolatedRoom(ts, "spawnRoom")
+	if err != nil {
+		t.Fatalf("failed to enter isolated room: %v", err)
+	}
+	roomID = strings.TrimPrefix(roomID, "#")
+
+	setSpawn := func(id string) {
+		t.Helper()
+		output, ok := tc.sendCommand("/setstate # Spawn.Container "+id, defaultWaitTimeout)
+		if !ok || !strings.Contains(output, "OK") {
+			t.Fatalf("/setstate Spawn.Container %q failed: %q", id, output)
+		}
+	}
+	setSpawn(roomID)
+	defer setSpawn("genesis")
+
+	newcomer, err := createUser(ts.SSHAddr(), "spawnnewcomer", "newcomerpass123")
+	if err != nil {
+		t.Fatalf("createUser: %v", err)
+	}
+	defer newcomer.Close()
+
+	output, found := tc.waitForLookMatch("spawnnewcomer", defaultWaitTimeout)
+	if !found {
+		t.Fatalf("the new user should have appeared in the spawn room: %q", output)
+	}
+}
