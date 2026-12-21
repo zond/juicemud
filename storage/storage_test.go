@@ -405,6 +405,51 @@ func TestConcurrentUserAccess(t *testing.T) {
 	})
 }
 
+// TestLastLoginLeavesOtherChangesAlone tests that recording a login doesn't
+// undo changes made to the user since the login loaded it.
+func TestLastLoginLeavesOtherChangesAlone(t *testing.T) {
+	withStorage(t, func(s *Storage) {
+		ctx := context.Background()
+		owner := &User{Name: "owner", PasswordHash: "hash", Owner: true, Object: "obj1"}
+		wizard := &User{Name: "wizard", PasswordHash: "hash", Wizard: true, Object: "obj2"}
+		doomed := &User{Name: "doomed", PasswordHash: "hash", Object: "obj3"}
+		for _, u := range []*User{owner, wizard, doomed} {
+			if err := s.StoreUser(ctx, u, false, "test"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		ownerCtx := AuthenticateUser(ctx, owner)
+		now := time.Now().UTC()
+
+		if err := s.SetUserWizard(ownerCtx, "wizard", false); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.SetUserLastLogin(ctx, wizard.ID, now); err != nil {
+			t.Fatal(err)
+		}
+		got, err := s.LoadUser(ctx, "wizard")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Wizard {
+			t.Error("recording a login gave a revoked wizard the privilege back")
+		}
+		if got.LastLoginAt != now.Unix() {
+			t.Errorf("got last login %v, want %v", got.LastLoginAt, now.Unix())
+		}
+
+		if _, err := s.DeleteUser(ownerCtx, "doomed"); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.SetUserLastLogin(ctx, doomed.ID, now); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.LoadUser(ctx, "doomed"); err == nil {
+			t.Error("recording a login brought a deleted user back")
+		}
+	})
+}
+
 // TestRefreshSeesImportedFileChange tests that an object is refreshed when a
 // file its source imports has changed, also in a server that has not yet run
 // the source, as is the case after a restart.

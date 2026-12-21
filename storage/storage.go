@@ -867,6 +867,16 @@ func (s *Storage) StoreUser(ctx context.Context, user *User, overwrite bool, rem
 	return nil
 }
 
+// SetUserLastLogin records when the user with the given ID last logged in.
+//
+// It changes that one column and nothing else. A login holds its copy of the
+// user while the password is checked, and writing the whole copy back would
+// undo a /delwiz, or bring back a user removed by /deluser, done meanwhile.
+func (s *Storage) SetUserLastLogin(ctx context.Context, userID int64, t time.Time) error {
+	_, err := s.sql.ExecContext(ctx, "UPDATE User SET LastLoginAt = ? WHERE ID = ?", t.Unix(), userID)
+	return juicemud.WithStack(err)
+}
+
 // DeleteUser removes a user from the database.
 // Only owners can delete users. Cannot delete owners or yourself.
 // Returns the deleted user so caller can clean up related resources (game object, connection).

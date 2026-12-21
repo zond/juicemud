@@ -971,8 +971,9 @@ func (c *Connection) loginUser() error {
 			// Successful login - clear any rate limit for this user
 			c.game.loginRateLimiter.clearFailure(user.Name)
 			// Update last login time
-			user.SetLastLogin(time.Now().UTC())
-			if err := c.game.storage.StoreUser(c.ctx, user, true, c.sess.RemoteAddr().String()); err != nil {
+			now := time.Now().UTC()
+			user.SetLastLogin(now)
+			if err := c.game.storage.SetUserLastLogin(c.ctx, user.ID, now); err != nil {
 				// Log error but don't fail login - don't expose internal errors to users
 				log.Printf("Failed to update last login for user %s: %v", user.Name, err)
 			}
