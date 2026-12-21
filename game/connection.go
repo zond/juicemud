@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/buildkite/shellwords"
 	"github.com/gliderlabs/ssh"
 	"github.com/goccy/go-json"
 	"github.com/pkg/errors"
@@ -734,6 +735,48 @@ func (o objectAttempter) handleExitMovement(c *Connection, obj *structs.Object, 
 	return juicemud.WithStack(c.game.moveObject(c.ctx, obj, exit.Destination))
 }
 
+// namedTargets returns the IDs of the objects the player refers to in the
+// words after the command, in the order they are named. It can only find what
+// the player perceives. Failing to load the surroundings is not an error here:
+// the command is then routed as if no object had been named.
+func (o objectAttempter) namedTargets(c *Connection, obj *structs.Object, line string) []string {
+	loc, err := c.game.loadLocation(c.ctx, obj.GetLocation())
+	if err != nil {
+		return nil
+	}
+	if loc, err = loc.Filter(c.game.Context(c.ctx), obj); err != nil {
+		return nil
+	}
+	return identifyTargets(loc, o.id, line)
+}
+
+// identifyTargets returns the IDs of the objects in loc that the words after
+// the first word of line refer to, in order and without duplicates. Words that
+// match nothing, or several objects without a "N." prefix to pick one, are
+// skipped: most words in a command are not object names. selfID is never
+// returned, since the player's own object is offered the command separately.
+func identifyTargets(loc *structs.Location, selfID string, line string) []string {
+	words, err := shellwords.SplitPosix(line)
+	if err != nil {
+		// Unbalanced quotes, as in "say don't". Plain words still work.
+		words = strings.Fields(line)
+	}
+	if len(words) < 2 {
+		return nil
+	}
+	seen := map[string]bool{selfID: true}
+	var result []string
+	for _, word := range words[1:] {
+		target, err := loc.Identify(word)
+		if err != nil || seen[target.GetID()] {
+			continue
+		}
+		seen[target.GetID()] = true
+		result = append(result, target.GetID())
+	}
+	return result
+}
+
 func (o objectAttempter) attempt(c *Connection, name string, line string) (found bool, err error) {
 	obj, err := c.game.accessObject(c.ctx, o.id)
 	if err != nil {
@@ -759,6 +802,17 @@ func (o objectAttempter) attempt(c *Connection, name string, line string) (found
 		Content: content,
 	}
 
+	// Objects the player named go first, so "open 1.door" opens that door
+	// and not whichever sibling with an "open" handler happens to be tried first.
+	tried := map[string]bool{o.id: true}
+	for _, targetID := range o.namedTargets(c, obj, line) {
+		tried[targetID] = true
+		_, value, err = c.game.loadRun(c.ctx, targetID, actionCall, nil)
+		if value != nil {
+			return true, err
+		}
+	}
+
 	loc, value, err := c.game.loadRun(c.ctx, obj.GetLocation(), actionCall, nil)
 	if value != nil {
 		return true, err
@@ -782,9 +836,10 @@ func (o objectAttempter) attempt(c *Connection, name string, line string) (found
 		return true, o.handleExitChallengeFailed(c, loc, obj, exit, score, blamedSkill)
 	}
 
-	cont := loc.GetContent()
-	delete(cont, o.id)
-	for sibID := range cont {
+	for sibID := range loc.GetContent() {
+		if tried[sibID] {
+			continue
+		}
 		_, value, err = c.game.loadRun(c.ctx, sibID, actionCall, nil)
 		if value != nil {
 			return true, err

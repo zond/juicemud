@@ -5191,3 +5191,49 @@ setExits([{Descriptions: [{Short: 'out'}], Destination: 'genesis'}]);
 		t.Fatalf("watcher should have seen exactly two movements: %q", output)
 	}
 }
+
+// TestCommandGoesToNamedObject tests that a command naming an object is
+// handled by that object, when several objects handle the same command.
+func TestCommandGoesToNamedObject(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping integration test in short mode")
+	}
+
+	tc := wizardClient
+	ts := testServer
+
+	if _, err := tc.enterIsolatedRoom(ts, "namedTarget"); err != nil {
+		t.Fatalf("failed to enter isolated room: %v", err)
+	}
+
+	for _, colour := range []string{"red", "blue", "green"} {
+		path := uniqueSourcePath(colour + "_gate")
+		source := fmt.Sprintf(`setDescriptions([{Short: '%[1]s gate (shut)'}]);
+addCallback('unlatch', ['action'], (msg) => {
+	setDescriptions([{Short: '%[1]s gate (open)'}]);
+});
+`, colour)
+		if err := ts.WriteSource(path, source); err != nil {
+			t.Fatalf("failed to create %s: %v", path, err)
+		}
+		if _, err := tc.createObject(path); err != nil {
+			t.Fatalf("create %s gate: %v", colour, err)
+		}
+	}
+
+	// Without routing by name, a random gate would handle each command.
+	for _, colour := range []string{"blue", "green"} {
+		if output, ok := tc.sendCommand("unlatch "+colour, defaultWaitTimeout); !ok {
+			t.Fatalf("unlatch %s did not complete: %q", colour, output)
+		}
+	}
+	output, found := tc.waitForLookMatchFunc(func(s string) bool {
+		return strings.Contains(s, "blue gate (open)") && strings.Contains(s, "green gate (open)")
+	}, defaultWaitTimeout)
+	if !found {
+		t.Fatalf("the named gates should be open: %q", output)
+	}
+	if !strings.Contains(output, "red gate (shut)") {
+		t.Fatalf("the gate that was not named should still be shut: %q", output)
+	}
+}

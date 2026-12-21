@@ -453,3 +453,45 @@ func TestFindExit(t *testing.T) {
 		}
 	}
 }
+
+func TestIdentifyTargets(t *testing.T) {
+	object := func(id string, short string) *structs.Object {
+		return &structs.Object{Unsafe: &structs.ObjectDO{
+			ID:           id,
+			Descriptions: []structs.Description{{Short: short}},
+		}}
+	}
+	// Matches are numbered in order of ID, so 0.door is the iron door.
+	loc := &structs.Location{
+		Container: object("room", "stone hall"),
+		Content: structs.Content{
+			"me":   object("me", "alice"),
+			"oak":  object("oak", "oak door"),
+			"iron": object("iron", "iron door"),
+			"key":  object("key", "brass key"),
+		},
+	}
+
+	tests := []struct {
+		line string
+		want []string
+	}{
+		{"open", nil},
+		{"open nothing", nil},
+		{"open door", nil}, // two doors and no pick
+		{"open 0.door", []string{"iron"}},
+		{"open 1.door", []string{"oak"}},
+		{"open oak", []string{"oak"}},
+		{"open \"oak door\"", []string{"oak"}},
+		{"open oak with key", []string{"oak", "key"}},
+		{"open oak oak", []string{"oak"}},
+		{"poke alice", nil}, // never the player's own object
+		{"shake hall", []string{"room"}},
+		{"say don't open oak", []string{"oak"}},
+	}
+	for _, tt := range tests {
+		if got := identifyTargets(loc, "me", tt.line); !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("identifyTargets(%q) = %v, want %v", tt.line, got, tt.want)
+		}
+	}
+}

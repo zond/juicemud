@@ -135,14 +135,21 @@ and looks for something to handle it, in this order:
 
 1. Wizard commands, if the player is a wizard.
 2. The player's own object, with tag `command`.
-3. The room the player is in, with tag `action`.
-4. The room's exits. If the word, or the whole line, names an exit, the
+3. The objects the player named in the rest of the line, with tag `action`.
+4. The room the player is in, with tag `action`.
+5. The room's exits. If the word, or the whole line, names an exit, the
    player tries to go there.
-5. The other objects in the room, with tag `action`, in no fixed order.
-6. The built-in commands `look` and `scan`.
+6. The other objects in the room, with tag `action`, in no fixed order.
+7. The built-in commands `look` and `scan`.
 
 The search stops at the first object that has a callback for the word. What
 the callback returns does not matter.
+
+Step 3 is what makes `open chest` open the chest and not something else that
+also handles `open`. Objects are named the same way as for `look`: by a word of
+their name, a `*` pattern, or a quoted full name. When two things match, the
+player picks one with a number, as in `open 1.door`; without the number,
+neither is treated as named. Players can only name what they can perceive.
 
 The callback receives `{Name, Line, CallerID}`: the first word, the whole line,
 and the ID of the player who typed it.
