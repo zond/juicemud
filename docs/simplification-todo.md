@@ -192,4 +192,3 @@ Last updated: 2026-01-09
 - Line counts are approximate
 - Priority based on: impact × ease of fix
 - Some "simplifications" are really about improving testability/readability
-- Always run code-simplifier agent, then code-excellence-reviewer before committing
