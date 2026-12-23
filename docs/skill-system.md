@@ -4,6 +4,24 @@
 
 The skill system models character competence in a way that creates meaningful gameplay while preventing exploitation. Skills improve through use, decay without practice, and require time to recover between uses.
 
+## Design goals
+
+- **Skills are the only measure of ability.** There are no separate stats.
+  Anything a character can be good or bad at is a skill, and every system
+  that needs to know how good someone is asks the skill system. Combat is one
+  such system; see [combat-system.md](combat-system.md).
+- **You get better by doing.** Skills grow through use, fade without
+  practice, and tire when used again too soon.
+- **All results are on one scale.** A roll can be compared with any other
+  roll, so one attack can be tested against several defences.
+- **Levels have no upper limit.** A system that turns a skill result into an
+  effect, such as a speed or a bonus, must map it to a bounded range itself.
+- **Nothing runs on a timer.** Forgetting and recharge are worked out when a
+  skill is used, from the time since it was last used.
+
+[Design Rationale](#design-rationale) explains the choices behind the
+formulas.
+
 ## Core Concepts
 
 ### Game Time Context

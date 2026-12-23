@@ -44,24 +44,36 @@
 
 ---
 
-## Overview
+## Design goals
 
-A flexible, wizard-configurable combat system that:
-- Uses the existing skill system for all calculations
-- Has variable attack timing based on weapon speed skill checks
-- Implements N-to-M combat (can fight multiple targets who may not fight back)
-- Keeps most logic in Go to minimize JS execution
-- Is fully wizard-configurable (skills, weapons, armor, damage types)
-- Supports optional JS override for all combat messages
+1. **The engine owns the rules, wizards own the content.** Combat maths runs
+   in Go. Wizards describe bodies, weapons, armour and damage types as data.
+   Scripts are for flavour and exceptions, not for the normal path.
+2. **It works with almost no setup.** Give an object a body and health and it
+   can fight. Every further layer is optional.
+3. **Everything is a skill.** Combat has no stats of its own. Speed,
+   accuracy, defence, armour use and recovery all come from the skill system,
+   so fighters improve by fighting and tire by repeating. The goals of the
+   skill system itself are in [skill-system.md](skill-system.md#design-goals).
+4. **Bodies are real.** Any shape can fight: a person, an octopus, a car.
+   Parts have their own health, can be disabled, bleed and be cut off, and
+   what happens to a part changes what its owner can do.
+5. **Fights run in real time.** There are no rounds. Each attack has its own
+   timing, set by skill. Any number of fighters can attack any number of
+   targets, and a target need not fight back.
+6. **Choices have a price.** Aiming at a part, guarding a part, a stance,
+   moving, taking cover: each helps when done well and hurts when done badly.
+7. **Gear wears out.** Weapons, armour and cover lose health as they work.
+8. **No skill level can break the maths.** Skill results have no upper limit,
+   so combat maps them to bounded effects, and the bounds can be tuned.
+9. **It is cheap to run.** Values are worked out when needed instead of by
+   timers where possible, and few scripts run per attack.
+10. **Death belongs to the world.** The engine reports it. Scripts decide
+    what it means.
 
-## Design Principles
-
-1. **Leverage existing systems**: Use SkillConfig pattern, EffectiveSkills(), Roll(), and skill recharge mechanics (see `docs/skill-system.md` for detailed formulas)
-2. **Go-heavy logic**: Combat calculations in Go, JS only for events/customization
-3. **Wizard-configurable**: All weapons, armor, damage types defined via configs
-4. **Equipment degradation**: Both armor and weapons have health that affects efficacy
-5. **Message customization**: All combat messages support optional JS override with Go defaults
-6. **Skill recharge balance**: Repeated uses of the same skill suffer cumulative fatigue penalties per the recharge system, preventing spam exploits
+The rest of this document does not yet follow these goals everywhere. The
+open questions are listed in
+[combat-design-issues.md](combat-design-issues.md).
 
 ---
 
