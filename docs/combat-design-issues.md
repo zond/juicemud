@@ -77,12 +77,50 @@ The goals the design is measured against are in
   - Tuning note: with the default body, one ordinary blow to the head knocks
     a person out. That is set by the head's share of health; choose it on
     purpose.
-- **A5. Healing parts (open).** Only central health regenerates. Nothing
+- **A5. Healing parts (decided).** Only central health regenerates. Nothing
   restores part health or reattaches a part.
-- **A6. Stamina and focus (open).** The engine tracks them but nothing spends
-  them. Keep, or leave to scripts entirely?
-- **A7. Skills that never train (open).** Speed, regeneration, aim and stance
-  read skill levels without rolling, and learning only happens on a roll.
+
+  **Decision:**
+  - Parts heal at the same pace as the body. One regeneration step, with one
+    timestamp, restores the body and every part in proportion to its size.
+  - Part health can go below zero, down to minus the part's full health. A
+    part is disabled at 0 or below. This makes a harder knockout last longer.
+  - Overkill is still the part of this hit that went beyond what the part
+    had left: the whole hit if the part was already at 0 or below.
+  - Severed parts do not heal. Scripts get a function to restore a part.
+  - Whether a body heals at all is set on the body config, not per object.
+  - Scripts get a function to add health to the body or to one part.
+  - Noticing the moment of waking is part of D4.
+- **A6. Stamina and focus (decided).** The engine tracks them but nothing
+  spends them. Keep, or leave to scripts entirely?
+
+  **Decision:** Drop both from the engine. Tiredness is already modelled by
+  skill recharge. A wizard who wants mana or rage keeps a number in script
+  state. If an engine rule later needs a spendable resource, it is added
+  together with the rule that spends it.
+- **A7. Skills that never train (decided).** Speed, regeneration, aim and
+  stance read skill levels without rolling, and learning only happens on a
+  roll.
+
+  **Decision:** Every skill-based effect is rolled, against either a fixed
+  level or an opponent's skills. No combat rule reads a level without
+  rolling.
+  - Where the design has a set of skills for an effect, it gets a challenge
+    instead: skills plus a level (the weight of a weapon, the size of a
+    crate). The score is mapped to a bounded range.
+  - The roll is made at the moment of the action it affects:
+    - speed: once per attack, to time the next one
+    - armour use: once per hit the armour takes
+    - aiming at or guarding a part: once per attack
+    - reload, unjam, switching weapon, moving: once per action
+    - aim rate: once, when aiming starts
+    - regeneration: once per hit taken
+  - Regeneration: the body config has a healing challenge. A body without
+    one does not heal. Each time the fighter takes damage, the engine settles
+    healing up to that moment at the old rate, applies the damage, then rolls
+    a new rate and stores it on the object. Between hits health is worked out
+    lazily as time passed × stored rate. Healing from scripts does not roll.
+  - Stance is left to C4.
 - **A8. Unknown damage types (open).** Accepted silently today. The examples
   use `"physical"`, which is not a default type.
 

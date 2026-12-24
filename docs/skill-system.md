@@ -6,10 +6,15 @@ The skill system models character competence in a way that creates meaningful ga
 
 ## Design goals
 
+- **A skill is any uncertain outcome, not only something learned.** The
+  skill system is the engine's one way to describe an outcome that depends
+  on chance and on how good someone or something is. Sword fighting is a
+  skill, and so are healing speed, toughness and noticing things. Training,
+  forgetting and tiring are features a skill may use, set per skill.
 - **Skills are the only measure of ability.** There are no separate stats.
-  Anything a character can be good or bad at is a skill, and every system
-  that needs to know how good someone is asks the skill system. Combat is one
-  such system; see [combat-system.md](combat-system.md).
+  Every system that needs to know how well something goes asks the skill
+  system. Combat is one such system; see
+  [combat-system.md](combat-system.md).
 - **You get better by doing.** Skills grow through use, fade without
   practice, and tire when used again too soon.
 - **All results are on one scale.** A roll can be compared with any other
