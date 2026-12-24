@@ -18,6 +18,9 @@ The skill system models character competence in a way that creates meaningful ga
   effect, such as a speed or a bonus, must map it to a bounded range itself.
 - **Nothing runs on a timer.** Forgetting and recharge are worked out when a
   skill is used, from the time since it was last used.
+- **It can be simulated.** Every skill function takes the current time and
+  the source of randomness from its caller, so a test or a tool can run
+  thousands of checks with a fake clock and see how the results spread.
 
 [Design Rationale](#design-rationale) explains the choices behind the
 formulas.

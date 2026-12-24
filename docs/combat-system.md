@@ -70,6 +70,10 @@
    timers where possible, and few scripts run per attack.
 10. **Death belongs to the world.** The engine reports it. Scripts decide
     what it means.
+11. **It can be simulated.** Whole fights can be run in a test or a tool,
+    with a fake clock and a chosen source of randomness, and without a
+    server, players or waiting. This is how the rules are checked: run many
+    fights and see that they end the way a reasonable person would expect.
 
 The rest of this document does not yet follow these goals everywhere. The
 open questions are listed in

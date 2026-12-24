@@ -12,20 +12,71 @@ The goals the design is measured against are in
 
 ## A. Core rules
 
-- **A1. Roll scale (open).** The attack score is a skill level with no
+- **A1. Roll scale (decided).** The attack score is a skill level with no
   randomness; defence scores are rolls on an exponential scale. They cannot
   be compared, and flat modifiers like +10 only make sense on the
   logarithmic scale that `Challenge.Check` returns.
   `skill-system.md` ("Skill vs Skill Comparison") already describes the
   intended way: both sides roll, and the score is `10 * log10(a / b)`.
-- **A2. Damage with several types (open).** An attack carries several damage
-  types but `TakeDamage` takes one. How overkill, severing and wounds are
-  split is not defined.
-- **A3. Part damage and central health (open).** A hit takes the full amount
-  from central health even when the part had less health left. Confirm this
-  is wanted, and what hitting a part at 0 health means.
-- **A4. Unconscious and dead (open).** A vital part at 0 means unconscious,
-  but no state stores it and nothing describes waking up.
+
+  **Decision:**
+  - Combat uses the skill doc's method. The attacker rolls once per attack.
+    Each defence rolls. The score is `10 * log10(attackRoll / defenceRoll)`,
+    and the attack gets past a defence when the score is positive.
+  - Modifiers (stance, status effects, flanking, aim, cover, focus and defend
+    penalties) are added to the skill level before the roll. +10 always
+    means "ten times better".
+  - Defences are tried in order: parry, dodge, block. The first one the
+    attack fails to beat stops it. Later defences are not rolled.
+  - The dodge step rolls at level *dodge skill + the body's dodge bonus*.
+    The bonus is one number on the body config, for size and shape: negative
+    for a horse, positive for a rat. It applies to dodge only.
+  - A target that cannot dodge (a crate, someone unconscious or grappled)
+    still gets the dodge step, at the body bonus alone, with no skill used
+    and nothing learned. The message is then "misses", not "dodges".
+  - There is no other "to hit" check.
+- **A2. Damage with several types (decided).** An attack carries several
+  damage types but `TakeDamage` takes one. How overkill, severing and wounds
+  are split is not defined.
+
+  **Decision:** One hit is applied once, with the whole mix.
+  - `TakeDamage` takes the amounts per type. Health loss and overkill come
+    from the total.
+  - Severing compares `overkill × average sever multiplier` with the part's
+    threshold. The average is weighted by amount.
+  - Bleeding uses the sum of each amount times its bleeding multiplier. One
+    hit makes at most one wound.
+  - Adding damage of any type never makes severing less likely, because the
+    extra damage adds overkill.
+- **A3. Part damage and central health (decided).** A hit takes the full
+  amount from central health even when the part had less health left. Confirm
+  this is wanted, and what hitting a part at 0 health means.
+
+  **Decision:** Keep it.
+  - The body always takes the full amount, wherever the hit lands.
+  - Each part has a damage multiplier, applied before this step. That is how
+    a hand is made a poor target. The code does not have it yet.
+  - A part at 0 health stays a target. A hit on it is all overkill, so it is
+    easy to sever. A severed part is no longer a target.
+  - Death is body health at 0, whatever state the parts are in.
+- **A4. Unconscious and dead (decided).** A vital part at 0 means
+  unconscious, but no state stores it and nothing describes waking up.
+
+  **Decision:** Store nothing extra; read both states from health.
+  - Dead means body health is 0. Severing a vital part sets body health to 0.
+  - Unconscious means alive with at least one vital part at 0 health. There
+    is no `Active` field.
+  - Waking up happens when no vital part is at 0 any more (see A5).
+  - While unconscious the engine allows no attacking, no parry or block, no
+    dodge beyond the body bonus, and no moving through exits. Anything else
+    is for the world's scripts.
+  - The engine sends `unconscious`, `woke` and `death` to the fighter, once
+    each when the state changes.
+  - Attackers do not stop when the target passes out. They stop when it
+    dies. A dead object cannot be attacked.
+  - Tuning note: with the default body, one ordinary blow to the head knocks
+    a person out. That is set by the head's share of health; choose it on
+    purpose.
 - **A5. Healing parts (open).** Only central health regenerates. Nothing
   restores part health or reattaches a part.
 - **A6. Stamina and focus (open).** The engine tracks them but nothing spends
@@ -109,3 +160,11 @@ The goals the design is measured against are in
   the message renderer; `float32` against `float64`; interval limits.
 - **E4. Form of the doc (open).** It mixes design, plan and status, and
   documents much that is not built. Decide what the rewritten doc contains.
+
+## F. After the design is settled
+
+- **F1. Simulation program (to do).** When the design is implemented, build a
+  program that runs many fights between varied fighters without a server,
+  and writes logs. Read the logs to check that fights tend to end in
+  unsurprising ways, and that the surprises are still believable. The design
+  must keep this possible: see the goal "It can be simulated".
