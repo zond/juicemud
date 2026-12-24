@@ -197,17 +197,85 @@ The goals the design is measured against are in
 - **B4. Wound level numbering (dropped).** Levels were 0–3 in code and 1–4 in
   the schema comment and design, so light wounds summed to zero bleeding.
   After B3 a wound stores a rate, not a level, so the numbering is gone.
-- **B5. Cascading severing (open).** Claimed as implemented; it is not, and
-  the config cannot say which part is attached to which.
-- **B6. Severing the torso (open).** Design allows "cut in half"; the default
-  body forbids it.
-- **B7. Normalising fractions (open).** A comment says health fractions are
-  normalised at run time. They are not.
-- **B8. Changing a body config later (open).** Objects created earlier lack
-  the new parts and fail in `TakeDamage`.
-- **B9. Default body (open).** Design: used when none is set. Code: copied
-  into the config once, at first startup. Design also contradicts itself on
-  whether `BodyConfigID` must be set.
+- **B5. Cascading severing (decided).** Claimed as implemented; it is not,
+  and the config cannot say which part is attached to which.
+
+  **Decision:**
+  - Each part names its parent part.
+  - Exactly one part has no parent: the central part. This replaces the
+    `Central` flag. Saving a body config is refused if a parent does not
+    exist, if parents form a loop, or if there is not exactly one part
+    without a parent.
+  - Severing a part severs everything below it. Those parts stop being
+    targets (A3). If any of them is vital, the body dies (A4).
+  - No extra health loss for the parts that went along.
+  - The wound from the severing hit sits on the parent (the stump). Wounds
+    on the lost parts are closed.
+  - One `severed` event, with the part that was cut and the parts that went
+    with it. A limb object on the ground is for scripts. Things held or worn
+    on lost parts belong to C1.
+- **B6. Severing the torso (decided).** Design allows "cut in half"; the
+  default body forbids it.
+
+  **Decision:**
+  - The root part is always vital, whether or not the flag is set: the body
+    passes out when it is at 0 health and dies when it is severed.
+  - The root can be severed like any other part if its sever threshold is
+    above 0. A threshold of 0 means "cannot be severed", as for any part.
+  - The `severed` event fires for the root too, just before `death`. Scripts
+    use it to write "cut in half". There is no stump wound.
+  - The `death` event carries the killing hit: the part, the damage per type
+    and the overkill. For a death from bleeding it names the wound that bled
+    the most.
+  - A body that should lose its legs when cut in half gets an abdomen part
+    with the legs below it. The default humanoid keeps one torso, with a
+    high sever threshold (tuning).
+- **B7. Normalising fractions (decided).** A comment says health fractions
+  are normalised at run time. They are not.
+
+  **Decision:**
+  - No normalising. A part's full health is the body's full health times the
+    part's fraction. Fractions may add up to more or less than 1: body health
+    and part health are separate pools (A3), and nothing adds the parts up.
+  - Fix the comment.
+  - A body config where a part's fraction is 0 or below is refused.
+- **B8. Changing a body config later (decided).** Objects created earlier
+  lack the new parts and fail in `TakeDamage`.
+
+  **Decision:** No data means whole and healthy. An object stores only how
+  it differs from an unhurt body of its config.
+  - An object stores the damage each part has taken, not the part's health.
+  - A part with no record is unhurt. A part added to the config later is
+    there, at full health, on every object.
+  - A record or wound for a part no longer in the config is ignored, and
+    removed the next time the object's parts are written.
+  - A record is removed when the part has healed fully.
+  - Only the part that was cut is marked severed. A part counts as severed
+    if it or any part above it is marked.
+  - Stored damage is capped when read, at the part's lowest allowed health
+    (A5).
+  - The loop that copies parts onto the object, and `BodyPartsInitialized`,
+    go away. Body health stays a current and a full value on the object.
+- **B9. Default body (decided).** Design: used when none is set. Code:
+  copied into the config once, at first startup. Design also contradicts
+  itself on whether `BodyConfigID` must be set.
+
+  **Decision:**
+  - No implied body. An object can be hurt only if it has a body type and a
+    full health above 0.
+  - Built-in body types and damage types live in the engine. A lookup uses
+    the wizard's saved config if there is one and the built-in otherwise.
+    The saved config holds only what the wizard changed. Nothing is copied
+    at first startup.
+  - A wizard changes a built-in by saving a config with the same name, and
+    gets it back by deleting that config.
+  - Two built-in bodies: `humanoid`, and `object` (one part, no bleeding, no
+    healing, no dodge bonus).
+  - An object whose body type no longer exists cannot be hurt: `TakeDamage`
+    returns an error and the server logs it. Setting an unknown body type is
+    refused.
+  - Accepted cost: an engine upgrade can change fights in a running world
+    for bodies the wizard has not changed.
 
 ## C. Equipment
 
