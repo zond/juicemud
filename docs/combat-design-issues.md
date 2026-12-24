@@ -121,21 +121,82 @@ The goals the design is measured against are in
     a new rate and stores it on the object. Between hits health is worked out
     lazily as time passed × stored rate. Healing from scripts does not roll.
   - Stance is left to C4.
-- **A8. Unknown damage types (open).** Accepted silently today. The examples
-  use `"physical"`, which is not a default type.
+- **A8. Unknown damage types (decided).** Accepted silently today. The
+  examples use `"physical"`, which is not a default type.
+
+  **Decision:** An unknown type is an error.
+  - A weapon, armour or body config that names an unknown damage type is
+    refused when saved.
+  - `TakeDamage` returns an error for an unknown type and applies nothing.
+  - Deleting a type that a config still uses is refused.
+  - There is no catch-all type and no fallback. The doc's examples are
+    corrected in the rewrite.
 
 ## B. Bodies and wounds
 
-- **B1. Shape of the body config (open).** Design: a list of parts with IDs
-  and about 20 fields. Code: a map with 8 fields.
-- **B2. Bleeding model (open).** Design text is split between one
+- **B1. Shape of the body config (decided).** Design: a list of parts with
+  IDs and about 20 fields. Code: a map with 8 fields.
+
+  **Decision:**
+  - The body config holds its parts in a map keyed by part ID.
+  - **General rule for the whole design:** if something must be unique, put
+    it in a map keyed by it. A list is only for things where duplicates are
+    intended, such as wounds. Order is not a reason for a list: use a sort
+    field. Wherever the order of walking a map can change an outcome or what
+    a player sees, walk the keys in sorted order.
+  - This turns these design lists into maps: status effects on an object,
+    fire modes (with an explicit default), status effects a weapon applies,
+    terrain effects, room status effects, and armour layers on a part (with
+    a layer number).
+  - Places that walk a map in random order today and must sort:
+    `SelectBodyPart`, `findCentralPartID`. In the design: wielded items,
+    combat targets, attacking parts, a room's contents.
+  - A field exists only when a built rule uses it. So far: on the body, a
+    dodge bonus (A1) and a healing challenge (A7); on a part, share of body
+    health, hit weight, damage multiplier (A3), vital (A4) and sever
+    threshold. Later issues add their own.
+- **B2. Bleeding model (decided).** Design text is split between one
   `BleedingLevel` per object and one record per wound. Per-wound ticking,
   healing and stacking are not specified.
-- **B3. Bleeding thresholds (open).** Design: per part, as a fraction of the
-  part's health. Code: fixed 2/5/10/20% of the whole body's health, plus a
+
+  **Decision:** One record per wound, worked out lazily like healing.
+  - A wound is the part, a starting drain rate, the time it opened and the
+    time it closes.
+  - Wounds add up: total blood loss is the sum of all open wounds' current
+    rates.
+  - No ticks. Health lost is worked out when needed, in the same step as
+    healing.
+  - Bleeding drains body health only.
+  - The healing roll made for the hit (A7) also sets how long the wound
+    stays open.
+  - A wound closes gradually: its rate falls in a straight line to zero.
+    Its level (light to critical) is read from the current rate.
+  - Scripts can close wounds, on one part or all.
+  - Events: `bleedingStarted` when a wound opens, `bleeding` each time a
+    wound drops a level, with the health lost since the last one, and
+    `bleedingStopped` when the last wound closes. The moments are computed in
+    advance and scheduled (D4).
+- **B3. Bleeding thresholds (decided).** Design: per part, as a fraction of
+  the part's health. Code: fixed 2/5/10/20% of the whole body's health, plus a
   `CanBleed` flag.
-- **B4. Wound level numbering (open, code bug).** Levels are 0–3 in code and
-  1–4 in the schema comment and design. Light wounds sum to zero bleeding.
+
+  **Decision:** No damage thresholds. The size of the hit sets the rate.
+  - Starting rate = bleed amount (A2) × the body's bleed factor × the part's
+    bleed multiplier.
+  - The body config has the bleed factor: drain per point of bleed amount.
+    Zero means the body does not bleed.
+  - Each part has a bleed multiplier, in place of the `CanBleed` flag. Zero
+    means the part does not bleed.
+  - The body config has four level rates, light to critical. They only name
+    ranges of the current rate, for messages and the `bleeding` events. A hit
+    whose starting rate is below the light rate opens no wound.
+  - The body config has one wound duration, which the healing roll stretches
+    or shortens (B2). A harder hit bleeds faster, not longer.
+  - Saving a body with a bleed factor above zero where no part can bleed
+    gives a warning.
+- **B4. Wound level numbering (dropped).** Levels were 0–3 in code and 1–4 in
+  the schema comment and design, so light wounds summed to zero bleeding.
+  After B3 a wound stores a rate, not a level, so the numbering is gone.
 - **B5. Cascading severing (open).** Claimed as implemented; it is not, and
   the config cannot say which part is attached to which.
 - **B6. Severing the torso (open).** Design allows "cut in half"; the default
@@ -206,3 +267,11 @@ The goals the design is measured against are in
   and writes logs. Read the logs to check that fights tend to end in
   unsurprising ways, and that the surprises are still believable. The design
   must keep this possible: see the goal "It can be simulated".
+
+## G. Found on the way, outside combat
+
+- **G1. Blame for a failed check is not repeatable (open, code bug).**
+  `CheckWithDetails` in `structs/structs.go` picks the skill to blame by
+  walking the skills map with a seeded random number. The map order is
+  random, so the same failure can blame a different skill each time. Fix:
+  walk the skill names in sorted order, with a test.
