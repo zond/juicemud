@@ -1,0 +1,213 @@
+// Command combatsim runs many fights without a server and reports how they
+// ended. It is how the combat rules are checked: see the build list in
+// docs/combat-system.md.
+package main
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"io"
+	"log"
+	"math/rand/v2"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"text/tabwriter"
+	"time"
+
+	"github.com/zond/juicemud/structs"
+)
+
+// A fight with no winner after this much game time is given up on.
+const fightLimit = 30 * time.Minute
+
+type simContext struct {
+	context.Context
+	now    time.Time
+	config *structs.ServerConfig
+}
+
+func (c *simContext) Now() time.Time                      { return c.now }
+func (c *simContext) ServerConfig() *structs.ServerConfig { return c.config }
+
+// side describes one fighter in a scenario.
+type side struct {
+	Name   string
+	Health float32
+	Skills map[string]float32
+	// Attack is nil for something that does not fight back.
+	Attack *structs.Attack
+	Dodge  structs.Dodge
+}
+
+type scenario struct {
+	Name         string
+	A, B         side
+	SkillConfigs map[string]structs.SkillConfig
+}
+
+// fighter is a side in one running fight.
+type fighter struct {
+	side
+	object *structs.Object
+	next   time.Time
+}
+
+func newFighter(s side) *fighter {
+	o := &structs.Object{Unsafe: &structs.ObjectDO{
+		ID:        s.Name,
+		Health:    s.Health,
+		MaxHealth: s.Health,
+		Skills:    map[string]structs.Skill{},
+	}}
+	for name, level := range s.Skills {
+		o.Unsafe.Skills[name] = structs.Skill{Name: name, Practical: level, Theoretical: level}
+	}
+	return &fighter{side: s, object: o}
+}
+
+type outcome struct {
+	Winner   string
+	Duration time.Duration
+	Attacks  int
+	Landed   int
+}
+
+// fight runs one fight to the death and writes what happened to out.
+func fight(sc scenario, rng *rand.Rand, out io.Writer) outcome {
+	start := time.Unix(1_000_000_000, 0)
+	ctx := &simContext{Context: context.Background(), now: start, config: structs.NewServerConfig()}
+	for name, cfg := range sc.SkillConfigs {
+		ctx.config.SetSkillConfig(name, cfg)
+	}
+
+	fighters := []*fighter{newFighter(sc.A), newFighter(sc.B)}
+	for i, f := range fighters {
+		if f.Attack != nil {
+			f.next = start.Add(f.Attack.Interval(ctx, f.object, fighters[1-i].Name, rng))
+		}
+	}
+
+	result := outcome{}
+	for {
+		attacker, defender := nextAttacker(fighters, rng)
+		if attacker == nil || attacker.next.Sub(start) > fightLimit {
+			result.Duration = fightLimit
+			fmt.Fprintf(out, "no result after %v\n", fightLimit)
+			return result
+		}
+		ctx.now = attacker.next
+		result.Duration = ctx.now.Sub(start)
+		result.Attacks++
+
+		r := attacker.Attack.Resolve(ctx, attacker.object, defender.object, defender.Dodge, rng)
+		attacker.next = ctx.now.Add(r.Next)
+
+		fmt.Fprintf(out, "%7.1fs  %s attacks %s: force %.2f, dodge removes %.2f",
+			result.Duration.Seconds(), attacker.Name, defender.Name, r.Force, r.Dodged)
+		if r.Stopped {
+			fmt.Fprintln(out, " -> dodged")
+			continue
+		}
+		result.Landed++
+		total := 0.0
+		for _, amount := range r.Damage {
+			total += amount
+		}
+		fmt.Fprintf(out, " -> %.1f damage, %s at %.1f of %.0f\n",
+			total, defender.Name, defender.object.Unsafe.Health, defender.Health)
+		if defender.object.Unsafe.Health == 0 {
+			result.Winner = attacker.Name
+			fmt.Fprintf(out, "%s dies. %s wins with %.1f health left.\n",
+				defender.Name, attacker.Name, attacker.object.Unsafe.Health)
+			return result
+		}
+	}
+}
+
+// nextAttacker returns whoever attacks next and whom they attack, or nil if
+// nobody can attack. A tie is settled by the rng so neither side is favoured.
+func nextAttacker(fighters []*fighter, rng *rand.Rand) (attacker, defender *fighter) {
+	a, b := fighters[0], fighters[1]
+	switch {
+	case a.Attack == nil && b.Attack == nil:
+		return nil, nil
+	case b.Attack == nil:
+		return a, b
+	case a.Attack == nil:
+		return b, a
+	case a.next.Equal(b.next) && rng.IntN(2) == 0, a.next.Before(b.next):
+		return a, b
+	default:
+		return b, a
+	}
+}
+
+type summary struct {
+	wins      map[string]int
+	durations []time.Duration
+	attacks   int
+	landed    int
+}
+
+func (s *summary) add(o outcome) {
+	s.wins[o.Winner]++
+	s.durations = append(s.durations, o.Duration)
+	s.attacks += o.Attacks
+	s.landed += o.Landed
+}
+
+func (s *summary) percentile(p float64) time.Duration {
+	slices.Sort(s.durations)
+	return s.durations[int(p*float64(len(s.durations)-1))].Round(time.Second)
+}
+
+func run(scenarios []scenario, fights int, seed uint64, logDir string, loggedFights int) error {
+	table := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
+	fmt.Fprintln(table, "scenario\tA wins\tB wins\tno result\tmedian time\t10%-90% time\tattacks/fight\tlanded")
+	for i, sc := range scenarios {
+		out := io.Discard
+		if logDir != "" {
+			f, err := os.Create(filepath.Join(logDir, strings.ReplaceAll(sc.Name, " ", "-")+".log"))
+			if err != nil {
+				return err
+			}
+			defer f.Close()
+			out = f
+		}
+		sum := &summary{wins: map[string]int{}}
+		for n := range fights {
+			if n == loggedFights {
+				out = io.Discard
+			}
+			fmt.Fprintf(out, "--- %s, fight %d ---\n", sc.Name, n+1)
+			// One stream per fight, so a fight can be rerun alone from its numbers.
+			sum.add(fight(sc, rand.New(rand.NewPCG(seed+uint64(i), uint64(n))), out))
+		}
+		pct := func(n int) string { return fmt.Sprintf("%.1f%%", 100*float64(n)/float64(fights)) }
+		fmt.Fprintf(table, "%s\t%s\t%s\t%s\t%v\t%v-%v\t%.1f\t%.0f%%\n",
+			sc.Name, pct(sum.wins[sc.A.Name]), pct(sum.wins[sc.B.Name]), pct(sum.wins[""]),
+			sum.percentile(0.5), sum.percentile(0.1), sum.percentile(0.9),
+			float64(sum.attacks)/float64(fights), 100*float64(sum.landed)/float64(sum.attacks))
+	}
+	return table.Flush()
+}
+
+func main() {
+	fights := flag.Int("fights", 2000, "Fights to run per scenario.")
+	seed := flag.Uint64("seed", 1, "Seed for the random numbers. The same seed gives the same fights.")
+	logDir := flag.String("logs", "", "Directory to write fight logs to, one file per scenario. Empty writes none.")
+	logged := flag.Int("logged", 5, "Fights per scenario to write to the log.")
+	flag.Parse()
+
+	if *logDir != "" {
+		if err := os.MkdirAll(*logDir, 0o755); err != nil {
+			log.Fatal(err)
+		}
+	}
+	if err := run(scenarios(), *fights, *seed, *logDir, *logged); err != nil {
+		log.Fatal(err)
+	}
+}

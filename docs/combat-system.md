@@ -604,12 +604,13 @@ believable. Nothing is wired into the server that has not been simulated and
 accepted.
 
 Status is one of: not started, built, simulated, accepted. Each step gets a
-line on what its simulation showed and what changed because of it.
+line on what its simulation showed and what changed because of it, under
+[What the simulations showed](#what-the-simulations-showed).
 
 | Step | Adds | The simulation answers | Status |
 |---|---|---|---|
-| 0 | Fix: `CheckWithDetails` in `structs/structs.go` picks the skill to blame by walking a map with a seeded random number, so the same failure can blame a different skill each time. Walk the names in sorted order. | | not started |
-| 1 | The duel: two fighters with only body health, one attack each, dodge, attack timing on a fake clock, death at zero, and the simulation program | Does skill difference decide fights the way it should? How long do fights last? | not started |
+| 0 | Fix: a failed check could blame a different skill each time for the same roll | | accepted |
+| 1 | The duel: two fighters with only body health, one attack each, dodge, attack timing on a fake clock, death at zero, and the simulation program | Does skill difference decide fights the way it should? How long do fights last? | simulated |
 | 2 | Parry and block | Are equal fights with all three defences too slow? | not started |
 | 3 | Body parts: where a hit lands, part damage, passing out | Do fights end in believable ways? | not started |
 | 4 | Severing and the part tree | How often are limbs lost? | not started |
@@ -622,6 +623,48 @@ line on what its simulation showed and what changed because of it.
 | 11 | Stances | Do stances give real choices? | not started |
 | 12 | Fleeing and moving during a fight (to be designed) | | not started |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
+
+### What exists
+
+- `structs/attack.go` has the attack with dodge as its only phase, the speed
+  roll, and the quality function. Damage goes straight to body health.
+- `bin/combatsim` runs the scenarios in `bin/combatsim/scenarios.go`:
+
+  ```sh
+  go run ./bin/combatsim -logs /tmp/fights
+  ```
+
+  It prints one line per scenario and, with `-logs`, writes the first few
+  fights of each to a file, blow by blow. The same `-seed` gives the same
+  fights.
+
+Quality is the winning side's share of the two rolls: 0.5 for an even
+result, about 0.91 at ten levels better.
+
+### What the simulations showed
+
+**Step 1.** 2,000 fights per scenario. Both fighters have 100 health and a
+sword with 20 written damage, used every 2 to 4 seconds.
+
+| Scenario | A wins | Median length |
+|---|---|---|
+| Equal, all skills 10 | 50% | 53 s |
+| A two levels better in all skills | 98.7% | 39 s |
+| A five levels better | 100% | 23 s |
+| A ten levels better | 100% | 15 s |
+| A all sword (20/0), B all dodge (0/20) | 50% | 53 s |
+| A ten levels better at speed only | 75% | 45 s |
+| A dagger (half damage, twice as often), B sword | 52% | 53 s |
+| Equal, sword and dodge tire | 49% | 53 s |
+| A against a crate with 100 health | 100% | 20 s |
+
+- An equal duel takes about 35 attacks, half of which land.
+- A small edge decides almost every fight. Two levels better at everything
+  wins 98.7% of the time, because 35 attacks average the luck away. Whether
+  that is wanted is open. Fewer, heavier blows would give more upsets, and
+  so should passing out from a blow to the head in step 3.
+- Tiring changes nothing in an even duel: both sides tire alike, and only
+  the ratio of the rolls matters.
 
 Known risks to watch for:
 
