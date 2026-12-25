@@ -527,11 +527,22 @@ func TestResolveDamageMultiplierOfThePart(t *testing.T) {
 
 	got := strike(t, ctx, defender, 0.3)
 
-	if got.Part != "head" || !near(got.Damage["slashing"], 40) {
-		t.Errorf("got %v damage on %q, want 40 on the head", got.Damage, got.Part)
+	// Doubled to 40, of which the head with 10 health can take 20.
+	if got.Part != "head" || !near(got.Damage["slashing"], 20) {
+		t.Errorf("got %v damage on %q, want 20 on the head", got.Damage, got.Part)
 	}
-	if !near(float64(defender.Unsafe.Health), 60) {
-		t.Errorf("got body health %v, want 60", defender.Unsafe.Health)
+}
+
+func TestResolveBodyLosesNoMoreThanThePartCanTake(t *testing.T) {
+	ctx, defender := bodied(t)
+
+	strike(t, ctx, defender, 0.3)
+
+	if !near(float64(defender.Unsafe.Health), 80) {
+		t.Errorf("got body health %v, want 80: the head can go from 10 to -10", defender.Unsafe.Health)
+	}
+	if got := strike(t, ctx, defender, 0.3); len(got.Damage) != 0 || !near(float64(defender.Unsafe.Health), 80) {
+		t.Errorf("a second blow to the ruined head did %v, body at %v; want nothing", got.Damage, defender.Unsafe.Health)
 	}
 }
 
@@ -569,12 +580,13 @@ func TestUnconsciousWhenAVitalPartOrTheRootIsDisabled(t *testing.T) {
 
 func TestDeadIsNotUnconscious(t *testing.T) {
 	ctx, defender := bodied(t)
-	for range 6 {
+	for range 5 {
 		strike(t, ctx, defender, 0.9)
 	}
+	strike(t, ctx, defender, 0.1)
 
 	if !defender.Dead() || defender.Unconscious(ctx) {
-		t.Errorf("after 120 damage: dead %v, unconscious %v; want dead and not unconscious", defender.Dead(), defender.Unconscious(ctx))
+		t.Errorf("after 100 damage to the torso and 20 to the arm: dead %v, unconscious %v; want dead and not unconscious", defender.Dead(), defender.Unconscious(ctx))
 	}
 }
 

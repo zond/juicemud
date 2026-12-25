@@ -339,9 +339,12 @@ type is ignored and cleaned up.
 One hit is applied once, with all its damage types together.
 
 1. The amounts are multiplied by the part's damage multiplier.
-2. The body loses the total, wherever the hit landed.
-3. The part loses the total. Part health can go below zero, down to minus
-   the part's full health. A part is *disabled* at 0 or below.
+2. The part loses the total, as far as it can. Part health can go below
+   zero, down to minus the part's full health. A part is *disabled* at 0 or
+   below.
+3. The body loses what the part lost, and no more. A blow that would kill
+   does not kill by landing on a hand. The rest of the hit does no damage;
+   it counts only towards severing.
 4. The *overkill* is the part of this hit that went beyond what the part had
    left: the whole hit if the part was already at 0 or below.
 
@@ -950,10 +953,30 @@ rolls unless it says so.
 - The risk below came true. The head has a tenth of the body's health, so
   with 10 health any blow to it of 1 damage or more knocks a person out. A
   blow to the torso needs 3.
-- Most killing blows land on a limb: of 650 logged deaths, 180 were by a
+- Most killing blows landed on a limb: of 650 logged deaths, 180 were by a
   blow to the torso, 65 to the head, and 400 to an arm, leg, hand or foot.
-  A hand with half a point of health takes a blow of 7 and the body loses
-  all 7. That is the rule as written, and it does not read as believable.
+  A hand with half a point of health took a blow of 7 and the body lost all
+  7. The rule was changed: the body loses no more than the part can.
+
+With that change:
+
+| Scenario | A wins | Median length | Loser killed helpless |
+|---|---|---|---|
+| Parry and dodge, equal | 49% | 21 s | 95% |
+| All three, equal | 50% | 31 s | 94% |
+| A two better at sword only | 63% | 18 s | 95% |
+| A has a shield, B has none | 73% | 23 s | 93% |
+| A cannot parry, B can | 32% | 17 s | 93% |
+| A spear, B sword | 70% | 35 s | 92% |
+
+- A blow now does at most 2 to an arm or leg, 1 to a hand or foot, 2 to the
+  head and 6 to the torso. Nobody dies of one blow.
+- Nearly every fight is decided by a knockout, after which the winner
+  needs several more blows to kill. A helpless target should be easier to
+  finish than that.
+- Skill counts for less, because any blow to the head knocks out and where
+  a blow lands is luck. Protecting a part and aiming at one are not
+  designed yet.
 - A disabled arm or leg changes nothing yet. Holding rules come in step 9.
 - Not accepted yet.
 

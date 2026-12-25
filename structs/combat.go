@@ -72,24 +72,32 @@ func (cfg BodyConfig) hitPart(rng *rand.Rand) string {
 // takeHit applies one hit, with all its damage types together, to a part and
 // to the body, and returns the damage done per type.
 //
-// The body loses the total wherever the hit landed. The part can go below
-// zero, down to minus its full health, so that a mangled part takes longer
-// to heal than one that was only just disabled.
+// The part can go below zero, down to minus its full health, so that a
+// mangled part takes longer to heal than one that was only just disabled.
+// The body loses no more than the part does: a blow that would kill does
+// not kill by landing on a hand. What the part cannot take is lost.
 func (o *Object) takeHit(partID string, part BodyPartConfig, damage map[string]float64) map[string]float64 {
 	mult := part.DamageMult
 	if mult == 0 {
 		mult = 1
 	}
-	done, total := make(map[string]float64, len(damage)), 0.0
-	for damageType, amount := range damage {
-		done[damageType] = amount * mult
+	total := 0.0
+	for _, amount := range damage {
 		total += amount * mult
 	}
-	o.Unsafe.Health = float32(math.Max(0, float64(o.Unsafe.Health)-total))
+	left, full := o.partHealth(partID, part)
+	taken := math.Min(total, left+full)
+	if taken <= 0 {
+		return nil
+	}
 
-	_, full := o.partHealth(partID, part)
+	done := make(map[string]float64, len(damage))
+	for damageType, amount := range damage {
+		done[damageType] = amount * mult * taken / total
+	}
+	o.Unsafe.Health = float32(math.Max(0, float64(o.Unsafe.Health)-taken))
 	state := o.Unsafe.BodyParts[partID]
-	state.Damage = float32(math.Min(2*full, float64(state.Damage)+total))
+	state.Damage += float32(taken)
 	if o.Unsafe.BodyParts == nil {
 		o.Unsafe.BodyParts = map[string]BodyPartState{}
 	}
