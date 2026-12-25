@@ -94,7 +94,7 @@ Rolls are made at the moment of the action they affect:
 | Roll | When |
 |---|---|
 | Attack | Once per attack |
-| Footwork | Once per attack made from the wrong distance against a target who contests it |
+| Footwork | Once each per attack, unless both have the distance they want or the target does not contest it |
 | Parry, dodge, block | Once each per attack that reaches them |
 | Speed | Once per attack, to time the next one |
 | Armour use | Once per layer, per hit that reaches it |
@@ -120,16 +120,17 @@ a sword, 2.5 for a spear. Two fighters who target each other have a distance
 between them. It starts at the longer of their two best distances, so the
 longer weapon gets the first say.
 
-Before attacking, the attacker moves towards the best distance of the
-attack:
+Every attack starts with a struggle over the distance. Each of the two
+wants the best distance of their own attack.
 
-- If the distance is already right, nothing is rolled. Two swordsmen never
-  spend effort on distance.
+- If both already have the distance they want, nothing is rolled. Two
+  swordsmen never spend effort on distance.
 - If the target is not contesting the distance with this attacker, the
-  attacker gets the best distance.
-- Otherwise both roll their footwork skills. The attacker closes the share
-  of the gap that their roll is of the two rolls together: half on an even
-  result, nearly all of it on a much better one.
+  attacker gets the distance they want.
+- Otherwise both roll their footwork skills. The better roll moves the
+  distance towards what that fighter wants: not at all on an even result,
+  nearly all the way on a much better one. The defender can win, so a spear
+  fighter can back away from each attack of a knife fighter.
 
 The attack roll is then lowered for the distance that is still wrong: 10
 levels per metre too far away, 4 levels per metre too close. Too far costs
@@ -808,22 +809,23 @@ with more reach.
 
 | Scenario | A wins | Median length |
 |---|---|---|
-| A dagger, B sword | 47% | 19 s |
-| A dagger that parries 5 levels worse, B sword | 16% | 12 s |
-| A dagger with 5 better footwork, B sword | 75% | 17 s |
-| A dagger, B sword with 5 better footwork | 11% | 19 s |
+| A dagger, B sword | 25% | 23 s |
+| A dagger that parries 5 levels worse, B sword | 6% | 13 s |
+| A dagger with 5 better footwork, B sword | 78% | 19 s |
+| A dagger, B sword with 5 better footwork | 1% | 19 s |
 | A dagger, B dagger | 51% | 13 s |
-| A spear, B sword | 81% | 26 s |
-| A spear, B sword with 5 better footwork | 25% | 24 s |
-| A spear, B dagger | 47% | 36 s |
+| A spear, B sword | 79% | 32 s |
+| A spear, B sword with 5 better footwork | 8% | 24 s |
+| A spear, B dagger | 77% | 45 s |
 
-- Footwork is worth about as much as weapon skill when the weapons differ,
-  and nothing when they are alike.
-- Fights between different weapons are longer, because many attacks are
-  made from a poor distance and do little.
-- A dagger does better against a spear than a sword does. The dagger
-  attacks twice as often, so it moves the distance twice as often, and once
-  inside it leaves the spear nearly two metres too close.
+- The longer weapon wins about three fights in four on even footwork.
+- Footwork decides fights between unlike weapons, and does nothing when
+  the weapons are alike. Five levels of it turn a match around.
+- Fights between unlike weapons are longer, because many attacks are made
+  from a poor distance and do little.
+- A first version let only the attacker move. Whoever attacked more often
+  then controlled the distance, and a dagger did as well against a spear as
+  against another dagger.
 
 Known risks to watch for:
 

@@ -323,43 +323,58 @@ func TestResolveIsWeakerAwayFromItsBestDistance(t *testing.T) {
 	}
 }
 
-func TestApproachAtBestDistanceRollsNothing(t *testing.T) {
+var testFootwork = map[string]bool{"footwork": true}
+
+func approach(t *testing.T, mine, theirs, distance float64, rolls ...float64) (float64, *Object, *Object) {
+	t.Helper()
 	ctx := newTestContext(NewServerConfig(), time.Unix(1000, 0))
 	attacker := fighter("a", 100, map[string]float32{"footwork": 10})
 	defender := fighter("d", 100, map[string]float32{"footwork": 10})
-	footwork := map[string]bool{"footwork": true}
+	got := Approach(ctx, attacker, defender, Footing{testFootwork, mine}, Footing{testFootwork, theirs}, distance, fixedRng(t, rolls...))
+	return got, attacker, defender
+}
 
-	if got := testDagger.Approach(ctx, attacker, defender, footwork, footwork, 0.5, fixedRng(t)); got != 0.5 {
-		t.Errorf("got distance %v, want 0.5", got)
+func TestApproachRollsNothingWhenBothHaveTheirDistance(t *testing.T) {
+	got, attacker, defender := approach(t, 1.2, 1.2, 1.2)
+
+	if got != 1.2 {
+		t.Errorf("got distance %v, want 1.2", got)
 	}
 	if attacker.Unsafe.Skills["footwork"].LastUsedAt != 0 || defender.Unsafe.Skills["footwork"].LastUsedAt != 0 {
-		t.Errorf("footwork was used though nobody had to move")
+		t.Errorf("footwork was used though nobody wanted to move")
 	}
 }
 
-func TestApproachUncontestedReachesBestDistance(t *testing.T) {
+func TestApproachUncontestedReachesWantedDistance(t *testing.T) {
 	ctx := newTestContext(NewServerConfig(), time.Unix(1000, 0))
-	attacker := fighter("a", 100, nil)
 
-	if got := testDagger.Approach(ctx, attacker, fighter("crate", 100, nil), map[string]bool{"footwork": true}, nil, 3, fixedRng(t)); got != 0.5 {
+	got := Approach(ctx, fighter("a", 100, nil), fighter("crate", 100, nil), Footing{testFootwork, 0.5}, Footing{}, 3, fixedRng(t))
+
+	if got != 0.5 {
 		t.Errorf("got distance %v, want 0.5", got)
 	}
 }
 
-func TestApproachClosesTheAttackersShareOfTheGap(t *testing.T) {
-	now := time.Unix(1000, 0)
-	ctx := newTestContext(NewServerConfig(), now)
-	attacker := fighter("a", 100, map[string]float32{"footwork": 10})
-	defender := fighter("d", 100, map[string]float32{"footwork": 10})
-	footwork := map[string]bool{"footwork": true}
-
-	// Rolls of 6 and 2: the attacker closes three quarters of 1.5 to 0.5.
-	if got := testDagger.Approach(ctx, attacker, defender, footwork, footwork, 1.5, fixedRng(t, 0.6, 0.2)); !near(got, 0.75) {
-		t.Errorf("got distance %v, want 0.75", got)
+func TestApproachBetterRollMovesTheDistanceItsWay(t *testing.T) {
+	// Rolls of 6 and 2 are a margin of a half, either way.
+	if got, _, _ := approach(t, 0.5, 2.5, 1.5, 0.6, 0.2); !near(got, 1) {
+		t.Errorf("attacker rolled better: got distance %v, want 1 (half way from 1.5 to 0.5)", got)
 	}
-	for _, o := range []*Object{attacker, defender} {
-		if o.Unsafe.Skills["footwork"].LastUsedAt != Stamp(now).Uint64() {
-			t.Errorf("footwork of %q was not used", o.Unsafe.ID)
-		}
+	if got, _, _ := approach(t, 0.5, 2.5, 1.5, 0.2, 0.6); !near(got, 2) {
+		t.Errorf("defender rolled better: got distance %v, want 2 (half way from 1.5 to 2.5)", got)
+	}
+	if got, _, _ := approach(t, 0.5, 2.5, 1.5, 0.4, 0.4); !near(got, 1.5) {
+		t.Errorf("even rolls: got distance %v, want 1.5", got)
+	}
+}
+
+func TestApproachIsContestedWhenOnlyTheAttackerIsContent(t *testing.T) {
+	got, attacker, _ := approach(t, 0.5, 2.5, 0.5, 0.2, 0.6)
+
+	if !near(got, 1.5) {
+		t.Errorf("got distance %v, want 1.5: the defender won and backs half way off", got)
+	}
+	if attacker.Unsafe.Skills["footwork"].LastUsedAt == 0 {
+		t.Errorf("the attacker did not have to work to hold the distance")
 	}
 }

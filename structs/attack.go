@@ -98,23 +98,40 @@ func (a *Attack) Interval(ctx Context, attacker *Object, targetID string, rng *r
 	return slowest - time.Duration(quality*float64(slowest-fastest))
 }
 
-// Approach is the attacker moving to the attack's best distance before
-// striking. It returns the new distance between the two.
+// Footing is how a fighter contests the distance to an opponent.
+type Footing struct {
+	// Skills are rolled together. If empty the fighter does not contest.
+	Skills map[string]bool
+	// Distance is how far away, in metres, the fighter wants the opponent.
+	Distance float64
+}
+
+// Approach is the struggle over distance before an attack. It returns the
+// new distance between the two.
 //
-// At the best distance already, nothing is rolled, so two fighters who want
-// the same distance never spend effort on it. If resist is empty the
-// defender does not contest and the attacker gets the best distance.
-// Otherwise both roll, and the attacker closes the share of the gap that
-// their roll is of the two rolls together.
+// When both already have the distance they want, nothing is rolled, so two
+// fighters who want the same distance never spend effort on it. If the
+// defender does not contest, the attacker gets the distance they want.
+// Otherwise both roll, and the better roll moves the distance towards what
+// that fighter wants: not at all on an even result, all the way on a far
+// better one. The defender can win, so attacking more often does not give
+// control of the distance.
 // Caller must hold write access to both objects. rng must not be nil.
-func (a *Attack) Approach(ctx Context, attacker, defender *Object, footwork, resist map[string]bool, distance float64, rng *rand.Rand) float64 {
-	if distance == a.Distance || len(resist) == 0 {
-		return a.Distance
+func Approach(ctx Context, attacker, defender *Object, mine, theirs Footing, distance float64, rng *rand.Rand) float64 {
+	if len(theirs.Skills) == 0 {
+		return mine.Distance
 	}
-	mine, theirs := attacker.EffectiveSkills(ctx, footwork), defender.EffectiveSkills(ctx, resist)
-	myRoll := attacker.Roll(ctx, footwork, defender.Unsafe.ID, mine, theirs, rng)
-	theirRoll := defender.Roll(ctx, resist, attacker.Unsafe.ID, theirs, mine, rng)
-	return distance + (a.Distance-distance)*myRoll/(myRoll+theirRoll)
+	if distance == mine.Distance && distance == theirs.Distance {
+		return distance
+	}
+	myLevel, theirLevel := attacker.EffectiveSkills(ctx, mine.Skills), defender.EffectiveSkills(ctx, theirs.Skills)
+	myRoll := attacker.Roll(ctx, mine.Skills, defender.Unsafe.ID, myLevel, theirLevel, rng)
+	theirRoll := defender.Roll(ctx, theirs.Skills, attacker.Unsafe.ID, theirLevel, myLevel, rng)
+	margin := (myRoll - theirRoll) / (myRoll + theirRoll)
+	if margin < 0 {
+		return distance + (theirs.Distance-distance)*-margin
+	}
+	return distance + (mine.Distance-distance)*margin
 }
 
 // distancePenalty is the levels an attack loses when made from distance.

@@ -44,6 +44,15 @@ type side struct {
 	Footwork map[string]bool
 }
 
+// footing is how the side contests distance: with its footwork, for the
+// best distance of its attack. A side that does not attack does not contest.
+func (s side) footing() structs.Footing {
+	if s.Attack == nil {
+		return structs.Footing{}
+	}
+	return structs.Footing{Skills: s.Footwork, Distance: s.Attack.Distance}
+}
+
 type scenario struct {
 	Name         string
 	A, B         side
@@ -115,7 +124,7 @@ func fight(sc scenario, rng *rand.Rand, out io.Writer) outcome {
 		result.Duration = ctx.now.Sub(start)
 		result.Attacks++
 
-		distance = attacker.Attack.Approach(ctx, attacker.object, defender.object, attacker.Footwork, defender.Footwork, distance, rng)
+		distance = structs.Approach(ctx, attacker.object, defender.object, attacker.footing(), defender.footing(), distance, rng)
 		r := attacker.Attack.Resolve(ctx, attacker.object, defender.object, defender.Defences, distance, rng)
 		attacker.next = ctx.now.Add(r.Next)
 
