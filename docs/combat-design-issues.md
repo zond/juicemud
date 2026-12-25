@@ -20,14 +20,14 @@ The goals the design is measured against are in
   intended way: both sides roll, and the score is `10 * log10(a / b)`.
 
   **Decision:**
-  - Combat uses the skill doc's method. The attacker rolls once per attack.
-    Each defence rolls. The score is `10 * log10(attackRoll / defenceRoll)`,
-    and the attack gets past a defence when the score is positive.
+  - Combat uses the skill doc's rolls. The attacker rolls once per attack.
+    Each defence rolls. How the rolls are compared is in A9.
   - Modifiers (stance, status effects, flanking, aim, cover, focus and defend
     penalties) are added to the skill level before the roll. +10 always
     means "ten times better".
-  - Defences are tried in order: parry, dodge, block. The first one the
-    attack fails to beat stops it. Later defences are not rolled.
+  - Defences are tried in order: parry, dodge, block. Each takes its roll
+    out of the attack (A9). The one that leaves nothing stops it, and later
+    defences are not rolled.
   - The dodge step rolls at level *dodge skill + the body's dodge bonus*.
     The bonus is one number on the body config, for size and shape: negative
     for a horse, positive for a rat. It applies to dodge only.
@@ -136,9 +136,37 @@ The goals the design is measured against are in
   - Deleting a type that a config still uses is refused.
   - There is no catch-all type and no fallback. The doc's examples are
     corrected in the rewrite.
-- **A9. How much damage a hit does (open).** Found during the walk-through.
-  The decisions mention a damage roll but not how the amount is worked out,
-  or whether critical hits exist.
+- **A9. How much damage a hit does (decided).** Found during the
+  walk-through. The decisions mention a damage roll but not how the amount
+  is worked out, or whether critical hits exist.
+
+  **Decision:** One attack roll, worn down phase by phase.
+  - The attacker rolls once, at the skill level for that attack plus
+    modifiers. The result is the attack's force.
+  - The written damage per type on an attack (C3) is the damage of a
+    perfect, unopposed blow, and the most it can do.
+  - Phases run in order: parry, dodge, block, armour. Each rolls once and
+    compares its roll with the force that is left. At least as large: the
+    attack is stopped there, that phase gets the credit, later phases are
+    not rolled. Smaller: the roll is taken out of the force and the rest
+    goes on.
+  - A phase the defender cannot use is skipped. A defender who cannot
+    defend gets only the dodge phase at the body's dodge bonus (A1, D10).
+  - Damage is the written damage times the share of the original force that
+    is left. Then the part's damage multiplier (A3), then the body (A2).
+  - Gear wears by what it removed: a shield or armour takes the written
+    damage times the share it took out. A parry costs nothing.
+  - No separate damage roll, no critical hits, no accuracy separate from
+    force. The stance damage modifier (C4) goes away; stances keep attack,
+    parry, dodge and block modifiers.
+  - Checked with a throwaway simulation of the arithmetic (200,000 attacks
+    per case). Equal levels, one defence: 50% get through, with half the
+    written damage on average. Three defences equal to the attacker are
+    about as good as one defence five levels higher. Level 25 against three
+    defences at level 5: 98.5% get through with 94% of the damage.
+  - Tuning risk for F1: between equals with all three defences only 4% of
+    attacks get through, with a quarter of the written damage. Such fights
+    may be too slow.
 - **A10. How armour reduces damage (open).** Found during the walk-through.
   Decided so far: layers are tried from the outside in (C1), armour use is
   rolled once per hit (A7), armour takes what it absorbs (C5). Not decided:
@@ -358,11 +386,11 @@ The goals the design is measured against are in
 
   **Decision:**
   - Every stance modifier is a number of skill levels, added to one kind of
-    roll before it is made (A1): attack, dodge, parry, block, damage. No
-    multipliers.
+    roll before it is made (A1): attack, dodge, parry, block. No
+    multipliers. There is no damage modifier, since there is no damage roll
+    (A9).
   - The stance has a challenge (skills and a level). It is rolled once per
-    attack for each side: the attacker's roll scales their attack and damage
-    modifiers, the defender's scales their dodge, parry and block modifiers.
+    attack for each side: the attacker's roll scales their attack modifiers, the defender's scales their dodge, parry and block modifiers.
     So the stance skill trains by fighting in the stance.
   - The roll gives a quality from 0 to 1 for that attack, 0.5 for an even
     result. Bonuses are multiplied by twice the quality, penalties by twice
