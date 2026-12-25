@@ -1,7 +1,9 @@
 package main
 
 import (
+	"fmt"
 	"maps"
+	"math"
 	"time"
 
 	"github.com/zond/juicemud/structs"
@@ -71,6 +73,51 @@ var hurried = map[string]structs.SkillConfig{
 	"block": {Reuse: 0.2, Forget: structs.DefaultSkillConfig().Forget},
 }
 
+// staminaReuse is what is left of stamina each time it is used, before any
+// rest. Fights are far shorter than its recharge time, so this alone sets
+// how fast fighters tire.
+const staminaReuse = 0.98
+
+// winded adds stamina to every roll both sides make in a fight. Stamina
+// is an ordinary skill that recharges slowly, so it needs no rule of its
+// own: it is written into the skill lists.
+func winded(sc scenario) scenario {
+	sc.Name = "stamina: " + sc.Name
+	sc.SkillConfigs = maps.Clone(sc.SkillConfigs)
+	if sc.SkillConfigs == nil {
+		sc.SkillConfigs = map[string]structs.SkillConfig{}
+	}
+	sc.SkillConfigs["stamina"] = structs.SkillConfig{Recharge: 300, Reuse: staminaReuse, Forget: structs.DefaultSkillConfig().Forget}
+	return both(sc, func(s *side) {
+		if s.Attack == nil {
+			return
+		}
+		tire := func(skills map[string]bool) map[string]bool {
+			if len(skills) == 0 {
+				return skills
+			}
+			skills = maps.Clone(skills)
+			skills["stamina"] = true
+			return skills
+		}
+		s.Skills = maps.Clone(s.Skills)
+		s.Skills["stamina"] = 10
+		attack := *s.Attack
+		attack.Skills = tire(attack.Skills)
+		s.Attack = &attack
+		s.Footwork = tire(s.Footwork)
+		for _, defence := range []*structs.Defence{&s.Defences.Parry, &s.Defences.Dodge, &s.Defences.Block} {
+			defence.Skills = tire(defence.Skills)
+		}
+	})
+}
+
+// after returns a change that makes a side arrive having used its stamina
+// that many times, about 12 for one even sword fight.
+func after(uses float64) func(*side) {
+	return func(s *side) { s.Spent = map[string]float32{"stamina": float32(math.Pow(staminaReuse, uses))} }
+}
+
 func unarmoured(s *side) { s.Defences.Parry = structs.Defence{} }
 
 func shield(s *side) {
@@ -119,6 +166,33 @@ func scenarios() []scenario {
 		{Name: "parry and dodge, skills tire", A: person("A", 10), B: person("B", 10), SkillConfigs: tire},
 		both(scenario{Name: "all three, skills tire", A: person("A", 10), B: person("B", 10), SkillConfigs: tire}, shield),
 		{Name: "A against a crate", A: person("A", 10), B: side{Name: "B", Health: 10}},
+	}
+	spearman := func(s *side) { s.Attack = spear() }
+	duel := scenario{Name: "parry and dodge, equal", A: person("A", 10), B: person("B", 10)}
+	for _, sc := range []scenario{
+		duel,
+		both(scenario{Name: "all three, equal", A: person("A", 10), B: person("B", 10)}, shield),
+		{Name: "A 2 better at sword only", A: with(person("A", 10), swordOnly(2)), B: person("B", 10)},
+		{Name: "A has a shield, B has none", A: with(person("A", 10), shield), B: person("B", 10)},
+		{Name: "A cannot parry, B can", A: with(person("A", 10), unarmoured), B: person("B", 10)},
+		{Name: "A dagger, B sword", A: with(person("A", 10), daggerFighter(0)), B: person("B", 10)},
+		{Name: "A spear, B sword", A: with(person("A", 10), spearman), B: person("B", 10)},
+		{Name: "A spear, B sword with 5 better footwork", A: with(person("A", 10), spearman), B: with(person("B", 10), footwork(5))},
+	} {
+		all = append(all, winded(sc))
+	}
+	for name, uses := range map[string]float64{"one fight": 12, "three fights": 36} {
+		sc := winded(duel)
+		sc.Name = "stamina: A fresh, B straight from " + name
+		sc.B = with(sc.B, after(uses))
+		all = append(all, sc)
+	}
+	for _, edge := range []float32{3, 5, 8} {
+		line := scenario{
+			Name: fmt.Sprintf("A %v better at everything, against a line of 20", edge),
+			A:    person("A", 10+edge), B: person("B", 10), Line: 20,
+		}
+		all = append(all, line, winded(line))
 	}
 	for i := range all {
 		configs := maps.Clone(hurried)

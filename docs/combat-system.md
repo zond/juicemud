@@ -666,8 +666,11 @@ cover, flanking, grappling, guarding, terrain.
 
 Until fleeing is designed, walking out of the room ends a fight at no cost.
 
-The engine has no stamina or focus. Tiredness is skill recharge. A wizard
-who wants mana or rage keeps a number in script state.
+The engine has no rule for stamina or focus. Tiredness is skill recharge.
+Stamina is an ordinary skill with a long recharge time that a world writes
+into the skill lists of its attacks, defences and footwork; see
+[step 2c](#what-the-simulations-showed) for what that does. A wizard who
+wants mana or rage keeps a number in script state.
 
 ## Build list
 
@@ -691,7 +694,7 @@ line on what its simulation showed and what changed because of it, under
 | 2 | Parry and block | Are equal fights with all three defences too slow? | simulated |
 | 2b | Distance and footwork | Does the longer weapon have an edge that good footwork can beat? | simulated |
 | 2d | Recovery time on parry and block | Does a fast weapon get an edge over a slow one, without changing fights between like weapons? | simulated |
-| 2c | Stamina: a slowly recharging skill in every combat roll | Does tiring decide long fights without odd winners? | not started |
+| 2c | Stamina: a slowly recharging skill in every combat roll. Needs no code, only skill lists | Does tiring bring down a strong fighter who faces many, without odd winners? | simulated |
 | 3 | Body parts: where a hit lands, part damage, passing out | Do fights end in believable ways? | not started |
 | 4 | Severing and the part tree | How often are limbs lost? | not started |
 | 5 | Bleeding and healing | Do the wounded die, recover or linger for sensible times? | not started |
@@ -809,9 +812,8 @@ roll is 3 levels lower.
 - Tried and dropped: a penalty on each later defence in the same attack
   (works, but makes a shield nearly worthless); halving parry and block
   when both are used (leaves parry with dodge untouched); recharge time on
-  dodge (leaves parry with block untouched); a slowly recharging stamina
-  skill in every roll (whoever rolls less wins, so a fighter who cannot
-  parry beats one who can).
+  dodge (leaves parry with block untouched). A stamina skill in every roll
+  was also tried here and came back as step 2c.
 
 **Step 2b.** 4,000 fights per scenario. Everyone parries and dodges. Best
 distances are 0.6 m for the dagger, 1.2 m for the sword and 2.5 m for the
@@ -857,6 +859,46 @@ skills have a reuse value of 0.2.
   is near the top of what works.
 - Two attackers against one should hurry a parry the same way. That is
   checked in step 10.
+
+**Step 2c.** Stamina is a skill at level 10 added to every attack,
+defence and footwork roll of both sides. It recharges in 5 minutes, and
+each use leaves 98% of it. 4,000 fights per scenario.
+
+| Scenario | A wins without | A wins with stamina |
+|---|---|---|
+| Parry and dodge, equal | 49% | 50% |
+| A two better at sword only | 77% | 65% |
+| A has a shield, B has none | 87% | 86% |
+| A cannot parry, B can | 16% | 17% |
+| A dagger, B sword | 42% | 40% |
+| A spear, B sword with 5 better footwork | 9% | 29% |
+| A fresh, B straight from one fight | | 70% |
+| A fresh, B straight from three fights | | 91% |
+
+A strong fighter against a line of 20 fresh opponents, one after another,
+keeping wounds and tiredness. The number is how many they kill on average.
+
+| A is better at everything by | Without stamina | Stamina that does not tire | Stamina |
+|---|---|---|---|
+| 3 levels | 8.7 | 3.0 | 2.1 |
+| 5 levels | 17.6 | 6.6 | 3.9 |
+| 8 levels | 19.9 | 15.0 | 8.3 |
+
+- Tiring does what it is for: a fighter who would cut down a whole line
+  falls after a handful.
+- A single fight is too short for tiring to matter. Stamina shows in the
+  next fight: straight from one even fight, a fighter wins 30% of the next.
+- Skills rolled together are averaged, so with stamina in every roll an
+  edge in any other skill counts half. That is the middle column, and it is
+  as large an effect as the tiring. Here the strong fighter's stamina was
+  left at 10; someone with better stamina keeps more of their edge.
+- Recharge time makes no difference within a fight. The share left after
+  each use decides everything: at 95% a shield is worth 79% and one earlier
+  fight leaves a 11% chance in the next; at 90% the shield is worth 68%,
+  because a block is the third use of stamina in one attack.
+- A first try, before the defence penalty, used 50% to 80% left per use.
+  Whoever rolled less then won, and a fighter who could not parry beat one
+  who could.
 
 Known risks to watch for:
 
