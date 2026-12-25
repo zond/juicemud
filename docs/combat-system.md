@@ -761,7 +761,7 @@ line on what its simulation showed and what changed because of it, under
 | 6 | Critical hits | How often do they happen, and do they make duels too short? | accepted |
 | 7 | Armour | Is armour worth wearing without making fights endless? | accepted |
 | 8 | Gear condition and wear | Does gear last a sensible number of fights? | accepted |
-| 9 | Holding rules, natural attacks, several attacking parts | Is two fists against one sword a fair picture? | simulated |
+| 9 | Holding rules, natural attacks, several attacking parts | Is two fists against one sword a fair picture? | accepted |
 | 10 | Several fighters, split attention | Do three against one and one against three come out right? | not started |
 | 11 | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 | 12 | Stances | Do stances give real choices? | not started |
@@ -1332,7 +1332,8 @@ fights per scenario, unarmoured, all skills at 10 unless it says so.
 - The simulation lets a fighter want one distance, that of their most
   damaging attack. The design does not say this yet. It belongs with step
   10.
-- Not accepted yet.
+
+Accepted.
 
 Known risks to watch for:
 
