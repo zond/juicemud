@@ -549,8 +549,23 @@ The goals the design is measured against are in
   - The fifteen separate `render` callbacks go away. Only the attacking side
     can replace the text; a defender sends its own messages from `hit`.
   - The movement half is G2.
-- **D10. Ambush and hiding (open).** Attacking deletes description
+- **D10. Ambush and hiding (partly decided).** Attacking deletes description
   challenges for good, including the wizard's own.
+
+  **Decided so far:**
+  - Hiding uses what exists. When an object hides, its hide skill is rolled
+    once, and the result becomes the level of the challenge on its
+    descriptions. Watchers are checked by the existing description check,
+    kept stable by the challenge duration.
+  - Sneaking is the same when moving: the sneak skill is rolled and the
+    result is the level watchers must beat to notice the move.
+  - Both are script. The one addition is a script function that rolls a set
+    of skills for an object, by default the caller, and returns the number,
+    with learning and recharge as for any roll.
+
+  **Still open:** what attacking does to the challenge; noticing an attacker
+  you cannot see (darkness, invisibility); defending against an attacker
+  you do not perceive.
 
 ## E. Scope and document
 
