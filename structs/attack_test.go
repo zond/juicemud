@@ -977,3 +977,134 @@ func TestHitBelowTheCriticalShareIsOrdinary(t *testing.T) {
 		}
 	}
 }
+
+// armoured lands a sword blow of force 50 and 20 written slashing damage on
+// the torso of a body wearing the given armour. use is the numbers of the
+// wearer's use rolls, two per layer that has a use challenge.
+func armoured(t *testing.T, blade *Attack, armour map[string][]Armour, use ...float64) (AttackResult, *Object) {
+	t.Helper()
+	ctx, defender := bodied(t)
+	attacker := fighter("a", 100, map[string]float32{"sword": 20})
+	rng := fixedRng(t, append([]float64{0.5, 0, 0.9}, use...)...)
+	return blade.Resolve(ctx, attacker, defender, Defences{Armour: armour}, 0, rng), defender
+}
+
+func plate(level float64) Armour {
+	return Armour{Protection: map[string]float64{"slashing": level}}
+}
+
+func TestArmourTakesASetAmountOfForce(t *testing.T) {
+	// Level 10 takes what a defence roll at level 10 takes on average: 5.
+	got, defender := armoured(t, testSword, map[string][]Armour{"torso": {plate(10)}})
+
+	if !near(got.Removed[ArmourPhase], 5) || !near(got.Damage["slashing"], 18) {
+		t.Errorf("armour removed %v and %v landed, want 5 and 18", got.Removed[ArmourPhase], got.Damage)
+	}
+	if !near(float64(defender.Unsafe.Health), 82) {
+		t.Errorf("body health %v, want 82", defender.Unsafe.Health)
+	}
+}
+
+func TestArmourLayersAddUp(t *testing.T) {
+	got, _ := armoured(t, testSword, map[string][]Armour{"torso": {plate(10), plate(10)}})
+
+	if !near(got.Removed[ArmourPhase], 10) || !near(got.Damage["slashing"], 16) {
+		t.Errorf("armour removed %v and %v landed, want 10 and 16", got.Removed[ArmourPhase], got.Damage)
+	}
+}
+
+func TestArmourStopsAnAttack(t *testing.T) {
+	got, defender := armoured(t, testSword, map[string][]Armour{"torso": {plate(30)}})
+
+	if got.StoppedBy != ArmourPhase || got.Part != "torso" || len(got.Damage) != 0 || defender.Unsafe.Health != 100 {
+		t.Errorf("stopped by %q on %q, damage %v, health %v; want stopped by the armour on the torso, unhurt",
+			got.StoppedBy, got.Part, got.Damage, defender.Unsafe.Health)
+	}
+	if !near(got.Removed[ArmourPhase], 50) {
+		t.Errorf("armour removed %v, want all 50", got.Removed[ArmourPhase])
+	}
+}
+
+func TestArmourProtectsOnlyThePartItCoversAndTheTypesItNames(t *testing.T) {
+	elsewhere, _ := armoured(t, testSword, map[string][]Armour{"arm": {plate(30)}})
+	if _, found := elsewhere.Removed[ArmourPhase]; found || !near(elsewhere.Damage["slashing"], 20) {
+		t.Errorf("armour on the arm changed a blow to the torso: %+v", elsewhere)
+	}
+
+	padding := Armour{Protection: map[string]float64{"bludgeoning": 30}}
+	other, _ := armoured(t, testSword, map[string][]Armour{"torso": {padding}})
+	if other.Removed[ArmourPhase] != 0 || !near(other.Damage["slashing"], 20) {
+		t.Errorf("armour against blunt blows changed a slash: %+v", other)
+	}
+}
+
+func TestArmourWornBadlyProtectsLess(t *testing.T) {
+	awkward := plate(10)
+	awkward.Use = Challenge{Skills: map[string]bool{"armour": true}}
+	awkward.UsePenalty = 10
+	worn := map[string][]Armour{"torso": {awkward}}
+
+	// A use roll of 0.75 against 0.25 loses a quarter of the penalty: level
+	// 7.5. An even one loses half: level 5.
+	for _, use := range []struct{ mine, theirs, want float64 }{
+		{0.75, 0.25, math.Pow(10, 0.75) / 2},
+		{0.5, 0.5, math.Pow(10, 0.5) / 2},
+	} {
+		got, _ := armoured(t, testSword, worn, use.mine, use.theirs)
+		if !near(got.Removed[ArmourPhase], use.want) {
+			t.Errorf("use roll %v against %v: armour removed %v, want %v", use.mine, use.theirs, got.Removed[ArmourPhase], use.want)
+		}
+	}
+}
+
+func TestUnconsciousWearerGetsTheWholeUsePenalty(t *testing.T) {
+	awkward := plate(10)
+	awkward.Use = Challenge{Skills: map[string]bool{"armour": true}}
+	awkward.UsePenalty = 10
+	ctx, defender := bodied(t)
+	strike(t, ctx, defender, 0.3)
+	attacker := fighter("a", 100, map[string]float32{"sword": 20})
+
+	got := testSword.Resolve(ctx, attacker, defender, Defences{Armour: map[string][]Armour{"torso": {awkward}}}, 0, fixedRng(t, 0.5, 0, 0.9))
+
+	// Level 0 takes half a point, and no use roll is made.
+	if !near(got.Removed[ArmourPhase], 0.5) {
+		t.Errorf("armour removed %v, want 0.5", got.Removed[ArmourPhase])
+	}
+}
+
+func TestPenetrationLowersProtection(t *testing.T) {
+	pick := &Attack{Skills: testSword.Skills, Damage: testSword.Damage, Penetration: map[string]float64{"slashing": 10}}
+
+	got, _ := armoured(t, pick, map[string][]Armour{"torso": {plate(10)}})
+
+	if !near(got.Removed[ArmourPhase], 0.5) {
+		t.Errorf("armour removed %v, want 0.5: level 10 less 10 of penetration", got.Removed[ArmourPhase])
+	}
+}
+
+func TestArmourTakesEachDamageTypeByItsOwnLevel(t *testing.T) {
+	flaming := &Attack{Skills: testSword.Skills, Damage: map[string]float64{"slashing": 10, "fire": 10}}
+
+	// Each type carries half the force, 25. The armour takes all of the
+	// slashing and none of the fire.
+	got, _ := armoured(t, flaming, map[string][]Armour{"torso": {plate(30)}})
+
+	if got.StoppedBy != "" || !near(got.Damage["fire"], 10) || !near(got.Damage["slashing"], 0) {
+		t.Errorf("stopped by %q, damage %v; want 10 fire and no slashing", got.StoppedBy, got.Damage)
+	}
+	if !near(got.Removed[ArmourPhase], 25) {
+		t.Errorf("armour removed %v, want 25", got.Removed[ArmourPhase])
+	}
+}
+
+func TestArmourMakesAHitLessCritical(t *testing.T) {
+	keen := &Attack{Skills: testSword.Skills, Damage: testSword.Damage, CriticalShare: 0.8}
+
+	bare, _ := armoured(t, keen, nil)
+	covered, _ := armoured(t, keen, map[string][]Armour{"torso": {plate(10)}})
+
+	if !near(bare.Severity, 1) || !near(covered.Severity, 0.5) {
+		t.Errorf("severity %v bare and %v through armour, want 1 and 0.5", bare.Severity, covered.Severity)
+	}
+}

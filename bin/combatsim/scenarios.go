@@ -123,7 +123,44 @@ func after(uses float64) func(*side) {
 	return func(s *side) { s.Spent = map[string]float32{"stamina": float32(math.Pow(staminaReuse, uses))} }
 }
 
-func unarmoured(s *side) { s.Defences.Parry = structs.Defence{} }
+func noParry(s *side) { s.Defences.Parry = structs.Defence{} }
+
+// suit returns a kit that covers every part of the humanoid with one layer.
+// The wearer gets the skill to use it at their sword level.
+func suit(armour structs.Armour) func(*side) {
+	return func(s *side) {
+		s.Skills = maps.Clone(s.Skills)
+		s.Skills["armour"] = s.Skills["sword"]
+		s.Defences.Armour = map[string][]structs.Armour{}
+		for part := range structs.DefaultBodyConfigs()["humanoid"].Parts {
+			s.Defences.Armour[part] = []structs.Armour{armour}
+		}
+	}
+}
+
+// shirt is a suit that covers the torso only.
+func shirt(armour structs.Armour) func(*side) {
+	return func(s *side) {
+		suit(armour)(s)
+		s.Defences.Armour = map[string][]structs.Armour{"torso": s.Defences.Armour["torso"]}
+	}
+}
+
+// The test armours are placeholders. Leather is easy to wear and protects a
+// little. Mail is good against cuts and poor against points. Plate is good
+// against everything and takes the most skill to wear well.
+var (
+	wearing = map[string]bool{"armour": true}
+	leather = structs.Armour{Protection: map[string]float64{"slashing": 3, "piercing": 1, "bludgeoning": 3}}
+	mail    = structs.Armour{
+		Protection: map[string]float64{"slashing": 8, "piercing": 5, "bludgeoning": 2},
+		Use:        structs.Challenge{Skills: wearing, Level: 5}, UsePenalty: 3,
+	}
+	platemail = structs.Armour{
+		Protection: map[string]float64{"slashing": 11, "piercing": 9, "bludgeoning": 6},
+		Use:        structs.Challenge{Skills: wearing, Level: 10}, UsePenalty: 5,
+	}
+)
 
 func shield(s *side) {
 	s.Defences.Block = structs.Defence{Skills: map[string]bool{"block": true}, Recovery: 2}
@@ -146,7 +183,7 @@ func scenarios() []scenario {
 		return func(s *side) { s.Skills["sword"] += edge }
 	}
 	all := []scenario{
-		both(scenario{Name: "dodge only, equal", A: person("A", 10), B: person("B", 10)}, unarmoured),
+		both(scenario{Name: "dodge only, equal", A: person("A", 10), B: person("B", 10)}, noParry),
 		{Name: "parry and dodge, equal", A: person("A", 10), B: person("B", 10)},
 		both(scenario{Name: "all three, equal", A: person("A", 10), B: person("B", 10)}, shield),
 		{Name: "A 2 better at everything", A: person("A", 12), B: person("B", 10)},
@@ -158,7 +195,7 @@ func scenarios() []scenario {
 		both(scenario{Name: "all three, A 5 better at sword", A: with(person("A", 10), swordOnly(5)), B: person("B", 10)}, shield),
 		{Name: "A has a shield, B has none", A: with(person("A", 10), shield), B: person("B", 10)},
 		{Name: "A 10 better at speed only", A: with(person("A", 10), func(s *side) { s.Skills["speed"] += 10 }), B: person("B", 10)},
-		{Name: "A cannot parry, B can", A: with(person("A", 10), unarmoured), B: person("B", 10)},
+		{Name: "A cannot parry, B can", A: with(person("A", 10), noParry), B: person("B", 10)},
 		{Name: "A dagger, B sword", A: with(person("A", 10), daggerFighter(0)), B: person("B", 10)},
 		{Name: "A dagger that parries 5 worse, B sword", A: with(person("A", 10), daggerFighter(-5)), B: person("B", 10)},
 		{Name: "A dagger, 5 better footwork, B sword", A: with(with(person("A", 10), daggerFighter(0)), footwork(5)), B: person("B", 10)},
@@ -179,7 +216,7 @@ func scenarios() []scenario {
 		both(scenario{Name: "all three, equal", A: person("A", 10), B: person("B", 10)}, shield),
 		{Name: "A 2 better at sword only", A: with(person("A", 10), swordOnly(2)), B: person("B", 10)},
 		{Name: "A has a shield, B has none", A: with(person("A", 10), shield), B: person("B", 10)},
-		{Name: "A cannot parry, B can", A: with(person("A", 10), unarmoured), B: person("B", 10)},
+		{Name: "A cannot parry, B can", A: with(person("A", 10), noParry), B: person("B", 10)},
 		{Name: "A dagger, B sword", A: with(person("A", 10), daggerFighter(0)), B: person("B", 10)},
 		{Name: "A spear, B sword", A: with(person("A", 10), spearman), B: person("B", 10)},
 		{Name: "A spear, B sword with 5 better footwork", A: with(person("A", 10), spearman), B: with(person("B", 10), footwork(5))},
@@ -217,6 +254,29 @@ func scenarios() []scenario {
 			}))
 		}
 	}
+	p := func(name string, level float32, kits ...func(*side)) side {
+		s := person(name, level)
+		for _, kit := range kits {
+			s = with(s, kit)
+		}
+		return s
+	}
+	all = append(all,
+		scenario{Name: "A leather, B none", A: p("A", 10, suit(leather)), B: p("B", 10)},
+		scenario{Name: "A mail shirt, B none", A: p("A", 10, shirt(mail)), B: p("B", 10)},
+		scenario{Name: "A mail, B none", A: p("A", 10, suit(mail)), B: p("B", 10)},
+		scenario{Name: "A plate, B none", A: p("A", 10, suit(platemail)), B: p("B", 10)},
+		scenario{Name: "A plate, B mail", A: p("A", 10, suit(platemail)), B: p("B", 10, suit(mail))},
+		scenario{Name: "both mail", A: p("A", 10, suit(mail)), B: p("B", 10, suit(mail))},
+		scenario{Name: "both plate", A: p("A", 10, suit(platemail)), B: p("B", 10, suit(platemail))},
+		scenario{Name: "both mail and shield", A: p("A", 10, suit(mail), shield), B: p("B", 10, suit(mail), shield)},
+		scenario{Name: "both mail, A 2 better at sword only", A: p("A", 10, suit(mail), swordOnly(2)), B: p("B", 10, suit(mail))},
+		scenario{Name: "A none and 5 better at everything, B mail", A: p("A", 15), B: p("B", 10, suit(mail))},
+		scenario{Name: "A none and 5 better at everything, B plate", A: p("A", 15), B: p("B", 10, suit(platemail))},
+		scenario{Name: "A dagger, B sword, both mail", A: p("A", 10, daggerFighter(0), suit(mail)), B: p("B", 10, suit(mail))},
+		scenario{Name: "A spear, B sword, both mail", A: p("A", 10, spearman, suit(mail)), B: p("B", 10, suit(mail))},
+		scenario{Name: "A spear, B sword, both plate", A: p("A", 10, spearman, suit(platemail)), B: p("B", 10, suit(platemail))},
+	)
 	for i := range all {
 		configs := maps.Clone(hurried)
 		maps.Copy(configs, all[i].SkillConfigs)

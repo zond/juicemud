@@ -20,6 +20,9 @@ type Attack struct {
 	// by its severity. A perfect blow does Damage plus all of this, and no
 	// hit does more, at any skill level.
 	CriticalDamage map[string]float64
+	// Penetration is how many levels the attack takes off armour's
+	// protection, per damage type.
+	Penetration map[string]float64
 	// Effort is rolled with every use of the attack, normally the attacker's
 	// stamina against how heavy the weapon is. A lost roll lowers the attack
 	// by the levels it was lost by; a won roll changes nothing. No
@@ -62,6 +65,34 @@ type Defences struct {
 	Parry Defence
 	Dodge Defence
 	Block Defence
+	// Armour is the layers worn on each body part, outermost first.
+	Armour map[string][]Armour
+}
+
+// Armour is one layer of protection on a body part.
+type Armour struct {
+	// Protection is a level per damage type. The layer takes as much force
+	// from a blow as a defence roll at that level takes on average, every
+	// time: armour does not roll. A type without a level is not protected
+	// against.
+	Protection map[string]float64
+	// Use is the wearer's skill against how awkward the armour is, rolled
+	// for each blow that reaches the layer. No challenge means the armour
+	// protects at its written levels for anyone.
+	Use Challenge
+	// UsePenalty is how many levels the worst use roll takes off the
+	// protection. A perfect roll takes off none.
+	UsePenalty float64
+}
+
+// stops returns the force the layer takes from a blow of one damage type,
+// given the quality of the wearer's use roll and the attack's penetration.
+func (a Armour) stops(damageType string, quality, penetration float64) float64 {
+	level, protects := a.Protection[damageType]
+	if !protects {
+		return 0
+	}
+	return math.Pow(10, (level-a.UsePenalty*(1-quality)-penetration)/10) / 2
 }
 
 // DefencePenalty is taken off the level of every defence roll. Stopping a
@@ -84,6 +115,9 @@ const (
 	ParryPhase = "parry"
 	DodgePhase = "dodge"
 	BlockPhase = "block"
+	// ArmourPhase is the name armour has in an AttackResult. All layers on
+	// the part that was hit count as one.
+	ArmourPhase = "armour"
 )
 
 // AttackResult is the record of one attack.
@@ -96,8 +130,9 @@ type AttackResult struct {
 	// StoppedBy is the phase that left nothing of the force, or empty if the
 	// attack got through.
 	StoppedBy string
-	// Part is the body part the attack landed on, or empty if it was
-	// stopped or the defender cannot be hurt.
+	// Part is the body part the attack landed on or was stopped by the
+	// armour of. It is empty if a defence stopped the attack or the
+	// defender cannot be hurt.
 	Part string
 	// Damage is what the defender took, per damage type.
 	Damage map[string]float64
@@ -178,6 +213,66 @@ func (a *Attack) distancePenalty(distance float64) float64 {
 	return (a.Distance - distance) * TooClosePenalty
 }
 
+// land takes what is left of the force through the armour on the part that
+// was hit, and applies the damage that gets through.
+//
+// The force is split by damage type here, in proportion to the written
+// damage, because armour protects against each type by its own amount: a
+// flaming sword against mail loses most of its slashing and little of its
+// fire.
+func (a *Attack) land(ctx Context, attacker, defender *Object, cfg BodyConfig, layers []Armour, awake bool, left float64, result *AttackResult, rng *rand.Rand) {
+	written := 0.0
+	for _, amount := range a.Damage {
+		written += amount
+	}
+	if written <= 0 {
+		return
+	}
+	forces := make(map[string]float64, len(a.Damage))
+	for damageType, amount := range a.Damage {
+		forces[damageType] = left * amount / written
+	}
+	for _, layer := range layers {
+		// Using armour well is turning to meet the blow with it, which
+		// nobody does unconscious.
+		quality := 0.0
+		if !layer.Use.HasChallenge() {
+			quality = 1
+		} else if awake {
+			quality = Quality(layer.Use.Check(ctx, defender, attacker.Unsafe.ID, rng))
+		}
+		for damageType, force := range forces {
+			forces[damageType] = math.Max(0, force-layer.stops(damageType, quality, a.Penetration[damageType]))
+		}
+	}
+	through := 0.0
+	for _, force := range forces {
+		through += force
+	}
+	if len(layers) > 0 {
+		result.Removed[ArmourPhase] = left - through
+	}
+	if through <= 0 {
+		result.StoppedBy = ArmourPhase
+		return
+	}
+
+	result.Severity = a.severity(through / result.Force)
+	landed := make(map[string]float64, len(a.Damage))
+	for damageType, force := range forces {
+		landed[damageType] = written * force / result.Force
+	}
+	if result.Severity > 0 {
+		for damageType, amount := range a.CriticalDamage {
+			landed[damageType] += amount * result.Severity
+		}
+	}
+	result.Damage, result.Severed = defender.takeHit(ctx, cfg, result.Part, landed)
+	if !defender.Dead() {
+		result.Bleeding = defender.openWound(ctx, cfg, result.Part, landed, result.Severed, rng)
+	}
+}
+
 // severity is how critical a hit is that kept the given share of its force:
 // how far above the attack's critical share it came, from 0 to 1.
 func (a *Attack) severity(share float64) float64 {
@@ -191,7 +286,10 @@ func (a *Attack) severity(share float64) float64 {
 // force of the attack is worn down by parry, dodge and block in turn, and
 // what is left decides the share of the written damage that lands, on a
 // body part picked by hit weight. The hit may cut the part off and open a
-// wound, and a clean enough hit is critical: it does extra damage. A defender without a body type or health takes no damage. An unconscious defender has only its dodge bonus.
+// wound, and a clean enough hit is critical: it does extra damage. Armour on
+// the part takes its share of the force first, and may stop the attack.
+// A defender without a body type or health takes no damage. An unconscious
+// defender has only its dodge bonus and its armour, worn badly.
 // distance is how far apart the two are, see Approach; away from the
 // attack's best distance the attack is weaker.
 // It knows nothing about queues or clocks beyond ctx.Now(), so a server and
@@ -199,8 +297,9 @@ func (a *Attack) severity(share float64) float64 {
 // Caller must hold write access to both objects. rng must not be nil.
 func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defences, distance float64, rng *rand.Rand) AttackResult {
 	defender.SettleBody(ctx)
-	if defender.Unconscious(ctx) {
-		defences = Defences{Dodge: Defence{Bonus: defences.Dodge.Bonus}}
+	awake := !defender.Unconscious(ctx)
+	if !awake {
+		defences = Defences{Dodge: Defence{Bonus: defences.Dodge.Bonus}, Armour: defences.Armour}
 	}
 	type phase struct {
 		name string
@@ -248,21 +347,7 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 
 	if cfg, ok := defender.bodyConfig(ctx); ok && left > 0 {
 		if result.Part = defender.hitPart(cfg, rng); result.Part != "" {
-			share := left / result.Force
-			result.Severity = a.severity(share)
-			landed := make(map[string]float64, len(a.Damage))
-			for damageType, amount := range a.Damage {
-				landed[damageType] = amount * share
-			}
-			if result.Severity > 0 {
-				for damageType, amount := range a.CriticalDamage {
-					landed[damageType] += amount * result.Severity
-				}
-			}
-			result.Damage, result.Severed = defender.takeHit(ctx, cfg, result.Part, landed)
-			if !defender.Dead() {
-				result.Bleeding = defender.openWound(ctx, cfg, result.Part, landed, result.Severed, rng)
-			}
+			a.land(ctx, attacker, defender, cfg, defences.Armour[result.Part], awake, left, &result, rng)
 		}
 	}
 

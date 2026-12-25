@@ -111,7 +111,7 @@ The attacker rolls once, at their skill level for that attack plus modifiers.
 The result is the attack's *force*.
 
 Each attack has written damage per damage type. That is the damage of a
-perfect, unopposed blow, and the most the attack can ever do.
+perfect, unopposed blow. Only a [critical hit](#critical-hits) does more.
 
 ### Effort
 
@@ -219,12 +219,15 @@ An armour type has:
 - a deflection share, from 0 to 1.
 
 When the force reaches a layer, the wearer rolls the use challenge. Each
-protection level is lowered by the use penalty scaled by the quality, by the
+protection level is lowered by the use penalty scaled by the quality (a
+perfect roll loses none of it, the worst roll all of it, and so does an
+unconscious wearer), by the
 armour's [condition penalty](#condition), and by the attack's penetration for
 that damage type (a number of levels written on the attack).
 
-The layer then removes a set amount of force for each damage type: the
-amount that level stands for. The armour itself does not roll. Armour worn
+The layer then removes a set amount of force for each damage type: what a
+defence roll at that level removes on average, half of 10^(level/10). A
+type the armour has no level for is not protected against. The armour itself does not roll. Armour worn
 well is a wall, and the fight is about wearing it down or hitting somewhere
 else.
 
@@ -723,7 +726,7 @@ line on what its simulation showed and what changed because of it, under
 | 4 | Severing and the part tree | How often are limbs lost? | accepted |
 | 5 | Bleeding and healing | Do the wounded die, recover or linger for sensible times? | accepted |
 | 6 | Critical hits | How often do they happen, and do they make duels too short? | accepted |
-| 7 | Armour | Is armour worth wearing without making fights endless? | not started |
+| 7 | Armour | Is armour worth wearing without making fights endless? | simulated |
 | 8 | Gear condition and wear | Does gear last a sensible number of fights? | not started |
 | 9 | Holding rules, natural attacks, several attacking parts | Is two fists against one sword a fair picture? | not started |
 | 10 | Several fighters, split attention | Do three against one and one against three come out right? | not started |
@@ -738,7 +741,9 @@ line on what its simulation showed and what changed because of it, under
   the approach to the best distance, the speed roll, and the quality
   function.
 - `structs/combat.go` has hits on body parts and the checks for dead and
-  unconscious, severing, wounds, healing and critical hits. Waking, wound levels and the
+  unconscious, severing, wounds, healing and critical hits. Armour layers
+  are in `structs/attack.go`; what is worn where, and armour's condition,
+  are not built. Waking, wound levels and the
   other [body moments](#body-moments) have no events yet: that is step 11.
   `structs/combatconfig.go` has the body types and damage types. The
   fields for holding and wearing are from an earlier draft and are not
@@ -1150,6 +1155,47 @@ fighters end by bleeding to death.
 
 For a line of opponents the table's beheaded and blood loss columns count
 events per fight and can pass 100%.
+
+**Step 7.** Armour on the part that was hit takes a set amount of force.
+The test armours are placeholders and cover the whole body unless it says
+shirt. All fighters have every skill at 10 unless it says so.
+
+| Armour | Slashing | Piercing | Bludgeoning | Use challenge | Use penalty |
+|---|---|---|---|---|---|
+| Leather | 3 | 1 | 3 | none | |
+| Mail | 8 | 5 | 2 | level 5 | 3 |
+| Plate | 11 | 9 | 6 | level 10 | 5 |
+
+2,000 fights per scenario, swords with parry and dodge unless it says so.
+
+| Scenario | A wins | Median length | Attacks stopped by armour | Attacks that land |
+|---|---|---|---|---|
+| No armour | 48% | 18 s | | 55% |
+| A leather, B none | 70% | 21 s | 5% | 47% |
+| A mail shirt, B none | 66% | 20 s | 4% | 48% |
+| A mail, B none | 93% | 23 s | 12% | 40% |
+| A plate, B none | 97% | 24 s | 15% | 36% |
+| A plate, B mail | 75% | 66 s | 28% | 22% |
+| Both mail | 49% | 54 s | 24% | 26% |
+| Both plate | 49% | 91 s | 32% | 18% |
+| Both mail and shield | 51% | 3 min | 17% | 10% |
+| Both mail, A two better at sword only | 91% | 25 s | 21% | 40% |
+| A none and five better at everything, B mail | 99% | 11 s | 4% | 50% |
+| A none and five better at everything, B plate | 99% | 12 s | 6% | 47% |
+| A dagger, B sword, both mail | 78% | 81 s | 16% | 16% |
+| A spear, B sword, both mail | 95% | 106 s | 9% | 9% |
+
+- Armour is worth wearing: between equals, mail wins nine fights in ten
+  against none, and fights between armoured equals take three to five
+  times as long, not for ever.
+- Armour takes a set amount, so it matters against blows near its own
+  level and hardly at all against a much better fighter: five levels
+  better beats plate as easily as it beats nothing.
+- For the same reason a small edge counts for much more in armour. Two
+  levels better at the sword wins 91% in mail against 74% without.
+- The damage type decides. Mail is weak against points, so in mail the
+  dagger beats the sword and the spear nearly always does.
+- Not accepted yet.
 
 Known risks to watch for:
 
