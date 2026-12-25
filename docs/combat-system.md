@@ -1170,7 +1170,7 @@ shirt. All fighters have every skill at 10 unless it says so.
 
 | Scenario | A wins | Median length | Attacks stopped by armour | Attacks that land |
 |---|---|---|---|---|
-| No armour | 48% | 18 s | | 55% |
+| No armour | 48% | 18 s | | 52% |
 | A leather, B none | 70% | 21 s | 5% | 47% |
 | A mail shirt, B none | 66% | 20 s | 4% | 48% |
 | A mail, B none | 93% | 23 s | 12% | 40% |
