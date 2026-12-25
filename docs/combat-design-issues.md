@@ -446,18 +446,87 @@ The goals the design is measured against are in
     deals a new hit. A ward against death: a script on the `death` event
     adds health. Refusing to attack: the script does not start the fight.
   - Messages are made from the record, after the attack (D9).
-- **D4. Timing mechanisms (open).** Regeneration is "lazy" in one place and
-  "a ticker" in another; status ticks use the interval queue in one place and
-  goroutines in another.
-- **D5. Restart (open).** "Combat does not survive a restart" sits next to
-  "CombatTargets persists and combat resumes". `LastEventTime` would mark
+- **D4. Timing mechanisms (decided).** Regeneration is "lazy" in one place
+  and "a ticker" in another; status ticks use the interval queue in one
+  place and goroutines in another.
+
+  **Decision:**
+  - **General rule:** a value that is a known function of time is lazy:
+    stored as a few numbers and worked out when read. If something must
+    happen when such a value crosses a threshold, the moment is computed in
+    advance and queued, and its condition is checked again when it fires.
+    Everything else is simply an event. All events are in the queue.
+  - No tickers, no sleeping goroutines, no use of script intervals by the
+    engine.
+  - Lazy: health, part damage, wound rates.
+  - One pending "body moment" per object, not one per wound. Whenever a body
+    changes, the engine works out the next time something noticeable
+    happens (waking, a wound dropping a level, the last wound closing, death
+    from blood loss), queues one event and stores the time on the object.
+  - When it fires, the engine settles the lazy numbers, sends the events
+    that apply, and queues the next moment. An event that does not match
+    the stored time is thrown away.
+  - The next moment is worked out exactly: healing is a steady rate and each
+    wound's rate falls in a straight line.
+  - Actions that take time (taking a stance, reloading, switching weapon)
+    are one queued event for when they are done.
+  - Settling a body is one function that does not know about the queue. It
+    takes the object and a time and returns the events and the next moment.
+  - Status effects, when built (E1), use the same rule.
+- **D5. Restart (decided).** "Combat does not survive a restart" sits next
+  to "CombatTargets persists and combat resumes". `LastEventTime` would mark
   every object changed on every event.
-- **D6. Death cleanup (open).** Removing the dead from everyone's targets
+
+  **Decision:**
+  - Every time stored by combat is game time, the engine's clock that stops
+    while the server is down. Nobody heals, bleeds out or wakes while the
+    server is off.
+  - A fight carries on after a restart with no special code: targets and
+    attack times are saved on the fighters, the queue is saved, the clock
+    resumes.
+  - No `LastEventTime`, no scan at startup, no resume hook.
+  - Accepted: after a crash a queued attack can find that the saved fighter
+    does not know about it, and is thrown away. That part stops attacking
+    until the fighter attacks again. Nothing is corrupted.
+- **D6. Death cleanup (decided).** Removing the dead from everyone's targets
   needs a reverse lookup or a scan.
-- **D7. Config updates from scripts (open).** Design: compare-and-swap
+
+  **Decision:** No lookup and no scan. Settled by D2: each attacker finds
+  out at its next attack, stops, and gets `targetLost`. The dead fighter's
+  own targets and attack times are cleared at death. Everyone who perceives
+  the death sees it at once through the `combat` event (D9).
+- **D7. Config updates from scripts (decided).** Design: compare-and-swap
   `update*Config`. Code: only `setSkillConfig`.
-- **D8. Script access (open).** `setBodyType` is documented for scripts but
-  not registered. Decide the script API for combat as a whole.
+
+  **Decision:**
+  - Follow the existing skill config pattern: a `get` and a `set` for each
+    config type (body, damage type, weapon, armour).
+  - `set` with `null` removes the wizard's version, bringing back the
+    built-in one if there is one (B9).
+  - `set` checks the config and throws if it is wrong, saving nothing. This
+    enforces A8, B5 and B7.
+  - `get` returns what is in effect.
+  - No compare-and-swap. The last write wins.
+  - A list function per type returns the names in effect, sorted.
+  - To check at implementation: who may call `setSkillConfig` today. Combat
+    configs must be at least as restricted.
+- **D8. Script access (decided).** `setBodyType` is documented for scripts
+  but not registered. Decide the script API for combat as a whole.
+
+  **Decision:**
+  - Everything the engine does in a fight can be started from a script.
+  - Four groups of functions. What an object is: body type and full health,
+    weapon config, armour config. Gear: hold, let go, put on, take off.
+    Fighting: attack (optional part and attack name), stop, take a stance.
+    Bodies: deal damage, add health, close wounds, restore a severed part,
+    read a body's state.
+  - The first three groups act on the calling object only.
+  - The body functions take a target ID, like `moveObject`.
+  - Reading a body gives settled numbers as of now (D4).
+  - No built-in typed commands for combat. The repository ships `attack`,
+    `wield` and `wear` as an example script file.
+  - Function names are chosen at implementation, to match the existing
+    ones.
 - **D9. Messages per observer (decided).** Running a script per observer per
   message conflicts with "few scripts per attack".
 
