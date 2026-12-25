@@ -136,6 +136,13 @@ The goals the design is measured against are in
   - Deleting a type that a config still uses is refused.
   - There is no catch-all type and no fallback. The doc's examples are
     corrected in the rewrite.
+- **A9. How much damage a hit does (open).** Found during the walk-through.
+  The decisions mention a damage roll but not how the amount is worked out,
+  or whether critical hits exist.
+- **A10. How armour reduces damage (open).** Found during the walk-through.
+  Decided so far: layers are tried from the outside in (C1), armour use is
+  rolled once per hit (A7), armour takes what it absorbs (C5). Not decided:
+  how much a layer absorbs, and armour penetration.
 
 ## B. Bodies and wounds
 
@@ -549,23 +556,27 @@ The goals the design is measured against are in
   - The fifteen separate `render` callbacks go away. Only the attacking side
     can replace the text; a defender sends its own messages from `hit`.
   - The movement half is G2.
-- **D10. Ambush and hiding (partly decided).** Attacking deletes description
+- **D10. Ambush and hiding (decided).** Attacking deletes description
   challenges for good, including the wizard's own.
 
-  **Decided so far:**
-  - Hiding uses what exists. When an object hides, its hide skill is rolled
-    once, and the result becomes the level of the challenge on its
-    descriptions. Watchers are checked by the existing description check,
-    kept stable by the challenge duration.
-  - Sneaking is the same when moving: the sneak skill is rolled and the
-    result is the level watchers must beat to notice the move.
-  - Both are script. The one addition is a script function that rolls a set
-    of skills for an object, by default the caller, and returns the number,
-    with learning and recharge as for any roll.
-
-  **Still open:** what attacking does to the challenge; noticing an attacker
-  you cannot see (darkness, invisibility); defending against an attacker
-  you do not perceive.
+  **Decision:** One engine rule; the rest is script.
+  - A defender who detects none of the attacker's descriptions cannot parry
+    or block, and dodges at the body bonus alone (A1). The check is the
+    existing description check, made at each attack. No ambush bonuses.
+  - A watcher's fight text names the attacker by what they detect, or
+    "something". A defender who detects nothing gets no attacker ID in
+    `attacked`.
+  - The engine never changes descriptions when someone attacks.
+  - Hiding is script: the hide skill is rolled once and the result becomes
+    the level of the challenge on the object's descriptions. Sneaking is
+    the same when moving.
+  - Giving yourself away is script: the hider removes its challenge when it
+    gets the event for its own attack. For darkness and invisibility the
+    script adds an easier "something unseen" description at that moment.
+  - The one addition: a script function that rolls a set of skills for an
+    object, by default the caller, and returns the number, with learning
+    and recharge as for any roll.
+  - The example script file (D8) includes `hide` done properly.
 
 ## E. Scope and document
 
