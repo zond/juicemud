@@ -1162,9 +1162,9 @@ shirt. All fighters have every skill at 10 unless it says so.
 
 | Armour | Slashing | Piercing | Bludgeoning | Use challenge | Use penalty |
 |---|---|---|---|---|---|
-| Leather | 3 | 1 | 3 | none | |
-| Mail | 8 | 5 | 2 | level 5 | 3 |
-| Plate | 11 | 9 | 6 | level 10 | 5 |
+| Leather | 3 | 1 | 3 | light armour against level 0 | 1 |
+| Mail | 8 | 5 | 2 | medium armour against level 5 | 3 |
+| Plate | 11 | 9 | 6 | heavy armour against level 10 | 5 |
 
 2,000 fights per scenario, swords with parry and dodge unless it says so.
 

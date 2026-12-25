@@ -126,11 +126,13 @@ func after(uses float64) func(*side) {
 func noParry(s *side) { s.Defences.Parry = structs.Defence{} }
 
 // suit returns a kit that covers every part of the humanoid with one layer.
-// The wearer gets the skill to use it at their sword level.
+// The wearer gets the skill the armour is used with at their sword level.
 func suit(armour structs.Armour) func(*side) {
 	return func(s *side) {
 		s.Skills = maps.Clone(s.Skills)
-		s.Skills["armour"] = s.Skills["sword"]
+		for skill := range armour.Use.Skills {
+			s.Skills[skill] = s.Skills["sword"]
+		}
 		s.Defences.Armour = map[string][]structs.Armour{}
 		for part := range structs.DefaultBodyConfigs()["humanoid"].Parts {
 			s.Defences.Armour[part] = []structs.Armour{armour}
@@ -148,17 +150,20 @@ func shirt(armour structs.Armour) func(*side) {
 
 // The test armours are placeholders. Leather is easy to wear and protects a
 // little. Mail is good against cuts and poor against points. Plate is good
-// against everything and takes the most skill to wear well.
+// against everything and takes the most skill to wear well. Each weight of
+// armour has its own skill.
 var (
-	wearing = map[string]bool{"armour": true}
-	leather = structs.Armour{Protection: map[string]float64{"slashing": 3, "piercing": 1, "bludgeoning": 3}}
-	mail    = structs.Armour{
+	leather = structs.Armour{
+		Protection: map[string]float64{"slashing": 3, "piercing": 1, "bludgeoning": 3},
+		Use:        structs.Challenge{Skills: map[string]bool{"light armour": true}}, UsePenalty: 1,
+	}
+	mail = structs.Armour{
 		Protection: map[string]float64{"slashing": 8, "piercing": 5, "bludgeoning": 2},
-		Use:        structs.Challenge{Skills: wearing, Level: 5}, UsePenalty: 3,
+		Use:        structs.Challenge{Skills: map[string]bool{"medium armour": true}, Level: 5}, UsePenalty: 3,
 	}
 	platemail = structs.Armour{
 		Protection: map[string]float64{"slashing": 11, "piercing": 9, "bludgeoning": 6},
-		Use:        structs.Challenge{Skills: wearing, Level: 10}, UsePenalty: 5,
+		Use:        structs.Challenge{Skills: map[string]bool{"heavy armour": true}, Level: 10}, UsePenalty: 5,
 	}
 )
 
