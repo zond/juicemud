@@ -158,7 +158,7 @@ file?", which `/ls` shows and which the missing-file checks at start-up and in
 
 ## Combat
 
-Bodies, body parts, damage types, and wounds exist in `structs`. Nothing in
-the script API or the commands uses them yet.
-[combat-system.md](combat-system.md) is the design, with a status table at the
-top.
+An early draft of bodies, body parts, damage types and wounds exists in
+`structs`. Nothing in the script API or the commands uses it yet.
+[combat-system.md](combat-system.md) is the design, with a build list at the
+end that says what exists.

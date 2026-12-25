@@ -118,4 +118,4 @@ script files.
 - [TODO.md](TODO.md): known issues and research.
 - [simplification-todo.md](simplification-todo.md): code that should be
   simplified.
-- [combat-system.md](combat-system.md): the combat design, with a status table.
+- [combat-system.md](combat-system.md): the combat design, with a build list.
