@@ -102,6 +102,11 @@ type outcome struct {
 	Landed   int
 	// Beaten is how many of B died.
 	Beaten int
+	// BledOut is how many died of blood loss during the fight, and Wounds
+	// how many wounds were opened.
+	BledOut, Wounds int
+	// WinnerDies is whether the winner bled to death afterwards.
+	WinnerDies bool
 	// Helpless is whether the loser passed out before the blow that killed.
 	Helpless bool
 	// Parts counts the blows that landed, by body part.
@@ -143,6 +148,25 @@ func fight(sc scenario, rng *rand.Rand, out io.Writer) outcome {
 	distance := startDistance(fighters)
 
 	result := outcome{StoppedBy: map[string]int{}, Parts: map[string]int{}, Severed: map[string]int{}}
+	// dies handles a death and reports whether it ended the fight.
+	dies := func(dead, other *fighter) bool {
+		if dead == fighters[1] {
+			result.Beaten++
+		}
+		if dead == fighters[0] || result.Beaten >= sc.Line {
+			result.Winner = other.Name
+			fmt.Fprintf(out, "%s dies. %s wins with %.1f health left.\n",
+				dead.Name, other.Name, other.object.Unsafe.Health)
+			result.WinnerDies = bleedsOut(ctx, other, out)
+			return true
+		}
+		fmt.Fprintf(out, "%s number %d dies. %s has %.1f health left and faces the next.\n",
+			dead.Name, result.Beaten, other.Name, other.object.Unsafe.Health)
+		fighters[1] = newFighter(sc.B)
+		fighters[1].next = ctx.now.Add(sc.B.Attack.Interval(ctx, fighters[1].object, other.Name, rng))
+		distance = startDistance(fighters)
+		return false
+	}
 	for {
 		attacker, defender := nextAttacker(ctx, fighters, rng)
 		if attacker == nil || attacker.next.Sub(start) > fightLimit {
@@ -152,6 +176,20 @@ func fight(sc scenario, rng *rand.Rand, out io.Writer) outcome {
 		}
 		ctx.now = attacker.next
 		result.Duration = ctx.now.Sub(start)
+		attacker.object.SettleBody(ctx)
+		defender.object.SettleBody(ctx)
+		if attacker.object.Dead() && defender.object.Dead() {
+			fmt.Fprintf(out, "%7.1fs  both have bled to death.\n", result.Duration.Seconds())
+			return result
+		}
+		if bled, other := bledOut(attacker, defender); bled != nil {
+			result.BledOut++
+			fmt.Fprintf(out, "%7.1fs  %s has bled to death.\n", result.Duration.Seconds(), bled.Name)
+			if dies(bled, other) {
+				return result
+			}
+			continue
+		}
 		result.Attacks++
 
 		wasOut := defender.object.Unconscious(ctx)
@@ -177,8 +215,13 @@ func fight(sc scenario, rng *rand.Rand, out io.Writer) outcome {
 		for _, amount := range r.Damage {
 			total += amount
 		}
-		fmt.Fprintf(out, " -> %.1f damage to the %s, %s at %.1f of %.0f\n",
+		fmt.Fprintf(out, " -> %.1f damage to the %s, %s at %.1f of %.0f",
 			total, r.Part, defender.Name, defender.object.Unsafe.Health, defender.Health)
+		if r.Bleeding > 0 {
+			result.Wounds++
+			fmt.Fprintf(out, ", bleeding %.2f/s", r.Bleeding)
+		}
+		fmt.Fprintln(out)
 		if r.Severed {
 			result.Severed[r.Part]++
 			fmt.Fprintf(out, "%s's %s is cut off.\n", defender.Name, r.Part)
@@ -190,21 +233,39 @@ func fight(sc scenario, rng *rand.Rand, out io.Writer) outcome {
 			continue
 		}
 		result.Helpless = wasOut
-		if defender == fighters[1] {
-			result.Beaten++
-		}
-		if defender == fighters[0] || result.Beaten >= sc.Line {
-			result.Winner = attacker.Name
-			fmt.Fprintf(out, "%s dies. %s wins with %.1f health left.\n",
-				defender.Name, attacker.Name, attacker.object.Unsafe.Health)
+		if dies(defender, attacker) {
 			return result
 		}
-		fmt.Fprintf(out, "%s number %d dies. %s has %.1f health left and faces the next.\n",
-			defender.Name, result.Beaten, attacker.Name, attacker.object.Unsafe.Health)
-		fighters[1] = newFighter(sc.B)
-		fighters[1].next = ctx.now.Add(sc.B.Attack.Interval(ctx, fighters[1].object, attacker.Name, rng))
-		distance = startDistance(fighters)
 	}
+}
+
+// bledOut returns whichever of the two has died, and the other.
+func bledOut(a, b *fighter) (dead, other *fighter) {
+	switch {
+	case a.object.Dead():
+		return a, b
+	case b.object.Dead():
+		return b, a
+	}
+	return nil, nil
+}
+
+// bleedsOut follows a winner until their wounds have closed, and reports
+// whether they died of them.
+func bleedsOut(ctx *simContext, winner *fighter, out io.Writer) bool {
+	left := winner.object.Unsafe.Health
+	for len(winner.object.Unsafe.Wounds) > 0 && !winner.object.Dead() {
+		ctx.now = ctx.now.Add(time.Second)
+		winner.object.SettleBody(ctx)
+	}
+	if winner.object.Dead() {
+		fmt.Fprintf(out, "%s bleeds to death afterwards.\n", winner.Name)
+		return true
+	}
+	if lost := left - winner.object.Unsafe.Health; lost > 0.05 {
+		fmt.Fprintf(out, "%s loses %.1f more before the wounds close.\n", winner.Name, lost)
+	}
+	return false
 }
 
 // startDistance is as far apart as the longer weapon wants: it gets the
@@ -238,15 +299,18 @@ func nextAttacker(ctx structs.Context, fighters []*fighter, rng *rand.Rand) (att
 }
 
 type summary struct {
-	wins      map[string]int
-	durations []time.Duration
-	attacks   int
-	landed    int
-	beaten    int
-	helpless  int
-	parts     map[string]int
-	severed   map[string]int
-	stoppedBy map[string]int
+	wins       map[string]int
+	durations  []time.Duration
+	attacks    int
+	landed     int
+	beaten     int
+	helpless   int
+	bledOut    int
+	wounds     int
+	winnerDies int
+	parts      map[string]int
+	severed    map[string]int
+	stoppedBy  map[string]int
 }
 
 func (s *summary) add(o outcome) {
@@ -258,6 +322,11 @@ func (s *summary) add(o outcome) {
 	if o.Helpless {
 		s.helpless++
 	}
+	if o.WinnerDies {
+		s.winnerDies++
+	}
+	s.bledOut += o.BledOut
+	s.wounds += o.Wounds
 	for part, n := range o.Parts {
 		s.parts[part] += n
 	}
@@ -287,7 +356,7 @@ func (s *summary) percentile(p float64) time.Duration {
 
 func run(scenarios []scenario, fights int, seed uint64, logDir string, loggedFights int) error {
 	table := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(table, "scenario\tA wins\tB wins\tno result\tB beaten\tkilled helpless\tbeheaded\tlimbs lost\tmedian time\t10%-90% time\tattacks/fight\tparried\tdodged\tblocked\tlanded")
+	fmt.Fprintln(table, "scenario\tA wins\tB wins\tno result\tB beaten\tkilled helpless\tbeheaded\tlimbs lost\twounds\tbled out\twinner dies\tmedian time\t10%-90% time\tattacks/fight\tparried\tdodged\tblocked\tlanded")
 	for i, sc := range scenarios {
 		out := io.Discard
 		if logDir != "" {
@@ -309,10 +378,11 @@ func run(scenarios []scenario, fights int, seed uint64, logDir string, loggedFig
 		}
 		pct := func(n int) string { return fmt.Sprintf("%.1f%%", 100*float64(n)/float64(fights)) }
 		of := func(n int) string { return fmt.Sprintf("%.0f%%", 100*float64(n)/float64(sum.attacks)) }
-		fmt.Fprintf(table, "%s\t%s\t%s\t%s\t%.1f\t%s\t%s\t%.2f\t%v\t%v-%v\t%.1f\t%s\t%s\t%s\t%s\n",
+		fmt.Fprintf(table, "%s\t%s\t%s\t%s\t%.1f\t%s\t%s\t%.2f\t%.1f\t%s\t%s\t%v\t%v-%v\t%.1f\t%s\t%s\t%s\t%s\n",
 			sc.Name, pct(sum.wins[sc.A.Name]), pct(sum.wins[sc.B.Name]), pct(sum.wins[""]),
 			float64(sum.beaten)/float64(fights), pct(sum.helpless),
 			pct(sum.severed["head"]), float64(sum.limbsLost())/float64(fights),
+			float64(sum.wounds)/float64(fights), pct(sum.bledOut), pct(sum.winnerDies),
 			sum.percentile(0.5), sum.percentile(0.1), sum.percentile(0.9),
 			float64(sum.attacks)/float64(fights),
 			of(sum.stoppedBy[structs.ParryPhase]), of(sum.stoppedBy[structs.DodgePhase]),

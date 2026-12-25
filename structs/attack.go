@@ -96,6 +96,9 @@ type AttackResult struct {
 	Damage map[string]float64
 	// Severed is whether the attack cut Part off.
 	Severed bool
+	// Bleeding is the health per second the wound it opened drains at
+	// first. 0 if it opened none.
+	Bleeding float64
 	// Next is the time until the attacker's next attack.
 	Next time.Duration
 }
@@ -168,14 +171,15 @@ func (a *Attack) distancePenalty(distance float64) float64 {
 // Resolve works out one attack and applies its damage to the defender. The
 // force of the attack is worn down by parry, dodge and block in turn, and
 // what is left decides the share of the written damage that lands, on a
-// body part picked by hit weight. A defender without a body type or health
-// takes no damage. An unconscious defender has only its dodge bonus.
+// body part picked by hit weight. The hit may cut the part off and open a
+// wound. A defender without a body type or health takes no damage. An unconscious defender has only its dodge bonus.
 // distance is how far apart the two are, see Approach; away from the
 // attack's best distance the attack is weaker.
 // It knows nothing about queues or clocks beyond ctx.Now(), so a server and
 // a simulation can both call it.
 // Caller must hold write access to both objects. rng must not be nil.
 func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defences, distance float64, rng *rand.Rand) AttackResult {
+	defender.SettleBody(ctx)
 	if defender.Unconscious(ctx) {
 		defences = Defences{Dodge: Defence{Bonus: defences.Dodge.Bonus}}
 	}
@@ -230,6 +234,9 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 				landed[damageType] = amount * left / result.Force
 			}
 			result.Damage, result.Severed = defender.takeHit(ctx, cfg, result.Part, landed)
+			if !defender.Dead() {
+				result.Bleeding = defender.openWound(ctx, cfg, result.Part, landed, result.Severed, rng)
+			}
 		}
 	}
 

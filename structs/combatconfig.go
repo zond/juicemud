@@ -24,8 +24,9 @@ type BodyPartConfig struct {
 	// is always vital.
 	Vital bool
 
-	// CanBleed determines if wounds to this part cause bleeding.
-	CanBleed bool
+	// BleedMult scales how fast a wound on the part bleeds. 0 means the
+	// part does not bleed.
+	BleedMult float64
 
 	// CanWield determines if this part can hold weapons/items.
 	CanWield bool
@@ -39,6 +40,27 @@ type BodyConfig struct {
 	// Parts maps body part ID to its configuration.
 	// Example: "head", "torso", "leftArm", "rightArm", "leftLeg", "rightLeg"
 	Parts map[string]BodyPartConfig
+
+	// BleedFactor turns a hit's bleed amount, its damage times the bleeding
+	// multipliers, into the health per second its wound drains at first.
+	BleedFactor float64
+
+	// LightBleed is the slowest drain, in health per second, that counts
+	// as a wound. A hit that would start below it opens none.
+	LightBleed float64
+
+	// WoundDuration is how long a wound takes to close after an even
+	// healing roll. A harder hit bleeds faster, not longer.
+	WoundDuration SkillDuration
+
+	// Healing is rolled each time the body is hurt. A better roll heals
+	// faster and closes the new wound sooner. A body without it does not
+	// heal, and its wounds close in WoundDuration.
+	Healing Challenge
+
+	// HealTime is how long an even healing roll takes to bring the body
+	// from nothing to full health.
+	HealTime SkillDuration
 }
 
 // DamageTypeConfig defines properties of a damage type.
@@ -67,13 +89,18 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 		// before it stops working, which has little to do with size: a
 		// head is small and gives way sooner than a leg.
 		"humanoid": {
+			BleedFactor:   0.01,
+			LightBleed:    0.01,
+			WoundDuration: 60,
+			Healing:       Challenge{Skills: map[string]bool{"healing": true}},
+			HealTime:      3600,
 			Parts: map[string]BodyPartConfig{
 				"head": {
 					Parent:         "torso",
 					HealthFraction: 0.20,
 					HitWeight:      0.09,
 					Vital:          true,
-					CanBleed:       true,
+					BleedMult:      1,
 					CanWield:       false,
 					CanWear:        true,
 				},
@@ -81,7 +108,7 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 					HealthFraction: 0.50,
 					HitWeight:      0.36,
 					Vital:          true,
-					CanBleed:       true,
+					BleedMult:      1,
 					CanWield:       false,
 					CanWear:        true,
 				},
@@ -90,7 +117,7 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 					HealthFraction: 0.20,
 					HitWeight:      0.07,
 					Vital:          false,
-					CanBleed:       true,
+					BleedMult:      1,
 					CanWield:       false,
 					CanWear:        true,
 				},
@@ -99,7 +126,7 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 					HealthFraction: 0.20,
 					HitWeight:      0.07,
 					Vital:          false,
-					CanBleed:       true,
+					BleedMult:      1,
 					CanWield:       false,
 					CanWear:        true,
 				},
@@ -108,7 +135,7 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 					HealthFraction: 0.10,
 					HitWeight:      0.02,
 					Vital:          false,
-					CanBleed:       true,
+					BleedMult:      1,
 					CanWield:       true,
 					CanWear:        true,
 				},
@@ -117,7 +144,7 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 					HealthFraction: 0.10,
 					HitWeight:      0.02,
 					Vital:          false,
-					CanBleed:       true,
+					BleedMult:      1,
 					CanWield:       true,
 					CanWear:        true,
 				},
@@ -126,7 +153,7 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 					HealthFraction: 0.30,
 					HitWeight:      0.14,
 					Vital:          false,
-					CanBleed:       true,
+					BleedMult:      1,
 					CanWield:       false,
 					CanWear:        true,
 				},
@@ -135,7 +162,7 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 					HealthFraction: 0.30,
 					HitWeight:      0.14,
 					Vital:          false,
-					CanBleed:       true,
+					BleedMult:      1,
 					CanWield:       false,
 					CanWear:        true,
 				},
@@ -144,7 +171,7 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 					HealthFraction: 0.10,
 					HitWeight:      0.04,
 					Vital:          false,
-					CanBleed:       true,
+					BleedMult:      1,
 					CanWield:       false,
 					CanWear:        true,
 				},
@@ -153,7 +180,7 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 					HealthFraction: 0.10,
 					HitWeight:      0.04,
 					Vital:          false,
-					CanBleed:       true,
+					BleedMult:      1,
 					CanWield:       false,
 					CanWear:        true,
 				},

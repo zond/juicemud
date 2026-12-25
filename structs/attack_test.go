@@ -647,12 +647,13 @@ var severable = BodyConfig{Parts: map[string]BodyPartConfig{
 }}
 
 // chop lands a blow of the given damage, of a type that severs at 0.5, on
-// the part the roll picks.
-func chop(t *testing.T, ctx Context, defender *Object, damageType string, damage, part float64) AttackResult {
+// the part the roll picks. A body with a healing challenge needs the two
+// numbers of its healing roll as well.
+func chop(t *testing.T, ctx Context, defender *Object, damageType string, damage, part float64, healing ...float64) AttackResult {
 	t.Helper()
 	blade := &Attack{Skills: map[string]bool{"sword": true}, Damage: map[string]float64{damageType: damage}}
 	attacker := fighter("a", 100, map[string]float32{"sword": 20})
-	return blade.Resolve(ctx, attacker, defender, Defences{}, 0, fixedRng(t, 0.5, 0, part))
+	return blade.Resolve(ctx, attacker, defender, Defences{}, 0, fixedRng(t, append([]float64{0.5, 0, part}, healing...)...))
 }
 
 func TestResolveSeversWhenOverkillExceedsThePartsHealth(t *testing.T) {
@@ -728,5 +729,196 @@ func TestBluntDamageSeversLessReadily(t *testing.T) {
 	// The blow that cut the arm off with a blade: 41 over at 0.1 is 4.1.
 	if got := chop(t, ctx, defender, "bludgeoning", 61, 0.1); got.Severed {
 		t.Errorf("a club cut the arm off")
+	}
+}
+
+// bleeder bleeds, and does not heal. Hit rolls: below 0.25 the arm, 0.5 the
+// hand, otherwise the torso. A wound closes in 100 seconds.
+func bleeder() BodyConfig {
+	return BodyConfig{
+		Parts: map[string]BodyPartConfig{
+			"arm":   {Parent: "torso", HealthFraction: 0.2, HitWeight: 1, BleedMult: 1},
+			"hand":  {Parent: "arm", HealthFraction: 0.1, HitWeight: 1, BleedMult: 2},
+			"torso": {HealthFraction: 0.5, HitWeight: 2, BleedMult: 1},
+		},
+		BleedFactor:   0.01,
+		LightBleed:    0.05,
+		WoundDuration: 100,
+	}
+}
+
+// healer is bleeder with a healing roll. An even roll heals 0.1 a second.
+func healer() BodyConfig {
+	body := bleeder()
+	body.Healing = Challenge{Skills: map[string]bool{"healing": true}}
+	body.HealTime = 1000
+	return body
+}
+
+// later moves the clock of a test context to seconds after its start.
+func later(ctx Context, seconds int64) {
+	ctx.(*testContext).now = time.Unix(1000+seconds, 0)
+}
+
+func TestWoundDrainsLessAndLessUntilItCloses(t *testing.T) {
+	ctx, defender := bodiedAs(t, bleeder())
+
+	// Slashing bleeds at 1: 20 damage, times the factor of 0.01.
+	if got := chop(t, ctx, defender, "slashing", 20, 0.9); !near(got.Bleeding, 0.2) {
+		t.Fatalf("wound drains %v a second, want 0.2", got.Bleeding)
+	}
+
+	// A drain falling from 0.2 to nothing over 100 seconds takes 10 in all,
+	// and three quarters of that in the first half.
+	for seconds, want := range map[int64]float64{0: 80, 50: 72.5, 100: 70, 500: 70} {
+		later(ctx, seconds)
+		defender.SettleBody(ctx)
+		if !near(float64(defender.Unsafe.Health), want) {
+			t.Errorf("health after %v s is %v, want %v", seconds, defender.Unsafe.Health, want)
+		}
+	}
+	if len(defender.Unsafe.Wounds) != 0 {
+		t.Errorf("wound still open after it closed: %v", defender.Unsafe.Wounds)
+	}
+}
+
+func TestSettlingInStepsOrAtOnceGivesTheSameHealth(t *testing.T) {
+	ctx, stepped := bodiedAs(t, bleeder())
+	chop(t, ctx, stepped, "slashing", 20, 0.9)
+	chop(t, ctx, stepped, "slashing", 10, 0.3)
+	_, once := bodiedAs(t, bleeder())
+	chop(t, ctx, once, "slashing", 20, 0.9)
+	chop(t, ctx, once, "slashing", 10, 0.3)
+
+	for seconds := int64(1); seconds <= 70; seconds++ {
+		later(ctx, seconds)
+		stepped.SettleBody(ctx)
+	}
+	once.SettleBody(ctx)
+
+	if math.Abs(float64(stepped.Unsafe.Health-once.Unsafe.Health)) > 1e-3 {
+		t.Errorf("health %v settled every second, %v settled once", stepped.Unsafe.Health, once.Unsafe.Health)
+	}
+}
+
+func TestSmallHitOpensNoWound(t *testing.T) {
+	ctx, defender := bodiedAs(t, bleeder())
+
+	// 4 damage would drain 0.04 a second, below the light rate of 0.05.
+	if got := chop(t, ctx, defender, "slashing", 4, 0.9); got.Bleeding != 0 || len(defender.Unsafe.Wounds) != 0 {
+		t.Errorf("a hit below the light rate opened a wound draining %v", got.Bleeding)
+	}
+	// The hand bleeds twice as fast.
+	if got := chop(t, ctx, defender, "slashing", 4, 0.3); !near(got.Bleeding, 0.08) || defender.Unsafe.Wounds[0].Part != "hand" {
+		t.Errorf("got a wound draining %v, want 0.08 on the hand: %v", got.Bleeding, defender.Unsafe.Wounds)
+	}
+}
+
+func TestDamageTypeDecidesHowMuchAHitBleeds(t *testing.T) {
+	ctx, defender := bodiedAs(t, bleeder())
+
+	if got := chop(t, ctx, defender, "fire", 20, 0.9); got.Bleeding != 0 {
+		t.Errorf("a burn opened a wound draining %v", got.Bleeding)
+	}
+	if got := chop(t, ctx, defender, "bludgeoning", 20, 0.9); !near(got.Bleeding, 0.1) {
+		t.Errorf("a blunt blow of 20 drains %v, want 0.1", got.Bleeding)
+	}
+}
+
+func TestBodyThatBledOutBetweenLooksIsDead(t *testing.T) {
+	// Healing at 0.05 against a wound starting at 0.2: health falls for 75
+	// seconds, by 5.625, and then climbs. Long after, the sums come out
+	// well above zero, but only for a body that lived through the dip.
+	for health, dies := range map[float32]bool{5: true, 6: false} {
+		ctx, body := bodiedAs(t, healer())
+		start := Stamp(ctx.Now()).Uint64()
+		body.Unsafe.Health = health
+		body.Unsafe.HealRate = 0.05
+		body.Unsafe.SettledAt = start
+		body.Unsafe.Wounds = []Wound{{Part: "torso", Rate: 0.2, OpenedAt: start, ClosesAt: start + uint64(100*time.Second)}}
+
+		later(ctx, 1000)
+		body.SettleBody(ctx)
+
+		if body.Dead() != dies {
+			t.Errorf("starting at %v health: dead %v, want %v", health, body.Dead(), dies)
+		}
+		if !dies && !near(float64(body.Unsafe.Health), 46) {
+			t.Errorf("starting at 6 health: got %v, want 46", body.Unsafe.Health)
+		}
+	}
+}
+
+func TestHealingRollSetsHealingRateAndWoundTime(t *testing.T) {
+	ctx, defender := bodiedAs(t, healer())
+
+	// A healing roll of 0.75 against 0.25 is three quarters of the two:
+	// one and a half times the even rate, and half the even wound time.
+	chop(t, ctx, defender, "slashing", 20, 0.9, 0.75, 0.25)
+
+	if !near(float64(defender.Unsafe.HealRate), 0.15) {
+		t.Errorf("heals %v a second, want 0.15", defender.Unsafe.HealRate)
+	}
+	later(ctx, 50)
+	defender.SettleBody(ctx)
+	if len(defender.Unsafe.Wounds) != 0 {
+		t.Errorf("wound still open after 50 s: %v", defender.Unsafe.Wounds)
+	}
+	// 80 after the blow, 5 bled, 7.5 healed.
+	if math.Abs(float64(defender.Unsafe.Health)-82.5) > 1e-3 {
+		t.Errorf("health after 50 s is %v, want 82.5", defender.Unsafe.Health)
+	}
+	// The torso is half the body, so it got half of what the body healed.
+	if got := defender.Unsafe.BodyParts["torso"].Damage; math.Abs(float64(got)-16.25) > 1e-3 {
+		t.Errorf("torso damage after 50 s is %v, want 16.25", got)
+	}
+}
+
+func TestHealedBodyStoresNothing(t *testing.T) {
+	ctx, defender := bodiedAs(t, healer())
+	chop(t, ctx, defender, "slashing", 20, 0.9, 0.5, 0.5)
+
+	later(ctx, 3600)
+	defender.SettleBody(ctx)
+
+	do := defender.Unsafe
+	if do.Health != 100 || len(do.BodyParts) != 0 || len(do.Wounds) != 0 || do.HealRate != 0 || do.SettledAt != 0 {
+		t.Errorf("healed body still stores health %v, parts %v, wounds %v, rate %v, settled %v",
+			do.Health, do.BodyParts, do.Wounds, do.HealRate, do.SettledAt)
+	}
+}
+
+func TestBodyWithoutHealingRollDoesNotHeal(t *testing.T) {
+	ctx, defender := bodiedAs(t, bleeder())
+	chop(t, ctx, defender, "fire", 20, 0.9)
+
+	later(ctx, 3600)
+	defender.SettleBody(ctx)
+
+	if defender.Unsafe.Health != 80 || !near(float64(defender.Unsafe.BodyParts["torso"].Damage), 20) {
+		t.Errorf("got health %v and torso damage %v, want 80 and 20", defender.Unsafe.Health, defender.Unsafe.BodyParts["torso"].Damage)
+	}
+}
+
+func TestSeveredPartBleedsFromTheStumpAndDoesNotHeal(t *testing.T) {
+	ctx, defender := bodiedAs(t, healer())
+	chop(t, ctx, defender, "slashing", 4, 0.3, 0.5, 0.5)
+
+	got := chop(t, ctx, defender, "slashing", 61, 0.1, 0.5, 0.5)
+
+	if !got.Severed || len(defender.Unsafe.Wounds) != 1 || defender.Unsafe.Wounds[0].Part != "torso" {
+		t.Fatalf("severed %v, wounds %v; want the arm off and one wound, on the torso", got.Severed, defender.Unsafe.Wounds)
+	}
+	if !near(got.Bleeding, 0.61) {
+		t.Errorf("stump drains %v, want 0.61", got.Bleeding)
+	}
+
+	later(ctx, 3600)
+	defender.SettleBody(ctx)
+	if arm := defender.Unsafe.BodyParts["arm"]; !arm.Severed || arm.Damage != 40 {
+		t.Errorf("the lost arm is now %+v, want it severed with its 40 damage", arm)
+	}
+	if _, hurt := defender.Unsafe.BodyParts["hand"]; hurt {
+		t.Errorf("the lost hand still has a record that heals")
 	}
 }

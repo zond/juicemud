@@ -390,7 +390,9 @@ Severed parts do not heal. A script can restore one.
 ### Bleeding
 
 A hit's *bleed amount* is each damage amount times its type's bleeding
-multiplier, added up. One hit opens at most one wound.
+multiplier, added up. It counts the damage that landed on the part, not
+only what the part could take: a blow that takes a hand off bleeds as a
+heavy blow. One hit opens at most one wound.
 
 A wound's starting drain rate is the bleed amount, times the body type's
 bleed factor, times the part's bleed multiplier. The body type has four
@@ -401,10 +403,13 @@ no wound.
 A wound stores its part, its starting rate, when it opened and when it
 closes. Its rate falls in a straight line to zero over that time. A harder
 hit bleeds faster, not longer: the body type has one wound duration, which
-the healing roll for that hit stretches or shortens.
+the healing roll for that hit stretches or shortens: an even roll gives
+the duration as written, a perfect roll none, and the worst roll twice.
 
 Wounds add up, and drain body health only. Nothing ticks. Health lost is
-worked out when it is needed.
+worked out when it is needed. That includes the lowest point on the way: a
+body that bled out before its healing caught up is dead, even if nobody
+looked until later.
 
 ### Healing
 
@@ -412,8 +417,10 @@ A body type with a healing challenge heals; one without does not.
 
 Each time a fighter takes damage, the engine settles healing up to that
 moment at the old rate, applies the damage, then rolls the healing challenge
-for a new rate and stores it. Between hits, health is the time passed times
-the stored rate. The body and every hurt part heal together, each in
+for a new rate and stores it. The body type has a *heal time*: how long an
+even roll takes to bring the body from nothing to full health. A perfect
+roll heals twice as fast and the worst roll not at all. Between hits, health
+is the time passed times the stored rate. The body and every hurt part heal together, each in
 proportion to its size.
 
 Scripts can add health to a body or to one part, and close wounds. That does
@@ -716,8 +723,8 @@ line on what its simulation showed and what changed because of it, under
 | 2d | Recovery time on parry and block | Does a fast weapon get an edge over a slow one, without changing fights between like weapons? | accepted |
 | 2c | Effort: a stamina roll with every attack and defence | Does tiring bring down a strong fighter who faces many, without odd winners? | accepted |
 | 3 | Body parts: where a hit lands, part damage, passing out | Do fights end in believable ways? | accepted |
-| 4 | Severing and the part tree | How often are limbs lost? | simulated |
-| 5 | Bleeding and healing | Do the wounded die, recover or linger for sensible times? | not started |
+| 4 | Severing and the part tree | How often are limbs lost? | accepted |
+| 5 | Bleeding and healing | Do the wounded die, recover or linger for sensible times? | simulated |
 | 6 | Critical hits | How often do they happen, and do they make duels too short? | not started |
 | 7 | Armour | Is armour worth wearing without making fights endless? | not started |
 | 8 | Gear condition and wear | Does gear last a sensible number of fights? | not started |
@@ -734,9 +741,11 @@ line on what its simulation showed and what changed because of it, under
   the approach to the best distance, the speed roll, and the quality
   function.
 - `structs/combat.go` has hits on body parts and the checks for dead and
-  unconscious, and severing. `structs/combatconfig.go` has the body types
-  and damage types. The fields for bleeding, holding and wearing are from
-  an earlier draft and are not used yet.
+  unconscious, severing, wounds and healing. Waking, wound levels and the
+  other [body moments](#body-moments) have no events yet: that is step 11.
+  `structs/combatconfig.go` has the body types and damage types. The
+  fields for holding and wearing are from an earlier draft and are not
+  used yet.
 - `bin/combatsim` runs the scenarios in `bin/combatsim/scenarios.go`:
 
   ```sh
@@ -1051,6 +1060,39 @@ slashing is 0.5 and piercing 0.25.
 - Swords still take a part in two fights out of three. On an unhurt part a
   sword blow must be 6 for an arm or head, 9 for a leg and 3 for a hand
   or foot. Hands and feet go easily because their health is small.
+- Accepted with the rate as it is. Sword damage is to be set once bleeding
+  and critical hits are in.
+
+**Step 5.** A hit that lands opens a wound, which drains body health at a
+rate that falls to nothing as it closes, and the body heals. The humanoid's
+numbers are placeholders: a wound starts at 0.01 health a second per point
+of damage, a hit of less than 1 opens none, a wound closes in a minute
+after an even healing roll, and a body heals fully in an hour. 4,000 fights
+per scenario. After each fight the winner is followed until their wounds
+close.
+
+| Scenario | A wins | Median length | Wounds per fight | Fights with a death by blood loss | Winner dies afterwards |
+|---|---|---|---|---|---|
+| Parry and dodge, equal | 48% | 12 s | 2.7 | 6% | 9% |
+| All three, equal | 49% | 26 s | 3.3 | 12% | 7% |
+| A two better at sword only | 70% | 9 s | 2.4 | 6% | 8% |
+| A five better at everything | 98% | 6 s | 1.4 | 3% | 0.2% |
+| A has a shield, B has none | 81% | 15 s | 2.7 | 8% | 6% |
+| A dagger, B dagger | 48% | 11 s | 5.3 | 8% | 16% |
+| A spear, B sword | 77% | 26 s | 2.6 | 13% | 3% |
+
+- Who wins and how long a fight takes did not change.
+- A wound drains 0.05 health a second at the median and 0.12 at most. Over
+  the minute it stays open that is 1 to 3 health of 10.
+- In an even sword fight, the winner bleeds to death afterwards one time in
+  eleven. Of the winners who live, two in five lose more health before
+  their wounds close: 0.8 at the median.
+- Longer fights have more deaths by blood loss during the fight.
+- Dagger fights bleed the most: many small wounds, and piercing bleeds more
+  than slashing.
+- A lost limb bleeds no worse than any heavy blow, and rarely kills alone.
+  The artery is the critical hit of step 6.
+- Healing plays no part at this scale: an hour for a full body.
 - Not accepted yet.
 
 Known risks to watch for:

@@ -1061,14 +1061,14 @@ func (statusEffect *StatusEffect) UnmarshalPlain(tn int, b []byte) (n int, err e
 
 // Struct - Wound
 type Wound struct {
-    BodyPartID string
-    Level int32
-    AppliedAt uint64
-    LastTickAt uint64
+    Part string
+    OpenedAt uint64
+    Rate float32
+    ClosesAt uint64
 }
 
 // Reserved Ids - Wound
-var woundRIds = []uint16{}
+var woundRIds = []uint16{2, 4}
 
 // Size - Wound
 func (wound *Wound) Size() int {
@@ -1077,9 +1077,9 @@ func (wound *Wound) Size() int {
 
 // Nested Size - Wound
 func (wound *Wound) size(id uint16) (s int) {
-    s += bstd.SizeString(wound.BodyPartID) + 2
-    s += bstd.SizeInt32() + 2
+    s += bstd.SizeString(wound.Part) + 2
     s += bstd.SizeUint64() + 2
+    s += bstd.SizeFloat32() + 2
     s += bstd.SizeUint64() + 2
 
     if id > 255 {
@@ -1092,9 +1092,9 @@ func (wound *Wound) size(id uint16) (s int) {
 
 // SizePlain - Wound
 func (wound *Wound) SizePlain() (s int) {
-    s += bstd.SizeString(wound.BodyPartID)
-    s += bstd.SizeInt32()
+    s += bstd.SizeString(wound.Part)
     s += bstd.SizeUint64()
+    s += bstd.SizeFloat32()
     s += bstd.SizeUint64()
     return
 }
@@ -1108,13 +1108,13 @@ func (wound *Wound) Marshal(b []byte) {
 func (wound *Wound) marshal(tn int, b []byte, id uint16) (n int) {
     n = bgenimpl.MarshalTag(tn, b, bgenimpl.Container, id)
     n = bgenimpl.MarshalTag(n, b, bgenimpl.Bytes, 1)
-    n = bstd.MarshalString(n, b, wound.BodyPartID)
-    n = bgenimpl.MarshalTag(n, b, bgenimpl.Fixed32, 2)
-    n = bstd.MarshalInt32(n, b, wound.Level)
+    n = bstd.MarshalString(n, b, wound.Part)
     n = bgenimpl.MarshalTag(n, b, bgenimpl.Fixed64, 3)
-    n = bstd.MarshalUint64(n, b, wound.AppliedAt)
-    n = bgenimpl.MarshalTag(n, b, bgenimpl.Fixed64, 4)
-    n = bstd.MarshalUint64(n, b, wound.LastTickAt)
+    n = bstd.MarshalUint64(n, b, wound.OpenedAt)
+    n = bgenimpl.MarshalTag(n, b, bgenimpl.Fixed32, 5)
+    n = bstd.MarshalFloat32(n, b, wound.Rate)
+    n = bgenimpl.MarshalTag(n, b, bgenimpl.Fixed64, 6)
+    n = bstd.MarshalUint64(n, b, wound.ClosesAt)
 
     n += 2
     b[n-2] = 1
@@ -1125,10 +1125,10 @@ func (wound *Wound) marshal(tn int, b []byte, id uint16) (n int) {
 // MarshalPlain - Wound
 func (wound *Wound) MarshalPlain(tn int, b []byte) (n int) {
     n = tn
-    n = bstd.MarshalString(n, b, wound.BodyPartID)
-    n = bstd.MarshalInt32(n, b, wound.Level)
-    n = bstd.MarshalUint64(n, b, wound.AppliedAt)
-    n = bstd.MarshalUint64(n, b, wound.LastTickAt)
+    n = bstd.MarshalString(n, b, wound.Part)
+    n = bstd.MarshalUint64(n, b, wound.OpenedAt)
+    n = bstd.MarshalFloat32(n, b, wound.Rate)
+    n = bstd.MarshalUint64(n, b, wound.ClosesAt)
     return n
 }
 
@@ -1154,18 +1154,7 @@ func (wound *Wound) unmarshal(tn int, b []byte, r []uint16, id uint16) (n int, e
         return
     }
     if ok {
-        if n, wound.BodyPartID, err = bstd.UnmarshalString(n, b); err != nil {
-            return
-        }
-    }
-    if n, ok, err = bgenimpl.HandleCompatibility(n, b, woundRIds, 2); err != nil {
-        if err == bgenimpl.ErrEof {
-            return n, nil
-        }
-        return
-    }
-    if ok {
-        if n, wound.Level, err = bstd.UnmarshalInt32(n, b); err != nil {
+        if n, wound.Part, err = bstd.UnmarshalString(n, b); err != nil {
             return
         }
     }
@@ -1176,18 +1165,29 @@ func (wound *Wound) unmarshal(tn int, b []byte, r []uint16, id uint16) (n int, e
         return
     }
     if ok {
-        if n, wound.AppliedAt, err = bstd.UnmarshalUint64(n, b); err != nil {
+        if n, wound.OpenedAt, err = bstd.UnmarshalUint64(n, b); err != nil {
             return
         }
     }
-    if n, ok, err = bgenimpl.HandleCompatibility(n, b, woundRIds, 4); err != nil {
+    if n, ok, err = bgenimpl.HandleCompatibility(n, b, woundRIds, 5); err != nil {
         if err == bgenimpl.ErrEof {
             return n, nil
         }
         return
     }
     if ok {
-        if n, wound.LastTickAt, err = bstd.UnmarshalUint64(n, b); err != nil {
+        if n, wound.Rate, err = bstd.UnmarshalFloat32(n, b); err != nil {
+            return
+        }
+    }
+    if n, ok, err = bgenimpl.HandleCompatibility(n, b, woundRIds, 6); err != nil {
+        if err == bgenimpl.ErrEof {
+            return n, nil
+        }
+        return
+    }
+    if ok {
+        if n, wound.ClosesAt, err = bstd.UnmarshalUint64(n, b); err != nil {
             return
         }
     }
@@ -1198,16 +1198,16 @@ func (wound *Wound) unmarshal(tn int, b []byte, r []uint16, id uint16) (n int, e
 // UnmarshalPlain - Wound
 func (wound *Wound) UnmarshalPlain(tn int, b []byte) (n int, err error) {
     n = tn
-    if n, wound.BodyPartID, err = bstd.UnmarshalString(n, b); err != nil {
+    if n, wound.Part, err = bstd.UnmarshalString(n, b); err != nil {
         return
     }
-    if n, wound.Level, err = bstd.UnmarshalInt32(n, b); err != nil {
+    if n, wound.OpenedAt, err = bstd.UnmarshalUint64(n, b); err != nil {
         return
     }
-    if n, wound.AppliedAt, err = bstd.UnmarshalUint64(n, b); err != nil {
+    if n, wound.Rate, err = bstd.UnmarshalFloat32(n, b); err != nil {
         return
     }
-    if n, wound.LastTickAt, err = bstd.UnmarshalUint64(n, b); err != nil {
+    if n, wound.ClosesAt, err = bstd.UnmarshalUint64(n, b); err != nil {
         return
     }
     return
@@ -1233,6 +1233,8 @@ type ObjectDO struct {
     BodyParts map[string]BodyPartState
     StatusEffects []StatusEffect
     Wounds []Wound
+    HealRate float32
+    SettledAt uint64
 }
 
 // Reserved Ids - ObjectDO
@@ -1263,6 +1265,8 @@ func (objectDO *ObjectDO) size(id uint16) (s int) {
     s += bstd.SizeMap(objectDO.BodyParts, bstd.SizeString, func (s BodyPartState) int { return s.SizePlain() }) + 2
     s += bstd.SizeSlice(objectDO.StatusEffects, func (s StatusEffect) int { return s.SizePlain() }) + 2
     s += bstd.SizeSlice(objectDO.Wounds, func (s Wound) int { return s.SizePlain() }) + 2
+    s += bstd.SizeFloat32() + 2
+    s += bstd.SizeUint64() + 2
 
     if id > 255 {
         s += 5
@@ -1292,6 +1296,8 @@ func (objectDO *ObjectDO) SizePlain() (s int) {
     s += bstd.SizeMap(objectDO.BodyParts, bstd.SizeString, func (s BodyPartState) int { return s.SizePlain() })
     s += bstd.SizeSlice(objectDO.StatusEffects, func (s StatusEffect) int { return s.SizePlain() })
     s += bstd.SizeSlice(objectDO.Wounds, func (s Wound) int { return s.SizePlain() })
+    s += bstd.SizeFloat32()
+    s += bstd.SizeUint64()
     return
 }
 
@@ -1338,6 +1344,10 @@ func (objectDO *ObjectDO) marshal(tn int, b []byte, id uint16) (n int) {
     n = bstd.MarshalSlice(n, b, objectDO.StatusEffects, func (n int, b []byte, s StatusEffect) int { return s.MarshalPlain(n, b) })
     n = bgenimpl.MarshalTag(n, b, bgenimpl.ArrayMap, 18)
     n = bstd.MarshalSlice(n, b, objectDO.Wounds, func (n int, b []byte, s Wound) int { return s.MarshalPlain(n, b) })
+    n = bgenimpl.MarshalTag(n, b, bgenimpl.Fixed32, 19)
+    n = bstd.MarshalFloat32(n, b, objectDO.HealRate)
+    n = bgenimpl.MarshalTag(n, b, bgenimpl.Fixed64, 20)
+    n = bstd.MarshalUint64(n, b, objectDO.SettledAt)
 
     n += 2
     b[n-2] = 1
@@ -1366,6 +1376,8 @@ func (objectDO *ObjectDO) MarshalPlain(tn int, b []byte) (n int) {
     n = bstd.MarshalMap(n, b, objectDO.BodyParts, bstd.MarshalString, func (n int, b []byte, s BodyPartState) int { return s.MarshalPlain(n, b) })
     n = bstd.MarshalSlice(n, b, objectDO.StatusEffects, func (n int, b []byte, s StatusEffect) int { return s.MarshalPlain(n, b) })
     n = bstd.MarshalSlice(n, b, objectDO.Wounds, func (n int, b []byte, s Wound) int { return s.MarshalPlain(n, b) })
+    n = bstd.MarshalFloat32(n, b, objectDO.HealRate)
+    n = bstd.MarshalUint64(n, b, objectDO.SettledAt)
     return n
 }
 
@@ -1574,6 +1586,28 @@ func (objectDO *ObjectDO) unmarshal(tn int, b []byte, r []uint16, id uint16) (n 
             return
         }
     }
+    if n, ok, err = bgenimpl.HandleCompatibility(n, b, objectDORIds, 19); err != nil {
+        if err == bgenimpl.ErrEof {
+            return n, nil
+        }
+        return
+    }
+    if ok {
+        if n, objectDO.HealRate, err = bstd.UnmarshalFloat32(n, b); err != nil {
+            return
+        }
+    }
+    if n, ok, err = bgenimpl.HandleCompatibility(n, b, objectDORIds, 20); err != nil {
+        if err == bgenimpl.ErrEof {
+            return n, nil
+        }
+        return
+    }
+    if ok {
+        if n, objectDO.SettledAt, err = bstd.UnmarshalUint64(n, b); err != nil {
+            return
+        }
+    }
     n += 2
     return
 }
@@ -1633,6 +1667,12 @@ func (objectDO *ObjectDO) UnmarshalPlain(tn int, b []byte) (n int, err error) {
         return
     }
     if n, objectDO.Wounds, err = bstd.UnmarshalSlice[Wound](n, b, func (n int, b []byte, s *Wound) (int, error) { return s.UnmarshalPlain(n, b) }); err != nil {
+        return
+    }
+    if n, objectDO.HealRate, err = bstd.UnmarshalFloat32(n, b); err != nil {
+        return
+    }
+    if n, objectDO.SettledAt, err = bstd.UnmarshalUint64(n, b); err != nil {
         return
     }
     return

@@ -281,3 +281,23 @@ func (v *Object) SetWounds(p []Wound) {
 	defer v.Unlock()
 	v.Unsafe.Wounds = p
 }
+func (v *Object) GetHealRate() float32 {
+	v.RLock()
+	defer v.RUnlock()
+	return v.Unsafe.HealRate
+}
+func (v *Object) SetHealRate(p float32) {
+	v.Lock()
+	defer v.Unlock()
+	v.Unsafe.HealRate = p
+}
+func (v *Object) GetSettledAt() uint64 {
+	v.RLock()
+	defer v.RUnlock()
+	return v.Unsafe.SettledAt
+}
+func (v *Object) SetSettledAt(p uint64) {
+	v.Lock()
+	defer v.Unlock()
+	v.Unsafe.SettledAt = p
+}

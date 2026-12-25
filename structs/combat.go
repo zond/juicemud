@@ -5,6 +5,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"slices"
+	"time"
 )
 
 // bodyConfig returns the object's body type. ok is false for an object that
@@ -169,4 +170,134 @@ func (o *Object) lost(cfg BodyConfig, cutID string) bool {
 		}
 	}
 	return false
+}
+
+// bleedRate is the health per second all open wounds drain at a moment.
+func (o *Object) bleedRate(at uint64) float64 {
+	total := 0.0
+	for _, wound := range o.Unsafe.Wounds {
+		if at < wound.ClosesAt {
+			total += float64(wound.Rate) * float64(wound.ClosesAt-at) / float64(wound.ClosesAt-wound.OpenedAt)
+		}
+	}
+	return total
+}
+
+// SettleBody brings health, part damage and wounds up to the current game
+// time. Bleeding and healing are not ticked: they are worked out here, so
+// callers must settle a body before they read or change it.
+func (o *Object) SettleBody(ctx Context) {
+	from, now := o.Unsafe.SettledAt, Stamp(ctx.Now()).Uint64()
+	cfg, ok := o.bodyConfig(ctx)
+	if !ok || from == 0 || now <= from || o.Dead() {
+		return
+	}
+	o.Unsafe.SettledAt = now
+	if !o.drain(from, now) {
+		o.Unsafe.Health = 0
+		return
+	}
+	o.Unsafe.Wounds = slices.DeleteFunc(o.Unsafe.Wounds, func(w Wound) bool { return w.ClosesAt <= now })
+	o.healParts(cfg, float64(o.Unsafe.HealRate)*time.Duration(now-from).Seconds())
+	if o.unhurt() {
+		o.Unsafe.HealRate, o.Unsafe.SettledAt = 0, 0
+	}
+}
+
+// drain applies bleeding and healing to body health over a stretch of time,
+// and reports whether the body lived through it.
+//
+// Wounds only slow down, so the net change per second only rises: health
+// falls, turns once, and climbs. It is lowest at the turn, which may lie
+// between two moments anyone looked, so the end value alone cannot tell
+// whether the body bled out on the way.
+func (o *Object) drain(from, to uint64) bool {
+	ends := []uint64{to}
+	for _, wound := range o.Unsafe.Wounds {
+		if wound.ClosesAt > from && wound.ClosesAt < to {
+			ends = append(ends, wound.ClosesAt)
+		}
+	}
+	slices.Sort(ends)
+
+	health, heal := float64(o.Unsafe.Health), float64(o.Unsafe.HealRate)
+	for _, end := range ends {
+		seconds := time.Duration(end - from).Seconds()
+		before, after := heal-o.bleedRate(from), heal-o.bleedRate(end)
+		lowest, next := health, health+(before+after)/2*seconds
+		switch {
+		case after <= 0:
+			lowest = next
+		case before < 0:
+			lowest = health + before*seconds*(-before/(after-before))/2
+		}
+		if lowest <= 0 {
+			return false
+		}
+		health, from = math.Min(next, float64(o.Unsafe.MaxHealth)), end
+	}
+	o.Unsafe.Health = float32(health)
+	return true
+}
+
+// healParts gives health back to every hurt part still on the body, each in
+// proportion to its size, and forgets the parts that are whole again.
+func (o *Object) healParts(cfg BodyConfig, bodyHealed float64) {
+	for partID, state := range o.Unsafe.BodyParts {
+		if state.Severed {
+			continue
+		}
+		state.Damage -= float32(bodyHealed * cfg.Parts[partID].HealthFraction)
+		if state.Damage > 0 {
+			o.Unsafe.BodyParts[partID] = state
+		} else {
+			delete(o.Unsafe.BodyParts, partID)
+		}
+	}
+}
+
+// unhurt reports whether nothing on the body is left to heal or bleed.
+func (o *Object) unhurt() bool {
+	for _, state := range o.Unsafe.BodyParts {
+		if !state.Severed {
+			return false
+		}
+	}
+	return len(o.Unsafe.Wounds) == 0 && o.Unsafe.Health >= o.Unsafe.MaxHealth
+}
+
+// openWound follows a hit that landed on a part: it rolls the body's healing
+// for a new healing rate, and opens the wound the hit made, if any. It
+// returns the health per second the new wound drains at first.
+//
+// A severed part bleeds from its stump, the parent, and the wounds on what
+// was lost are closed.
+func (o *Object) openWound(ctx Context, cfg BodyConfig, partID string, damage map[string]float64, cut bool, rng *rand.Rand) float64 {
+	now := Stamp(ctx.Now()).Uint64()
+	o.Unsafe.SettledAt = now
+	quality := 0.5
+	o.Unsafe.HealRate = 0
+	if cfg.Healing.HasChallenge() {
+		quality = Quality(cfg.Healing.Check(ctx, o, o.Unsafe.ID, rng))
+		if cfg.HealTime > 0 {
+			o.Unsafe.HealRate = float32(float64(o.Unsafe.MaxHealth) / float64(cfg.HealTime) * 2 * quality)
+		}
+	}
+
+	amount := 0.0
+	for damageType, dealt := range damage {
+		kind, _ := ctx.ServerConfig().GetDamageType(damageType)
+		amount += dealt * kind.BleedingMult
+	}
+	if cut {
+		o.Unsafe.Wounds = slices.DeleteFunc(o.Unsafe.Wounds, func(w Wound) bool { return cfg.under(w.Part, partID) })
+		partID = cfg.Parts[partID].Parent
+	}
+	rate := amount * cfg.BleedFactor * cfg.Parts[partID].BleedMult
+	closes := now + uint64((cfg.WoundDuration * SkillDuration(2*(1-quality))).Nanoseconds())
+	if rate <= 0 || rate < cfg.LightBleed || closes <= now {
+		return 0
+	}
+	o.Unsafe.Wounds = append(o.Unsafe.Wounds, Wound{Part: partID, Rate: float32(rate), OpenedAt: now, ClosesAt: closes})
+	return rate
 }
