@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"maps"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
@@ -44,6 +45,11 @@ type side struct {
 	// Attack is nil for something that does not fight back.
 	Attack   *structs.Attack
 	Defences structs.Defences
+	// Holds is the weapon type in each hand, by body part. If it is set,
+	// even to nothing, the fighter fights with what they hold and with
+	// their free hands, and Attack is not used. The same type in two hands
+	// is one item held in both.
+	Holds map[string]string
 	// Footwork is the skills rolled to get to, or keep, a distance.
 	Footwork map[string]bool
 	// Spent is what is left, from 0 to 1, of skills used just before the
@@ -52,16 +58,64 @@ type side struct {
 }
 
 // footing is how the fighter contests distance: with its footwork, for the
-// best distance of its attack. One that cannot attack does not contest.
-func (f *fighter) footing(ctx structs.Context) structs.Footing {
-	if !f.canAttack(ctx) {
+// best distance of its main attack. One that cannot attack does not contest.
+func (f *fighter) footing() structs.Footing {
+	main, found := f.mainAttack()
+	if !found {
 		return structs.Footing{}
 	}
-	return structs.Footing{Skills: f.Footwork, Distance: f.Attack.Distance}
+	return structs.Footing{Skills: f.Footwork, Distance: main.Distance}
 }
 
-func (f *fighter) canAttack(ctx structs.Context) bool {
-	return f.Attack != nil && !f.Attack.Weapon.Broken() && !f.object.Unconscious(ctx)
+// mainAttack is the attack that can do the most damage. A fighter wants one
+// distance, and it is this attack's: a swordsman does not step in to punch.
+func (f *fighter) mainAttack() (main structs.Attack, found bool) {
+	most := -1.0
+	for _, key := range slices.Sorted(maps.Keys(f.attacks)) {
+		total := 0.0
+		for _, amount := range f.attacks[key].Damage {
+			total += amount
+		}
+		if total > most {
+			main, most, found = f.attacks[key], total, true
+		}
+	}
+	return main, found
+}
+
+// ready works out what the fighter can attack with right now, and times the
+// first use of every attack that is new.
+func (f *fighter) ready(ctx *simContext, opponent string, rng *rand.Rand) {
+	f.attacks = map[string]structs.Attack{}
+	switch {
+	case f.object.Unconscious(ctx):
+	case f.Holds != nil:
+		var defences structs.Defences
+		f.attacks, defences = f.object.Kit(ctx, f.held)
+		f.Defences.Parry, f.Defences.Block = defences.Parry, defences.Block
+	case f.Attack != nil && !f.Attack.Weapon.Broken():
+		f.attacks[""] = *f.Attack
+	}
+	for _, key := range slices.Sorted(maps.Keys(f.attacks)) {
+		if _, timed := f.nexts[key]; !timed {
+			attack := f.attacks[key]
+			f.nexts[key] = ctx.now.Add(attack.Interval(ctx, f.object, opponent, rng))
+		}
+	}
+	maps.DeleteFunc(f.nexts, func(key string, _ time.Time) bool {
+		_, found := f.attacks[key]
+		return !found
+	})
+}
+
+// nextAttack returns the key and time of the fighter's earliest attack.
+func (f *fighter) nextAttack() (key string, at time.Time, found bool) {
+	for _, candidate := range slices.Sorted(maps.Keys(f.nexts)) {
+		if !found || f.nexts[candidate].Before(at) {
+			key, at, found = candidate, f.nexts[candidate], true
+		}
+	}
+	return key, at, found
 }
 
 type scenario struct {
@@ -79,7 +133,12 @@ type fighter struct {
 	object *structs.Object
 	// items are what the fighter fights with, by what it is used as.
 	items map[string]*structs.Object
-	next  time.Time
+	// held is the item in each hand of a fighter whose side has Holds.
+	held map[string]*structs.Object
+	// attacks is what the fighter can attack with right now, and nexts when
+	// each is next due. A fighter with one Attack has it under "".
+	attacks map[string]structs.Attack
+	nexts   map[string]time.Time
 }
 
 func newFighter(s side) *fighter {
@@ -96,7 +155,7 @@ func newFighter(s side) *fighter {
 	for name, level := range s.Skills {
 		o.Unsafe.Skills[name] = structs.Skill{Name: name, Practical: level, Theoretical: level}
 	}
-	f := &fighter{side: s, object: o}
+	f := &fighter{side: s, object: o, nexts: map[string]time.Time{}}
 	f.equip()
 	return f
 }
@@ -121,14 +180,25 @@ func (f *fighter) equip() {
 		f.items[name] = &structs.Object{Unsafe: &structs.ObjectDO{ID: f.Name + "'s " + name, Health: health, MaxHealth: health, BodyConfigID: "object"}}
 		return structs.Gear{Item: f.items[name], ConditionPenalty: 10}
 	}
-	if f.Attack != nil {
+	f.held = map[string]*structs.Object{}
+	for _, part := range slices.Sorted(maps.Keys(f.Holds)) {
+		kind, name, health := f.Holds[part], "weapon", float32(weaponHealth)
+		if kind == "shield" {
+			name, health = "shield", shieldHealth
+		}
+		if f.items[name] == nil {
+			item(name, health).Item.Unsafe.WeaponConfigID = kind
+		}
+		f.held[part] = f.items[name]
+	}
+	if f.Attack != nil && f.Holds == nil {
 		attack := *f.Attack
 		attack.Weapon, attack.WearFactor = item("weapon", weaponHealth), weaponWear
 		attack.Wear, attack.Sparing = structs.Challenge{Skills: attack.Skills, Level: 10}, weaponSparing
 		f.Attack = &attack
 		f.Defences.Parry.Gear = attack.Weapon
 	}
-	if len(f.Defences.Block.Skills) > 0 {
+	if len(f.Defences.Block.Skills) > 0 && f.Holds == nil {
 		f.Defences.Block.Gear = item("shield", shieldHealth)
 	}
 	if len(f.Defences.Armour) == 0 {
@@ -193,6 +263,11 @@ func fight(sc scenario, rng *rand.Rand, out io.Writer) (result outcome) {
 	for name, kind := range structs.DefaultDamageTypes() {
 		ctx.config.SetDamageType(name, kind)
 	}
+	for _, weapons := range []map[string]structs.WeaponConfig{structs.DefaultWeaponConfigs(), weaponTypes()} {
+		for name, weapon := range weapons {
+			ctx.config.SetWeaponConfig(name, weapon)
+		}
+	}
 
 	fighters := []*fighter{newFighter(sc.A), newFighter(sc.B)}
 	for _, f := range fighters {
@@ -203,9 +278,7 @@ func fight(sc scenario, rng *rand.Rand, out io.Writer) (result outcome) {
 		}
 	}
 	for i, f := range fighters {
-		if f.Attack != nil {
-			f.next = start.Add(f.Attack.Interval(ctx, f.object, fighters[1-i].Name, rng))
-		}
+		f.ready(ctx, fighters[1-i].Name, rng)
 	}
 
 	distance := startDistance(fighters)
@@ -227,18 +300,18 @@ func fight(sc scenario, rng *rand.Rand, out io.Writer) (result outcome) {
 		fmt.Fprintf(out, "%s number %d dies. %s has %.1f health left and faces the next.\n",
 			dead.Name, result.Beaten, other.Name, other.object.Unsafe.Health)
 		fighters[1] = newFighter(sc.B)
-		fighters[1].next = ctx.now.Add(sc.B.Attack.Interval(ctx, fighters[1].object, other.Name, rng))
+		fighters[1].ready(ctx, other.Name, rng)
 		distance = startDistance(fighters)
 		return false
 	}
 	for {
-		attacker, defender := nextAttacker(ctx, fighters, rng)
-		if attacker == nil || attacker.next.Sub(start) > fightLimit {
+		attacker, defender, key := nextAttacker(ctx, fighters, rng)
+		if attacker == nil || attacker.nexts[key].Sub(start) > fightLimit {
 			result.Duration = fightLimit
 			fmt.Fprintf(out, "no result after %v\n", fightLimit)
 			return result
 		}
-		ctx.now = attacker.next
+		ctx.now = attacker.nexts[key]
 		result.Duration = ctx.now.Sub(start)
 		attacker.object.SettleBody(ctx)
 		defender.object.SettleBody(ctx)
@@ -257,12 +330,17 @@ func fight(sc scenario, rng *rand.Rand, out io.Writer) (result outcome) {
 		result.Attacks++
 
 		wasOut := defender.object.Unconscious(ctx)
-		distance = structs.Approach(ctx, attacker.object, defender.object, attacker.footing(ctx), defender.footing(ctx), distance, rng)
-		r := attacker.Attack.Resolve(ctx, attacker.object, defender.object, defender.Defences, distance, rng)
-		attacker.next = ctx.now.Add(r.Next)
+		distance = structs.Approach(ctx, attacker.object, defender.object, attacker.footing(), defender.footing(), distance, rng)
+		attack := attacker.attacks[key]
+		r := attack.Resolve(ctx, attacker.object, defender.object, defender.Defences, distance, rng)
+		attacker.nexts[key] = ctx.now.Add(r.Next)
 
+		who := attacker.Name
+		if key != "" {
+			who += "'s " + key
+		}
 		fmt.Fprintf(out, "%7.1fs  %s attacks %s at %.2f m: force %.2f",
-			result.Duration.Seconds(), attacker.Name, defender.Name, distance, r.Force)
+			result.Duration.Seconds(), who, defender.Name, distance, r.Force)
 		for _, phase := range []string{structs.ParryPhase, structs.DodgePhase, structs.BlockPhase, structs.ArmourPhase} {
 			if removed, found := r.Removed[phase]; found {
 				fmt.Fprintf(out, ", %s -%.2f", phase, removed)
@@ -341,28 +419,33 @@ func bleedsOut(ctx *simContext, winner *fighter, out io.Writer) bool {
 func startDistance(fighters []*fighter) float64 {
 	distance := 0.0
 	for _, f := range fighters {
-		if f.Attack != nil {
-			distance = max(distance, f.Attack.Distance)
+		if main, found := f.mainAttack(); found {
+			distance = max(distance, main.Distance)
 		}
 	}
 	return distance
 }
 
-// nextAttacker returns whoever attacks next and whom they attack, or nil if
-// nobody can attack. A tie is settled by the rng so neither side is favoured.
-func nextAttacker(ctx structs.Context, fighters []*fighter, rng *rand.Rand) (attacker, defender *fighter) {
+// nextAttacker returns whoever attacks next, whom they attack and with which
+// of their attacks, or nil if nobody can attack. A tie is settled by the rng
+// so neither side is favoured.
+func nextAttacker(ctx *simContext, fighters []*fighter, rng *rand.Rand) (attacker, defender *fighter, key string) {
 	a, b := fighters[0], fighters[1]
-	switch aCan, bCan := a.canAttack(ctx), b.canAttack(ctx); {
+	a.ready(ctx, b.Name, rng)
+	b.ready(ctx, a.Name, rng)
+	aKey, aAt, aCan := a.nextAttack()
+	bKey, bAt, bCan := b.nextAttack()
+	switch {
 	case !aCan && !bCan:
-		return nil, nil
+		return nil, nil, ""
 	case !bCan:
-		return a, b
+		return a, b, aKey
 	case !aCan:
-		return b, a
-	case a.next.Equal(b.next) && rng.IntN(2) == 0, a.next.Before(b.next):
-		return a, b
+		return b, a, bKey
+	case aAt.Equal(bAt) && rng.IntN(2) == 0, aAt.Before(bAt):
+		return a, b, aKey
 	default:
-		return b, a
+		return b, a, bKey
 	}
 }
 

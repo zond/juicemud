@@ -747,7 +747,7 @@ line on what its simulation showed and what changed because of it, under
 | 6 | Critical hits | How often do they happen, and do they make duels too short? | accepted |
 | 7 | Armour | Is armour worth wearing without making fights endless? | accepted |
 | 8 | Gear condition and wear | Does gear last a sensible number of fights? | accepted |
-| 9 | Holding rules, natural attacks, several attacking parts | Is two fists against one sword a fair picture? | not started |
+| 9 | Holding rules, natural attacks, several attacking parts | Is two fists against one sword a fair picture? | simulated |
 | 10 | Several fighters, split attention | Do three against one and one against three come out right? | not started |
 | 11 | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 | 12 | Stances | Do stances give real choices? | not started |
@@ -762,7 +762,12 @@ line on what its simulation showed and what changed because of it, under
 - `structs/combat.go` has hits on body parts and the checks for dead and
   unconscious, severing, wounds, healing and critical hits. Armour layers
   and the wear on weapons, shields and armour are in `structs/attack.go`.
-  What is held and worn where is not built: a caller hands the items in. Waking, wound levels and the
+  What is worn where is not built: a caller hands the armour in.
+- `structs/kit.go` works out a fighter's attacks, parry and block from their
+  body and what their parts hold. Weapon types are in
+  `structs/combatconfig.go`, with one built in, `fist`. An object can store
+  its weapon type and what each part holds, but nothing in the server sets
+  them yet, and targets and attack times per part are not stored. Waking, wound levels and the
   other [body moments](#body-moments) have no events yet: that is step 11.
   `structs/combatconfig.go` has the body types and damage types. The
   fields for holding and wearing are from an earlier draft and are not
@@ -1263,6 +1268,47 @@ five and eight levels better kill 5.6, 13.5 and 19.5, and the sword is a
 third worn at the end.
 
 Accepted.
+
+**Step 9.** Fighters marked "hands" fight with what their hands hold. Each
+held weapon and each free hand is an attack with its own timing. A weapon
+in fewer hands than it wants loses levels, and a disabled or lost hand
+holds nothing. The best parry and the best block among the held things are
+used.
+
+The numbers are placeholders. A fist does 2 bludgeoning damage every 1 to 2
+seconds from half a metre, and cannot parry or block. The greatsword does
+half again the sword's damage from 1.6 m every 3 to 5 seconds, wants two
+hands and loses 5 levels per missing hand. 3,000 fights per scenario,
+unarmoured, all skills at 10 unless it says so.
+
+| Scenario | A wins | Median length |
+|---|---|---|
+| Fists against fists | 50% | 8 s |
+| Sword against sword | 51% | 11 s |
+| Fists against sword | 10% | 11 s |
+| Fists, five better unarmed, against sword | 59% | 8 s |
+| Fists, five better at everything, against sword | 97% | 6 s |
+| Fists against dagger | 4% | 7 s |
+| Sword and shield against sword | 54% | 19 s |
+| Two daggers against sword | 26% | 22 s |
+| Greatsword against sword | 32% | 16 s |
+| Greatsword against sword and shield | 35% | 35 s |
+| Greatsword in one hand against sword | 10% | 15 s |
+
+- Two fists against a sword win one fight in ten between equals, and it
+  takes five levels of unarmed skill to make it even. That is a fair
+  picture.
+- A free hand punches. A swordsman with an empty off hand lands punches as
+  well, so sword against sword takes 11 s here, against 18 s for the
+  fighters of the earlier steps, who had one attack. It is also why a
+  shield in the off hand gains only 54%: it replaces a fist.
+- Fists kill too fast. Four fists at 2 damage end a fight in 8 s, by death.
+- The greatsword loses to the sword. It is slow, it parries slowly, and its
+  wielder has no free hand. Its numbers need work.
+- The simulation lets a fighter want one distance, that of the attack with
+  the most damage, so a swordsman does not step in to punch. The design
+  does not say this yet. It belongs with step 10.
+- Not accepted yet.
 
 Known risks to watch for:
 

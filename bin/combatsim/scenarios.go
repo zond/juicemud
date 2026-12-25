@@ -46,13 +46,54 @@ func person(name string, level float32) side {
 	return side{
 		Name:     name,
 		Health:   10,
-		Skills:   map[string]float32{"sword": level, "parry": level, "dodge": level, "block": level, "speed": level, "footwork": level},
+		Skills:   map[string]float32{"sword": level, "parry": level, "dodge": level, "block": level, "speed": level, "footwork": level, "unarmed": level},
 		Attack:   sword(),
 		Footwork: map[string]bool{"footwork": true},
 		Defences: structs.Defences{
 			Parry: structs.Defence{Skills: map[string]bool{"parry": true}, Recovery: 2},
 			Dodge: structs.Defence{Skills: map[string]bool{"dodge": true}},
 		},
+	}
+}
+
+// weaponTypes are the weapon types of fighters who fight with what they
+// hold. The greatsword does half again the sword's damage from further off,
+// more slowly, and wants two hands.
+func weaponTypes() map[string]structs.WeaponConfig {
+	worn := func(attack *structs.Attack) map[string]structs.Attack {
+		attack.WearFactor, attack.Sparing = weaponWear, weaponSparing
+		attack.Wear = structs.Challenge{Skills: attack.Skills, Level: 10}
+		return map[string]structs.Attack{"attack": *attack}
+	}
+	parry := func(recovery structs.SkillDuration) structs.Defence {
+		return structs.Defence{Skills: map[string]bool{"parry": true}, Recovery: recovery}
+	}
+	great := sword()
+	great.Damage = map[string]float64{"slashing": swordDamage * 1.5}
+	great.CriticalDamage = map[string]float64{"slashing": swordCritical * 1.5}
+	great.Distance = 1.6
+	great.MinInterval, great.MaxInterval = 3, 5
+	return map[string]structs.WeaponConfig{
+		"sword":      {Default: "attack", Attacks: worn(sword()), Parry: parry(2), ConditionPenalty: 10},
+		"dagger":     {Default: "attack", Attacks: worn(dagger()), Parry: parry(0.5), ConditionPenalty: 10},
+		"greatsword": {Default: "attack", Attacks: worn(great), Parry: parry(3), ConditionPenalty: 10, Hands: 2, HandPenalty: 5},
+		"shield":     {Block: structs.Defence{Skills: map[string]bool{"block": true}, Recovery: 2}, ConditionPenalty: 10},
+	}
+}
+
+// holding makes a side fight with what is in their hands and with any hand
+// that is free.
+func holding(left, right string) func(*side) {
+	return func(s *side) {
+		s.Attack = nil
+		s.Defences.Parry = structs.Defence{}
+		s.Holds = map[string]string{}
+		if left != "" {
+			s.Holds["leftHand"] = left
+		}
+		if right != "" {
+			s.Holds["rightHand"] = right
+		}
 	}
 }
 
@@ -285,6 +326,22 @@ func scenarios() []scenario {
 		scenario{Name: "A dagger, B sword, both mail", A: p("A", 10, daggerFighter(0), suit(mail, 200)), B: p("B", 10, suit(mail, 200))},
 		scenario{Name: "A spear, B sword, both mail", A: p("A", 10, spearman, suit(mail, 200)), B: p("B", 10, suit(mail, 200))},
 		scenario{Name: "A spear, B sword, both plate", A: p("A", 10, spearman, suit(platemail, 300)), B: p("B", 10, suit(platemail, 300))},
+	)
+	unarmed := func(edge float32) func(*side) {
+		return func(s *side) { s.Skills["unarmed"] += edge }
+	}
+	all = append(all,
+		scenario{Name: "hands: fists against fists", A: p("A", 10, holding("", "")), B: p("B", 10, holding("", ""))},
+		scenario{Name: "hands: sword against sword", A: p("A", 10, holding("", "sword")), B: p("B", 10, holding("", "sword"))},
+		scenario{Name: "hands: fists against sword", A: p("A", 10, holding("", "")), B: p("B", 10, holding("", "sword"))},
+		scenario{Name: "hands: fists 5 better unarmed against sword", A: p("A", 10, holding("", ""), unarmed(5)), B: p("B", 10, holding("", "sword"))},
+		scenario{Name: "hands: fists 5 better at everything against sword", A: p("A", 15, holding("", "")), B: p("B", 10, holding("", "sword"))},
+		scenario{Name: "hands: fists against dagger", A: p("A", 10, holding("", "")), B: p("B", 10, holding("", "dagger"))},
+		scenario{Name: "hands: sword and shield against sword", A: p("A", 10, holding("shield", "sword")), B: p("B", 10, holding("", "sword"))},
+		scenario{Name: "hands: two daggers against sword", A: p("A", 10, holding("dagger", "dagger")), B: p("B", 10, holding("", "sword"))},
+		scenario{Name: "hands: greatsword against sword", A: p("A", 10, holding("greatsword", "greatsword")), B: p("B", 10, holding("", "sword"))},
+		scenario{Name: "hands: greatsword against sword and shield", A: p("A", 10, holding("greatsword", "greatsword")), B: p("B", 10, holding("shield", "sword"))},
+		scenario{Name: "hands: greatsword in one hand against sword", A: p("A", 10, holding("", "greatsword")), B: p("B", 10, holding("", "sword"))},
 	)
 	for i := range all {
 		configs := maps.Clone(hurried)
