@@ -20,23 +20,28 @@ type Attack struct {
 	MaxInterval SkillDuration
 }
 
-// Dodge is how a body avoids attacks.
-type Dodge struct {
-	// Skills are rolled together. If empty the body cannot dodge, and only
-	// Bonus stands between it and the attack.
+// Defence is one way a defender takes force out of an attack.
+type Defence struct {
+	// Skills are rolled together. If empty the defence cannot be used. The
+	// exception is dodge, which is then rolled at Bonus alone.
 	Skills map[string]bool
-	// Bonus is added to the level of the dodge roll, for size and shape.
+	// Bonus is added to the level of the roll: the size and shape of the
+	// body for dodge, how well the item suits the job for parry and block.
 	Bonus float64
 }
 
 // Defences are what a defender has against one attack.
 type Defences struct {
-	// Parry is the skills rolled to parry. Empty means nothing to parry with.
-	Parry map[string]bool
-	Dodge Dodge
-	// Block is the skills rolled to block. Empty means nothing to block with.
-	Block map[string]bool
+	Parry Defence
+	Dodge Defence
+	Block Defence
 }
+
+// DefencePenalty is taken off the level of every defence roll. Stopping a
+// blow is harder than striking one. Without it a defender with several
+// defences is almost never hit: simulated even fights with parry, dodge and
+// block lasted minutes, where real sword fights last well under one.
+const DefencePenalty = 3
 
 // The phases that wear down an attack, in the order they are tried.
 const (
@@ -90,18 +95,20 @@ func (a *Attack) Interval(ctx Context, attacker *Object, targetID string, rng *r
 // Caller must hold write access to both objects. rng must not be nil.
 func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defences, rng *rand.Rand) AttackResult {
 	type phase struct {
-		name   string
-		skills map[string]bool
-		bonus  float64
+		name string
+		Defence
 	}
 	var phases []phase
-	if len(defences.Parry) > 0 {
-		phases = append(phases, phase{name: ParryPhase, skills: defences.Parry})
+	if len(defences.Parry.Skills) > 0 {
+		phases = append(phases, phase{ParryPhase, defences.Parry})
 	}
 	// A body that cannot dodge still gets its bonus: a crate is small or large.
-	phases = append(phases, phase{DodgePhase, defences.Dodge.Skills, defences.Dodge.Bonus})
-	if len(defences.Block) > 0 {
-		phases = append(phases, phase{name: BlockPhase, skills: defences.Block})
+	phases = append(phases, phase{DodgePhase, defences.Dodge})
+	if len(defences.Block.Skills) > 0 {
+		phases = append(phases, phase{BlockPhase, defences.Block})
+	}
+	level := func(p phase) float64 {
+		return p.Bonus - DefencePenalty + defender.EffectiveSkills(ctx, p.Skills)
 	}
 
 	// EffectiveSkills applies forgetting each time it is called, so every
@@ -110,18 +117,19 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 	// first phase is always reached, and its level is what the attacker
 	// learns against.
 	attackLevel := attacker.EffectiveSkills(ctx, a.Skills)
-	level := phases[0].bonus + defender.EffectiveSkills(ctx, phases[0].skills)
+	firstLevel := level(phases[0])
 	result := AttackResult{
-		Force:   attacker.Roll(ctx, a.Skills, defender.Unsafe.ID, attackLevel, level, rng),
+		Force:   attacker.Roll(ctx, a.Skills, defender.Unsafe.ID, attackLevel, firstLevel, rng),
 		Removed: map[string]float64{},
 	}
 
 	left := result.Force
 	for i, phase := range phases {
+		phaseLevel := firstLevel
 		if i > 0 {
-			level = phase.bonus + defender.EffectiveSkills(ctx, phase.skills)
+			phaseLevel = level(phase)
 		}
-		removed := math.Min(left, defender.Roll(ctx, phase.skills, attacker.Unsafe.ID, level, attackLevel, rng))
+		removed := math.Min(left, defender.Roll(ctx, phase.Skills, attacker.Unsafe.ID, phaseLevel, attackLevel, rng))
 		result.Removed[phase.name] = removed
 		left -= removed
 		if left == 0 {

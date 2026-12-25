@@ -42,8 +42,11 @@ var (
 		MinInterval: 2,
 		MaxInterval: 4,
 	}
-	testDodge = Defences{Dodge: Dodge{Skills: map[string]bool{"dodge": true}}}
+	testDodge = Defences{Dodge: Defence{Skills: map[string]bool{"dodge": true}}}
 )
+
+// defended is the skill level at which a defence rolls up to 10.
+const defended = 10 + DefencePenalty
 
 func near(a, b float64) bool { return math.Abs(a-b) < 1e-4 }
 
@@ -66,7 +69,7 @@ func TestResolveDamageIsShareOfForceLeft(t *testing.T) {
 	now := time.Unix(1000, 0)
 	ctx := newTestContext(NewServerConfig(), now)
 	attacker := fighter("a", 100, map[string]float32{"sword": 20})
-	defender := fighter("d", 100, map[string]float32{"dodge": 10})
+	defender := fighter("d", 100, map[string]float32{"dodge": defended})
 
 	// Level 20 rolls up to 100, level 10 up to 10: force 50, dodge 5.
 	got := testSword.Resolve(ctx, attacker, defender, testDodge, fixedRng(t, 0.5, 0.5))
@@ -95,7 +98,7 @@ func TestResolveDamageIsShareOfForceLeft(t *testing.T) {
 func TestResolveStoppedByDodge(t *testing.T) {
 	ctx := newTestContext(NewServerConfig(), time.Unix(1000, 0))
 	attacker := fighter("a", 100, map[string]float32{"sword": 10})
-	defender := fighter("d", 100, map[string]float32{"dodge": 10})
+	defender := fighter("d", 100, map[string]float32{"dodge": defended})
 
 	got := testSword.Resolve(ctx, attacker, defender, testDodge, fixedRng(t, 0.3, 0.6))
 
@@ -128,7 +131,7 @@ func TestResolveNeverExceedsWrittenDamage(t *testing.T) {
 func TestResolveSplitsMixedDamageEvenly(t *testing.T) {
 	ctx := newTestContext(NewServerConfig(), time.Unix(1000, 0))
 	attacker := fighter("a", 100, map[string]float32{"sword": 10})
-	defender := fighter("d", 100, map[string]float32{"dodge": 10})
+	defender := fighter("d", 100, map[string]float32{"dodge": defended})
 	flaming := &Attack{
 		Skills: map[string]bool{"sword": true},
 		Damage: map[string]float64{"slashing": 10, "fire": 4},
@@ -162,7 +165,7 @@ func TestResolveTargetThatCannotDodgeUsesBonusAlone(t *testing.T) {
 	crate := fighter("crate", 100, nil)
 
 	// A bonus of 10 rolls up to 10, like a skill at level 10 would.
-	got := testSword.Resolve(ctx, attacker, crate, Defences{Dodge: Dodge{Bonus: 10}}, fixedRng(t, 0.8, 0.2))
+	got := testSword.Resolve(ctx, attacker, crate, Defences{Dodge: Defence{Bonus: 10 + DefencePenalty}}, fixedRng(t, 0.8, 0.2))
 
 	if !near(got.Force, 8) || !near(got.Removed[DodgePhase], 2) {
 		t.Errorf("got force %v, removed %v; want 8, dodge 2", got.Force, got.Removed)
@@ -206,15 +209,15 @@ func TestIntervalFollowsSpeedRoll(t *testing.T) {
 }
 
 var testAllDefences = Defences{
-	Parry: map[string]bool{"parry": true},
-	Dodge: Dodge{Skills: map[string]bool{"dodge": true}},
-	Block: map[string]bool{"block": true},
+	Parry: Defence{Skills: map[string]bool{"parry": true}},
+	Dodge: Defence{Skills: map[string]bool{"dodge": true}},
+	Block: Defence{Skills: map[string]bool{"block": true}},
 }
 
 func TestResolveEachPhaseWearsDownTheForce(t *testing.T) {
 	ctx := newTestContext(NewServerConfig(), time.Unix(1000, 0))
 	attacker := fighter("a", 100, map[string]float32{"sword": 20})
-	defender := fighter("d", 100, map[string]float32{"parry": 10, "dodge": 10, "block": 10})
+	defender := fighter("d", 100, map[string]float32{"parry": defended, "dodge": defended, "block": defended})
 
 	// Force 50; parry, dodge and block take 2, 3 and 5, leaving 40 of 50.
 	got := testSword.Resolve(ctx, attacker, defender, testAllDefences, fixedRng(t, 0.5, 0.2, 0.3, 0.5))
@@ -231,7 +234,7 @@ func TestResolveStopsAtThePhaseThatLeavesNothing(t *testing.T) {
 	now := time.Unix(1000, 0)
 	ctx := newTestContext(NewServerConfig(), now)
 	attacker := fighter("a", 100, map[string]float32{"sword": 10})
-	defender := fighter("d", 100, map[string]float32{"parry": 10, "dodge": 10, "block": 10})
+	defender := fighter("d", 100, map[string]float32{"parry": defended, "dodge": defended, "block": defended})
 
 	// Force 5; parry takes 3, dodge would take 4 but only 2 are left.
 	// No number is provided for block: it must not roll.
@@ -260,7 +263,7 @@ func TestResolveStopsAtThePhaseThatLeavesNothing(t *testing.T) {
 func TestResolveSkipsPhasesTheDefenderCannotUse(t *testing.T) {
 	ctx := newTestContext(NewServerConfig(), time.Unix(1000, 0))
 	attacker := fighter("a", 100, map[string]float32{"sword": 10})
-	defender := fighter("d", 100, map[string]float32{"dodge": 10, "block": 10})
+	defender := fighter("d", 100, map[string]float32{"dodge": defended, "block": defended})
 	defences := Defences{Dodge: testAllDefences.Dodge, Block: testAllDefences.Block}
 
 	got := testSword.Resolve(ctx, attacker, defender, defences, fixedRng(t, 0.9, 0.1, 0.2))
@@ -270,5 +273,30 @@ func TestResolveSkipsPhasesTheDefenderCannotUse(t *testing.T) {
 	}
 	if !near(got.Removed[DodgePhase], 1) || !near(got.Removed[BlockPhase], 2) {
 		t.Errorf("got removed %v, want dodge 1, block 2", got.Removed)
+	}
+}
+
+func TestResolveDefenceRollsBelowItsSkillLevel(t *testing.T) {
+	ctx := newTestContext(NewServerConfig(), time.Unix(1000, 0))
+	attacker := fighter("a", 100, map[string]float32{"sword": 20})
+	defender := fighter("d", 100, map[string]float32{"dodge": 20})
+
+	got := testSword.Resolve(ctx, attacker, defender, testDodge, fixedRng(t, 0.5, 0.5))
+
+	if want := 0.5 * math.Pow(10, (20-DefencePenalty)/10.0); !near(got.Removed[DodgePhase], want) || got.StoppedBy != "" {
+		t.Errorf("the same roll at the same level removed %v of %v; want %v, less than the attack", got.Removed[DodgePhase], got.Force, want)
+	}
+}
+
+func TestResolveParryBonusRaisesTheParry(t *testing.T) {
+	ctx := newTestContext(NewServerConfig(), time.Unix(1000, 0))
+	attacker := fighter("a", 100, map[string]float32{"sword": 20})
+	defender := fighter("d", 100, map[string]float32{"parry": defended, "dodge": defended})
+	defences := Defences{Parry: Defence{Skills: map[string]bool{"parry": true}, Bonus: -10}, Dodge: testDodge.Dodge}
+
+	got := testSword.Resolve(ctx, attacker, defender, defences, fixedRng(t, 0.5, 0.5, 0.5))
+
+	if !near(got.Removed[ParryPhase], 0.5) || !near(got.Removed[DodgePhase], 5) {
+		t.Errorf("got removed %v, want parry 0.5 (ten levels down) and dodge 5", got.Removed)
 	}
 }

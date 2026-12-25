@@ -127,8 +127,16 @@ Each phase produces an amount and compares it with the force that is left.
   on.
 
 For parry, dodge and block the amount is a roll of the defender's skill.
-Dodge rolls at the dodge skill plus the body's *dodge bonus*, one number on
-the body type for size and shape: negative for a horse, positive for a rat.
+
+- Dodge rolls at the dodge skill plus the body's *dodge bonus*, one number
+  on the body type for size and shape: negative for a horse, positive for a
+  rat.
+- Parry and block roll at the skill plus a bonus written on the item used:
+  negative for a dagger parrying, positive for a large shield blocking.
+- Every one of these rolls is then lowered by the *defence penalty*, 3
+  levels. Stopping a blow is harder than striking one. Without the penalty
+  a fighter with several defences is almost never hit; see
+  [step 2](#what-the-simulations-showed).
 
 A phase the defender cannot use is skipped: no weapon to parry with, nothing
 to block with, no armour on that part.
@@ -729,7 +737,38 @@ dodges. Parry and block are added to both sides unless it says otherwise.
   attack, but dodge and block are only used when the attack reaches them,
   so they stay fresher than the attack they face. 7% of the fights with all
   three defences and tiring had no winner after half an hour.
-- Not accepted. The rule needs changing before step 3.
+- That rule was not accepted. Measured longsword sparring lasts about 25
+  seconds to a deciding hit (8 to 89 seconds), so the fights with all three
+  defences were about ten times too long.
+
+Four changes were tried. The one kept is the defence penalty: every defence
+roll is 3 levels lower.
+
+| Scenario | A wins | Median length | Attacks that land |
+|---|---|---|---|
+| Dodge only, equal | 49% | 6 s | 75% |
+| Parry and dodge, equal | 49% | 13 s | 50% |
+| Parry, dodge and block, equal | 50% | 32 s | 27% |
+| Parry and dodge, A two better at sword | 77% | 9 s | 60% |
+| All three, A two better at sword | 88% | 16 s | 40% |
+| A has a shield, B has none | 87% | 17 s | 39% |
+| A cannot parry, B can | 16% | 8 s | 63% |
+| A dagger, B sword | 53% | 13 s | 50% |
+| A dagger that parries 5 levels worse, B sword | 25% | 10 s | 56% |
+| Parry and dodge, equal, skills tire | 50% | 14 s | 42% |
+| All three, equal, skills tire | 51% | 55 s | 15% |
+
+- Fight lengths now match the sparring measurements, and each defence is
+  clearly worth having without deciding the fight alone.
+- A larger penalty makes every fight a few blows long whatever the
+  defences: at 5 levels the fight with all three took 13 seconds.
+- A fighter with only dodge against a sword lasts about four attacks.
+- Tried and dropped: a penalty on each later defence in the same attack
+  (works, but makes a shield nearly worthless); halving parry and block
+  when both are used (leaves parry with dodge untouched); recharge time on
+  dodge (leaves parry with block untouched); a slowly recharging stamina
+  skill in every roll (whoever rolls less wins, so a fighter who cannot
+  parry beats one who can).
 
 Known risks to watch for:
 

@@ -33,15 +33,23 @@ func person(name string, level float32) side {
 		Skills: map[string]float32{"sword": level, "parry": level, "dodge": level, "block": level, "speed": level},
 		Attack: sword(),
 		Defences: structs.Defences{
-			Parry: map[string]bool{"parry": true},
-			Dodge: structs.Dodge{Skills: map[string]bool{"dodge": true}},
+			Parry: structs.Defence{Skills: map[string]bool{"parry": true}},
+			Dodge: structs.Defence{Skills: map[string]bool{"dodge": true}},
 		},
 	}
 }
 
-func unarmoured(s *side) { s.Defences.Parry = nil }
+// daggerFighter swaps the sword for a dagger that parries at a bonus.
+func daggerFighter(parryBonus float64) func(*side) {
+	return func(s *side) {
+		s.Attack = dagger()
+		s.Defences.Parry.Bonus = parryBonus
+	}
+}
 
-func shield(s *side) { s.Defences.Block = map[string]bool{"block": true} }
+func unarmoured(s *side) { s.Defences.Parry = structs.Defence{} }
+
+func shield(s *side) { s.Defences.Block = structs.Defence{Skills: map[string]bool{"block": true}} }
 
 func with(s side, change func(*side)) side {
 	change(&s)
@@ -77,6 +85,8 @@ func scenarios() []scenario {
 			A:    with(person("A", 10), func(s *side) { s.Attack = dagger() }),
 			B:    person("B", 10),
 		},
+		{Name: "A dagger that parries 5 worse, B sword", A: with(person("A", 10), daggerFighter(-5)), B: person("B", 10)},
+		{Name: "A dagger that parries 10 worse, B sword", A: with(person("A", 10), daggerFighter(-10)), B: person("B", 10)},
 		{Name: "parry and dodge, skills tire", A: person("A", 10), B: person("B", 10), SkillConfigs: tire},
 		both(scenario{Name: "all three, skills tire", A: person("A", 10), B: person("B", 10), SkillConfigs: tire}, shield),
 		{Name: "A against a crate", A: person("A", 10), B: side{Name: "B", Health: 10}},
