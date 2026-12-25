@@ -13,6 +13,11 @@ type Attack struct {
 	// Damage is the damage per damage type of a perfect, unopposed blow.
 	// No hit does more, at any skill level.
 	Damage map[string]float64
+	// Effort is rolled with every use of the attack, normally the attacker's
+	// stamina against how heavy the weapon is. A lost roll lowers the attack
+	// by the levels it was lost by; a won roll changes nothing. No
+	// challenge means the attack takes no effort.
+	Effort Challenge
 	// Distance is how far away, in metres, the attack works best.
 	Distance float64
 	// Speed is rolled after each attack to pick the time to the next one,
@@ -35,6 +40,14 @@ type Defence struct {
 	// weapon parries badly against a fast one or against two opponents.
 	// The recharge time of a skill counts instead if it is longer.
 	Recovery SkillDuration
+	// Effort is rolled with every use of the defence, like Attack.Effort.
+	Effort Challenge
+}
+
+// strain rolls an effort challenge and returns the levels, zero or less,
+// that it costs the roll it belongs to.
+func strain(ctx Context, effort Challenge, who *Object, targetID string, rng *rand.Rand) float64 {
+	return math.Min(0, effort.Check(ctx, who, targetID, rng))
 }
 
 // Defences are what a defender has against one attack.
@@ -170,7 +183,7 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 		phases = append(phases, phase{BlockPhase, defences.Block})
 	}
 	level := func(p phase) float64 {
-		return p.Bonus - DefencePenalty + defender.effectiveSkills(ctx, p.Skills, p.Recovery)
+		return p.Bonus - DefencePenalty + strain(ctx, p.Effort, defender, attacker.Unsafe.ID, rng) + defender.effectiveSkills(ctx, p.Skills, p.Recovery)
 	}
 
 	// EffectiveSkills applies forgetting each time it is called, so every
@@ -178,7 +191,7 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 	// clock. That is why later phases are levelled only when reached. The
 	// first phase is always reached, and its level is what the attacker
 	// learns against.
-	attackLevel := attacker.EffectiveSkills(ctx, a.Skills) - a.distancePenalty(distance)
+	attackLevel := attacker.EffectiveSkills(ctx, a.Skills) - a.distancePenalty(distance) + strain(ctx, a.Effort, attacker, defender.Unsafe.ID, rng)
 	firstLevel := level(phases[0])
 	result := AttackResult{
 		Force:   attacker.Roll(ctx, a.Skills, defender.Unsafe.ID, attackLevel, firstLevel, rng),

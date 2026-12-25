@@ -403,3 +403,45 @@ func TestResolveDefenceUsedAgainTooSoonIsWeaker(t *testing.T) {
 		t.Errorf("parry without a recovery time removed %v, want 5", got)
 	}
 }
+
+var testEffort = Challenge{Skills: map[string]bool{"stamina": true}}
+
+func TestResolveLostEffortRollWeakensTheAttack(t *testing.T) {
+	now := time.Unix(1000, 0)
+	tiring := *testSword
+	tiring.Effort = testEffort
+	force := func(stamina, effort float64) (float64, *Object) {
+		ctx := newTestContext(NewServerConfig(), now)
+		attacker := fighter("a", 100, map[string]float32{"sword": 20, "stamina": 0})
+		return tiring.Resolve(ctx, attacker, fighter("d", 100, nil), Defences{}, 0, fixedRng(t, stamina, effort, 0.5, 0)).Force, attacker
+	}
+
+	// Stamina rolls a fifth of what the effort does: a fifth of the force.
+	got, attacker := force(0.1, 0.5)
+	if !near(got, 10) {
+		t.Errorf("lost effort roll: got force %v, want 10", got)
+	}
+	if attacker.Unsafe.Skills["stamina"].LastUsedAt != Stamp(now).Uint64() {
+		t.Errorf("stamina was not used by the attack")
+	}
+	if got, _ := force(0.5, 0.1); !near(got, 50) {
+		t.Errorf("won effort roll: got force %v, want 50, no more than without the roll", got)
+	}
+}
+
+func TestResolveLostEffortRollWeakensTheDefence(t *testing.T) {
+	parried := func(stamina, effort float64) float64 {
+		ctx := newTestContext(NewServerConfig(), time.Unix(1000, 0))
+		attacker := fighter("a", 100, map[string]float32{"sword": 20})
+		defender := fighter("d", 100, map[string]float32{"parry": defended, "stamina": 0})
+		defences := Defences{Parry: Defence{Skills: map[string]bool{"parry": true}, Effort: testEffort}}
+		return testSword.Resolve(ctx, attacker, defender, defences, 0, fixedRng(t, stamina, effort, 0.9, 0.5, 0)).Removed[ParryPhase]
+	}
+
+	if got := parried(0.1, 0.5); !near(got, 1) {
+		t.Errorf("lost effort roll: parry removed %v, want 1 (a fifth of 5)", got)
+	}
+	if got := parried(0.5, 0.1); !near(got, 5) {
+		t.Errorf("won effort roll: parry removed %v, want 5", got)
+	}
+}

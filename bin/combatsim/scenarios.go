@@ -76,38 +76,31 @@ var hurried = map[string]structs.SkillConfig{
 // staminaReuse is what is left of stamina each time it is used, before any
 // rest. Fights are far shorter than its recharge time, so this alone sets
 // how fast fighters tire.
-const staminaReuse = 0.98
+const staminaReuse = 0.95
 
-// winded adds stamina to every roll both sides make in a fight. Stamina
-// is an ordinary skill that recharges slowly, so it needs no rule of its
-// own: it is written into the skill lists.
+// winded gives every attack and defence of both sides an effort roll of
+// stamina against level 0.
 func winded(sc scenario) scenario {
 	sc.Name = "stamina: " + sc.Name
 	sc.SkillConfigs = maps.Clone(sc.SkillConfigs)
 	if sc.SkillConfigs == nil {
 		sc.SkillConfigs = map[string]structs.SkillConfig{}
 	}
-	sc.SkillConfigs["stamina"] = structs.SkillConfig{Recharge: 300, Reuse: staminaReuse, Forget: structs.DefaultSkillConfig().Forget}
+	sc.SkillConfigs["stamina"] = structs.SkillConfig{Recharge: 600, Reuse: staminaReuse, Forget: structs.DefaultSkillConfig().Forget}
+	effort := structs.Challenge{Skills: map[string]bool{"stamina": true}}
 	return both(sc, func(s *side) {
 		if s.Attack == nil {
 			return
 		}
-		tire := func(skills map[string]bool) map[string]bool {
-			if len(skills) == 0 {
-				return skills
-			}
-			skills = maps.Clone(skills)
-			skills["stamina"] = true
-			return skills
-		}
 		s.Skills = maps.Clone(s.Skills)
 		s.Skills["stamina"] = 10
 		attack := *s.Attack
-		attack.Skills = tire(attack.Skills)
+		attack.Effort = effort
 		s.Attack = &attack
-		s.Footwork = tire(s.Footwork)
 		for _, defence := range []*structs.Defence{&s.Defences.Parry, &s.Defences.Dodge, &s.Defences.Block} {
-			defence.Skills = tire(defence.Skills)
+			if len(defence.Skills) > 0 {
+				defence.Effort = effort
+			}
 		}
 	})
 }
@@ -193,6 +186,24 @@ func scenarios() []scenario {
 			A:    person("A", 10+edge), B: person("B", 10), Line: 20,
 		}
 		all = append(all, line, winded(line))
+	}
+	kits := []struct {
+		name string
+		kit  func(*side)
+	}{
+		{"dagger", daggerFighter(0)},
+		{"sword", func(*side) {}},
+		{"spear", spearman},
+		{"sword and shield", shield},
+		{"spear and shield", func(s *side) { spearman(s); shield(s) }},
+	}
+	for i, a := range kits {
+		for _, b := range kits[i+1:] {
+			all = append(all, winded(scenario{
+				Name: a.name + " against " + b.name,
+				A:    with(person("A", 10), a.kit), B: with(person("B", 10), b.kit),
+			}))
+		}
 	}
 	for i := range all {
 		configs := maps.Clone(hurried)

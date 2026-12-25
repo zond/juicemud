@@ -96,6 +96,7 @@ Rolls are made at the moment of the action they affect:
 | Attack | Once per attack |
 | Footwork | Once each per attack, unless both have the distance they want or the target does not contest it |
 | Parry, dodge, block | Once each per attack that reaches them |
+| Effort | Once per attack, and once per defence used, if it has an effort challenge |
 | Speed | Once per attack, to time the next one |
 | Armour use | Once per layer, per hit that reaches it |
 | Weapon wear | Once per attack that lands |
@@ -112,6 +113,26 @@ The result is the attack's *force*.
 
 Each attack has written damage per damage type. That is the damage of a
 perfect, unopposed blow, and the most the attack can ever do.
+
+### Effort
+
+An attack, parry, dodge or block may have an *effort challenge*: normally
+the fighter's stamina against a level for how heavy the thing is to use. It
+is rolled every time the attack or defence is used.
+
+- If the roll is won, nothing changes.
+- If it is lost, the attack or defence rolls lower by the number of levels
+  it was lost by.
+
+Stamina is an ordinary skill with a long recharge time. A rested fighter
+with trained stamina almost never loses the roll. Each use wears stamina
+down a little, and when it has sunk to the level of the challenge half the
+rolls are lost. So tiring does nothing for a while and then stifles
+everything, and a higher stamina level lasts longer.
+
+Stamina is kept out of the skill lists of the attack and the defences.
+Skills rolled together are averaged, which would make stamina count as
+much as the weapon skill at all times.
 
 ### Distance
 
@@ -666,11 +687,9 @@ cover, flanking, grappling, guarding, terrain.
 
 Until fleeing is designed, walking out of the room ends a fight at no cost.
 
-The engine has no rule for stamina or focus. Tiredness is skill recharge.
-Stamina is an ordinary skill with a long recharge time that a world writes
-into the skill lists of its attacks, defences and footwork; see
-[step 2c](#what-the-simulations-showed) for what that does. A wizard who
-wants mana or rage keeps a number in script state.
+The engine has no pools for stamina or focus. Tiredness is skill recharge,
+and stamina is a skill rolled as [effort](#effort). A wizard who wants mana
+or rage keeps a number in script state.
 
 ## Build list
 
@@ -694,7 +713,7 @@ line on what its simulation showed and what changed because of it, under
 | 2 | Parry and block | Are equal fights with all three defences too slow? | simulated |
 | 2b | Distance and footwork | Does the longer weapon have an edge that good footwork can beat? | simulated |
 | 2d | Recovery time on parry and block | Does a fast weapon get an edge over a slow one, without changing fights between like weapons? | simulated |
-| 2c | Stamina: a slowly recharging skill in every combat roll. Needs no code, only skill lists | Does tiring bring down a strong fighter who faces many, without odd winners? | simulated |
+| 2c | Effort: a stamina roll with every attack and defence | Does tiring bring down a strong fighter who faces many, without odd winners? | simulated |
 | 3 | Body parts: where a hit lands, part damage, passing out | Do fights end in believable ways? | not started |
 | 4 | Severing and the part tree | How often are limbs lost? | not started |
 | 5 | Bleeding and healing | Do the wounded die, recover or linger for sensible times? | not started |
@@ -860,45 +879,53 @@ skills have a reuse value of 0.2.
 - Two attackers against one should hurry a parry the same way. That is
   checked in step 10.
 
-**Step 2c.** Stamina is a skill at level 10 added to every attack,
-defence and footwork roll of both sides. It recharges in 5 minutes, and
-each use leaves 98% of it. 4,000 fights per scenario.
+**Step 2c.** Every attack and defence has an effort challenge of stamina
+against level 0. Stamina is at level 10, recharges in 10 minutes, and each
+use leaves 95% of it. 4,000 fights per scenario.
 
-| Scenario | A wins without | A wins with stamina |
+| Scenario | A wins without | A wins with effort |
 |---|---|---|
 | Parry and dodge, equal | 49% | 50% |
-| A two better at sword only | 77% | 65% |
-| A has a shield, B has none | 87% | 86% |
-| A cannot parry, B can | 16% | 17% |
-| A dagger, B sword | 42% | 40% |
-| A spear, B sword with 5 better footwork | 9% | 29% |
-| A fresh, B straight from one fight | | 70% |
-| A fresh, B straight from three fights | | 91% |
+| A two better at sword only | 77% | 76% |
+| A has a shield, B has none | 87% | 83% |
+| A cannot parry, B can | 16% | 16% |
+| A dagger, B sword | 42% | 45% |
+| A spear, B sword | 79% | 80% |
+| A fresh, B straight from one fight | | 57% |
+| A fresh, B straight from three fights | | 78% |
 
 A strong fighter against a line of 20 fresh opponents, one after another,
 keeping wounds and tiredness. The number is how many they kill on average.
 
-| A is better at everything by | Without stamina | Stamina that does not tire | Stamina |
-|---|---|---|---|
-| 3 levels | 8.7 | 3.0 | 2.1 |
-| 5 levels | 17.6 | 6.6 | 3.9 |
-| 8 levels | 19.9 | 15.0 | 8.3 |
+| A is better at everything by | Without effort | With effort |
+|---|---|---|
+| 3 levels | 8.7 | 4.9 |
+| 5 levels | 17.7 | 9.6 |
+| 8 levels | 19.9 | 16.3 |
 
-- Tiring does what it is for: a fighter who would cut down a whole line
-  falls after a handful.
-- A single fight is too short for tiring to matter. Stamina shows in the
-  next fight: straight from one even fight, a fighter wins 30% of the next.
-- Skills rolled together are averaged, so with stamina in every roll an
-  edge in any other skill counts half. That is the middle column, and it is
-  as large an effect as the tiring. Here the strong fighter's stamina was
-  left at 10; someone with better stamina keeps more of their edge.
-- Recharge time makes no difference within a fight. The share left after
-  each use decides everything: at 95% a shield is worth 79% and one earlier
-  fight leaves a 11% chance in the next; at 90% the shield is worth 68%,
-  because a block is the third use of stamina in one attack.
-- A first try, before the defence penalty, used 50% to 80% left per use.
-  Whoever rolled less then won, and a fighter who could not parry beat one
-  who could.
+Kit against kit at equal skill, with effort. Each cell is how often the row
+beats the column.
+
+| | Dagger | Sword | Spear | Sword and shield | Spear and shield |
+|---|---|---|---|---|---|
+| Dagger | | 46% | 37% | 23% | 25% |
+| Sword | 54% | | 22% | 16% | 5% |
+| Spear | 63% | 78% | | 56% | 16% |
+| Sword and shield | 77% | 84% | 44% | | 15% |
+| Spear and shield | 75% | 95% | 84% | 85% | |
+
+- A fresh fighter is almost unaffected, and a fighter who would cut down a
+  whole line tires and falls part of the way through.
+- The share of stamina left after each use sets how soon that happens.
+  With 90% left the five-level fighter kills 5 of the line and a shield is
+  worth 76%; with 98% left they kill 16.
+- The dagger does better against the spear than the sword does. It attacks
+  faster than the spear's parry recovers. It also parries as well as a
+  sword here, which a real dagger does not.
+- The spear is used in one hand at no cost, with or without a shield.
+  Holding rules come in step 9.
+- First tried with stamina in the skill list of every roll. Averaging then
+  halved every other skill edge: two levels better at the sword won 65%.
 
 Known risks to watch for:
 
