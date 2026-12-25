@@ -770,11 +770,14 @@ func TestWoundDrainsLessAndLessUntilItCloses(t *testing.T) {
 
 	// A drain falling from 0.2 to nothing over 100 seconds takes 10 in all,
 	// and three quarters of that in the first half.
-	for seconds, want := range map[int64]float64{0: 80, 50: 72.5, 100: 70, 500: 70} {
-		later(ctx, seconds)
+	for _, step := range []struct {
+		seconds int64
+		want    float64
+	}{{0, 80}, {50, 72.5}, {100, 70}, {500, 70}} {
+		later(ctx, step.seconds)
 		defender.SettleBody(ctx)
-		if !near(float64(defender.Unsafe.Health), want) {
-			t.Errorf("health after %v s is %v, want %v", seconds, defender.Unsafe.Health, want)
+		if !near(float64(defender.Unsafe.Health), step.want) {
+			t.Errorf("health after %v s is %v, want %v", step.seconds, defender.Unsafe.Health, step.want)
 		}
 	}
 	if len(defender.Unsafe.Wounds) != 0 {
@@ -920,5 +923,68 @@ func TestSeveredPartBleedsFromTheStumpAndDoesNotHeal(t *testing.T) {
 	}
 	if _, hurt := defender.Unsafe.BodyParts["hand"]; hurt {
 		t.Errorf("the lost hand still has a record that heals")
+	}
+}
+
+// clean lands a blow that keeps nine tenths of its force on the torso of a
+// bleeder whose worst critical wound drains 1 a second.
+func clean(t *testing.T, damageType string, damage, criticalShare float64, change func(*BodyConfig)) (AttackResult, Context, *Object) {
+	t.Helper()
+	body := bleeder()
+	body.CriticalBleed = 1
+	if change != nil {
+		change(&body)
+	}
+	ctx, defender := bodiedAs(t, body)
+	blade := &Attack{Skills: map[string]bool{"sword": true}, Damage: map[string]float64{damageType: damage}, CriticalShare: criticalShare}
+	attacker := fighter("a", 100, map[string]float32{"sword": 20})
+	// Force 50, of which the dodge bonus takes 5.
+	dodge := Defences{Dodge: Defence{Bonus: defended}}
+	return blade.Resolve(ctx, attacker, defender, dodge, 0, fixedRng(t, 0.5, 0.5, 0.9)), ctx, defender
+}
+
+func TestCriticalHitDisablesThePartAtNoCostToTheBody(t *testing.T) {
+	got, ctx, defender := clean(t, "slashing", 2, 0.8, nil)
+
+	// 0.9 of the force is left, halfway from the mark of 0.8 to 1.
+	if !near(got.Severity, 0.5) {
+		t.Fatalf("severity %v, want 0.5", got.Severity)
+	}
+	if left, _ := defender.partHealth("torso", bleeder().Parts["torso"]); !near(left, 0) || !defender.Unconscious(ctx) {
+		t.Errorf("torso has %v left, unconscious %v; want a disabled torso and a knockout", left, defender.Unconscious(ctx))
+	}
+	if !near(float64(defender.Unsafe.Health), 98.2) {
+		t.Errorf("body health %v, want 98.2: only the 1.8 that landed", defender.Unsafe.Health)
+	}
+}
+
+func TestCriticalHitBleedsBySeverityNotDamage(t *testing.T) {
+	if got, _, _ := clean(t, "slashing", 2, 0.8, nil); !near(got.Bleeding, 0.5) {
+		t.Errorf("a slash of severity 0.5 drains %v, want 0.5", got.Bleeding)
+	}
+	if got, _, _ := clean(t, "bludgeoning", 2, 0.8, nil); !near(got.Bleeding, 0.25) {
+		t.Errorf("a blunt blow of severity 0.5 drains %v, want 0.25", got.Bleeding)
+	}
+	if got, _, _ := clean(t, "fire", 2, 0.8, nil); got.Bleeding != 0 {
+		t.Errorf("a critical burn drains %v, want nothing", got.Bleeding)
+	}
+}
+
+func TestCriticalHitBleedsAtLeastAsMuchAsItsDamage(t *testing.T) {
+	got, _, _ := clean(t, "slashing", 20, 0.8, func(body *BodyConfig) { body.CriticalBleed = 0.1 })
+
+	// 18 landed, which bleeds 0.18 on its own, above 0.1 times 0.5.
+	if !near(got.Bleeding, 0.18) {
+		t.Errorf("drains %v, want 0.18", got.Bleeding)
+	}
+}
+
+func TestHitBelowTheCriticalShareIsOrdinary(t *testing.T) {
+	for _, share := range []float64{0, 0.9, 0.95} {
+		got, ctx, defender := clean(t, "slashing", 2, share, nil)
+		if got.Severity != 0 || got.Bleeding != 0 || defender.Unconscious(ctx) {
+			t.Errorf("critical share %v: severity %v, bleeding %v, unconscious %v; want an ordinary hit",
+				share, got.Severity, got.Bleeding, defender.Unconscious(ctx))
+		}
 	}
 }

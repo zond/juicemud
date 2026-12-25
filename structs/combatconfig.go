@@ -49,6 +49,10 @@ type BodyConfig struct {
 	// as a wound. A hit that would start below it opens none.
 	LightBleed float64
 
+	// CriticalBleed is the health per second the wound of the most severe
+	// critical hit drains at first, whatever the damage dealt.
+	CriticalBleed float64
+
 	// WoundDuration is how long a wound takes to close after an even
 	// healing roll. A harder hit bleeds faster, not longer.
 	WoundDuration SkillDuration
@@ -91,6 +95,7 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 		"humanoid": {
 			BleedFactor:   0.01,
 			LightBleed:    0.01,
+			CriticalBleed: 0.3,
 			WoundDuration: 60,
 			Healing:       Challenge{Skills: map[string]bool{"healing": true}},
 			HealTime:      3600,

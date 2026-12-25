@@ -266,12 +266,13 @@ the mark the blow came.
 A critical hit does two things:
 
 - It disables the part, whatever health the part had left: the cut tendon,
-  the broken bone, the eye. On a vital part that is a knockout.
+  the broken bone, the eye. On a vital part that is a knockout. The body
+  loses nothing extra for it.
 - It opens a wound whose bleeding is set by the body, not by the damage
   dealt: the body type's critical bleeding rate, times the severity, times
   the bleeding multipliers of the damage types and the part. This is the
   artery, and it is how a pen knife can kill. It takes the place of the
-  hit's ordinary wound.
+  hit's ordinary wound, unless that would bleed more.
 
 The `hit` event says that the hit was critical and how severe, so scripts
 can add what the engine does not know about, such as blindness.
@@ -724,8 +725,8 @@ line on what its simulation showed and what changed because of it, under
 | 2c | Effort: a stamina roll with every attack and defence | Does tiring bring down a strong fighter who faces many, without odd winners? | accepted |
 | 3 | Body parts: where a hit lands, part damage, passing out | Do fights end in believable ways? | accepted |
 | 4 | Severing and the part tree | How often are limbs lost? | accepted |
-| 5 | Bleeding and healing | Do the wounded die, recover or linger for sensible times? | simulated |
-| 6 | Critical hits | How often do they happen, and do they make duels too short? | not started |
+| 5 | Bleeding and healing | Do the wounded die, recover or linger for sensible times? | accepted |
+| 6 | Critical hits | How often do they happen, and do they make duels too short? | simulated |
 | 7 | Armour | Is armour worth wearing without making fights endless? | not started |
 | 8 | Gear condition and wear | Does gear last a sensible number of fights? | not started |
 | 9 | Holding rules, natural attacks, several attacking parts | Is two fists against one sword a fair picture? | not started |
@@ -741,7 +742,7 @@ line on what its simulation showed and what changed because of it, under
   the approach to the best distance, the speed roll, and the quality
   function.
 - `structs/combat.go` has hits on body parts and the checks for dead and
-  unconscious, severing, wounds and healing. Waking, wound levels and the
+  unconscious, severing, wounds, healing and critical hits. Waking, wound levels and the
   other [body moments](#body-moments) have no events yet: that is step 11.
   `structs/combatconfig.go` has the body types and damage types. The
   fields for holding and wearing are from an earlier draft and are not
@@ -1093,6 +1094,34 @@ close.
 - A lost limb bleeds no worse than any heavy blow, and rarely kills alone.
   The artery is the critical hit of step 6.
 - Healing plays no part at this scale: an hour for a full body.
+- Accepted. Weapon damage stays at 10 until critical hits are in. A trial
+  with sword damage 6 gave 18 s for an even sword fight, a limb lost in
+  one fight of three and a beheading in one of thirty.
+
+**Step 6.** A hit that keeps more than the attack's critical share of its
+force is critical. The sword and spear have 0.7, the dagger 0.8. The
+humanoid's worst critical wound starts at 0.3 health a second, a
+placeholder. 4,000 fights per scenario.
+
+| Scenario | A wins | Median length | Critical hits per fight | Fights with a death by blood loss | Winner dies afterwards |
+|---|---|---|---|---|---|
+| Dodge only, equal | 49% | 7 s | 1.5 | 11% | 15% |
+| Parry and dodge, equal | 48% | 12 s | 0.9 | 9% | 9% |
+| All three, equal | 49% | 26 s | 0.7 | 13% | 7% |
+| A two better at sword only | 70% | 9 s | 1.1 | 8% | 9% |
+| A ten better at everything | 99.9% | 5 s | 1.8 | 10% | 0.1% |
+| A dagger, B dagger | 48% | 11 s | 1.0 | 11% | 17% |
+
+- Critical hits do not make duels shorter, and do not change who wins.
+  With 10 damage a blow clean enough to be critical already disables
+  whatever it lands on. What they add is blood: a few more deaths by
+  blood loss.
+- About one hit in three is critical. More defences mean fewer, and a
+  master lands more.
+- They matter more for weak weapons, as meant. With all weapon damage at
+  0.6 of what it is now, an even sword fight takes 18 s with or without
+  critical hits, but deaths by blood loss during the fight go from 11% to
+  17%. At 0.4, 26 s and 22%.
 - Not accepted yet.
 
 Known risks to watch for:

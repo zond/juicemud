@@ -11,12 +11,13 @@ import (
 
 func sword() *structs.Attack {
 	return &structs.Attack{
-		Skills:      map[string]bool{"sword": true},
-		Damage:      map[string]float64{"slashing": 10},
-		Distance:    1.2,
-		Speed:       structs.Challenge{Skills: map[string]bool{"speed": true}, Level: 10},
-		MinInterval: 2,
-		MaxInterval: 4,
+		Skills:        map[string]bool{"sword": true},
+		Damage:        map[string]float64{"slashing": 10},
+		CriticalShare: 0.7,
+		Distance:      1.2,
+		Speed:         structs.Challenge{Skills: map[string]bool{"speed": true}, Level: 10},
+		MinInterval:   2,
+		MaxInterval:   4,
 	}
 }
 
@@ -24,6 +25,7 @@ func sword() *structs.Attack {
 func dagger() *structs.Attack {
 	d := sword()
 	d.Damage = map[string]float64{"piercing": 5}
+	d.CriticalShare = 0.8
 	d.Distance = 0.6
 	d.MinInterval, d.MaxInterval = 1, 2
 	return d

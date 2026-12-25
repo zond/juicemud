@@ -13,6 +13,9 @@ type Attack struct {
 	// Damage is the damage per damage type of a perfect, unopposed blow.
 	// No hit does more, at any skill level.
 	Damage map[string]float64
+	// CriticalShare is the share of the force that must be left for the
+	// hit to be critical. 0 means the attack is never critical.
+	CriticalShare float64
 	// Effort is rolled with every use of the attack, normally the attacker's
 	// stamina against how heavy the weapon is. A lost roll lowers the attack
 	// by the levels it was lost by; a won roll changes nothing. No
@@ -96,6 +99,9 @@ type AttackResult struct {
 	Damage map[string]float64
 	// Severed is whether the attack cut Part off.
 	Severed bool
+	// Severity says how critical the hit was: 0 for an ordinary hit, up to
+	// 1 for a blow that nothing touched.
+	Severity float64
 	// Bleeding is the health per second the wound it opened drains at
 	// first. 0 if it opened none.
 	Bleeding float64
@@ -168,11 +174,21 @@ func (a *Attack) distancePenalty(distance float64) float64 {
 	return (a.Distance - distance) * TooClosePenalty
 }
 
+// severity is how critical a hit is that kept the given share of its force:
+// how far above the attack's critical share it came, from 0 to 1.
+func (a *Attack) severity(share float64) float64 {
+	if a.CriticalShare <= 0 || share <= a.CriticalShare {
+		return 0
+	}
+	return (share - a.CriticalShare) / (1 - a.CriticalShare)
+}
+
 // Resolve works out one attack and applies its damage to the defender. The
 // force of the attack is worn down by parry, dodge and block in turn, and
 // what is left decides the share of the written damage that lands, on a
 // body part picked by hit weight. The hit may cut the part off and open a
-// wound. A defender without a body type or health takes no damage. An unconscious defender has only its dodge bonus.
+// wound, and a clean enough hit is critical: it disables the part and
+// bleeds as the body type says. A defender without a body type or health takes no damage. An unconscious defender has only its dodge bonus.
 // distance is how far apart the two are, see Approach; away from the
 // attack's best distance the attack is weaker.
 // It knows nothing about queues or clocks beyond ctx.Now(), so a server and
@@ -234,8 +250,11 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 				landed[damageType] = amount * left / result.Force
 			}
 			result.Damage, result.Severed = defender.takeHit(ctx, cfg, result.Part, landed)
+			if result.Severity = a.severity(left / result.Force); result.Severity > 0 && !result.Severed {
+				defender.disable(result.Part, cfg.Parts[result.Part])
+			}
 			if !defender.Dead() {
-				result.Bleeding = defender.openWound(ctx, cfg, result.Part, landed, result.Severed, rng)
+				result.Bleeding = defender.openWound(ctx, cfg, result.Part, landed, result.Severed, result.Severity, rng)
 			}
 		}
 	}

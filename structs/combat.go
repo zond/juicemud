@@ -172,6 +172,21 @@ func (o *Object) lost(cfg BodyConfig, cutID string) bool {
 	return false
 }
 
+// disable takes away whatever health a part has left, at no cost to the
+// body: the cut tendon or broken bone of a critical hit.
+func (o *Object) disable(partID string, part BodyPartConfig) {
+	left, _ := o.partHealth(partID, part)
+	if left <= 0 {
+		return
+	}
+	state := o.Unsafe.BodyParts[partID]
+	state.Damage += float32(left)
+	if o.Unsafe.BodyParts == nil {
+		o.Unsafe.BodyParts = map[string]BodyPartState{}
+	}
+	o.Unsafe.BodyParts[partID] = state
+}
+
 // bleedRate is the health per second all open wounds drain at a moment.
 func (o *Object) bleedRate(at uint64) float64 {
 	total := 0.0
@@ -270,9 +285,13 @@ func (o *Object) unhurt() bool {
 // for a new healing rate, and opens the wound the hit made, if any. It
 // returns the health per second the new wound drains at first.
 //
+// A critical hit bleeds by the body type's critical rate, not by the damage
+// dealt, unless the damage alone would bleed more: that is the artery, and
+// how a small blade can kill.
+//
 // A severed part bleeds from its stump, the parent, and the wounds on what
 // was lost are closed.
-func (o *Object) openWound(ctx Context, cfg BodyConfig, partID string, damage map[string]float64, cut bool, rng *rand.Rand) float64 {
+func (o *Object) openWound(ctx Context, cfg BodyConfig, partID string, damage map[string]float64, cut bool, severity float64, rng *rand.Rand) float64 {
 	now := Stamp(ctx.Now()).Uint64()
 	o.Unsafe.SettledAt = now
 	quality := 0.5
@@ -284,16 +303,22 @@ func (o *Object) openWound(ctx Context, cfg BodyConfig, partID string, damage ma
 		}
 	}
 
-	amount := 0.0
+	amount, total := 0.0, 0.0
 	for damageType, dealt := range damage {
 		kind, _ := ctx.ServerConfig().GetDamageType(damageType)
 		amount += dealt * kind.BleedingMult
+		total += dealt
 	}
 	if cut {
 		o.Unsafe.Wounds = slices.DeleteFunc(o.Unsafe.Wounds, func(w Wound) bool { return cfg.under(w.Part, partID) })
 		partID = cfg.Parts[partID].Parent
 	}
-	rate := amount * cfg.BleedFactor * cfg.Parts[partID].BleedMult
+	rate := amount * cfg.BleedFactor
+	if total > 0 {
+		// amount/total is the average bleeding multiplier of the hit.
+		rate = math.Max(rate, cfg.CriticalBleed*severity*amount/total)
+	}
+	rate *= cfg.Parts[partID].BleedMult
 	closes := now + uint64((cfg.WoundDuration * SkillDuration(2*(1-quality))).Nanoseconds())
 	if rate <= 0 || rate < cfg.LightBleed || closes <= now {
 		return 0
