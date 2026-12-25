@@ -22,6 +22,34 @@ func (o *Object) partHealth(partID string, part BodyPartConfig) (left, full floa
 	return full - float64(o.Unsafe.BodyParts[partID].Damage), full
 }
 
+// under reports whether a part is the given part or attached below it.
+func (cfg BodyConfig) under(partID, topID string) bool {
+	// The walk is capped so a body type with a loop in it cannot hang the
+	// server.
+	for range len(cfg.Parts) {
+		if partID == "" {
+			return false
+		}
+		if partID == topID {
+			return true
+		}
+		partID = cfg.Parts[partID].Parent
+	}
+	return false
+}
+
+// severed reports whether a part is gone: cut off itself, or attached to
+// something that was. Only the part that was cut carries a mark, so a part
+// added to a body type later is gone too if it sits below a cut.
+func (o *Object) severed(cfg BodyConfig, partID string) bool {
+	for cutID, state := range o.Unsafe.BodyParts {
+		if state.Severed && cfg.under(partID, cutID) {
+			return true
+		}
+	}
+	return false
+}
+
 // Dead reports whether the object had health and has lost all of it.
 func (o *Object) Dead() bool {
 	return o.Unsafe.MaxHealth > 0 && o.Unsafe.Health <= 0
@@ -36,7 +64,7 @@ func (o *Object) Unconscious(ctx Context) bool {
 		return false
 	}
 	for partID, part := range cfg.Parts {
-		if !part.Vital && part.Parent != "" {
+		if !cfg.vital(partID) {
 			continue
 		}
 		if left, _ := o.partHealth(partID, part); left <= 0 {
@@ -46,21 +74,29 @@ func (o *Object) Unconscious(ctx Context) bool {
 	return false
 }
 
-// hitPart picks the part a hit lands on, by hit weight. It returns "" if no
-// part can be hit.
-func (cfg BodyConfig) hitPart(rng *rand.Rand) string {
-	total := 0.0
-	for _, part := range cfg.Parts {
-		total += part.HitWeight
-	}
+// vital reports whether the body cannot do without the part. The root always
+// is: everything else hangs on it.
+func (cfg BodyConfig) vital(partID string) bool {
+	part := cfg.Parts[partID]
+	return part.Vital || part.Parent == ""
+}
+
+// hitPart picks the part a hit lands on, by hit weight, among the parts the
+// body still has. It returns "" if no part can be hit.
+func (o *Object) hitPart(cfg BodyConfig, rng *rand.Rand) string {
 	// Sorted so the same random number always picks the same part: map
 	// order is random.
-	roll, last := rng.Float64()*total, ""
+	var targets []string
+	total := 0.0
 	for _, partID := range slices.Sorted(maps.Keys(cfg.Parts)) {
-		weight := cfg.Parts[partID].HitWeight
-		if weight <= 0 {
-			continue
+		if weight := cfg.Parts[partID].HitWeight; weight > 0 && !o.severed(cfg, partID) {
+			targets = append(targets, partID)
+			total += weight
 		}
+	}
+	roll, last := rng.Float64()*total, ""
+	for _, partID := range targets {
+		weight := cfg.Parts[partID].HitWeight
 		if last = partID; roll < weight {
 			break
 		}
@@ -70,37 +106,67 @@ func (cfg BodyConfig) hitPart(rng *rand.Rand) string {
 }
 
 // takeHit applies one hit, with all its damage types together, to a part and
-// to the body, and returns the damage done per type.
+// to the body. It returns the damage done per type and whether the hit cut
+// the part off.
 //
 // The part can go below zero, down to minus its full health, so that a
 // mangled part takes longer to heal than one that was only just disabled.
 // The body loses no more than the part does: a blow that would kill does
-// not kill by landing on a hand. What the part cannot take is lost.
-func (o *Object) takeHit(partID string, part BodyPartConfig, damage map[string]float64) map[string]float64 {
+// not kill by landing on a hand. What the part cannot take does no damage
+// and counts only towards cutting it off.
+func (o *Object) takeHit(ctx Context, cfg BodyConfig, partID string, damage map[string]float64) (done map[string]float64, cut bool) {
+	part := cfg.Parts[partID]
 	mult := part.DamageMult
 	if mult == 0 {
 		mult = 1
 	}
-	total := 0.0
-	for _, amount := range damage {
+	// cutting is the damage weighted by how well each type severs.
+	total, cutting := 0.0, 0.0
+	for damageType, amount := range damage {
 		total += amount * mult
+		kind, _ := ctx.ServerConfig().GetDamageType(damageType)
+		cutting += amount * mult * kind.SeverMult
+	}
+	if total <= 0 {
+		return nil, false
 	}
 	left, full := o.partHealth(partID, part)
-	taken := math.Min(total, left+full)
-	if taken <= 0 {
-		return nil
+	state := o.Unsafe.BodyParts[partID]
+
+	if taken := math.Min(total, left+full); taken > 0 {
+		done = make(map[string]float64, len(damage))
+		for damageType, amount := range damage {
+			done[damageType] = amount * mult * taken / total
+		}
+		o.Unsafe.Health = float32(math.Max(0, float64(o.Unsafe.Health)-taken))
+		state.Damage += float32(taken)
 	}
 
-	done := make(map[string]float64, len(damage))
-	for damageType, amount := range damage {
-		done[damageType] = amount * mult * taken / total
+	// The overkill is what went beyond the health the part had: all of the
+	// hit if it was already disabled. Scaling it by cutting/total applies
+	// the average sever multiplier of the hit.
+	overkill := total - math.Max(0, left)
+	if part.SeverThreshold > 0 && overkill*cutting/total > full*part.SeverThreshold {
+		state.Severed, cut = true, true
+		if o.lost(cfg, partID) {
+			o.Unsafe.Health = 0
+		}
 	}
-	o.Unsafe.Health = float32(math.Max(0, float64(o.Unsafe.Health)-taken))
-	state := o.Unsafe.BodyParts[partID]
-	state.Damage += float32(taken)
+
 	if o.Unsafe.BodyParts == nil {
 		o.Unsafe.BodyParts = map[string]BodyPartState{}
 	}
 	o.Unsafe.BodyParts[partID] = state
-	return done
+	return done, cut
+}
+
+// lost reports whether cutting a part off takes a vital part with it: the
+// part itself or anything attached below it.
+func (o *Object) lost(cfg BodyConfig, cutID string) bool {
+	for partID := range cfg.Parts {
+		if cfg.vital(partID) && cfg.under(partID, cutID) {
+			return true
+		}
+	}
+	return false
 }

@@ -106,6 +106,8 @@ type outcome struct {
 	Helpless bool
 	// Parts counts the blows that landed, by body part.
 	Parts map[string]int
+	// Severed counts the parts cut off, by body part.
+	Severed map[string]int
 	// StoppedBy counts the attacks each phase stopped, by phase name.
 	StoppedBy map[string]int
 }
@@ -119,6 +121,9 @@ func fight(sc scenario, rng *rand.Rand, out io.Writer) outcome {
 	}
 	for name, body := range structs.DefaultBodyConfigs() {
 		ctx.config.SetBodyConfig(name, body)
+	}
+	for name, kind := range structs.DefaultDamageTypes() {
+		ctx.config.SetDamageType(name, kind)
 	}
 
 	fighters := []*fighter{newFighter(sc.A), newFighter(sc.B)}
@@ -137,7 +142,7 @@ func fight(sc scenario, rng *rand.Rand, out io.Writer) outcome {
 
 	distance := startDistance(fighters)
 
-	result := outcome{StoppedBy: map[string]int{}, Parts: map[string]int{}}
+	result := outcome{StoppedBy: map[string]int{}, Parts: map[string]int{}, Severed: map[string]int{}}
 	for {
 		attacker, defender := nextAttacker(ctx, fighters, rng)
 		if attacker == nil || attacker.next.Sub(start) > fightLimit {
@@ -174,6 +179,10 @@ func fight(sc scenario, rng *rand.Rand, out io.Writer) outcome {
 		}
 		fmt.Fprintf(out, " -> %.1f damage to the %s, %s at %.1f of %.0f\n",
 			total, r.Part, defender.Name, defender.object.Unsafe.Health, defender.Health)
+		if r.Severed {
+			result.Severed[r.Part]++
+			fmt.Fprintf(out, "%s's %s is cut off.\n", defender.Name, r.Part)
+		}
 		if !defender.object.Dead() {
 			if !wasOut && defender.object.Unconscious(ctx) {
 				fmt.Fprintf(out, "%s passes out.\n", defender.Name)
@@ -236,6 +245,7 @@ type summary struct {
 	beaten    int
 	helpless  int
 	parts     map[string]int
+	severed   map[string]int
 	stoppedBy map[string]int
 }
 
@@ -251,9 +261,23 @@ func (s *summary) add(o outcome) {
 	for part, n := range o.Parts {
 		s.parts[part] += n
 	}
+	for part, n := range o.Severed {
+		s.severed[part] += n
+	}
 	for phase, n := range o.StoppedBy {
 		s.stoppedBy[phase] += n
 	}
+}
+
+// limbsLost is the number of parts cut off other than heads.
+func (s *summary) limbsLost() int {
+	lost := 0
+	for part, n := range s.severed {
+		if part != "head" {
+			lost += n
+		}
+	}
+	return lost
 }
 
 func (s *summary) percentile(p float64) time.Duration {
@@ -263,7 +287,7 @@ func (s *summary) percentile(p float64) time.Duration {
 
 func run(scenarios []scenario, fights int, seed uint64, logDir string, loggedFights int) error {
 	table := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(table, "scenario\tA wins\tB wins\tno result\tB beaten\tkilled helpless\tmedian time\t10%-90% time\tattacks/fight\tparried\tdodged\tblocked\tlanded")
+	fmt.Fprintln(table, "scenario\tA wins\tB wins\tno result\tB beaten\tkilled helpless\tbeheaded\tlimbs lost\tmedian time\t10%-90% time\tattacks/fight\tparried\tdodged\tblocked\tlanded")
 	for i, sc := range scenarios {
 		out := io.Discard
 		if logDir != "" {
@@ -274,7 +298,7 @@ func run(scenarios []scenario, fights int, seed uint64, logDir string, loggedFig
 			defer f.Close()
 			out = f
 		}
-		sum := &summary{wins: map[string]int{}, stoppedBy: map[string]int{}, parts: map[string]int{}}
+		sum := &summary{wins: map[string]int{}, stoppedBy: map[string]int{}, parts: map[string]int{}, severed: map[string]int{}}
 		for n := range fights {
 			if n == loggedFights {
 				out = io.Discard
@@ -285,9 +309,10 @@ func run(scenarios []scenario, fights int, seed uint64, logDir string, loggedFig
 		}
 		pct := func(n int) string { return fmt.Sprintf("%.1f%%", 100*float64(n)/float64(fights)) }
 		of := func(n int) string { return fmt.Sprintf("%.0f%%", 100*float64(n)/float64(sum.attacks)) }
-		fmt.Fprintf(table, "%s\t%s\t%s\t%s\t%.1f\t%s\t%v\t%v-%v\t%.1f\t%s\t%s\t%s\t%s\n",
+		fmt.Fprintf(table, "%s\t%s\t%s\t%s\t%.1f\t%s\t%s\t%.2f\t%v\t%v-%v\t%.1f\t%s\t%s\t%s\t%s\n",
 			sc.Name, pct(sum.wins[sc.A.Name]), pct(sum.wins[sc.B.Name]), pct(sum.wins[""]),
 			float64(sum.beaten)/float64(fights), pct(sum.helpless),
+			pct(sum.severed["head"]), float64(sum.limbsLost())/float64(fights),
 			sum.percentile(0.5), sum.percentile(0.1), sum.percentile(0.9),
 			float64(sum.attacks)/float64(fights),
 			of(sum.stoppedBy[structs.ParryPhase]), of(sum.stoppedBy[structs.DodgePhase]),

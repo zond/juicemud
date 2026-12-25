@@ -94,6 +94,8 @@ type AttackResult struct {
 	Part string
 	// Damage is what the defender took, per damage type.
 	Damage map[string]float64
+	// Severed is whether the attack cut Part off.
+	Severed bool
 	// Next is the time until the attacker's next attack.
 	Next time.Duration
 }
@@ -222,12 +224,12 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 	}
 
 	if cfg, ok := defender.bodyConfig(ctx); ok && left > 0 {
-		if result.Part = cfg.hitPart(rng); result.Part != "" {
+		if result.Part = defender.hitPart(cfg, rng); result.Part != "" {
 			landed := make(map[string]float64, len(a.Damage))
 			for damageType, amount := range a.Damage {
 				landed[damageType] = amount * left / result.Force
 			}
-			result.Damage = defender.takeHit(result.Part, cfg.Parts[result.Part], landed)
+			result.Damage, result.Severed = defender.takeHit(ctx, cfg, result.Part, landed)
 		}
 	}
 

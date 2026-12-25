@@ -716,8 +716,8 @@ line on what its simulation showed and what changed because of it, under
 | 2b | Distance and footwork | Does the longer weapon have an edge that good footwork can beat? | accepted |
 | 2d | Recovery time on parry and block | Does a fast weapon get an edge over a slow one, without changing fights between like weapons? | accepted |
 | 2c | Effort: a stamina roll with every attack and defence | Does tiring bring down a strong fighter who faces many, without odd winners? | accepted |
-| 3 | Body parts: where a hit lands, part damage, passing out | Do fights end in believable ways? | simulated |
-| 4 | Severing and the part tree | How often are limbs lost? | not started |
+| 3 | Body parts: where a hit lands, part damage, passing out | Do fights end in believable ways? | accepted |
+| 4 | Severing and the part tree | How often are limbs lost? | simulated |
 | 5 | Bleeding and healing | Do the wounded die, recover or linger for sensible times? | not started |
 | 6 | Critical hits | How often do they happen, and do they make duels too short? | not started |
 | 7 | Armour | Is armour worth wearing without making fights endless? | not started |
@@ -735,9 +735,9 @@ line on what its simulation showed and what changed because of it, under
   the approach to the best distance, the speed roll, and the quality
   function.
 - `structs/combat.go` has hits on body parts and the checks for dead and
-  unconscious. `structs/combatconfig.go` has the body types. Its fields for
-  severing, bleeding, holding and wearing are from an earlier draft and are
-  not used yet.
+  unconscious, and severing. `structs/combatconfig.go` has the body types
+  and damage types. The fields for bleeding, holding and wearing are from
+  an earlier draft and are not used yet.
 - `bin/combatsim` runs the scenarios in `bin/combatsim/scenarios.go`:
 
   ```sh
@@ -1004,6 +1004,34 @@ working.
 - Protecting a part and aiming at one are not designed yet. They belong
   with stances.
 - A disabled arm or leg changes nothing yet. Holding rules come in step 9.
+
+
+**Step 4.** A blow that goes far enough beyond what a part had left cuts
+it off, and what is attached below goes with it. A lost head is death. The
+thresholds are the old draft's: 1.5 times the part's health for the head, 1
+for arms and legs, 0.8 for hands and feet, never for the torso. 4,000 fights
+per scenario.
+
+| Scenario | A wins | Median length | Loser beheaded | Parts lost per fight |
+|---|---|---|---|---|
+| Parry and dodge, equal | 49% | 12 s | 17% | 1.1 |
+| All three, equal | 50% | 27 s | 13% | 1.0 |
+| A two better at sword only | 71% | 9 s | 19% | 1.2 |
+| A has a shield, B has none | 81% | 15 s | 15% | 1.0 |
+| A dagger, B dagger | 51% | 12 s | 0% | 0.4 |
+| A spear, B sword | 73% | 28 s | 9% | 0.8 |
+
+- Who wins and how long it takes barely changed. A lost limb costs nothing
+  yet beyond the blow that took it: holding rules come in step 9 and
+  bleeding in step 5.
+- Limbs are lost far too often. A sword fight costs one part on average,
+  and two in five blows that land on a limb take it off. An arm has 2
+  health and comes off when a blow goes 2 beyond that, so any sword blow
+  of 4 on an unhurt arm is enough.
+- One sword fight in six ends with a head cut off, which is the only way a
+  single blow kills now.
+- Daggers cut off hands and feet in two fights out of five, and never a
+  head. Piercing damage severs at three tenths of the rate of slashing.
 - Not accepted yet.
 
 Known risks to watch for:

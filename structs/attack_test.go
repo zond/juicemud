@@ -28,11 +28,14 @@ func fixedRng(t *testing.T, floats ...float64) *rand.Rand {
 	return rand.New(&fixedSource{t: t, floats: floats})
 }
 
-// testConfig is a server config with the built-in body types.
+// testConfig is a server config with the built-in body and damage types.
 func testConfig() *ServerConfig {
 	config := NewServerConfig()
 	for name, body := range DefaultBodyConfigs() {
 		config.SetBodyConfig(name, body)
+	}
+	for name, kind := range DefaultDamageTypes() {
+		config.SetDamageType(name, kind)
 	}
 	return config
 }
@@ -464,11 +467,11 @@ func TestHitPartFollowsHitWeight(t *testing.T) {
 	}}
 
 	for roll, want := range map[float64]string{0: "a", 0.24: "a", 0.26: "b", 0.99: "b"} {
-		if got := body.hitPart(fixedRng(t, roll)); got != want {
+		if got := fighter("d", 100, nil).hitPart(body, fixedRng(t, roll)); got != want {
 			t.Errorf("roll %v landed on %q, want %q", roll, got, want)
 		}
 	}
-	if got := (BodyConfig{Parts: map[string]BodyPartConfig{"never": {}}}).hitPart(fixedRng(t, 0.5)); got != "" {
+	if got := fighter("d", 100, nil).hitPart(BodyConfig{Parts: map[string]BodyPartConfig{"never": {}}}, fixedRng(t, 0.5)); got != "" {
 		t.Errorf("a body with nothing to hit was hit on %q", got)
 	}
 }
@@ -484,8 +487,13 @@ var testBody = BodyConfig{Parts: map[string]BodyPartConfig{
 // object with that body and 100 health.
 func bodied(t *testing.T) (Context, *Object) {
 	t.Helper()
+	return bodiedAs(t, testBody)
+}
+
+func bodiedAs(t *testing.T, body BodyConfig) (Context, *Object) {
+	t.Helper()
 	config := testConfig()
-	config.SetBodyConfig("test", testBody)
+	config.SetBodyConfig("test", body)
 	o := fighter("d", 100, nil)
 	o.Unsafe.BodyConfigID = "test"
 	return newTestContext(config, time.Unix(1000, 0)), o
@@ -623,5 +631,88 @@ func TestResolveCannotHurtWhatHasNoBody(t *testing.T) {
 
 	if got.Part != "" || len(got.Damage) != 0 || wall.Unsafe.Health != 100 {
 		t.Errorf("got %v damage on %q, health %v; want none", got.Damage, got.Part, wall.Unsafe.Health)
+	}
+}
+
+// severable is testBody with a hand on the arm, and an arm and a head that
+// can be cut off. Hit rolls: below 0.2 the arm, 0.4 the hand, 0.6 the head,
+// otherwise the torso.
+var severable = BodyConfig{Parts: map[string]BodyPartConfig{
+	"arm":   {Parent: "torso", HealthFraction: 0.2, HitWeight: 1, SeverThreshold: 0.5},
+	"hand":  {Parent: "arm", HealthFraction: 0.1, HitWeight: 1},
+	"head":  {Parent: "torso", HealthFraction: 0.1, HitWeight: 1, Vital: true, SeverThreshold: 0.5},
+	"torso": {HealthFraction: 0.5, HitWeight: 2},
+}}
+
+func TestResolveSeversOnOverkill(t *testing.T) {
+	ctx, defender := bodiedAs(t, severable)
+
+	// The arm has 20. The first blow of 20 uses it up and leaves no overkill.
+	if got := strike(t, ctx, defender, 0.1); got.Severed {
+		t.Fatalf("a blow that only just disabled the arm cut it off")
+	}
+	// The second is all overkill: 20 against a threshold of 10.
+	got := strike(t, ctx, defender, 0.1)
+	if got.Part != "arm" || !got.Severed {
+		t.Fatalf("got part %q, severed %v; want the arm cut off", got.Part, got.Severed)
+	}
+	if !near(float64(defender.Unsafe.Health), 60) {
+		t.Errorf("got body health %v, want 60: two blows of 20 and nothing extra for the loss", defender.Unsafe.Health)
+	}
+	if defender.Dead() {
+		t.Errorf("died of a lost arm")
+	}
+}
+
+func TestSeveringTakesWhatIsAttachedBelow(t *testing.T) {
+	ctx, defender := bodiedAs(t, severable)
+	strike(t, ctx, defender, 0.1)
+	strike(t, ctx, defender, 0.1)
+
+	if !defender.severed(severable, "hand") || defender.severed(severable, "head") {
+		t.Errorf("hand gone: %v, head gone: %v; want only the hand to go with the arm", defender.severed(severable, "hand"), defender.severed(severable, "head"))
+	}
+	if defender.Unsafe.BodyParts["hand"].Severed {
+		t.Errorf("the hand was marked, though only the cut part should be")
+	}
+	// Head and torso are left, with weights 1 and 2.
+	for roll, want := range map[float64]string{0: "head", 0.3: "head", 0.4: "torso", 0.99: "torso"} {
+		if got := defender.hitPart(severable, fixedRng(t, roll)); got != want {
+			t.Errorf("roll %v landed on %q, want %q", roll, got, want)
+		}
+	}
+}
+
+func TestSeveringAVitalPartKills(t *testing.T) {
+	ctx, defender := bodiedAs(t, severable)
+
+	// The head has 10: a blow of 20 is 10 over, against a threshold of 5.
+	got := strike(t, ctx, defender, 0.5)
+
+	if got.Part != "head" || !got.Severed || !defender.Dead() {
+		t.Errorf("got part %q, severed %v, dead %v; want the head off and the body dead", got.Part, got.Severed, defender.Dead())
+	}
+}
+
+func TestPartWithoutSeverThresholdStaysOn(t *testing.T) {
+	ctx, defender := bodiedAs(t, severable)
+
+	for range 4 {
+		if got := strike(t, ctx, defender, 0.3); got.Severed {
+			t.Fatalf("the hand has no sever threshold and was cut off")
+		}
+	}
+}
+
+func TestBluntDamageSeversLessReadily(t *testing.T) {
+	club := &Attack{Skills: map[string]bool{"sword": true}, Damage: map[string]float64{"bludgeoning": 20}}
+	ctx, defender := bodiedAs(t, severable)
+	attacker := fighter("a", 100, map[string]float32{"sword": 20})
+
+	for range 2 {
+		// The same two blows that cut the arm off with a sword.
+		if got := club.Resolve(ctx, attacker, defender, Defences{}, 0, fixedRng(t, 0.5, 0, 0.1)); got.Severed {
+			t.Fatalf("a club cut the arm off: 20 over at a sever multiplier of 0.2 is 4, against 10")
+		}
 	}
 }
