@@ -29,10 +29,14 @@ type Attack struct {
 	Weapon     Gear
 	WearFactor float64
 	// Wear is rolled when the attack lands, normally the attacker's skill
-	// against how delicate the weapon is. A perfect roll spares the weapon
-	// and the worst roll wears it in full. No challenge means the weapon
-	// wears the same for everyone, as a rifle barrel does.
+	// against how delicate the weapon is. An even roll or worse wears the
+	// weapon in full. A better one spares it part of Sparing, and only a
+	// perfect one all of it. No challenge means the weapon wears the same
+	// for everyone, as a rifle barrel does.
 	Wear Challenge
+	// Sparing is the most of the wear, from 0 to 1, that a clean blow can
+	// avoid.
+	Sparing float64
 	// Effort is rolled with every use of the attack, normally the attacker's
 	// stamina against how heavy the weapon is. A lost roll lowers the attack
 	// by the levels it was lost by; a won roll changes nothing. No
@@ -169,7 +173,14 @@ func (a Armour) stops(damageType string, quality, penetration float64) float64 {
 // deflected is the share of a blow the layer turns aside at a use roll of
 // the given quality.
 func (a Armour) deflected(quality float64) float64 {
-	return a.Deflection * math.Max(0, 2*quality-1)
+	return a.Deflection * mastery(quality)
+}
+
+// mastery is how far a roll's quality is above even, from 0 at an even roll
+// or worse to 1 at a perfect one. It is what spares an item wear: a user
+// first learns to make the item work and then to make it last.
+func mastery(quality float64) float64 {
+	return math.Max(0, 2*quality-1)
 }
 
 // DefencePenalty is taken off the level of every defence roll. Stopping a
@@ -361,7 +372,7 @@ func (a *Attack) wearWeapon(ctx Context, attacker, defender *Object, dealt map[s
 	}
 	factor := a.WearFactor
 	if a.Wear.HasChallenge() {
-		factor *= 1 - Quality(a.Wear.Check(ctx, attacker, defender.Unsafe.ID, rng))
+		factor *= 1 - a.Sparing*mastery(Quality(a.Wear.Check(ctx, attacker, defender.Unsafe.ID, rng)))
 	}
 	a.Weapon.wear(ctx, scaled(dealt, factor), rng)
 }

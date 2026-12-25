@@ -108,7 +108,9 @@ const (
 	shieldHealth = 40
 	// weaponWear is the share of the damage a weapon deals that it takes
 	// itself, before the wear roll.
-	weaponWear = 0.05
+	weaponWear = 0.03
+	// weaponSparing is the most of that wear a clean blow avoids.
+	weaponSparing = 0.8
 )
 
 // equip gives the fighter their own weapon, shield and suit of armour to
@@ -122,7 +124,7 @@ func (f *fighter) equip() {
 	if f.Attack != nil {
 		attack := *f.Attack
 		attack.Weapon, attack.WearFactor = item("weapon", weaponHealth), weaponWear
-		attack.Wear = structs.Challenge{Skills: attack.Skills, Level: 10}
+		attack.Wear, attack.Sparing = structs.Challenge{Skills: attack.Skills, Level: 10}, weaponSparing
 		f.Attack = &attack
 		f.Defences.Parry.Gear = attack.Weapon
 	}

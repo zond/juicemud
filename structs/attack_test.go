@@ -1194,16 +1194,25 @@ func TestWeaponWearsByTheDamageItDeals(t *testing.T) {
 }
 
 func TestCleanBlowSparesTheWeapon(t *testing.T) {
-	blade := item(10)
+	for _, wear := range []struct {
+		name         string
+		mine, theirs float64
+		want         float64
+	}{
+		// A quarter of the 20 dealt is 5.
+		{"an even wear roll spares nothing", 0.5, 0.5, 5},
+		{"a poor wear roll wears no more than in full", 0.25, 0.75, 5},
+		{"a wear roll of 0.75 spares half of the 0.8", 0.75, 0.25, 7},
+	} {
+		blade := item(10)
+		swung(t, func(a *Attack) {
+			a.Weapon, a.WearFactor = Gear{Item: blade}, 0.25
+			a.Wear, a.Sparing = Challenge{Skills: map[string]bool{"care": true}}, 0.8
+		}, 0.5, 0, 0.9, wear.mine, wear.theirs, 0)
 
-	// The wear roll of 0.75 against 0.25 leaves a quarter of the wear.
-	swung(t, func(a *Attack) {
-		a.Weapon, a.WearFactor = Gear{Item: blade}, 0.25
-		a.Wear = Challenge{Skills: map[string]bool{"care": true}}
-	}, 0.5, 0, 0.9, 0.75, 0.25, 0)
-
-	if !near(float64(blade.Unsafe.Health), 8.75) {
-		t.Errorf("the blade has %v left, want 8.75", blade.Unsafe.Health)
+		if !near(float64(blade.Unsafe.Health), wear.want) {
+			t.Errorf("%s: the blade has %v left, want %v", wear.name, blade.Unsafe.Health, wear.want)
+		}
 	}
 }
 

@@ -525,8 +525,10 @@ Condition is lost through the normal damage rule:
   [deflected](#armour). The deflection share is a ceiling set by the armour, so
   no wearer can make armour that never wears.
 - A weapon that lands an attack takes the damage it dealt times the attack's
-  wear factor. If the attack has a wear challenge, the wear is scaled by its
-  quality like a penalty: a clean cut spares the blade. A rifle shot has no
+  wear factor. If the attack has a wear challenge, a roll better than even
+  spares the weapon part of that, up to the attack's sparing share at a
+  perfect roll: a clean cut spares the blade. An even roll or worse wears
+  it in full. This is the same shape as armour's deflection. A rifle shot has no
   wear challenge, so the barrel wears the same for everyone.
 - A parry costs nothing: it turns the blow aside, where a block takes it on
   the item. Natural attacks are body parts and do not wear.
@@ -1251,6 +1253,15 @@ item loses in one fight.
 - A weapon is a quarter worn after 15 opponents in a row, which costs 2.5
   levels. A fighter five levels better now beats a line of 20 in 29% of
   runs, down from 68%, and kills 14.6 on average, down from 17.1.
+
+Weapon wear was then given the same shape as armour's deflection: an even
+wear roll or worse wears the weapon in full, and a better one spares it up
+to a sparing share, 0.8 for the test weapons. With the wear share at 0.05 a
+sword lost 3.2% a fight, so the share was lowered to 0.03, which gives 1.9%
+again. A fighter ten levels better loses 1.4%. Against a line of 20, three,
+five and eight levels better kill 5.6, 13.5 and 19.5, and the sword is a
+third worn at the end.
+
 - Not accepted yet.
 
 Known risks to watch for:
