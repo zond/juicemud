@@ -167,10 +167,33 @@ The goals the design is measured against are in
   - Tuning risk for F1: between equals with all three defences only 4% of
     attacks get through, with a quarter of the written damage. Such fights
     may be too slow.
-- **A10. How armour reduces damage (open).** Found during the walk-through.
-  Decided so far: layers are tried from the outside in (C1), armour use is
-  rolled once per hit (A7), armour takes what it absorbs (C5). Not decided:
-  how much a layer absorbs, and armour penetration.
+- **A10. How armour reduces damage (decided).** Found during the
+  walk-through. Not decided before: how much a layer absorbs, and armour
+  penetration.
+
+  **Decision:**
+  - An armour config has a protection level per damage type, a use
+    challenge (the wearer's skills against the armour's awkwardness), a use
+    penalty in levels, and a deflection share from 0 to 1.
+  - If the attack has force left, each layer on the hit part is one phase,
+    from the outermost in (C1).
+  - The wearer rolls the use challenge once per layer. It gives a quality
+    from 0 to 1.
+  - Each protection level is lowered by the use penalty times twice
+    (1 - quality), by the armour's condition penalty (C5), and by the
+    attack's penetration for that type (a number of levels per damage type
+    on the attack).
+  - The layer removes a set amount of force per damage type: the amount
+    that level stands for. The armour itself does not roll. Well-worn
+    armour is a wall, and the fight is about wearing it down or hitting
+    somewhere else.
+  - Each damage type's share of the force is reduced by its amount. The
+    attack is stopped only if every type is reduced to nothing.
+  - Armour's wear is what it removed, times (1 - deflection share ×
+    quality). The share is a ceiling set by the armour, so no wearer can
+    make armour that never wears. No share means all of it wears.
+  - Armour with no use challenge always gives its written protection and
+    takes all the wear.
 
 ## B. Bodies and wounds
 
