@@ -94,6 +94,7 @@ Rolls are made at the moment of the action they affect:
 | Roll | When |
 |---|---|
 | Attack | Once per attack |
+| Footwork | Once per attack made from the wrong distance against a target who contests it |
 | Parry, dodge, block | Once each per attack that reaches them |
 | Speed | Once per attack, to time the next one |
 | Armour use | Once per layer, per hit that reaches it |
@@ -111,6 +112,33 @@ The result is the attack's *force*.
 
 Each attack has written damage per damage type. That is the damage of a
 perfect, unopposed blow, and the most the attack can ever do.
+
+### Distance
+
+Each attack has a *best distance* in metres: about 0.6 for a dagger, 1.2 for
+a sword, 2.5 for a spear. Two fighters who target each other have a distance
+between them. It starts at the longer of their two best distances, so the
+longer weapon gets the first say.
+
+Before attacking, the attacker moves towards the best distance of the
+attack:
+
+- If the distance is already right, nothing is rolled. Two swordsmen never
+  spend effort on distance.
+- If the target is not contesting the distance with this attacker, the
+  attacker gets the best distance.
+- Otherwise both roll their footwork skills. The attacker closes the share
+  of the gap that their roll is of the two rolls together: half on an even
+  result, nearly all of it on a much better one.
+
+The attack roll is then lowered for the distance that is still wrong: 10
+levels per metre too far away, 4 levels per metre too close. Too far costs
+more because a dagger half a metre short cannot reach, while a sword half a
+metre too close is only clumsy.
+
+A fighter contests the distance with one opponent only, their target.
+Anyone else attacking them gets their own best distance. A spear and a
+dagger against one fighter always have one of the two at the right distance.
 
 ### Phases
 
@@ -650,6 +678,8 @@ line on what its simulation showed and what changed because of it, under
 | 0 | Fix: a failed check could blame a different skill each time for the same roll | | accepted |
 | 1 | The duel: two fighters with only body health, one attack each, dodge, attack timing on a fake clock, death at zero, and the simulation program | Does skill difference decide fights the way it should? How long do fights last? | accepted |
 | 2 | Parry and block | Are equal fights with all three defences too slow? | simulated |
+| 2b | Distance and footwork | Does the longer weapon have an edge that good footwork can beat? | simulated |
+| 2c | Stamina: a slowly recharging skill in every combat roll | Does tiring decide long fights without odd winners? | not started |
 | 3 | Body parts: where a hit lands, part damage, passing out | Do fights end in believable ways? | not started |
 | 4 | Severing and the part tree | How often are limbs lost? | not started |
 | 5 | Bleeding and healing | Do the wounded die, recover or linger for sensible times? | not started |
@@ -666,7 +696,8 @@ line on what its simulation showed and what changed because of it, under
 ### What exists
 
 - `structs/attack.go` has the attack with parry, dodge and block as phases,
-  the speed roll, and the quality function. Damage goes straight to body
+  the approach to the best distance, the speed roll, and the quality
+  function. Damage goes straight to body
   health.
 - `bin/combatsim` runs the scenarios in `bin/combatsim/scenarios.go`:
 
@@ -769,6 +800,30 @@ roll is 3 levels lower.
   dodge (leaves parry with block untouched); a slowly recharging stamina
   skill in every roll (whoever rolls less wins, so a fighter who cannot
   parry beats one who can).
+
+**Step 2b.** 4,000 fights per scenario. Everyone parries and dodges. Best
+distances are 0.6 m for the dagger, 1.2 m for the sword and 2.5 m for the
+spear. The dagger does half the damage twice as often; the spear is a sword
+with more reach.
+
+| Scenario | A wins | Median length |
+|---|---|---|
+| A dagger, B sword | 47% | 19 s |
+| A dagger that parries 5 levels worse, B sword | 16% | 12 s |
+| A dagger with 5 better footwork, B sword | 75% | 17 s |
+| A dagger, B sword with 5 better footwork | 11% | 19 s |
+| A dagger, B dagger | 51% | 13 s |
+| A spear, B sword | 81% | 26 s |
+| A spear, B sword with 5 better footwork | 25% | 24 s |
+| A spear, B dagger | 47% | 36 s |
+
+- Footwork is worth about as much as weapon skill when the weapons differ,
+  and nothing when they are alike.
+- Fights between different weapons are longer, because many attacks are
+  made from a poor distance and do little.
+- A dagger does better against a spear than a sword does. The dagger
+  attacks twice as often, so it moves the distance twice as often, and once
+  inside it leaves the spear nearly two metres too close.
 
 Known risks to watch for:
 

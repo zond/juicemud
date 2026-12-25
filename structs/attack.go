@@ -13,6 +13,8 @@ type Attack struct {
 	// Damage is the damage per damage type of a perfect, unopposed blow.
 	// No hit does more, at any skill level.
 	Damage map[string]float64
+	// Distance is how far away, in metres, the attack works best.
+	Distance float64
 	// Speed is rolled after each attack to pick the time to the next one,
 	// between MaxInterval (worst) and MinInterval (best).
 	Speed       Challenge
@@ -42,6 +44,15 @@ type Defences struct {
 // defences is almost never hit: simulated even fights with parry, dodge and
 // block lasted minutes, where real sword fights last well under one.
 const DefencePenalty = 3
+
+// What an attack loses, in levels per metre, when it is made from further
+// away or closer than its best distance. Too far costs more: a dagger half
+// a metre short cannot reach, while a sword half a metre too close is only
+// clumsy. That gives the longer weapon its edge until the shorter gets in.
+const (
+	TooFarPenalty   = 10
+	TooClosePenalty = 4
+)
 
 // The phases that wear down an attack, in the order they are tried.
 const (
@@ -87,13 +98,42 @@ func (a *Attack) Interval(ctx Context, attacker *Object, targetID string, rng *r
 	return slowest - time.Duration(quality*float64(slowest-fastest))
 }
 
+// Approach is the attacker moving to the attack's best distance before
+// striking. It returns the new distance between the two.
+//
+// At the best distance already, nothing is rolled, so two fighters who want
+// the same distance never spend effort on it. If resist is empty the
+// defender does not contest and the attacker gets the best distance.
+// Otherwise both roll, and the attacker closes the share of the gap that
+// their roll is of the two rolls together.
+// Caller must hold write access to both objects. rng must not be nil.
+func (a *Attack) Approach(ctx Context, attacker, defender *Object, footwork, resist map[string]bool, distance float64, rng *rand.Rand) float64 {
+	if distance == a.Distance || len(resist) == 0 {
+		return a.Distance
+	}
+	mine, theirs := attacker.EffectiveSkills(ctx, footwork), defender.EffectiveSkills(ctx, resist)
+	myRoll := attacker.Roll(ctx, footwork, defender.Unsafe.ID, mine, theirs, rng)
+	theirRoll := defender.Roll(ctx, resist, attacker.Unsafe.ID, theirs, mine, rng)
+	return distance + (a.Distance-distance)*myRoll/(myRoll+theirRoll)
+}
+
+// distancePenalty is the levels an attack loses when made from distance.
+func (a *Attack) distancePenalty(distance float64) float64 {
+	if distance > a.Distance {
+		return (distance - a.Distance) * TooFarPenalty
+	}
+	return (a.Distance - distance) * TooClosePenalty
+}
+
 // Resolve works out one attack and applies its damage to the defender's
 // health. The force of the attack is worn down by parry, dodge and block in
 // turn, and what is left decides the share of the written damage that lands.
+// distance is how far apart the two are, see Approach; away from the
+// attack's best distance the attack is weaker.
 // It knows nothing about queues or clocks beyond ctx.Now(), so a server and
 // a simulation can both call it.
 // Caller must hold write access to both objects. rng must not be nil.
-func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defences, rng *rand.Rand) AttackResult {
+func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defences, distance float64, rng *rand.Rand) AttackResult {
 	type phase struct {
 		name string
 		Defence
@@ -116,7 +156,7 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 	// clock. That is why later phases are levelled only when reached. The
 	// first phase is always reached, and its level is what the attacker
 	// learns against.
-	attackLevel := attacker.EffectiveSkills(ctx, a.Skills)
+	attackLevel := attacker.EffectiveSkills(ctx, a.Skills) - a.distancePenalty(distance)
 	firstLevel := level(phases[0])
 	result := AttackResult{
 		Force:   attacker.Roll(ctx, a.Skills, defender.Unsafe.ID, attackLevel, firstLevel, rng),

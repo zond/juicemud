@@ -40,6 +40,8 @@ type side struct {
 	// Attack is nil for something that does not fight back.
 	Attack   *structs.Attack
 	Defences structs.Defences
+	// Footwork is the skills rolled to get to, or keep, a distance.
+	Footwork map[string]bool
 }
 
 type scenario struct {
@@ -92,6 +94,15 @@ func fight(sc scenario, rng *rand.Rand, out io.Writer) outcome {
 		}
 	}
 
+	// They start as far apart as the longer weapon wants: it gets the first
+	// say, and the shorter has to work its way in.
+	distance := 0.0
+	for _, f := range fighters {
+		if f.Attack != nil {
+			distance = max(distance, f.Attack.Distance)
+		}
+	}
+
 	result := outcome{StoppedBy: map[string]int{}}
 	for {
 		attacker, defender := nextAttacker(fighters, rng)
@@ -104,11 +115,12 @@ func fight(sc scenario, rng *rand.Rand, out io.Writer) outcome {
 		result.Duration = ctx.now.Sub(start)
 		result.Attacks++
 
-		r := attacker.Attack.Resolve(ctx, attacker.object, defender.object, defender.Defences, rng)
+		distance = attacker.Attack.Approach(ctx, attacker.object, defender.object, attacker.Footwork, defender.Footwork, distance, rng)
+		r := attacker.Attack.Resolve(ctx, attacker.object, defender.object, defender.Defences, distance, rng)
 		attacker.next = ctx.now.Add(r.Next)
 
-		fmt.Fprintf(out, "%7.1fs  %s attacks %s: force %.2f",
-			result.Duration.Seconds(), attacker.Name, defender.Name, r.Force)
+		fmt.Fprintf(out, "%7.1fs  %s attacks %s at %.2f m: force %.2f",
+			result.Duration.Seconds(), attacker.Name, defender.Name, distance, r.Force)
 		for _, phase := range []string{structs.ParryPhase, structs.DodgePhase, structs.BlockPhase} {
 			if removed, found := r.Removed[phase]; found {
 				fmt.Fprintf(out, ", %s -%.2f", phase, removed)

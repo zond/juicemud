@@ -10,6 +10,7 @@ func sword() *structs.Attack {
 	return &structs.Attack{
 		Skills:      map[string]bool{"sword": true},
 		Damage:      map[string]float64{"slashing": 10},
+		Distance:    1.2,
 		Speed:       structs.Challenge{Skills: map[string]bool{"speed": true}, Level: 10},
 		MinInterval: 2,
 		MaxInterval: 4,
@@ -20,6 +21,7 @@ func sword() *structs.Attack {
 func dagger() *structs.Attack {
 	d := sword()
 	d.Damage = map[string]float64{"piercing": 5}
+	d.Distance = 0.6
 	d.MinInterval, d.MaxInterval = 1, 2
 	return d
 }
@@ -28,15 +30,28 @@ func dagger() *structs.Attack {
 // dodge, and parry with the sword.
 func person(name string, level float32) side {
 	return side{
-		Name:   name,
-		Health: 10,
-		Skills: map[string]float32{"sword": level, "parry": level, "dodge": level, "block": level, "speed": level},
-		Attack: sword(),
+		Name:     name,
+		Health:   10,
+		Skills:   map[string]float32{"sword": level, "parry": level, "dodge": level, "block": level, "speed": level, "footwork": level},
+		Attack:   sword(),
+		Footwork: map[string]bool{"footwork": true},
 		Defences: structs.Defences{
 			Parry: structs.Defence{Skills: map[string]bool{"parry": true}},
 			Dodge: structs.Defence{Skills: map[string]bool{"dodge": true}},
 		},
 	}
+}
+
+// spear does the sword's damage from twice as far away.
+func spear() *structs.Attack {
+	s := sword()
+	s.Damage = map[string]float64{"piercing": 10}
+	s.Distance = 2.5
+	return s
+}
+
+func footwork(edge float32) func(*side) {
+	return func(s *side) { s.Skills["footwork"] += edge }
 }
 
 // daggerFighter swaps the sword for a dagger that parries at a bonus.
@@ -80,13 +95,15 @@ func scenarios() []scenario {
 		both(scenario{Name: "all three, A 5 better at sword", A: with(person("A", 10), swordOnly(5)), B: person("B", 10)}, shield),
 		{Name: "A has a shield, B has none", A: with(person("A", 10), shield), B: person("B", 10)},
 		{Name: "A cannot parry, B can", A: with(person("A", 10), unarmoured), B: person("B", 10)},
-		{
-			Name: "A dagger, B sword",
-			A:    with(person("A", 10), func(s *side) { s.Attack = dagger() }),
-			B:    person("B", 10),
-		},
+		{Name: "A dagger, B sword", A: with(person("A", 10), daggerFighter(0)), B: person("B", 10)},
 		{Name: "A dagger that parries 5 worse, B sword", A: with(person("A", 10), daggerFighter(-5)), B: person("B", 10)},
-		{Name: "A dagger that parries 10 worse, B sword", A: with(person("A", 10), daggerFighter(-10)), B: person("B", 10)},
+		{Name: "A dagger, 5 better footwork, B sword", A: with(with(person("A", 10), daggerFighter(0)), footwork(5)), B: person("B", 10)},
+		{Name: "A dagger, 10 better footwork, B sword", A: with(with(person("A", 10), daggerFighter(0)), footwork(10)), B: person("B", 10)},
+		{Name: "A dagger, B sword with 5 better footwork", A: with(person("A", 10), daggerFighter(0)), B: with(person("B", 10), footwork(5))},
+		{Name: "A dagger, B dagger", A: with(person("A", 10), daggerFighter(0)), B: with(person("B", 10), daggerFighter(0))},
+		{Name: "A spear, B sword", A: with(person("A", 10), func(s *side) { s.Attack = spear() }), B: person("B", 10)},
+		{Name: "A spear, B sword with 5 better footwork", A: with(person("A", 10), func(s *side) { s.Attack = spear() }), B: with(person("B", 10), footwork(5))},
+		{Name: "A spear, B dagger", A: with(person("A", 10), func(s *side) { s.Attack = spear() }), B: with(person("B", 10), daggerFighter(0))},
 		{Name: "parry and dodge, skills tire", A: person("A", 10), B: person("B", 10), SkillConfigs: tire},
 		both(scenario{Name: "all three, skills tire", A: person("A", 10), B: person("B", 10), SkillConfigs: tire}, shield),
 		{Name: "A against a crate", A: person("A", 10), B: side{Name: "B", Health: 10}},
