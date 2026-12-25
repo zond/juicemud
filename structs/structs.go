@@ -7,9 +7,11 @@ import (
 	"encoding/binary"
 	"hash/fnv"
 	"iter"
+	"maps"
 	"math"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -268,7 +270,8 @@ func (c *Challenge) CheckWithDetails(ctx Context, challenger *Object, targetID s
 	weights := make([]skillWeight, 0, len(c.Skills))
 	totalWeight := 0.0
 
-	for name := range c.Skills {
+	// Sorted so the same roll always blames the same skill: map order is random.
+	for _, name := range slices.Sorted(maps.Keys(c.Skills)) {
 		skill := challenger.Unsafe.Skills[name]
 		effective := skill.chargedPracticalLevel(ctx)
 		// Use inverse of effective as weight (clamped to avoid division by zero/negative)

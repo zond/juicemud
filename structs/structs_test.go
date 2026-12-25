@@ -1658,3 +1658,28 @@ func TestLocationIdentifyCase(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckWithDetailsBlameIsRepeatable(t *testing.T) {
+	ctx := newTestContext(NewServerConfig(), time.Unix(1000, 0))
+	challenge := &Challenge{
+		Skills: map[string]bool{"a": true, "b": true, "c": true, "d": true, "e": true, "f": true},
+		Level:  100,
+	}
+	blame := func() string {
+		challenger := &Object{Unsafe: &ObjectDO{ID: "challenger", Skills: map[string]Skill{}}}
+		score, blamed := challenge.CheckWithDetails(ctx, challenger, "target")
+		if score > 0 {
+			t.Fatalf("got score %v, want a failure", score)
+		}
+		return blamed
+	}
+	first := blame()
+	if !challenge.Skills[first] {
+		t.Fatalf("blamed %q, which is not one of the challenge's skills", first)
+	}
+	for range 50 {
+		if got := blame(); got != first {
+			t.Fatalf("blamed %q, then %q for the same roll", first, got)
+		}
+	}
+}
