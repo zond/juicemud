@@ -1062,13 +1062,13 @@ func (statusEffect *StatusEffect) UnmarshalPlain(tn int, b []byte) (n int, err e
 // Struct - Wound
 type Wound struct {
     Part string
-    OpenedAt uint64
     Rate float32
+    OpenedAt uint64
     ClosesAt uint64
 }
 
 // Reserved Ids - Wound
-var woundRIds = []uint16{2, 4}
+var woundRIds = []uint16{}
 
 // Size - Wound
 func (wound *Wound) Size() int {
@@ -1078,8 +1078,8 @@ func (wound *Wound) Size() int {
 // Nested Size - Wound
 func (wound *Wound) size(id uint16) (s int) {
     s += bstd.SizeString(wound.Part) + 2
-    s += bstd.SizeUint64() + 2
     s += bstd.SizeFloat32() + 2
+    s += bstd.SizeUint64() + 2
     s += bstd.SizeUint64() + 2
 
     if id > 255 {
@@ -1093,8 +1093,8 @@ func (wound *Wound) size(id uint16) (s int) {
 // SizePlain - Wound
 func (wound *Wound) SizePlain() (s int) {
     s += bstd.SizeString(wound.Part)
-    s += bstd.SizeUint64()
     s += bstd.SizeFloat32()
+    s += bstd.SizeUint64()
     s += bstd.SizeUint64()
     return
 }
@@ -1109,11 +1109,11 @@ func (wound *Wound) marshal(tn int, b []byte, id uint16) (n int) {
     n = bgenimpl.MarshalTag(tn, b, bgenimpl.Container, id)
     n = bgenimpl.MarshalTag(n, b, bgenimpl.Bytes, 1)
     n = bstd.MarshalString(n, b, wound.Part)
+    n = bgenimpl.MarshalTag(n, b, bgenimpl.Fixed32, 2)
+    n = bstd.MarshalFloat32(n, b, wound.Rate)
     n = bgenimpl.MarshalTag(n, b, bgenimpl.Fixed64, 3)
     n = bstd.MarshalUint64(n, b, wound.OpenedAt)
-    n = bgenimpl.MarshalTag(n, b, bgenimpl.Fixed32, 5)
-    n = bstd.MarshalFloat32(n, b, wound.Rate)
-    n = bgenimpl.MarshalTag(n, b, bgenimpl.Fixed64, 6)
+    n = bgenimpl.MarshalTag(n, b, bgenimpl.Fixed64, 4)
     n = bstd.MarshalUint64(n, b, wound.ClosesAt)
 
     n += 2
@@ -1126,8 +1126,8 @@ func (wound *Wound) marshal(tn int, b []byte, id uint16) (n int) {
 func (wound *Wound) MarshalPlain(tn int, b []byte) (n int) {
     n = tn
     n = bstd.MarshalString(n, b, wound.Part)
-    n = bstd.MarshalUint64(n, b, wound.OpenedAt)
     n = bstd.MarshalFloat32(n, b, wound.Rate)
+    n = bstd.MarshalUint64(n, b, wound.OpenedAt)
     n = bstd.MarshalUint64(n, b, wound.ClosesAt)
     return n
 }
@@ -1158,6 +1158,17 @@ func (wound *Wound) unmarshal(tn int, b []byte, r []uint16, id uint16) (n int, e
             return
         }
     }
+    if n, ok, err = bgenimpl.HandleCompatibility(n, b, woundRIds, 2); err != nil {
+        if err == bgenimpl.ErrEof {
+            return n, nil
+        }
+        return
+    }
+    if ok {
+        if n, wound.Rate, err = bstd.UnmarshalFloat32(n, b); err != nil {
+            return
+        }
+    }
     if n, ok, err = bgenimpl.HandleCompatibility(n, b, woundRIds, 3); err != nil {
         if err == bgenimpl.ErrEof {
             return n, nil
@@ -1169,18 +1180,7 @@ func (wound *Wound) unmarshal(tn int, b []byte, r []uint16, id uint16) (n int, e
             return
         }
     }
-    if n, ok, err = bgenimpl.HandleCompatibility(n, b, woundRIds, 5); err != nil {
-        if err == bgenimpl.ErrEof {
-            return n, nil
-        }
-        return
-    }
-    if ok {
-        if n, wound.Rate, err = bstd.UnmarshalFloat32(n, b); err != nil {
-            return
-        }
-    }
-    if n, ok, err = bgenimpl.HandleCompatibility(n, b, woundRIds, 6); err != nil {
+    if n, ok, err = bgenimpl.HandleCompatibility(n, b, woundRIds, 4); err != nil {
         if err == bgenimpl.ErrEof {
             return n, nil
         }
@@ -1201,10 +1201,10 @@ func (wound *Wound) UnmarshalPlain(tn int, b []byte) (n int, err error) {
     if n, wound.Part, err = bstd.UnmarshalString(n, b); err != nil {
         return
     }
-    if n, wound.OpenedAt, err = bstd.UnmarshalUint64(n, b); err != nil {
+    if n, wound.Rate, err = bstd.UnmarshalFloat32(n, b); err != nil {
         return
     }
-    if n, wound.Rate, err = bstd.UnmarshalFloat32(n, b); err != nil {
+    if n, wound.OpenedAt, err = bstd.UnmarshalUint64(n, b); err != nil {
         return
     }
     if n, wound.ClosesAt, err = bstd.UnmarshalUint64(n, b); err != nil {
