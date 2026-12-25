@@ -305,7 +305,6 @@ A body type has parts, held in a map keyed by part ID. Each part has:
 | Hit weight | How likely a hit is to land on it. |
 | Damage multiplier | Applied to damage that lands on it. |
 | Vital | The body passes out when it is disabled and dies when it is severed. The root is always vital. |
-| Sever threshold | How hard it is to cut off. 0 means it cannot be. |
 | Bleed multiplier | 0 means it does not bleed. |
 | Can hold | Whether it can hold things. |
 | Natural attack | A weapon type for attacking with the bare part, if any. |
@@ -371,7 +370,8 @@ script that adds health to a dead body has brought it back.
 ### Severing
 
 A part is severed when the overkill, times the hit's average sever
-multiplier, is larger than the part's full health times its sever threshold.
+multiplier, is larger than the part's full health. So a part's health says
+both how much disables it and how much more cuts it off.
 The average is over the hit's damage types, weighted by amount. Adding damage
 of any type never makes severing less likely, because it adds overkill.
 
@@ -382,9 +382,8 @@ lost part is vital, the body dies.
 The parts that went along cost no extra health. The wound from the severing
 hit sits on the parent, the stump, and wounds on the lost parts are closed.
 
-The root can be severed like any other part, if its threshold allows. That is
-death, and the way to write "cut in half". A body that should lose its legs
-that way gets an abdomen part with the legs below it.
+The root is never severed. A body that can be cut in half gets a vital part
+below the root, such as an abdomen under a chest, with the legs below it.
 
 Severed parts do not heal. A script can restore one.
 
@@ -1008,7 +1007,7 @@ working.
 
 **Step 4.** A blow that goes far enough beyond what a part had left cuts
 it off, and what is attached below goes with it. A lost head is death. The
-thresholds are the old draft's: 1.5 times the part's health for the head, 1
+thresholds were the old draft's: 1.5 times the part's health for the head, 1
 for arms and legs, 0.8 for hands and feet, never for the torso. 4,000 fights
 per scenario.
 
@@ -1033,6 +1032,25 @@ per scenario.
   single blow kills now.
 - Daggers cut off hands and feet in two fights out of five, and never a
   head. Piercing damage severs half as readily as slashing.
+
+The rule was then made simpler. The sever threshold is gone: a part comes
+off when the overkill, times the sever multiplier, is more than the part's
+health. The root never comes off. All sever multipliers were halved, so
+slashing is 0.5 and piercing 0.25.
+
+| Scenario | A wins | Median length | Loser beheaded | Parts lost per fight |
+|---|---|---|---|---|
+| Parry and dodge, equal | 49% | 12 s | 14% | 0.7 |
+| All three, equal | 51% | 28 s | 9% | 0.6 |
+| A two better at sword only | 70% | 9 s | 16% | 0.8 |
+| A has a shield, B has none | 81% | 16 s | 12% | 0.7 |
+| A dagger, B dagger | 51% | 12 s | 0% | 0.01 |
+| A spear, B sword | 73% | 28 s | 5% | 0.4 |
+
+- Daggers no longer take limbs off.
+- Swords still take a part in two fights out of three. On an unhurt part a
+  sword blow must be 6 for an arm or head, 9 for a leg and 3 for a hand
+  or foot. Hands and feet go easily because their health is small.
 - Not accepted yet.
 
 Known risks to watch for:

@@ -934,8 +934,8 @@ func TestDamageTypeConfig(t *testing.T) {
 		if !ok {
 			t.Fatal("expected slashing to be found")
 		}
-		if slashing.SeverMult != 1.0 {
-			t.Errorf("slashing SeverMult = %v, want 1.0", slashing.SeverMult)
+		if slashing.SeverMult != 0.5 {
+			t.Errorf("slashing SeverMult = %v, want 0.5", slashing.SeverMult)
 		}
 		if slashing.BleedingMult != 1.0 {
 			t.Errorf("slashing BleedingMult = %v, want 1.0", slashing.BleedingMult)

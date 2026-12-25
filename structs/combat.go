@@ -146,7 +146,7 @@ func (o *Object) takeHit(ctx Context, cfg BodyConfig, partID string, damage map[
 	// hit if it was already disabled. Scaling it by cutting/total applies
 	// the average sever multiplier of the hit.
 	overkill := total - math.Max(0, left)
-	if part.SeverThreshold > 0 && overkill*cutting/total > full*part.SeverThreshold {
+	if part.Parent != "" && overkill*cutting/total > full {
 		state.Severed, cut = true, true
 		if o.lost(cfg, partID) {
 			o.Unsafe.Health = 0

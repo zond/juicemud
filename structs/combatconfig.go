@@ -8,7 +8,8 @@ type BodyPartConfig struct {
 
 	// HealthFraction is the part's full health as a share of the object's
 	// MaxHealth. The shares need not add up to 1: body health and part
-	// health are separate pools.
+	// health are separate pools. It is also how far beyond its health one
+	// blow must go to cut the part off. The root is never cut off.
 	HealthFraction float64
 
 	// HitWeight determines how likely this part is to be hit, relative to
@@ -22,11 +23,6 @@ type BodyPartConfig struct {
 	// Vital means the body passes out while the part is disabled. The root
 	// is always vital.
 	Vital bool
-
-	// SeverThreshold is the multiplier for severing check.
-	// Severing occurs when: (overkill * damageType.SeverMult) > (partMaxHealth * SeverThreshold)
-	// Higher = harder to sever. 0 = cannot be severed.
-	SeverThreshold float64
 
 	// CanBleed determines if wounds to this part cause bleeding.
 	CanBleed bool
@@ -47,8 +43,8 @@ type BodyConfig struct {
 
 // DamageTypeConfig defines properties of a damage type.
 type DamageTypeConfig struct {
-	// SeverMult is the multiplier for severing checks.
-	// 0 = cannot sever (e.g., poison), higher = easier to sever.
+	// SeverMult scales how much of a blow's overkill counts towards
+	// cutting a part off. 0 means the damage type never severs.
 	SeverMult float64
 
 	// BleedingMult is the multiplier for bleeding checks.
@@ -77,7 +73,6 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 					HealthFraction: 0.20,
 					HitWeight:      0.09,
 					Vital:          true,
-					SeverThreshold: 1.5,
 					CanBleed:       true,
 					CanWield:       false,
 					CanWear:        true,
@@ -86,7 +81,6 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 					HealthFraction: 0.50,
 					HitWeight:      0.36,
 					Vital:          true,
-					SeverThreshold: 0, // Cannot sever torso
 					CanBleed:       true,
 					CanWield:       false,
 					CanWear:        true,
@@ -96,7 +90,6 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 					HealthFraction: 0.20,
 					HitWeight:      0.07,
 					Vital:          false,
-					SeverThreshold: 1.0,
 					CanBleed:       true,
 					CanWield:       false,
 					CanWear:        true,
@@ -106,7 +99,6 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 					HealthFraction: 0.20,
 					HitWeight:      0.07,
 					Vital:          false,
-					SeverThreshold: 1.0,
 					CanBleed:       true,
 					CanWield:       false,
 					CanWear:        true,
@@ -116,7 +108,6 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 					HealthFraction: 0.10,
 					HitWeight:      0.02,
 					Vital:          false,
-					SeverThreshold: 0.8,
 					CanBleed:       true,
 					CanWield:       true,
 					CanWear:        true,
@@ -126,7 +117,6 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 					HealthFraction: 0.10,
 					HitWeight:      0.02,
 					Vital:          false,
-					SeverThreshold: 0.8,
 					CanBleed:       true,
 					CanWield:       true,
 					CanWear:        true,
@@ -136,7 +126,6 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 					HealthFraction: 0.30,
 					HitWeight:      0.14,
 					Vital:          false,
-					SeverThreshold: 1.0,
 					CanBleed:       true,
 					CanWield:       false,
 					CanWear:        true,
@@ -146,7 +135,6 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 					HealthFraction: 0.30,
 					HitWeight:      0.14,
 					Vital:          false,
-					SeverThreshold: 1.0,
 					CanBleed:       true,
 					CanWield:       false,
 					CanWear:        true,
@@ -156,7 +144,6 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 					HealthFraction: 0.10,
 					HitWeight:      0.04,
 					Vital:          false,
-					SeverThreshold: 0.8,
 					CanBleed:       true,
 					CanWield:       false,
 					CanWear:        true,
@@ -166,7 +153,6 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 					HealthFraction: 0.10,
 					HitWeight:      0.04,
 					Vital:          false,
-					SeverThreshold: 0.8,
 					CanBleed:       true,
 					CanWield:       false,
 					CanWear:        true,
@@ -179,11 +165,11 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 // DefaultDamageTypes returns the built-in damage type configurations.
 func DefaultDamageTypes() map[string]DamageTypeConfig {
 	return map[string]DamageTypeConfig{
-		"slashing":    {SeverMult: 1.0, BleedingMult: 1.0},
-		"piercing":    {SeverMult: 0.5, BleedingMult: 1.2},
-		"bludgeoning": {SeverMult: 0.2, BleedingMult: 0.5},
-		"fire":        {SeverMult: 0.8, BleedingMult: 0}, // Burns, cauterizes
-		"cold":        {SeverMult: 0.4, BleedingMult: 0}, // Frostbite, shatter
+		"slashing":    {SeverMult: 0.5, BleedingMult: 1.0},
+		"piercing":    {SeverMult: 0.25, BleedingMult: 1.2},
+		"bludgeoning": {SeverMult: 0.1, BleedingMult: 0.5},
+		"fire":        {SeverMult: 0.4, BleedingMult: 0}, // Burns, cauterizes
+		"cold":        {SeverMult: 0.2, BleedingMult: 0}, // Frostbite, shatter
 		"electric":    {SeverMult: 0, BleedingMult: 0.3}, // Shock
 	}
 }
