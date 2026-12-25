@@ -713,9 +713,6 @@ catch-all type. Deleting a type that a config still uses is refused.
 
 ## Stances
 
-Stances are designed, and are built after the core
-([step 12](#build-list)).
-
 A stance has modifiers, in skill levels, for attack, parry, dodge and block,
 and a challenge. The challenge is rolled once per attack for each side: the
 attacker's roll scales their attack modifier, the defender's scales their
@@ -723,7 +720,8 @@ defence modifiers. Bonuses are multiplied by twice the quality, and
 penalties by twice (1 − quality), so a penalty never becomes a bonus.
 
 Taking a stance takes time, and the same challenge is rolled once to decide
-how long. Only the stance name is stored on the fighter. Having no stance is
+how long: the stance's time on an even roll, none on a perfect one and
+twice as long on the worst. Only the stance name is stored on the fighter. Having no stance is
 valid: no modifiers and no rolls.
 
 ## Not designed yet
@@ -769,11 +767,11 @@ line on what its simulation showed and what changed because of it, under
 | 7 | Armour | Is armour worth wearing without making fights endless? | accepted |
 | 8 | Gear condition and wear | Does gear last a sensible number of fights? | accepted |
 | 9 | Holding rules, natural attacks, several attacking parts | Is two fists against one sword a fair picture? | accepted |
-| 10 | Several fighters, multi targeting | Do three against one and one against three come out right? | simulated |
-| 11 | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
-| 12 | Stances | Do stances give real choices? | not started |
-| 13 | Fleeing and moving during a fight (to be designed) | | not started |
+| 10 | Several fighters, multi targeting | Do three against one and one against three come out right? | accepted |
+| 11 | Stances | Do stances give real choices? | simulated |
+| 12 | Fleeing and moving during a fight (to be designed) | | not started |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
+| last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
 ### What exists
 
@@ -785,7 +783,7 @@ line on what its simulation showed and what changed because of it, under
   and the wear on weapons, shields and armour are in `structs/attack.go`.
   What is worn where is not built: a caller hands the armour in. Waking,
   wound levels and the other [body moments](#body-moments) have no events
-  yet: that is step 11.
+  yet: that is the last step, the server wiring.
 - `structs/combatconfig.go` has the body types, damage types and weapon
   types, with one weapon type built in, `fist`.
 - `structs/kit.go` works out a fighter's attacks, parry and block from their
@@ -795,6 +793,9 @@ line on what its simulation showed and what changed because of it, under
   yet, and targets and attack times per part are not stored. The caller
   keeps the distance between each pair of fighters and decides who
   contests it.
+- Stances are in `structs/attack.go`, and an object can store the name of
+  its stance. No stance is built in. The time to take a stance can be
+  rolled, but nothing uses it yet.
 - `bin/combatsim` runs the scenarios in `bin/combatsim/scenarios.go`:
 
   ```sh
@@ -1404,6 +1405,43 @@ is at level 10 and its penalty is 8 levels per extra target.
   faster.
 - Not simulated: a team of different fighters, such as a spear and a
   dagger together. A simulated team has one kind of fighter.
+
+Accepted.
+
+**Step 11.** A fighter can fight in a stance. Two test stances each move
+three levels between attack and defence. Aggressive gives +3 to attack and
+-3 to parry, dodge and block. Defensive is the reverse. Both use one skill,
+"stance", against level 10. 4,000 fights per scenario, sword in one hand,
+unarmoured, all skills at 10 unless it says so.
+
+| Scenario | A wins | Median length | Attacks that land |
+|---|---|---|---|
+| No stances | 51% | 19 s | 50% |
+| Aggressive against none | 50% | 11 s | 75% |
+| Defensive against none | 50% | 46 s | 20% |
+| Aggressive against defensive | 50% | 17 s | 49% |
+| Both aggressive | 51% | 9 s | 86% |
+| Both defensive | 51% | 2.2 min | 7% |
+| Aggressive, ten worse at the stance, against none | 20% | 10 s | 73% |
+| Aggressive, ten better at the stance, against none | 82% | 10 s | 73% |
+| Defensive, ten worse at the stance, against none | 5% | 31 s | 25% |
+| Defensive, ten better at the stance, against none | 94% | 31 s | 25% |
+| None against two | 3% | 10 s | 56% |
+| Aggressive against two | 3% | 7 s | 77% |
+| Defensive against two | 3% | 22 s | 26% |
+
+- Between fighters equally good at the stance, a stance does not change
+  who wins. It changes how fast the fight is decided: an aggressive fighter
+  hits more and is hit more, a defensive one less of both.
+- The choice is about time. A defensive fighter against two lasts twice as
+  long, which matters if help is coming. An aggressive one ends things
+  fast, for better or worse.
+- The stance skill decides a lot. Ten levels better at the stance wins 82%
+  aggressive and 94% defensive, because a good roll doubles the bonus and
+  removes the penalty. The defensive stance gains more from skill because
+  it has three bonuses and one penalty.
+- Not simulated: the time to take a stance, and changing stance during a
+  fight.
 - Not accepted yet.
 
 Known risks to watch for:

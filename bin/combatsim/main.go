@@ -55,6 +55,8 @@ type side struct {
 	EveryPart bool
 	// Spread makes each attacking part aim at its own opponent.
 	Spread bool
+	// Stance is the stance a side with Holds fights in. Empty is none.
+	Stance string
 	// Footwork is the skills rolled to get to, or keep, a distance.
 	Footwork map[string]bool
 	// Spent is what is left, from 0 to 1, of skills used just before the
@@ -149,7 +151,7 @@ func (f *fighter) kit(ctx *simContext, candidates []*fighter) map[string]structs
 		aims[key] = f.aim(key, candidates, n).Name
 	}
 	attacks, defences := f.object.Kit(ctx, f.held, aims)
-	f.Defences.Parry, f.Defences.Block = defences.Parry, defences.Block
+	f.Defences.Parry, f.Defences.Block, f.Defences.Stance = defences.Parry, defences.Block, defences.Stance
 	return attacks
 }
 
@@ -218,11 +220,12 @@ func newFighter(s side, team, slot int) *fighter {
 		s.Body = "humanoid"
 	}
 	o := &structs.Object{Unsafe: &structs.ObjectDO{
-		ID:           s.Name,
-		Health:       s.Health,
-		MaxHealth:    s.Health,
-		BodyConfigID: s.Body,
-		Skills:       map[string]structs.Skill{},
+		ID:             s.Name,
+		Health:         s.Health,
+		MaxHealth:      s.Health,
+		BodyConfigID:   s.Body,
+		StanceConfigID: s.Stance,
+		Skills:         map[string]structs.Skill{},
 	}}
 	for name, level := range s.Skills {
 		o.Unsafe.Skills[name] = structs.Skill{Name: name, Practical: level, Theoretical: level}
@@ -360,6 +363,9 @@ func fight(sc scenario, rng *rand.Rand, out io.Writer) outcome {
 		for name, weapon := range weapons {
 			ctx.config.SetWeaponConfig(name, weapon)
 		}
+	}
+	for name, stance := range stances() {
+		ctx.config.SetStance(name, stance)
 	}
 	b := &battle{
 		sc: sc, ctx: ctx, rng: rng, out: out, start: start,

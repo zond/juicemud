@@ -40,6 +40,8 @@ type Attack struct {
 	// Penalty is how many levels the attack roll loses to how the weapon is
 	// held, such as a two-handed sword in one hand.
 	Penalty float64
+	// Stance is the stance the attacker fights in.
+	Stance Stance
 	// Handicaps are rolled with every use of the attack, for things that
 	// make it harder, such as attacking with several parts at once.
 	Handicaps []Handicap
@@ -81,6 +83,50 @@ type Defence struct {
 // that it costs the roll it belongs to.
 func strain(ctx Context, effort Challenge, who *Object, targetID string, rng *rand.Rand) float64 {
 	return math.Min(0, effort.Check(ctx, who, targetID, rng))
+}
+
+// Stance is a way of standing in a fight that trades one thing for another.
+// Its modifiers are in skill levels. How much of them the fighter gets
+// depends on how well they hold the stance.
+type Stance struct {
+	Attack, Parry, Dodge, Block float64
+	// Challenge is rolled once for every attack the fighter makes and
+	// once for every attack made on them. Without one the modifiers
+	// apply as written.
+	Challenge Challenge
+	// Time is how long, in seconds, the stance takes to get into on an
+	// even roll of the challenge.
+	Time SkillDuration
+}
+
+// hold rolls how well the fighter holds the stance this time.
+func (s Stance) hold(ctx Context, who *Object, targetID string, rng *rand.Rand) float64 {
+	if !s.Challenge.HasChallenge() {
+		return 0.5
+	}
+	return Quality(s.Challenge.Check(ctx, who, targetID, rng))
+}
+
+// modifier scales a stance modifier by how well the stance is held: a bonus
+// by twice the quality and a penalty by twice the rest, so that a penalty
+// never becomes a bonus.
+func modifier(levels, quality float64) float64 {
+	if levels > 0 {
+		return levels * 2 * quality
+	}
+	return levels * 2 * (1 - quality)
+}
+
+// defence is the stance's modifier for a defence phase.
+func (s Stance) defence(phase string) float64 {
+	return map[string]float64{ParryPhase: s.Parry, DodgePhase: s.Dodge, BlockPhase: s.Block}[phase]
+}
+
+// TakeTime rolls how long the fighter needs to get into the stance: no
+// time on a perfect roll, and twice Time on the worst.
+// Caller must hold write access to the object. rng must not be nil.
+func (s Stance) TakeTime(ctx Context, who *Object, rng *rand.Rand) time.Duration {
+	return time.Duration(float64(s.Time.Duration()) * 2 * (1 - s.hold(ctx, who, who.Unsafe.ID, rng)))
 }
 
 // Handicap is something that makes an attack harder, by how well the
@@ -154,6 +200,8 @@ type Defences struct {
 	Parry Defence
 	Dodge Defence
 	Block Defence
+	// Stance is the stance the defender fights in.
+	Stance Stance
 	// Armour is the layers worn on each body part, outermost first.
 	Armour map[string][]Armour
 }
@@ -431,6 +479,9 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 	if !awake {
 		defences = Defences{Dodge: Defence{Bonus: defences.Dodge.Bonus}, Armour: defences.Armour}
 	}
+	// The defender's stance is rolled after the attacker's rolls, so it is
+	// set below and read by level only after that.
+	guard := 0.5
 	type phase struct {
 		name string
 		Defence
@@ -445,7 +496,7 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 		phases = append(phases, phase{BlockPhase, defences.Block})
 	}
 	level := func(p phase) float64 {
-		return p.Bonus - DefencePenalty - p.penalty() + strain(ctx, p.Effort, defender, attacker.Unsafe.ID, rng) + defender.effectiveSkills(ctx, p.Skills, p.Recovery)
+		return p.Bonus + modifier(defences.Stance.defence(p.name), guard) - DefencePenalty - p.penalty() + strain(ctx, p.Effort, defender, attacker.Unsafe.ID, rng) + defender.effectiveSkills(ctx, p.Skills, p.Recovery)
 	}
 
 	// EffectiveSkills applies forgetting each time it is called, so every
@@ -453,7 +504,9 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 	// clock. That is why later phases are levelled only when reached. The
 	// first phase is always reached, and its level is what the attacker
 	// learns against.
-	attackLevel := attacker.EffectiveSkills(ctx, a.Skills) - a.distancePenalty(distance) - a.Penalty - a.Weapon.penalty() - a.handicap(ctx, attacker, defender.Unsafe.ID, rng) + strain(ctx, a.Effort, attacker, defender.Unsafe.ID, rng)
+	attackLevel := attacker.EffectiveSkills(ctx, a.Skills) - a.distancePenalty(distance) - a.Penalty - a.Weapon.penalty() - a.handicap(ctx, attacker, defender.Unsafe.ID, rng) + strain(ctx, a.Effort, attacker, defender.Unsafe.ID, rng) +
+		modifier(a.Stance.Attack, a.Stance.hold(ctx, attacker, defender.Unsafe.ID, rng))
+	guard = defences.Stance.hold(ctx, defender, attacker.Unsafe.ID, rng)
 	firstLevel := level(phases[0])
 	result := AttackResult{
 		Force:   attacker.Roll(ctx, a.Skills, defender.Unsafe.ID, attackLevel, firstLevel, rng),

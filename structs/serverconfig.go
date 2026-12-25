@@ -18,6 +18,7 @@ type ServerConfig struct {
 	bodyConfigs        map[string]BodyConfig       // Body type configs (humanoid, quadruped, etc.)
 	damageTypes        map[string]DamageTypeConfig // Damage type configs (slashing, piercing, etc.)
 	weaponConfigs      map[string]WeaponConfig     // Weapon type configs (fist, sword, etc.)
+	stances            map[string]Stance           // Stances a fighter can take
 }
 
 // NewServerConfig creates a new ServerConfig with initialized maps.
@@ -28,6 +29,7 @@ func NewServerConfig() *ServerConfig {
 		bodyConfigs:        make(map[string]BodyConfig),
 		damageTypes:        make(map[string]DamageTypeConfig),
 		weaponConfigs:      make(map[string]WeaponConfig),
+		stances:            make(map[string]Stance),
 	}
 }
 
@@ -158,7 +160,6 @@ func (c *ServerConfig) SkillConfigsSnapshot() map[string]SkillConfig {
 	return maps.Clone(c.skillConfigs)
 }
 
-// serverConfigJSON is the JSON serialization format for ServerConfig.
 // GetWeaponConfig returns the weapon type with a name.
 func (c *ServerConfig) GetWeaponConfig(name string) (WeaponConfig, bool) {
 	c.mu.RLock()
@@ -177,6 +178,25 @@ func (c *ServerConfig) SetWeaponConfig(name string, cfg WeaponConfig) {
 	c.weaponConfigs[name] = cfg
 }
 
+// GetStance returns the stance with a name.
+func (c *ServerConfig) GetStance(name string) (Stance, bool) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	stance, ok := c.stances[name]
+	return stance, ok
+}
+
+// SetStance sets a stance.
+func (c *ServerConfig) SetStance(name string, stance Stance) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.stances == nil {
+		c.stances = make(map[string]Stance)
+	}
+	c.stances[name] = stance
+}
+
+// serverConfigJSON is the JSON serialization format for ServerConfig.
 // Used for persistence to root object state.
 type serverConfigJSON struct {
 	Spawn struct {
@@ -187,6 +207,7 @@ type serverConfigJSON struct {
 	BodyConfigs        map[string]BodyConfig
 	DamageTypes        map[string]DamageTypeConfig
 	WeaponConfigs      map[string]WeaponConfig
+	Stances            map[string]Stance
 }
 
 // MarshalJSON implements json.Marshaler for ServerConfig.
@@ -200,6 +221,7 @@ func (c *ServerConfig) MarshalJSON() ([]byte, error) {
 		BodyConfigs:        maps.Clone(c.bodyConfigs),
 		DamageTypes:        maps.Clone(c.damageTypes),
 		WeaponConfigs:      maps.Clone(c.weaponConfigs),
+		Stances:            maps.Clone(c.stances),
 	}
 	j.Spawn.Container = c.spawn
 
@@ -241,6 +263,11 @@ func (c *ServerConfig) UnmarshalJSON(data []byte) error {
 		c.weaponConfigs = make(map[string]WeaponConfig)
 	} else {
 		c.weaponConfigs = j.WeaponConfigs
+	}
+	if j.Stances == nil {
+		c.stances = make(map[string]Stance)
+	} else {
+		c.stances = j.Stances
 	}
 
 	return nil

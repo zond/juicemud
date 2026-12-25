@@ -1237,6 +1237,7 @@ type ObjectDO struct {
     SettledAt uint64
     WeaponConfigID string
     Held map[string]string
+    StanceConfigID string
 }
 
 // Reserved Ids - ObjectDO
@@ -1271,6 +1272,7 @@ func (objectDO *ObjectDO) size(id uint16) (s int) {
     s += bstd.SizeUint64() + 2
     s += bstd.SizeString(objectDO.WeaponConfigID) + 2
     s += bstd.SizeMap(objectDO.Held, bstd.SizeString, bstd.SizeString) + 2
+    s += bstd.SizeString(objectDO.StanceConfigID) + 2
 
     if id > 255 {
         s += 5
@@ -1304,6 +1306,7 @@ func (objectDO *ObjectDO) SizePlain() (s int) {
     s += bstd.SizeUint64()
     s += bstd.SizeString(objectDO.WeaponConfigID)
     s += bstd.SizeMap(objectDO.Held, bstd.SizeString, bstd.SizeString)
+    s += bstd.SizeString(objectDO.StanceConfigID)
     return
 }
 
@@ -1358,6 +1361,8 @@ func (objectDO *ObjectDO) marshal(tn int, b []byte, id uint16) (n int) {
     n = bstd.MarshalString(n, b, objectDO.WeaponConfigID)
     n = bgenimpl.MarshalTag(n, b, bgenimpl.ArrayMap, 22)
     n = bstd.MarshalMap(n, b, objectDO.Held, bstd.MarshalString, bstd.MarshalString)
+    n = bgenimpl.MarshalTag(n, b, bgenimpl.Bytes, 23)
+    n = bstd.MarshalString(n, b, objectDO.StanceConfigID)
 
     n += 2
     b[n-2] = 1
@@ -1390,6 +1395,7 @@ func (objectDO *ObjectDO) MarshalPlain(tn int, b []byte) (n int) {
     n = bstd.MarshalUint64(n, b, objectDO.SettledAt)
     n = bstd.MarshalString(n, b, objectDO.WeaponConfigID)
     n = bstd.MarshalMap(n, b, objectDO.Held, bstd.MarshalString, bstd.MarshalString)
+    n = bstd.MarshalString(n, b, objectDO.StanceConfigID)
     return n
 }
 
@@ -1642,6 +1648,17 @@ func (objectDO *ObjectDO) unmarshal(tn int, b []byte, r []uint16, id uint16) (n 
             return
         }
     }
+    if n, ok, err = bgenimpl.HandleCompatibility(n, b, objectDORIds, 23); err != nil {
+        if err == bgenimpl.ErrEof {
+            return n, nil
+        }
+        return
+    }
+    if ok {
+        if n, objectDO.StanceConfigID, err = bstd.UnmarshalString(n, b); err != nil {
+            return
+        }
+    }
     n += 2
     return
 }
@@ -1713,6 +1730,9 @@ func (objectDO *ObjectDO) UnmarshalPlain(tn int, b []byte) (n int, err error) {
         return
     }
     if n, objectDO.Held, err = bstd.UnmarshalMap[string, string](n, b, bstd.UnmarshalString, bstd.UnmarshalString); err != nil {
+        return
+    }
+    if n, objectDO.StanceConfigID, err = bstd.UnmarshalString(n, b); err != nil {
         return
     }
     return

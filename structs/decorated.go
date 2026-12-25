@@ -321,3 +321,13 @@ func (v *Object) SetHeld(p map[string]string) {
 	defer v.Unlock()
 	v.Unsafe.Held = p
 }
+func (v *Object) GetStanceConfigID() string {
+	v.RLock()
+	defer v.RUnlock()
+	return v.Unsafe.StanceConfigID
+}
+func (v *Object) SetStanceConfigID(p string) {
+	v.Lock()
+	defer v.Unlock()
+	v.Unsafe.StanceConfigID = p
+}

@@ -84,7 +84,8 @@ func (o *Object) weaponSources(ctx Context, cfg BodyConfig, held map[string]*Obj
 // part that holds it. A fighter attacking with more than one part gets the
 // body type's multi-wield handicap on each attack, once per extra part, and
 // one aiming at more than one target its multi-target handicap, once per
-// extra target. defences has the best
+// extra target. Every attack and the defences carry the fighter's stance.
+// defences has the best
 // parry and the best block among everything held, attacking or not; dodge
 // and armour are for the caller to add.
 //
@@ -120,6 +121,13 @@ func (o *Object) Kit(ctx Context, held map[string]*Object, aims map[string]strin
 	targets := map[string]bool{}
 	for _, target := range aims {
 		targets[target] = true
+	}
+	if stance, found := ctx.ServerConfig().GetStance(o.Unsafe.StanceConfigID); found {
+		defences.Stance = stance
+		for part, attack := range attacks {
+			attack.Stance = stance
+			attacks[part] = attack
+		}
 	}
 	handicap(attacks, cfg.MultiWield, cfg.MultiWieldPenalty, len(attacks)-1)
 	handicap(attacks, cfg.MultiTarget, cfg.MultiTargetPenalty, len(targets)-1)

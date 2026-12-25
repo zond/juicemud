@@ -46,7 +46,7 @@ func person(name string, level float32) side {
 	return side{
 		Name:     name,
 		Health:   10,
-		Skills:   map[string]float32{"sword": level, "parry": level, "dodge": level, "block": level, "speed": level, "footwork": level, "unarmed": level, "multi wielding": level, "multi targeting": level},
+		Skills:   map[string]float32{"sword": level, "parry": level, "dodge": level, "block": level, "speed": level, "footwork": level, "unarmed": level, "multi wielding": level, "multi targeting": level, "stance": level},
 		Attack:   sword(),
 		Footwork: map[string]bool{"footwork": true},
 		Defences: structs.Defences{
@@ -78,6 +78,16 @@ func weaponTypes() map[string]structs.WeaponConfig {
 		"dagger":     {Default: "attack", Attacks: worn(dagger()), Parry: parry(0.5), ConditionPenalty: 10},
 		"greatsword": {Default: "attack", Attacks: worn(great), Parry: parry(3), ConditionPenalty: 10, Hands: 2, HandPenalty: 5},
 		"shield":     {Block: structs.Defence{Skills: map[string]bool{"block": true}, Recovery: 2}, ConditionPenalty: 10},
+	}
+}
+
+// stances are the test stances. Each moves three levels between attack and
+// defence, and is as hard to hold as a skill of 10.
+func stances() map[string]structs.Stance {
+	held := structs.Challenge{Skills: map[string]bool{"stance": true}, Level: 10}
+	return map[string]structs.Stance{
+		"aggressive": {Attack: 3, Parry: -3, Dodge: -3, Block: -3, Challenge: held},
+		"defensive":  {Attack: -3, Parry: 3, Dodge: 3, Block: 3, Challenge: held},
 	}
 }
 
@@ -376,6 +386,30 @@ func scenarios() []scenario {
 		scenario{Name: "many: two daggers, 5 better, on one of two", A: p("A", 15, holding("dagger", "dagger"), everyPart), B: p("B", 10, holding("", "sword")), Abreast: 2},
 		scenario{Name: "many: two daggers, 5 better, spread over two", A: p("A", 15, holding("dagger", "dagger"), everyPart, spread), B: p("B", 10, holding("", "sword")), Abreast: 2},
 		scenario{Name: "many: two daggers, 5 better, spread over two, 10 better at both skills", A: p("A", 15, holding("dagger", "dagger"), everyPart, spread, wielding(10), targeting(10)), B: p("B", 10, holding("", "sword")), Abreast: 2},
+	)
+	in := func(stance string) func(*side) {
+		return func(s *side) { s.Stance = stance }
+	}
+	standing := func(edge float32) func(*side) {
+		return func(s *side) { s.Skills["stance"] += edge }
+	}
+	swordsman := holding("", "sword")
+	all = append(all,
+		scenario{Name: "stance: aggressive against none", A: p("A", 10, swordsman, in("aggressive")), B: p("B", 10, swordsman)},
+		scenario{Name: "stance: defensive against none", A: p("A", 10, swordsman, in("defensive")), B: p("B", 10, swordsman)},
+		scenario{Name: "stance: aggressive against defensive", A: p("A", 10, swordsman, in("aggressive")), B: p("B", 10, swordsman, in("defensive"))},
+		scenario{Name: "stance: both aggressive", A: p("A", 10, swordsman, in("aggressive")), B: p("B", 10, swordsman, in("aggressive"))},
+		scenario{Name: "stance: both defensive", A: p("A", 10, swordsman, in("defensive")), B: p("B", 10, swordsman, in("defensive"))},
+		scenario{Name: "stance: aggressive, 10 worse at it, against none", A: p("A", 10, swordsman, in("aggressive"), standing(-10)), B: p("B", 10, swordsman)},
+		scenario{Name: "stance: aggressive, 10 better at it, against none", A: p("A", 10, swordsman, in("aggressive"), standing(10)), B: p("B", 10, swordsman)},
+		scenario{Name: "stance: defensive, 10 worse at it, against none", A: p("A", 10, swordsman, in("defensive"), standing(-10)), B: p("B", 10, swordsman)},
+		scenario{Name: "stance: defensive, 10 better at it, against none", A: p("A", 10, swordsman, in("defensive"), standing(10)), B: p("B", 10, swordsman)},
+		scenario{Name: "stance: none against two", A: p("A", 10, swordsman), B: p("B", 10, swordsman), Abreast: 2},
+		scenario{Name: "stance: aggressive against two", A: p("A", 10, swordsman, in("aggressive")), B: p("B", 10, swordsman), Abreast: 2},
+		scenario{Name: "stance: defensive against two", A: p("A", 10, swordsman, in("defensive")), B: p("B", 10, swordsman), Abreast: 2},
+		scenario{Name: "stance: two aggressive against one", A: p("A", 10, swordsman, in("aggressive")), B: p("B", 10, swordsman), Allies: 2},
+		scenario{Name: "stance: aggressive with shield against shield", A: p("A", 10, holding("shield", "sword"), in("aggressive")), B: p("B", 10, holding("shield", "sword"))},
+		scenario{Name: "stance: defensive with shield against shield", A: p("A", 10, holding("shield", "sword"), in("defensive")), B: p("B", 10, holding("shield", "sword"))},
 	)
 	for i := range all {
 		configs := maps.Clone(hurried)
