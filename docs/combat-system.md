@@ -139,8 +139,8 @@ someone unconscious, and a defender who
 [does not perceive the attacker](#what-you-cannot-perceive). The text then
 says "misses", not "dodges".
 
-There is no other "to hit" check, no separate damage roll and no critical
-hits. A great attack against a poor defence is the heavy blow.
+There is no other "to hit" check and no separate damage roll. A great attack
+against a poor defence is the heavy blow.
 
 ### Armour
 
@@ -184,6 +184,36 @@ Skill levels keep their meaning through this. A defence far below the attack
 removes almost nothing, and one close to it removes most of it. Several
 defences add up, mildly: three defences equal to the attacker's skill are
 about as good as one defence five levels higher.
+
+### Critical hits
+
+The share of force left says how clean a blow was, so a very clean blow is
+the critical hit. There is no separate roll for it.
+
+An attack may have a *critical share* written on it: 0.7 for a sword's
+slash, 0.95 for a pen knife's stab. A hit is critical when the share of
+force left is above it. An attack with none written is never critical, so a
+pebble never opens an artery. The *severity*, from 0 to 1, is how far above
+the mark the blow came.
+
+A critical hit does two things:
+
+- It disables the part, whatever health the part had left: the cut tendon,
+  the broken bone, the eye. On a vital part that is a knockout.
+- It opens a wound whose bleeding is set by the body, not by the damage
+  dealt: the body type's critical bleeding rate, times the severity, times
+  the bleeding multipliers of the damage types and the part. This is the
+  artery, and it is how a pen knife can kill. It takes the place of the
+  hit's ordinary wound.
+
+The `hit` event says that the hit was critical and how severe, so scripts
+can add what the engine does not know about, such as blindness.
+
+Skill decides how often it happens. Between equal fighters with only dodge,
+the chance per attack is half of (1 − the critical share). A master leaves
+most blows nearly untouched, so most of their hits on a novice are critical.
+Everything a defence or a layer of armour takes off the force lowers the
+share, so armour protects against critical hits on the parts it covers.
 
 ### Timing
 
@@ -569,7 +599,7 @@ catch-all type. Deleting a type that a config still uses is refused.
 ## Stances
 
 Stances are designed, and are built after the core
-([step 11](#build-list)).
+([step 12](#build-list)).
 
 A stance has modifiers, in skill levels, for attack, parry, dodge and block,
 and a challenge. The challenge is rolled once per attack for each side: the
@@ -610,18 +640,19 @@ line on what its simulation showed and what changed because of it, under
 | Step | Adds | The simulation answers | Status |
 |---|---|---|---|
 | 0 | Fix: a failed check could blame a different skill each time for the same roll | | accepted |
-| 1 | The duel: two fighters with only body health, one attack each, dodge, attack timing on a fake clock, death at zero, and the simulation program | Does skill difference decide fights the way it should? How long do fights last? | simulated |
+| 1 | The duel: two fighters with only body health, one attack each, dodge, attack timing on a fake clock, death at zero, and the simulation program | Does skill difference decide fights the way it should? How long do fights last? | accepted |
 | 2 | Parry and block | Are equal fights with all three defences too slow? | not started |
 | 3 | Body parts: where a hit lands, part damage, passing out | Do fights end in believable ways? | not started |
 | 4 | Severing and the part tree | How often are limbs lost? | not started |
 | 5 | Bleeding and healing | Do the wounded die, recover or linger for sensible times? | not started |
-| 6 | Armour | Is armour worth wearing without making fights endless? | not started |
-| 7 | Gear condition and wear | Does gear last a sensible number of fights? | not started |
-| 8 | Holding rules, natural attacks, several attacking parts | Is two fists against one sword a fair picture? | not started |
-| 9 | Several fighters, split attention | Do three against one and one against three come out right? | not started |
-| 10 | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
-| 11 | Stances | Do stances give real choices? | not started |
-| 12 | Fleeing and moving during a fight (to be designed) | | not started |
+| 6 | Critical hits | How often do they happen, and do they make duels too short? | not started |
+| 7 | Armour | Is armour worth wearing without making fights endless? | not started |
+| 8 | Gear condition and wear | Does gear last a sensible number of fights? | not started |
+| 9 | Holding rules, natural attacks, several attacking parts | Is two fists against one sword a fair picture? | not started |
+| 10 | Several fighters, split attention | Do three against one and one against three come out right? | not started |
+| 11 | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
+| 12 | Stances | Do stances give real choices? | not started |
+| 13 | Fleeing and moving during a fight (to be designed) | | not started |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 
 ### What exists
