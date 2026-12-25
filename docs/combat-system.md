@@ -769,7 +769,7 @@ line on what its simulation showed and what changed because of it, under
 | 8 | Gear condition and wear | Does gear last a sensible number of fights? | accepted |
 | 9 | Holding rules, natural attacks, several attacking parts | Is two fists against one sword a fair picture? | accepted |
 | 10 | Several fighters, multi targeting | Do three against one and one against three come out right? | accepted |
-| 11 | Stances | Do stances give real choices? | simulated |
+| 11 | Stances | Do stances give real choices? | accepted |
 | 12 | Fleeing and moving during a fight (to be designed) | | not started |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
@@ -1443,7 +1443,8 @@ unarmoured, all skills at 10 unless it says so.
   it has three bonuses and one penalty.
 - Not simulated: the time to take a stance, and changing stance during a
   fight.
-- Not accepted yet.
+
+Accepted.
 
 Known risks to watch for:
 
