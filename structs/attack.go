@@ -37,6 +37,9 @@ type Attack struct {
 	// Sparing is the most of the wear, from 0 to 1, that a clean blow can
 	// avoid.
 	Sparing float64
+	// Penalty is how many levels the attack roll loses to how the weapon is
+	// held, such as a two-handed sword in one hand.
+	Penalty float64
 	// Effort is rolled with every use of the attack, normally the attacker's
 	// stamina against how heavy the weapon is. A lost roll lowers the attack
 	// by the levels it was lost by; a won roll changes nothing. No
@@ -82,7 +85,7 @@ func strain(ctx Context, effort Challenge, who *Object, targetID string, rng *ra
 // hand, or something that does not wear out.
 type Gear struct {
 	// Item is the object in use.
-	Item *Object
+	Item *Object `json:",omitempty"`
 	// ConditionPenalty is how many levels a roll made with the item loses
 	// when its condition is all gone, and in proportion before that.
 	ConditionPenalty float64
@@ -428,7 +431,7 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 	// clock. That is why later phases are levelled only when reached. The
 	// first phase is always reached, and its level is what the attacker
 	// learns against.
-	attackLevel := attacker.EffectiveSkills(ctx, a.Skills) - a.distancePenalty(distance) - a.Weapon.penalty() + strain(ctx, a.Effort, attacker, defender.Unsafe.ID, rng)
+	attackLevel := attacker.EffectiveSkills(ctx, a.Skills) - a.distancePenalty(distance) - a.Penalty - a.Weapon.penalty() + strain(ctx, a.Effort, attacker, defender.Unsafe.ID, rng)
 	firstLevel := level(phases[0])
 	result := AttackResult{
 		Force:   attacker.Roll(ctx, a.Skills, defender.Unsafe.ID, attackLevel, firstLevel, rng),

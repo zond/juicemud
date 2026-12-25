@@ -301,3 +301,23 @@ func (v *Object) SetSettledAt(p uint64) {
 	defer v.Unlock()
 	v.Unsafe.SettledAt = p
 }
+func (v *Object) GetWeaponConfigID() string {
+	v.RLock()
+	defer v.RUnlock()
+	return v.Unsafe.WeaponConfigID
+}
+func (v *Object) SetWeaponConfigID(p string) {
+	v.Lock()
+	defer v.Unlock()
+	v.Unsafe.WeaponConfigID = p
+}
+func (v *Object) GetHeld() map[string]string {
+	v.RLock()
+	defer v.RUnlock()
+	return v.Unsafe.Held
+}
+func (v *Object) SetHeld(p map[string]string) {
+	v.Lock()
+	defer v.Unlock()
+	v.Unsafe.Held = p
+}

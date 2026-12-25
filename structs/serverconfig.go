@@ -17,6 +17,7 @@ type ServerConfig struct {
 	challengeDurations map[string]SkillDuration    // Per-skill-combo durations, keyed by SkillsKey()
 	bodyConfigs        map[string]BodyConfig       // Body type configs (humanoid, quadruped, etc.)
 	damageTypes        map[string]DamageTypeConfig // Damage type configs (slashing, piercing, etc.)
+	weaponConfigs      map[string]WeaponConfig     // Weapon type configs (fist, sword, etc.)
 }
 
 // NewServerConfig creates a new ServerConfig with initialized maps.
@@ -26,6 +27,7 @@ func NewServerConfig() *ServerConfig {
 		challengeDurations: make(map[string]SkillDuration),
 		bodyConfigs:        make(map[string]BodyConfig),
 		damageTypes:        make(map[string]DamageTypeConfig),
+		weaponConfigs:      make(map[string]WeaponConfig),
 	}
 }
 
@@ -157,6 +159,24 @@ func (c *ServerConfig) SkillConfigsSnapshot() map[string]SkillConfig {
 }
 
 // serverConfigJSON is the JSON serialization format for ServerConfig.
+// GetWeaponConfig returns the weapon type with a name.
+func (c *ServerConfig) GetWeaponConfig(name string) (WeaponConfig, bool) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	cfg, ok := c.weaponConfigs[name]
+	return cfg, ok
+}
+
+// SetWeaponConfig sets a weapon type.
+func (c *ServerConfig) SetWeaponConfig(name string, cfg WeaponConfig) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.weaponConfigs == nil {
+		c.weaponConfigs = make(map[string]WeaponConfig)
+	}
+	c.weaponConfigs[name] = cfg
+}
+
 // Used for persistence to root object state.
 type serverConfigJSON struct {
 	Spawn struct {
@@ -166,6 +186,7 @@ type serverConfigJSON struct {
 	ChallengeDurations map[string]SkillDuration
 	BodyConfigs        map[string]BodyConfig
 	DamageTypes        map[string]DamageTypeConfig
+	WeaponConfigs      map[string]WeaponConfig
 }
 
 // MarshalJSON implements json.Marshaler for ServerConfig.
@@ -178,6 +199,7 @@ func (c *ServerConfig) MarshalJSON() ([]byte, error) {
 		ChallengeDurations: maps.Clone(c.challengeDurations),
 		BodyConfigs:        maps.Clone(c.bodyConfigs),
 		DamageTypes:        maps.Clone(c.damageTypes),
+		WeaponConfigs:      maps.Clone(c.weaponConfigs),
 	}
 	j.Spawn.Container = c.spawn
 
@@ -214,6 +236,11 @@ func (c *ServerConfig) UnmarshalJSON(data []byte) error {
 		c.damageTypes = make(map[string]DamageTypeConfig)
 	} else {
 		c.damageTypes = j.DamageTypes
+	}
+	if j.WeaponConfigs == nil {
+		c.weaponConfigs = make(map[string]WeaponConfig)
+	} else {
+		c.weaponConfigs = j.WeaponConfigs
 	}
 
 	return nil

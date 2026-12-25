@@ -1,0 +1,170 @@
+package structs
+
+import (
+	"maps"
+	"slices"
+	"testing"
+	"time"
+)
+
+// kitContext knows the built-in types and three test weapons: a sword for
+// one hand, a greatsword for two, and a shield that blocks and parries well.
+func kitContext() Context {
+	config := testConfig()
+	for name, weapon := range DefaultWeaponConfigs() {
+		config.SetWeaponConfig(name, weapon)
+	}
+	cut := Attack{Skills: map[string]bool{"sword": true}, Damage: map[string]float64{"slashing": 6}}
+	parry := Defence{Skills: map[string]bool{"parry": true}}
+	config.SetWeaponConfig("sword", WeaponConfig{Default: "cut", Attacks: map[string]Attack{"cut": cut}, Parry: parry})
+	config.SetWeaponConfig("greatsword", WeaponConfig{
+		Default: "cut", Attacks: map[string]Attack{"cut": cut}, Parry: parry, Hands: 2, HandPenalty: 5,
+	})
+	config.SetWeaponConfig("shield", WeaponConfig{
+		Parry:            Defence{Skills: map[string]bool{"parry": true}, Bonus: 2},
+		Block:            Defence{Skills: map[string]bool{"block": true}, Bonus: 3},
+		ConditionPenalty: 10,
+	})
+	return newTestContext(config, time.Unix(1000, 0))
+}
+
+func human() *Object {
+	o := fighter("h", 100, nil)
+	o.Unsafe.BodyConfigID = "humanoid"
+	return o
+}
+
+// weapon returns an item of a weapon type, with the given condition of 10.
+func weapon(kind string, left float32) *Object {
+	o := item(left)
+	o.Unsafe.WeaponConfigID = kind
+	return o
+}
+
+// attackers lists which parts attack and with what skill.
+func attackers(attacks map[string]Attack) map[string]string {
+	result := map[string]string{}
+	for part, attack := range attacks {
+		result[part] = slices.Sorted(maps.Keys(attack.Skills))[0]
+	}
+	return result
+}
+
+func TestKitOfEmptyHandsIsTwoFists(t *testing.T) {
+	attacks, defences := human().Kit(kitContext(), nil)
+
+	if got := attackers(attacks); !maps.Equal(got, map[string]string{"leftHand": "unarmed", "rightHand": "unarmed"}) {
+		t.Errorf("attacks with %v, want a fist on each hand", got)
+	}
+	if len(defences.Parry.Skills) != 0 || len(defences.Block.Skills) != 0 {
+		t.Errorf("bare hands parry or block: %+v", defences)
+	}
+}
+
+func TestKitOfAHeldWeapon(t *testing.T) {
+	sword := weapon("sword", 10)
+
+	attacks, defences := human().Kit(kitContext(), map[string]*Object{"rightHand": sword})
+
+	if got := attackers(attacks); !maps.Equal(got, map[string]string{"leftHand": "unarmed", "rightHand": "sword"}) {
+		t.Errorf("attacks with %v, want a sword in the right hand and a fist on the left", got)
+	}
+	if attacks["rightHand"].Weapon.Item != sword || defences.Parry.Item != sword {
+		t.Errorf("the sword is not the item of its attack and parry")
+	}
+}
+
+func TestKitWeaponInFewerHandsThanItWants(t *testing.T) {
+	great := weapon("greatsword", 10)
+
+	both, _ := human().Kit(kitContext(), map[string]*Object{"leftHand": great, "rightHand": great})
+	if len(both) != 1 || both["leftHand"].Penalty != 0 {
+		t.Errorf("in both hands: %v attacks, penalty %v; want one attack without penalty", len(both), both["leftHand"].Penalty)
+	}
+
+	one, defences := human().Kit(kitContext(), map[string]*Object{"rightHand": great})
+	if one["rightHand"].Penalty != 5 || defences.Parry.Bonus != -5 {
+		t.Errorf("in one hand: attack penalty %v and parry bonus %v, want 5 and -5", one["rightHand"].Penalty, defences.Parry.Bonus)
+	}
+	if got := attackers(one)["leftHand"]; got != "unarmed" {
+		t.Errorf("the free hand attacks with %q, want a fist", got)
+	}
+}
+
+func TestKitWithoutAWorkingHand(t *testing.T) {
+	ctx := kitContext()
+	great := weapon("greatsword", 10)
+	held := map[string]*Object{"leftHand": great, "rightHand": great}
+
+	disabled := human()
+	disabled.Unsafe.BodyParts = map[string]BodyPartState{"rightHand": {Damage: 10}}
+	attacks, _ := disabled.Kit(ctx, held)
+	if len(attacks) != 1 || attacks["leftHand"].Penalty != 5 {
+		t.Errorf("with a disabled hand: %v, want one attack at a penalty of 5", attacks)
+	}
+
+	// The hand goes with the arm.
+	severed := human()
+	severed.Unsafe.BodyParts = map[string]BodyPartState{"rightArm": {Severed: true}}
+	attacks, _ = severed.Kit(ctx, held)
+	if len(attacks) != 1 || attacks["leftHand"].Penalty != 5 {
+		t.Errorf("with a lost arm: %v, want one attack at a penalty of 5", attacks)
+	}
+}
+
+func TestKitHandHoldingSomethingElseIsBusy(t *testing.T) {
+	lantern := item(10)
+
+	attacks, _ := human().Kit(kitContext(), map[string]*Object{"rightHand": lantern})
+
+	if got := attackers(attacks); !maps.Equal(got, map[string]string{"leftHand": "unarmed"}) {
+		t.Errorf("attacks with %v, want only the free fist", got)
+	}
+}
+
+func TestKitBrokenWeaponDoesNothing(t *testing.T) {
+	attacks, defences := human().Kit(kitContext(), map[string]*Object{"rightHand": weapon("sword", 0)})
+
+	if _, found := attacks["rightHand"]; found || len(defences.Parry.Skills) != 0 {
+		t.Errorf("a broken sword attacks or parries: %v, %+v", attackers(attacks), defences.Parry)
+	}
+}
+
+func TestKitPicksTheBestParryAndBlock(t *testing.T) {
+	ctx := kitContext()
+	sword := weapon("sword", 10)
+
+	whole := weapon("shield", 10)
+	_, defences := human().Kit(ctx, map[string]*Object{"leftHand": whole, "rightHand": sword})
+	if defences.Parry.Item != whole || defences.Block.Item != whole {
+		t.Errorf("a sound shield should parry and block")
+	}
+
+	// Seven tenths worn costs 7 levels: worse than the sword's parry.
+	worn := weapon("shield", 3)
+	_, defences = human().Kit(ctx, map[string]*Object{"leftHand": worn, "rightHand": sword})
+	if defences.Parry.Item != sword || defences.Block.Item != worn {
+		t.Errorf("with a worn shield the sword should parry and the shield still block")
+	}
+}
+
+func TestKitOfSomethingWithoutABodyIsEmpty(t *testing.T) {
+	rock := human()
+	rock.Unsafe.BodyConfigID = ""
+
+	if attacks, defences := rock.Kit(kitContext(), nil); len(attacks) != 0 || len(defences.Parry.Skills) != 0 {
+		t.Errorf("got %v and %+v, want nothing", attacks, defences)
+	}
+}
+
+func TestResolveAttackPenaltyLowersTheForce(t *testing.T) {
+	ctx := kitContext()
+	attacker := fighter("a", 100, map[string]float32{"sword": 20})
+	clumsy := &Attack{Skills: testSword.Skills, Damage: testSword.Damage, Penalty: 10}
+
+	got := clumsy.Resolve(ctx, attacker, fighter("d", 100, nil), Defences{}, 0, fixedRng(t, 0.5, 0, 0))
+
+	if !near(got.Force, 5) {
+		t.Errorf("force %v, want 5: level 20 less 10, rolled at a half", got.Force)
+	}
+}

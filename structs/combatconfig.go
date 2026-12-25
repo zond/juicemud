@@ -28,11 +28,12 @@ type BodyPartConfig struct {
 	// part does not bleed.
 	BleedMult float64
 
-	// CanWield determines if this part can hold weapons/items.
-	CanWield bool
+	// CanHold is whether the part can hold things.
+	CanHold bool
 
-	// CanWear determines if this part can wear armor/clothing.
-	CanWear bool
+	// NaturalAttack names the weapon type the part attacks with when it
+	// holds nothing. Empty means the bare part cannot attack.
+	NaturalAttack string
 }
 
 // BodyConfig defines a body type (humanoid, quadruped, etc.).
@@ -101,16 +102,12 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 					HitWeight:      0.09,
 					Vital:          true,
 					BleedMult:      1,
-					CanWield:       false,
-					CanWear:        true,
 				},
 				"torso": {
 					HealthFraction: 0.50,
 					HitWeight:      0.36,
 					Vital:          true,
 					BleedMult:      1,
-					CanWield:       false,
-					CanWear:        true,
 				},
 				"leftArm": {
 					Parent:         "torso",
@@ -118,8 +115,6 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 					HitWeight:      0.07,
 					Vital:          false,
 					BleedMult:      1,
-					CanWield:       false,
-					CanWear:        true,
 				},
 				"rightArm": {
 					Parent:         "torso",
@@ -127,8 +122,6 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 					HitWeight:      0.07,
 					Vital:          false,
 					BleedMult:      1,
-					CanWield:       false,
-					CanWear:        true,
 				},
 				"leftHand": {
 					Parent:         "leftArm",
@@ -136,8 +129,8 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 					HitWeight:      0.02,
 					Vital:          false,
 					BleedMult:      1,
-					CanWield:       true,
-					CanWear:        true,
+					CanHold:        true,
+					NaturalAttack:  "fist",
 				},
 				"rightHand": {
 					Parent:         "rightArm",
@@ -145,8 +138,8 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 					HitWeight:      0.02,
 					Vital:          false,
 					BleedMult:      1,
-					CanWield:       true,
-					CanWear:        true,
+					CanHold:        true,
+					NaturalAttack:  "fist",
 				},
 				"leftLeg": {
 					Parent:         "torso",
@@ -154,8 +147,6 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 					HitWeight:      0.14,
 					Vital:          false,
 					BleedMult:      1,
-					CanWield:       false,
-					CanWear:        true,
 				},
 				"rightLeg": {
 					Parent:         "torso",
@@ -163,8 +154,6 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 					HitWeight:      0.14,
 					Vital:          false,
 					BleedMult:      1,
-					CanWield:       false,
-					CanWear:        true,
 				},
 				"leftFoot": {
 					Parent:         "leftLeg",
@@ -172,8 +161,6 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 					HitWeight:      0.04,
 					Vital:          false,
 					BleedMult:      1,
-					CanWield:       false,
-					CanWear:        true,
 				},
 				"rightFoot": {
 					Parent:         "rightLeg",
@@ -181,8 +168,6 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 					HitWeight:      0.04,
 					Vital:          false,
 					BleedMult:      1,
-					CanWield:       false,
-					CanWear:        true,
 				},
 			},
 		},
@@ -198,5 +183,51 @@ func DefaultDamageTypes() map[string]DamageTypeConfig {
 		"fire":        {SeverMult: 0.4, BleedingMult: 0}, // Burns, cauterizes
 		"cold":        {SeverMult: 0.2, BleedingMult: 0}, // Frostbite, shatter
 		"electric":    {SeverMult: 0, BleedingMult: 0.3}, // Shock
+	}
+}
+
+// WeaponConfig is a weapon type: what can be done with a kind of item, or
+// with a bare body part.
+type WeaponConfig struct {
+	// Attacks are the ways to attack with it, by name. Their Weapon and
+	// Penalty are filled in for whoever uses the weapon.
+	Attacks map[string]Attack
+
+	// Default names the attack used when none is asked for.
+	Default string
+
+	// Hands is how many holding parts the weapon wants. 0 means 1.
+	Hands int
+
+	// HandPenalty is how many levels every roll with the weapon loses for
+	// each holding part it wants and does not have.
+	HandPenalty float64
+
+	// Parry and Block are how the weapon does each. One without skills
+	// cannot. Their Gear is filled in for whoever uses the weapon.
+	Parry Defence
+	Block Defence
+
+	// ConditionPenalty is how many levels a roll with the weapon loses when
+	// its condition is all gone, and in proportion before that.
+	ConditionPenalty float64
+}
+
+// DefaultWeaponConfigs returns the built-in weapon types.
+func DefaultWeaponConfigs() map[string]WeaponConfig {
+	return map[string]WeaponConfig{
+		"fist": {
+			Default: "punch",
+			Attacks: map[string]Attack{
+				"punch": {
+					Skills:      map[string]bool{"unarmed": true},
+					Damage:      map[string]float64{"bludgeoning": 2},
+					Distance:    0.5,
+					Speed:       Challenge{Skills: map[string]bool{"speed": true}, Level: 10},
+					MinInterval: 1,
+					MaxInterval: 2,
+				},
+			},
+		},
 	}
 }
