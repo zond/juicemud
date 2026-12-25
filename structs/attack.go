@@ -30,6 +30,35 @@ type Defence struct {
 	// Bonus is added to the level of the roll: the size and shape of the
 	// body for dodge, how well the item suits the job for parry and block.
 	Bonus float64
+	// Recovery names a timer, configured like a skill, that the defence
+	// starts each time it is used. Used again before the timer's recharge
+	// time has passed, the roll is lower. It makes a slow weapon parry
+	// badly against a fast one, or against two opponents. Empty means the
+	// defence is ready again at once.
+	Recovery string
+}
+
+// useRecovery starts the named recovery timer and returns the levels, zero
+// or less, that it costs a roll made now.
+//
+// The timer is kept among the skills for their recharge and reuse rules,
+// but it is not rolled with them: skills rolled together are averaged, and
+// a timer has no level to average. It never goes through Roll, so it
+// cannot be trained.
+func (o *Object) useRecovery(ctx Context, name string) float64 {
+	if name == "" {
+		return 0
+	}
+	timer := o.Unsafe.Skills[name]
+	timer.Name = name
+	coeff := timer.rechargeCoeff(ctx)
+	timer.LastBase = float32(coeff)
+	timer.LastUsedAt = Stamp(ctx.Now()).Uint64()
+	if o.Unsafe.Skills == nil {
+		o.Unsafe.Skills = map[string]Skill{}
+	}
+	o.Unsafe.Skills[name] = timer
+	return 10 * math.Log10(math.Max(MinValue, coeff))
 }
 
 // Defences are what a defender has against one attack.
@@ -165,7 +194,7 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 		phases = append(phases, phase{BlockPhase, defences.Block})
 	}
 	level := func(p phase) float64 {
-		return p.Bonus - DefencePenalty + defender.EffectiveSkills(ctx, p.Skills)
+		return p.Bonus - DefencePenalty + defender.useRecovery(ctx, p.Recovery) + defender.EffectiveSkills(ctx, p.Skills)
 	}
 
 	// EffectiveSkills applies forgetting each time it is called, so every

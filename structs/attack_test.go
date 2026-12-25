@@ -378,3 +378,30 @@ func TestApproachIsContestedWhenOnlyTheAttackerIsContent(t *testing.T) {
 		t.Errorf("the attacker did not have to work to hold the distance")
 	}
 }
+
+func TestResolveDefenceUsedAgainTooSoonIsWeaker(t *testing.T) {
+	config := NewServerConfig()
+	config.SetSkillConfig("swordRecovery", SkillConfig{Recharge: 2})
+	start := time.Unix(1000, 0)
+	attacker := fighter("a", 100, map[string]float32{"sword": 20})
+	defender := fighter("d", 100, map[string]float32{"parry": defended})
+	defences := Defences{Parry: Defence{Skills: map[string]bool{"parry": true}, Recovery: "swordRecovery"}}
+	parried := func(after time.Duration) float64 {
+		ctx := newTestContext(config, start.Add(after))
+		return testSword.Resolve(ctx, attacker, defender, defences, 0, fixedRng(t, 0.9, 0.5, 0)).Removed[ParryPhase]
+	}
+
+	if got := parried(0); !near(got, 5) {
+		t.Errorf("first parry removed %v, want 5", got)
+	}
+	// Half the recharge time has passed: a quarter of the strength.
+	if got := parried(time.Second); !near(got, 1.25) {
+		t.Errorf("parry after 1s removed %v, want 1.25", got)
+	}
+	if got := parried(4 * time.Second); !near(got, 5) {
+		t.Errorf("parry after a full recovery removed %v, want 5", got)
+	}
+	if timer := defender.Unsafe.Skills["swordRecovery"]; timer.Practical != 0 || timer.Theoretical != 0 {
+		t.Errorf("the recovery timer gained a level: %+v", timer)
+	}
+}

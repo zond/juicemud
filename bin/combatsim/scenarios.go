@@ -1,6 +1,7 @@
 package main
 
 import (
+	"maps"
 	"time"
 
 	"github.com/zond/juicemud/structs"
@@ -36,7 +37,7 @@ func person(name string, level float32) side {
 		Attack:   sword(),
 		Footwork: map[string]bool{"footwork": true},
 		Defences: structs.Defences{
-			Parry: structs.Defence{Skills: map[string]bool{"parry": true}},
+			Parry: structs.Defence{Skills: map[string]bool{"parry": true}, Recovery: "swordRecovery"},
 			Dodge: structs.Defence{Skills: map[string]bool{"dodge": true}},
 		},
 	}
@@ -59,12 +60,24 @@ func daggerFighter(parryBonus float64) func(*side) {
 	return func(s *side) {
 		s.Attack = dagger()
 		s.Defences.Parry.Bonus = parryBonus
+		s.Defences.Parry.Recovery = "daggerRecovery"
 	}
+}
+
+// recoveries are how long each kind of item takes to be ready to defend
+// again. The sword's matches its shortest time between blows, so two swords
+// do not hurry each other.
+var recoveries = map[string]structs.SkillConfig{
+	"swordRecovery":  {Recharge: 2, Reuse: 0.2},
+	"shieldRecovery": {Recharge: 2, Reuse: 0.2},
+	"daggerRecovery": {Recharge: 0.5, Reuse: 0.2},
 }
 
 func unarmoured(s *side) { s.Defences.Parry = structs.Defence{} }
 
-func shield(s *side) { s.Defences.Block = structs.Defence{Skills: map[string]bool{"block": true}} }
+func shield(s *side) {
+	s.Defences.Block = structs.Defence{Skills: map[string]bool{"block": true}, Recovery: "shieldRecovery"}
+}
 
 func with(s side, change func(*side)) side {
 	change(&s)
@@ -82,7 +95,7 @@ func scenarios() []scenario {
 	swordOnly := func(edge float32) func(*side) {
 		return func(s *side) { s.Skills["sword"] += edge }
 	}
-	return []scenario{
+	all := []scenario{
 		both(scenario{Name: "dodge only, equal", A: person("A", 10), B: person("B", 10)}, unarmoured),
 		{Name: "parry and dodge, equal", A: person("A", 10), B: person("B", 10)},
 		both(scenario{Name: "all three, equal", A: person("A", 10), B: person("B", 10)}, shield),
@@ -94,6 +107,7 @@ func scenarios() []scenario {
 		both(scenario{Name: "all three, A 2 better at sword", A: with(person("A", 10), swordOnly(2)), B: person("B", 10)}, shield),
 		both(scenario{Name: "all three, A 5 better at sword", A: with(person("A", 10), swordOnly(5)), B: person("B", 10)}, shield),
 		{Name: "A has a shield, B has none", A: with(person("A", 10), shield), B: person("B", 10)},
+		{Name: "A 10 better at speed only", A: with(person("A", 10), func(s *side) { s.Skills["speed"] += 10 }), B: person("B", 10)},
 		{Name: "A cannot parry, B can", A: with(person("A", 10), unarmoured), B: person("B", 10)},
 		{Name: "A dagger, B sword", A: with(person("A", 10), daggerFighter(0)), B: person("B", 10)},
 		{Name: "A dagger that parries 5 worse, B sword", A: with(person("A", 10), daggerFighter(-5)), B: person("B", 10)},
@@ -108,4 +122,10 @@ func scenarios() []scenario {
 		both(scenario{Name: "all three, skills tire", A: person("A", 10), B: person("B", 10), SkillConfigs: tire}, shield),
 		{Name: "A against a crate", A: person("A", 10), B: side{Name: "B", Health: 10}},
 	}
+	for i := range all {
+		configs := maps.Clone(recoveries)
+		maps.Copy(configs, all[i].SkillConfigs)
+		all[i].SkillConfigs = configs
+	}
+	return all
 }
