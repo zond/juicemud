@@ -115,6 +115,7 @@ The goals the design is measured against are in
     - reload, unjam, switching weapon, moving: once per action
     - aim rate: once, when aiming starts
     - regeneration: once per hit taken
+    - weapon wear: once per attack that lands (C5)
     - stance: once per attack made or received, and once when the stance
       is taken (C4)
   - Regeneration: the body config has a healing challenge. A body without
@@ -361,14 +362,50 @@ The goals the design is measured against are in
   - Taking a stance takes time. The same challenge is rolled once when the
     stance is taken, and a better roll makes it quicker.
   - No stance is valid: no modifiers, no rolls.
-- **C5. Gear condition (open).** Goal 7 says gear wears out, and C1 takes
-  condition off a cut item. What condition is, how it is lost, what a worn
-  item does worse and what happens at zero are not decided.
+- **C5. Gear condition (decided).** Goal 7 says gear wears out. The design
+  stores full condition twice, has gear work perfectly until it breaks, and
+  does not say how the damage type matters.
+
+  **Decision:**
+  - An item's condition is its body health. An item that can wear out has a
+    body type, normally the built-in `object`, and a full health. No
+    separate condition number, no `MaxHealth` on weapon or armour configs.
+  - An item without a body does not wear out.
+  - Condition is lost through `TakeDamage` on the item. A weapon that blocks
+    takes the damage it stopped. Armour takes what it absorbed. Parrying
+    costs nothing. Natural weapons are body parts, not items, and do not
+    wear.
+  - A weapon that lands an attack takes the damage it dealt times the
+    attack's wear factor (a field on the attack, C3; 0 means no wear).
+  - An attack may have a wear challenge, rolled once each time it lands.
+    The roll gives a quality from 0 to 1 and the wear is multiplied by twice
+    (1 - quality), as for stance penalties (C4). An attack without one
+    always wears as written: a sword cut has one, a rifle shot does not.
+  - Each weapon and armour config has one condition penalty, in skill
+    levels. Every roll made with the item is lowered by the penalty times
+    the share of condition lost.
+  - At zero the item is broken: it cannot attack, parry, block or protect.
+    It stays held or worn and gets the normal `death` event.
+  - Items do not mend by themselves. Repair is a script adding health (A5).
 
 ## D. Engine fit
 
-- **D1. Where attack loops run (open).** One goroutine per limb per target,
-  changing objects outside the event queue.
+- **D1. Where attack loops run (decided).** One goroutine per limb per
+  target, changing objects outside the event queue.
+
+  **Decision:**
+  - The next attack is an event in the existing queue, addressed to the
+    attacker and naming the attacking part. No goroutines, no sleeping.
+  - When it comes due, Go code handles it: locks both fighters, resolves the
+    attack, rolls the speed for the next one (A7) and queues it.
+  - Stopping is a change of state. The attacker stores, per attacking part,
+    the time of its next attack. An event that comes due and does not match
+    is thrown away.
+  - Resolving an attack is one function that does not know about the queue.
+    It takes the fighters, the time and a source of randomness, and returns
+    what happened and when the next attack is due. The server calls it from
+    the queue, the simulation from a plain loop.
+  - Each attacking part keeps its own timing.
 - **D2. Which target each attack goes to (open).** With several targets and
   several attacking limbs this is not defined.
 - **D3. Scripts called during an attack (open).** `before*` and `render*`
