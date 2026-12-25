@@ -1291,7 +1291,7 @@ says otherwise; one who attacks with more parts rolls multi wielding with
 every attack.
 
 The numbers are placeholders. A fist does 2 bludgeoning damage every 1 to 2
-seconds from half a metre, and cannot parry or block. The greatsword does
+seconds from half a metre, and at first could not parry or block. The greatsword does
 half again the sword's damage from 1.6 m every 3 to 5 seconds, wants two
 hands and loses 5 levels per missing hand. The humanoid's multi-wielding
 challenge is at level 10 and its penalty is 8 levels per extra part. 1,500
@@ -1326,6 +1326,9 @@ fights per scenario, unarmoured, all skills at 10 unless it says so.
   one hand.
 - An earlier run had every free hand punching by default. Sword against
   sword then took 11 s and a fist fight 8 s.
+- The fist was then given a parry, five levels worse than a weapon's, and
+  still no block. Fist against sword wins 4%, and with five levels more
+  unarmed skill 48%, up from 27%. Fist against fist takes 20 s.
 - The simulation lets a fighter want one distance, that of their most
   damaging attack. The design does not say this yet. It belongs with step
   10.

@@ -57,8 +57,8 @@ func TestKitOfEmptyHandsIsTwoFists(t *testing.T) {
 	if got := attackers(attacks); !maps.Equal(got, map[string]string{"leftHand": "unarmed", "rightHand": "unarmed"}) {
 		t.Errorf("attacks with %v, want a fist on each hand", got)
 	}
-	if len(defences.Parry.Skills) != 0 || len(defences.Block.Skills) != 0 {
-		t.Errorf("bare hands parry or block: %+v", defences)
+	if defences.Parry.Bonus != -5 || len(defences.Parry.Skills) == 0 || len(defences.Block.Skills) != 0 {
+		t.Errorf("bare hands should parry at -5 and not block: %+v", defences)
 	}
 }
 
@@ -126,7 +126,7 @@ func TestKitHandHoldingSomethingElseIsBusy(t *testing.T) {
 func TestKitBrokenWeaponDoesNothing(t *testing.T) {
 	attacks, defences := human().Kit(kitContext(), map[string]*Object{"rightHand": weapon("sword", 0)}, nil)
 
-	if _, found := attacks["rightHand"]; found || len(defences.Parry.Skills) != 0 {
+	if _, found := attacks["rightHand"]; found || defences.Parry.Item != nil {
 		t.Errorf("a broken sword attacks or parries: %v, %+v", attackers(attacks), defences.Parry)
 	}
 }

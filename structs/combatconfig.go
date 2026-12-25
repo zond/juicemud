@@ -229,6 +229,9 @@ func DefaultWeaponConfigs() map[string]WeaponConfig {
 	return map[string]WeaponConfig{
 		"fist": {
 			Default: "punch",
+			// A hand can knock a blow aside, with difficulty. It cannot
+			// take one.
+			Parry: Defence{Skills: map[string]bool{"parry": true}, Bonus: -5, Recovery: 1},
 			Attacks: map[string]Attack{
 				"punch": {
 					Skills:      map[string]bool{"unarmed": true},
