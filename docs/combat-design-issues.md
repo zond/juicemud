@@ -390,7 +390,8 @@ The goals the design is measured against are in
     multipliers. There is no damage modifier, since there is no damage roll
     (A9).
   - The stance has a challenge (skills and a level). It is rolled once per
-    attack for each side: the attacker's roll scales their attack modifiers, the defender's scales their dodge, parry and block modifiers.
+    attack for each side: the attacker's roll scales their attack
+    modifiers, the defender's scales their dodge, parry and block modifiers.
     So the stance skill trains by fighting in the stance.
   - The roll gives a quality from 0 to 1 for that attack, 0.5 for an even
     result. Bonuses are multiplied by twice the quality, penalties by twice
