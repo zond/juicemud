@@ -47,9 +47,12 @@ type side struct {
 	Defences structs.Defences
 	// Holds is the weapon type in each hand, by body part. If it is set,
 	// even to nothing, the fighter fights with what they hold and with
-	// their free hands, and Attack is not used. The same type in two hands
-	// is one item held in both.
+	// their free hands, and Attack is not used. A two-handed type in two
+	// hands is one item held in both.
 	Holds map[string]string
+	// EveryPart makes a side with Holds attack with every part that can.
+	// Otherwise they attack with their most damaging weapon only.
+	EveryPart bool
 	// Footwork is the skills rolled to get to, or keep, a distance.
 	Footwork map[string]bool
 	// Spent is what is left, from 0 to 1, of skills used just before the
@@ -70,6 +73,11 @@ func (f *fighter) footing() structs.Footing {
 // mainAttack is the attack that can do the most damage. A fighter wants one
 // distance, and it is this attack's: a swordsman does not step in to punch.
 func (f *fighter) mainAttack() (main structs.Attack, found bool) {
+	key, found := f.mainKey()
+	return f.attacks[key], found
+}
+
+func (f *fighter) mainKey() (main string, found bool) {
 	most := -1.0
 	for _, key := range slices.Sorted(maps.Keys(f.attacks)) {
 		total := 0.0
@@ -77,7 +85,7 @@ func (f *fighter) mainAttack() (main structs.Attack, found bool) {
 			total += amount
 		}
 		if total > most {
-			main, most, found = f.attacks[key], total, true
+			main, most, found = key, total, true
 		}
 	}
 	return main, found
@@ -91,7 +99,10 @@ func (f *fighter) ready(ctx *simContext, opponent string, rng *rand.Rand) {
 	case f.object.Unconscious(ctx):
 	case f.Holds != nil:
 		var defences structs.Defences
-		f.attacks, defences = f.object.Kit(ctx, f.held)
+		f.attacks, defences = f.object.Kit(ctx, f.held, nil)
+		if main, found := f.mainKey(); found && !f.EveryPart {
+			f.attacks, defences = f.object.Kit(ctx, f.held, map[string]bool{main: true})
+		}
 		f.Defences.Parry, f.Defences.Block = defences.Parry, defences.Block
 	case f.Attack != nil && !f.Attack.Weapon.Broken():
 		f.attacks[""] = *f.Attack
@@ -185,6 +196,11 @@ func (f *fighter) equip() {
 		kind, name, health := f.Holds[part], "weapon", float32(weaponHealth)
 		if kind == "shield" {
 			name, health = "shield", shieldHealth
+		}
+		// A second one-handed weapon is its own item. Only the first is
+		// reported in the wear columns.
+		if f.items[name] != nil && weaponTypes()[kind].Hands < 2 {
+			name += " in the " + part
 		}
 		if f.items[name] == nil {
 			item(name, health).Item.Unsafe.WeaponConfigID = kind

@@ -13,6 +13,8 @@ type weaponSource struct {
 	gear   Gear
 	// penalty is in levels, for holding parts the weapon wants and lacks.
 	penalty float64
+	// attacks is whether the fighter attacks with it, not only defends.
+	attacks bool
 }
 
 // usable reports whether a part is on the body and working.
@@ -28,9 +30,10 @@ func (o *Object) usable(cfg BodyConfig, partID string) bool {
 // weaponSources lists what the fighter can fight with: each weapon held in
 // at least one working part, and the natural attack of each working part
 // that holds nothing. A part holding something that is not a weapon is busy.
-func (o *Object) weaponSources(ctx Context, cfg BodyConfig, held map[string]*Object) []weaponSource {
+func (o *Object) weaponSources(ctx Context, cfg BodyConfig, held map[string]*Object, attacking map[string]bool) []weaponSource {
 	var sources []weaponSource
-	holders := map[*Object]int{}
+	on := func(partID string) bool { return attacking == nil || attacking[partID] }
+	holders, attacks := map[*Object]int{}, map[*Object]bool{}
 	first := map[*Object]string{}
 	var items []*Object
 	for _, partID := range slices.Sorted(maps.Keys(cfg.Parts)) {
@@ -41,13 +44,14 @@ func (o *Object) weaponSources(ctx Context, cfg BodyConfig, held map[string]*Obj
 		item := held[partID]
 		switch {
 		case item != nil && part.CanHold:
+			attacks[item] = attacks[item] || on(partID)
 			if holders[item]++; holders[item] == 1 {
 				first[item] = partID
 				items = append(items, item)
 			}
 		case item == nil && part.NaturalAttack != "":
 			if weapon, found := ctx.ServerConfig().GetWeaponConfig(part.NaturalAttack); found {
-				sources = append(sources, weaponSource{part: partID, weapon: weapon})
+				sources = append(sources, weaponSource{part: partID, weapon: weapon, attacks: on(partID)})
 			}
 		}
 	}
@@ -61,6 +65,7 @@ func (o *Object) weaponSources(ctx Context, cfg BodyConfig, held map[string]*Obj
 		sources = append(sources, weaponSource{
 			part: first[item], weapon: weapon, gear: gear,
 			penalty: weapon.HandPenalty * float64(max(0, missing)),
+			attacks: attacks[item],
 		})
 	}
 	return sources
@@ -68,16 +73,19 @@ func (o *Object) weaponSources(ctx Context, cfg BodyConfig, held map[string]*Obj
 
 // Kit works out what a fighter can attack and defend with right now, from
 // their body and what their parts hold. held maps a body part to the item in
-// it; an item held in two hands is under both.
+// it; an item held in two hands is under both. attacking is the parts the
+// fighter attacks with; nil means every part that can.
 //
-// attacks has the default attack of each weapon, keyed by the first part
-// that uses it. defences has the best parry and the best block on offer;
-// dodge and armour are for the caller to add.
+// attacks has the default attack of each weapon in use, keyed by the first
+// part that holds it. A fighter attacking with more than one gets the body
+// type's multi-wield handicap on each, once per extra. defences has the best
+// parry and the best block among everything held, attacking or not; dodge
+// and armour are for the caller to add.
 //
 // A weapon held in fewer parts than it wants works at a penalty. A disabled
 // or severed part holds and attacks with nothing, so a fighter who loses a
 // hand keeps a two-handed sword in the other, at that penalty.
-func (o *Object) Kit(ctx Context, held map[string]*Object) (attacks map[string]Attack, defences Defences) {
+func (o *Object) Kit(ctx Context, held map[string]*Object, attacking map[string]bool) (attacks map[string]Attack, defences Defences) {
 	attacks = map[string]Attack{}
 	cfg, ok := o.bodyConfig(ctx)
 	if !ok {
@@ -87,8 +95,8 @@ func (o *Object) Kit(ctx Context, held map[string]*Object) (attacks map[string]A
 		return len(candidate.Skills) > 0 &&
 			(len(best.Skills) == 0 || candidate.Bonus-candidate.penalty() > best.Bonus-best.penalty())
 	}
-	for _, source := range o.weaponSources(ctx, cfg, held) {
-		if attack, found := source.weapon.Attacks[source.weapon.Default]; found {
+	for _, source := range o.weaponSources(ctx, cfg, held, attacking) {
+		if attack, found := source.weapon.Attacks[source.weapon.Default]; found && source.attacks {
 			attack.Weapon, attack.Penalty = source.gear, source.penalty
 			attacks[source.part] = attack
 		}
@@ -101,6 +109,14 @@ func (o *Object) Kit(ctx Context, held map[string]*Object) (attacks map[string]A
 		}
 		if better(block, defences.Block) {
 			defences.Block = block
+		}
+	}
+	if extra := len(attacks) - 1; extra > 0 && cfg.MultiWield.HasChallenge() {
+		for part, attack := range attacks {
+			attack.Handicaps = append(slices.Clone(attack.Handicaps), Handicap{
+				Challenge: cfg.MultiWield, Penalty: cfg.MultiWieldPenalty * float64(extra),
+			})
+			attacks[part] = attack
 		}
 	}
 	return attacks, defences

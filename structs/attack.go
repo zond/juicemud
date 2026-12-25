@@ -40,6 +40,9 @@ type Attack struct {
 	// Penalty is how many levels the attack roll loses to how the weapon is
 	// held, such as a two-handed sword in one hand.
 	Penalty float64
+	// Handicaps are rolled with every use of the attack, for things that
+	// make it harder, such as attacking with several parts at once.
+	Handicaps []Handicap
 	// Effort is rolled with every use of the attack, normally the attacker's
 	// stamina against how heavy the weapon is. A lost roll lowers the attack
 	// by the levels it was lost by; a won roll changes nothing. No
@@ -78,6 +81,25 @@ type Defence struct {
 // that it costs the roll it belongs to.
 func strain(ctx Context, effort Challenge, who *Object, targetID string, rng *rand.Rand) float64 {
 	return math.Min(0, effort.Check(ctx, who, targetID, rng))
+}
+
+// Handicap is something that makes an attack harder, by how well the
+// attacker copes with it.
+type Handicap struct {
+	// Challenge is the attacker's skill against how hard it is to cope.
+	Challenge Challenge
+	// Penalty is how many levels the worst roll takes off the attack. A
+	// perfect roll takes off none.
+	Penalty float64
+}
+
+// handicap is how many levels the attack loses to its handicaps this time.
+func (a *Attack) handicap(ctx Context, attacker *Object, targetID string, rng *rand.Rand) float64 {
+	lost := 0.0
+	for _, handicap := range a.Handicaps {
+		lost += handicap.Penalty * (1 - Quality(handicap.Challenge.Check(ctx, attacker, targetID, rng)))
+	}
+	return lost
 }
 
 // Gear is an item used in a fight and how much its condition matters. An
@@ -431,7 +453,7 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 	// clock. That is why later phases are levelled only when reached. The
 	// first phase is always reached, and its level is what the attacker
 	// learns against.
-	attackLevel := attacker.EffectiveSkills(ctx, a.Skills) - a.distancePenalty(distance) - a.Penalty - a.Weapon.penalty() + strain(ctx, a.Effort, attacker, defender.Unsafe.ID, rng)
+	attackLevel := attacker.EffectiveSkills(ctx, a.Skills) - a.distancePenalty(distance) - a.Penalty - a.Weapon.penalty() - a.handicap(ctx, attacker, defender.Unsafe.ID, rng) + strain(ctx, a.Effort, attacker, defender.Unsafe.ID, rng)
 	firstLevel := level(phases[0])
 	result := AttackResult{
 		Force:   attacker.Roll(ctx, a.Skills, defender.Unsafe.ID, attackLevel, firstLevel, rng),

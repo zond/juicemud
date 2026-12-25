@@ -2,6 +2,7 @@ package structs
 
 import (
 	"maps"
+	"math"
 	"slices"
 	"testing"
 	"time"
@@ -51,7 +52,7 @@ func attackers(attacks map[string]Attack) map[string]string {
 }
 
 func TestKitOfEmptyHandsIsTwoFists(t *testing.T) {
-	attacks, defences := human().Kit(kitContext(), nil)
+	attacks, defences := human().Kit(kitContext(), nil, nil)
 
 	if got := attackers(attacks); !maps.Equal(got, map[string]string{"leftHand": "unarmed", "rightHand": "unarmed"}) {
 		t.Errorf("attacks with %v, want a fist on each hand", got)
@@ -64,7 +65,7 @@ func TestKitOfEmptyHandsIsTwoFists(t *testing.T) {
 func TestKitOfAHeldWeapon(t *testing.T) {
 	sword := weapon("sword", 10)
 
-	attacks, defences := human().Kit(kitContext(), map[string]*Object{"rightHand": sword})
+	attacks, defences := human().Kit(kitContext(), map[string]*Object{"rightHand": sword}, nil)
 
 	if got := attackers(attacks); !maps.Equal(got, map[string]string{"leftHand": "unarmed", "rightHand": "sword"}) {
 		t.Errorf("attacks with %v, want a sword in the right hand and a fist on the left", got)
@@ -77,12 +78,12 @@ func TestKitOfAHeldWeapon(t *testing.T) {
 func TestKitWeaponInFewerHandsThanItWants(t *testing.T) {
 	great := weapon("greatsword", 10)
 
-	both, _ := human().Kit(kitContext(), map[string]*Object{"leftHand": great, "rightHand": great})
+	both, _ := human().Kit(kitContext(), map[string]*Object{"leftHand": great, "rightHand": great}, nil)
 	if len(both) != 1 || both["leftHand"].Penalty != 0 {
 		t.Errorf("in both hands: %v attacks, penalty %v; want one attack without penalty", len(both), both["leftHand"].Penalty)
 	}
 
-	one, defences := human().Kit(kitContext(), map[string]*Object{"rightHand": great})
+	one, defences := human().Kit(kitContext(), map[string]*Object{"rightHand": great}, nil)
 	if one["rightHand"].Penalty != 5 || defences.Parry.Bonus != -5 {
 		t.Errorf("in one hand: attack penalty %v and parry bonus %v, want 5 and -5", one["rightHand"].Penalty, defences.Parry.Bonus)
 	}
@@ -98,7 +99,7 @@ func TestKitWithoutAWorkingHand(t *testing.T) {
 
 	disabled := human()
 	disabled.Unsafe.BodyParts = map[string]BodyPartState{"rightHand": {Damage: 10}}
-	attacks, _ := disabled.Kit(ctx, held)
+	attacks, _ := disabled.Kit(ctx, held, nil)
 	if len(attacks) != 1 || attacks["leftHand"].Penalty != 5 {
 		t.Errorf("with a disabled hand: %v, want one attack at a penalty of 5", attacks)
 	}
@@ -106,7 +107,7 @@ func TestKitWithoutAWorkingHand(t *testing.T) {
 	// The hand goes with the arm.
 	severed := human()
 	severed.Unsafe.BodyParts = map[string]BodyPartState{"rightArm": {Severed: true}}
-	attacks, _ = severed.Kit(ctx, held)
+	attacks, _ = severed.Kit(ctx, held, nil)
 	if len(attacks) != 1 || attacks["leftHand"].Penalty != 5 {
 		t.Errorf("with a lost arm: %v, want one attack at a penalty of 5", attacks)
 	}
@@ -115,7 +116,7 @@ func TestKitWithoutAWorkingHand(t *testing.T) {
 func TestKitHandHoldingSomethingElseIsBusy(t *testing.T) {
 	lantern := item(10)
 
-	attacks, _ := human().Kit(kitContext(), map[string]*Object{"rightHand": lantern})
+	attacks, _ := human().Kit(kitContext(), map[string]*Object{"rightHand": lantern}, nil)
 
 	if got := attackers(attacks); !maps.Equal(got, map[string]string{"leftHand": "unarmed"}) {
 		t.Errorf("attacks with %v, want only the free fist", got)
@@ -123,7 +124,7 @@ func TestKitHandHoldingSomethingElseIsBusy(t *testing.T) {
 }
 
 func TestKitBrokenWeaponDoesNothing(t *testing.T) {
-	attacks, defences := human().Kit(kitContext(), map[string]*Object{"rightHand": weapon("sword", 0)})
+	attacks, defences := human().Kit(kitContext(), map[string]*Object{"rightHand": weapon("sword", 0)}, nil)
 
 	if _, found := attacks["rightHand"]; found || len(defences.Parry.Skills) != 0 {
 		t.Errorf("a broken sword attacks or parries: %v, %+v", attackers(attacks), defences.Parry)
@@ -135,14 +136,14 @@ func TestKitPicksTheBestParryAndBlock(t *testing.T) {
 	sword := weapon("sword", 10)
 
 	whole := weapon("shield", 10)
-	_, defences := human().Kit(ctx, map[string]*Object{"leftHand": whole, "rightHand": sword})
+	_, defences := human().Kit(ctx, map[string]*Object{"leftHand": whole, "rightHand": sword}, nil)
 	if defences.Parry.Item != whole || defences.Block.Item != whole {
 		t.Errorf("a sound shield should parry and block")
 	}
 
 	// Seven tenths worn costs 7 levels: worse than the sword's parry.
 	worn := weapon("shield", 3)
-	_, defences = human().Kit(ctx, map[string]*Object{"leftHand": worn, "rightHand": sword})
+	_, defences = human().Kit(ctx, map[string]*Object{"leftHand": worn, "rightHand": sword}, nil)
 	if defences.Parry.Item != sword || defences.Block.Item != worn {
 		t.Errorf("with a worn shield the sword should parry and the shield still block")
 	}
@@ -152,7 +153,7 @@ func TestKitOfSomethingWithoutABodyIsEmpty(t *testing.T) {
 	rock := human()
 	rock.Unsafe.BodyConfigID = ""
 
-	if attacks, defences := rock.Kit(kitContext(), nil); len(attacks) != 0 || len(defences.Parry.Skills) != 0 {
+	if attacks, defences := rock.Kit(kitContext(), nil, nil); len(attacks) != 0 || len(defences.Parry.Skills) != 0 {
 		t.Errorf("got %v and %+v, want nothing", attacks, defences)
 	}
 }
@@ -166,5 +167,53 @@ func TestResolveAttackPenaltyLowersTheForce(t *testing.T) {
 
 	if !near(got.Force, 5) {
 		t.Errorf("force %v, want 5: level 20 less 10, rolled at a half", got.Force)
+	}
+}
+
+func TestKitAttacksOnlyWithThePartsNamed(t *testing.T) {
+	ctx := kitContext()
+	held := map[string]*Object{"leftHand": weapon("shield", 10), "rightHand": weapon("sword", 10)}
+
+	attacks, defences := human().Kit(ctx, held, map[string]bool{"rightHand": true})
+
+	if got := attackers(attacks); !maps.Equal(got, map[string]string{"rightHand": "sword"}) {
+		t.Errorf("attacks with %v, want only the sword", got)
+	}
+	if len(attacks["rightHand"].Handicaps) != 0 {
+		t.Errorf("one attacking part is handicapped: %+v", attacks["rightHand"].Handicaps)
+	}
+	if defences.Block.Item != held["leftHand"] {
+		t.Errorf("the shield does not block when its hand does not attack")
+	}
+}
+
+func TestKitHandicapsEveryAttackForEachExtraAttackingPart(t *testing.T) {
+	ctx := kitContext()
+
+	// The humanoid loses up to 8 levels per extra attacking part.
+	two, _ := human().Kit(ctx, map[string]*Object{"rightHand": weapon("sword", 10)}, nil)
+	for part, attack := range two {
+		if len(attack.Handicaps) != 1 || attack.Handicaps[0].Penalty != 8 {
+			t.Errorf("%s with two attacking parts: handicaps %+v, want one of 8", part, attack.Handicaps)
+		}
+	}
+}
+
+func TestResolveHandicapLowersTheAttackByHowBadlyItIsRolled(t *testing.T) {
+	ctx := kitContext()
+	juggling := &Attack{
+		Skills: testSword.Skills, Damage: testSword.Damage,
+		Handicaps: []Handicap{{Challenge: Challenge{Skills: map[string]bool{"multi wielding": true}}, Penalty: 20}},
+	}
+
+	for _, roll := range []struct{ mine, theirs, level float64 }{
+		{0.5, 0.5, 10},   // An even roll loses half the penalty.
+		{0.75, 0.25, 15}, // Three quarters of the way to perfect loses a quarter.
+	} {
+		attacker := fighter("a", 100, map[string]float32{"sword": 20})
+		got := juggling.Resolve(ctx, attacker, fighter("d", 100, nil), Defences{}, 0, fixedRng(t, roll.mine, roll.theirs, 0.5, 0, 0))
+		if want := math.Pow(10, roll.level/10) / 2; !near(got.Force, want) {
+			t.Errorf("handicap roll %v against %v: force %v, want %v", roll.mine, roll.theirs, got.Force, want)
+		}
 	}
 }

@@ -46,7 +46,7 @@ func person(name string, level float32) side {
 	return side{
 		Name:     name,
 		Health:   10,
-		Skills:   map[string]float32{"sword": level, "parry": level, "dodge": level, "block": level, "speed": level, "footwork": level, "unarmed": level},
+		Skills:   map[string]float32{"sword": level, "parry": level, "dodge": level, "block": level, "speed": level, "footwork": level, "unarmed": level, "multi wielding": level},
 		Attack:   sword(),
 		Footwork: map[string]bool{"footwork": true},
 		Defences: structs.Defences{
@@ -327,20 +327,29 @@ func scenarios() []scenario {
 		scenario{Name: "A spear, B sword, both mail", A: p("A", 10, spearman, suit(mail, 200)), B: p("B", 10, suit(mail, 200))},
 		scenario{Name: "A spear, B sword, both plate", A: p("A", 10, spearman, suit(platemail, 300)), B: p("B", 10, suit(platemail, 300))},
 	)
+	everyPart := func(s *side) { s.EveryPart = true }
+	wielding := func(edge float32) func(*side) {
+		return func(s *side) { s.Skills["multi wielding"] += edge }
+	}
 	unarmed := func(edge float32) func(*side) {
 		return func(s *side) { s.Skills["unarmed"] += edge }
 	}
 	all = append(all,
-		scenario{Name: "hands: fists against fists", A: p("A", 10, holding("", "")), B: p("B", 10, holding("", ""))},
+		scenario{Name: "hands: fist against fist", A: p("A", 10, holding("", "")), B: p("B", 10, holding("", ""))},
+		scenario{Name: "hands: both fists against one fist", A: p("A", 10, holding("", ""), everyPart), B: p("B", 10, holding("", ""))},
+		scenario{Name: "hands: both fists, 10 better at it, against one fist", A: p("A", 10, holding("", ""), everyPart, wielding(10)), B: p("B", 10, holding("", ""))},
 		scenario{Name: "hands: sword against sword", A: p("A", 10, holding("", "sword")), B: p("B", 10, holding("", "sword"))},
-		scenario{Name: "hands: fists against sword", A: p("A", 10, holding("", "")), B: p("B", 10, holding("", "sword"))},
-		scenario{Name: "hands: fists 5 better unarmed against sword", A: p("A", 10, holding("", ""), unarmed(5)), B: p("B", 10, holding("", "sword"))},
-		scenario{Name: "hands: fists 5 better at everything against sword", A: p("A", 15, holding("", "")), B: p("B", 10, holding("", "sword"))},
-		scenario{Name: "hands: fists against dagger", A: p("A", 10, holding("", "")), B: p("B", 10, holding("", "dagger"))},
+		scenario{Name: "hands: sword and fist against sword", A: p("A", 10, holding("", "sword"), everyPart), B: p("B", 10, holding("", "sword"))},
+		scenario{Name: "hands: sword and fist, 10 better at it, against sword", A: p("A", 10, holding("", "sword"), everyPart, wielding(10)), B: p("B", 10, holding("", "sword"))},
+		scenario{Name: "hands: fist against sword", A: p("A", 10, holding("", "")), B: p("B", 10, holding("", "sword"))},
+		scenario{Name: "hands: both fists against sword", A: p("A", 10, holding("", ""), everyPart), B: p("B", 10, holding("", "sword"))},
+		scenario{Name: "hands: fist 5 better unarmed against sword", A: p("A", 10, holding("", ""), unarmed(5)), B: p("B", 10, holding("", "sword"))},
 		scenario{Name: "hands: sword and shield against sword", A: p("A", 10, holding("shield", "sword")), B: p("B", 10, holding("", "sword"))},
-		scenario{Name: "hands: two daggers against sword", A: p("A", 10, holding("dagger", "dagger")), B: p("B", 10, holding("", "sword"))},
+		scenario{Name: "hands: sword and shield against sword and fist", A: p("A", 10, holding("shield", "sword")), B: p("B", 10, holding("", "sword"), everyPart)},
+		scenario{Name: "hands: one of two daggers against sword", A: p("A", 10, holding("dagger", "dagger")), B: p("B", 10, holding("", "sword"))},
+		scenario{Name: "hands: two daggers against sword", A: p("A", 10, holding("dagger", "dagger"), everyPart), B: p("B", 10, holding("", "sword"))},
+		scenario{Name: "hands: two daggers, 10 better at it, against sword", A: p("A", 10, holding("dagger", "dagger"), everyPart, wielding(10)), B: p("B", 10, holding("", "sword"))},
 		scenario{Name: "hands: greatsword against sword", A: p("A", 10, holding("greatsword", "greatsword")), B: p("B", 10, holding("", "sword"))},
-		scenario{Name: "hands: greatsword against sword and shield", A: p("A", 10, holding("greatsword", "greatsword")), B: p("B", 10, holding("shield", "sword"))},
 		scenario{Name: "hands: greatsword in one hand against sword", A: p("A", 10, holding("", "greatsword")), B: p("B", 10, holding("", "sword"))},
 	)
 	for i := range all {

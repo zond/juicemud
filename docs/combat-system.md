@@ -99,7 +99,8 @@ Rolls are made at the moment of the action they affect:
 | Speed | Once per attack, to time the next one |
 | Armour use | Once per layer, per hit that reaches it |
 | Weapon wear | Once per attack that lands |
-| Split attention | Once per attack made while aiming at more than one target |
+| Multi wielding | Once per attack made while attacking with more than one part |
+| Multi targeting | Once per attack made while aiming at more than one target |
 | Healing | Once per hit taken |
 | Stance | Once per attack made or received, and once when the stance is taken |
 
@@ -325,7 +326,8 @@ A body type has parts, held in a map keyed by part ID. Each part has:
 | Natural attack | A weapon type for attacking with the bare part, if any. |
 
 The body type itself has a dodge bonus, a healing challenge, the numbers for
-[bleeding](#bleeding), and a split-attention challenge and penalty.
+[bleeding](#bleeding), and a challenge and penalty each for
+[multi wielding and multi targeting](#targets).
 
 Health shares need not add up to 1. Body health and part health are separate
 pools, and nothing adds the parts together. A share of 0 or below is refused.
@@ -544,16 +546,28 @@ Items do not mend by themselves. Repair is a script adding health.
 ### Targets
 
 Each attacking part has its own target and its own next-attack time, stored
-on the fighter. A plain attack aims every part at the same target. A script
-can aim one part elsewhere.
+on the fighter. A fighter attacks only with the parts they have chosen to.
+A plain attack uses one: the main weapon. A script can switch on more parts,
+and aim one of them elsewhere. How a player chooses is not designed; it
+belongs with [stances](#stances), aiming and guarding.
 
 Changing a part's target costs that part's tempo: its next attack is timed
 afresh.
 
-While a fighter's parts are aimed at more than one target, every attack they
-make rolls the body type's split-attention challenge, and the attack roll is
-lowered by the split-attention penalty, scaled by the quality, for each extra
-target. This is easy and small for an octopus, hard and large for a person.
+Doing several things at once is two skills, each with a challenge and a
+penalty on the body type:
+
+- **Multi wielding.** While a fighter attacks with more than one part, every
+  attack they make rolls the multi-wielding challenge, and is lowered by the
+  penalty, scaled by the quality, for each attacking part beyond the first.
+  A sword and a free fist is two parts. A shield does not count: blocking
+  is not attacking.
+- **Multi targeting.** While their parts are aimed at more than one target,
+  every attack rolls the multi-targeting challenge in the same way, for each
+  extra target. Not built yet.
+
+Both are easy and small for an octopus, hard and large for a person. A
+perfect roll loses none of the penalty and the worst roll all of it.
 
 The engine does not pick targets and does not make anyone hit back. Scripts
 decide.
@@ -1269,45 +1283,52 @@ third worn at the end.
 
 Accepted.
 
-**Step 9.** Fighters marked "hands" fight with what their hands hold. Each
-held weapon and each free hand is an attack with its own timing. A weapon
-in fewer hands than it wants loses levels, and a disabled or lost hand
-holds nothing. The best parry and the best block among the held things are
-used.
+**Step 9.** Fighters marked "hands" fight with what their hands hold. A
+weapon in fewer hands than it wants loses levels, and a disabled or lost
+hand holds nothing. The best parry and the best block among the held things
+are used. A fighter attacks with their most damaging weapon only, unless it
+says otherwise; one who attacks with more parts rolls multi wielding with
+every attack.
 
 The numbers are placeholders. A fist does 2 bludgeoning damage every 1 to 2
 seconds from half a metre, and cannot parry or block. The greatsword does
 half again the sword's damage from 1.6 m every 3 to 5 seconds, wants two
-hands and loses 5 levels per missing hand. 3,000 fights per scenario,
-unarmoured, all skills at 10 unless it says so.
+hands and loses 5 levels per missing hand. The humanoid's multi-wielding
+challenge is at level 10 and its penalty is 8 levels per extra part. 1,500
+fights per scenario, unarmoured, all skills at 10 unless it says so.
 
 | Scenario | A wins | Median length |
 |---|---|---|
-| Fists against fists | 50% | 8 s |
-| Sword against sword | 51% | 11 s |
-| Fists against sword | 10% | 11 s |
-| Fists, five better unarmed, against sword | 59% | 8 s |
-| Fists, five better at everything, against sword | 97% | 6 s |
-| Fists against dagger | 4% | 7 s |
-| Sword and shield against sword | 54% | 19 s |
-| Two daggers against sword | 26% | 22 s |
-| Greatsword against sword | 32% | 16 s |
-| Greatsword against sword and shield | 35% | 35 s |
-| Greatsword in one hand against sword | 10% | 15 s |
+| Fist against fist | 52% | 15 s |
+| Both fists against one fist | 48% | 15 s |
+| Both fists, ten better at multi wielding, against one fist | 83% | 11 s |
+| Sword against sword | 51% | 18 s |
+| Sword and fist against sword | 33% | 20 s |
+| Sword and fist, ten better at multi wielding, against sword | 63% | 16 s |
+| Fist against sword | 2% | 15 s |
+| Fist, five better unarmed, against sword | 27% | 13 s |
+| Sword and shield against sword | 82% | 23 s |
+| Sword and shield against sword and fist | 93% | 24 s |
+| One of two daggers against sword | 43% | 28 s |
+| Two daggers against sword | 51% | 26 s |
+| Two daggers, ten better at multi wielding, against sword | 80% | 16 s |
+| Greatsword against sword | 66% | 24 s |
+| Greatsword in one hand against sword | 4% | 24 s |
 
-- Two fists against a sword win one fight in ten between equals, and it
-  takes five levels of unarmed skill to make it even. That is a fair
-  picture.
-- A free hand punches. A swordsman with an empty off hand lands punches as
-  well, so sword against sword takes 11 s here, against 18 s for the
-  fighters of the earlier steps, who had one attack. It is also why a
-  shield in the off hand gains only 54%: it replaces a fist.
-- Fists kill too fast. Four fists at 2 damage end a fight in 8 s, by death.
-- The greatsword loses to the sword. It is slow, it parries slowly, and its
-  wielder has no free hand. Its numbers need work.
-- The simulation lets a fighter want one distance, that of the attack with
-  the most damage, so a swordsman does not step in to punch. The design
-  does not say this yet. It belongs with step 10.
+- A second attacking part is a trade for a person. Untrained, both fists
+  are no better than one, and adding a punch to a sword loses fights.
+  Trained, it wins them.
+- Two daggers together draw level with a sword, where one dagger does not.
+- A shield in the off hand is worth much more than a fist there.
+- A bare fist hardly ever beats a sword, because it cannot parry. Five
+  levels of unarmed skill win one fight in four.
+- A greatsword beats a sword two times in three, and is nearly useless in
+  one hand.
+- An earlier run had every free hand punching by default. Sword against
+  sword then took 11 s and a fist fight 8 s.
+- The simulation lets a fighter want one distance, that of their most
+  damaging attack. The design does not say this yet. It belongs with step
+  10.
 - Not accepted yet.
 
 Known risks to watch for:
