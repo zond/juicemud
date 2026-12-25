@@ -162,13 +162,16 @@ For parry, dodge and block the amount is a roll of the defender's skill.
   rat.
 - Parry and block roll at the skill plus a bonus written on the item used:
   negative for a dagger parrying, positive for a large shield blocking.
-- A parry or block may name a *recovery timer*. The timer starts each time
-  the defence is used, and a defence used again before the timer has run
-  out rolls lower. A sword that takes 2 seconds to recover parries a second
-  blow after 1 second at a quarter of its strength. This is how a fast
-  weapon, or a second opponent, gets past a slow one. Timers are set up
-  like skills, with a recharge time and a reuse value, but have no level
-  and cannot be trained.
+- A parry or block may have a *recovery time*, written on the item. A
+  defence whose skill was used less than that long ago rolls lower: a sword
+  that takes 2 seconds to recover parries a second blow after 1 second at a
+  quarter of its strength. This is how a fast weapon, or a second opponent,
+  gets past a slow one. It is the skill's own
+  [recharge rule](skill-system.md), with the item's time used when it is
+  longer than the skill's.
+- Attacks have no recovery time. How often a weapon attacks is already set
+  by its speed roll. Weakening attacks made soon after a parry was tried,
+  and let a dagger beat a sword 98% of the time.
 - Every one of these rolls is then lowered by the *defence penalty*, 3
   levels. Stopping a blow is harder than striking one. Without the penalty
   a fighter with several defences is almost never hit; see
@@ -687,7 +690,7 @@ line on what its simulation showed and what changed because of it, under
 | 1 | The duel: two fighters with only body health, one attack each, dodge, attack timing on a fake clock, death at zero, and the simulation program | Does skill difference decide fights the way it should? How long do fights last? | accepted |
 | 2 | Parry and block | Are equal fights with all three defences too slow? | simulated |
 | 2b | Distance and footwork | Does the longer weapon have an edge that good footwork can beat? | simulated |
-| 2d | Recovery timers on parry and block | Does a fast weapon get an edge over a slow one, without changing fights between like weapons? | simulated |
+| 2d | Recovery time on parry and block | Does a fast weapon get an edge over a slow one, without changing fights between like weapons? | simulated |
 | 2c | Stamina: a slowly recharging skill in every combat roll | Does tiring decide long fights without odd winners? | not started |
 | 3 | Body parts: where a hit lands, part damage, passing out | Do fights end in believable ways? | not started |
 | 4 | Severing and the part tree | How often are limbs lost? | not started |
@@ -836,9 +839,10 @@ with more reach.
   against another dagger.
 
 **Step 2d.** Same scenarios. Sword and shield take 2 seconds to recover
-after a parry or block, the dagger half a second, with a reuse value of 0.2.
+after a parry or block, the dagger half a second. The parry and block
+skills have a reuse value of 0.2.
 
-| Scenario | A wins before | A wins with timers |
+| Scenario | A wins before | A wins with recovery |
 |---|---|---|
 | A dagger, B sword | 25% | 42% |
 | A dagger that parries 5 levels worse, B sword | 6% | 13% |

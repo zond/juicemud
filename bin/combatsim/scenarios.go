@@ -37,7 +37,7 @@ func person(name string, level float32) side {
 		Attack:   sword(),
 		Footwork: map[string]bool{"footwork": true},
 		Defences: structs.Defences{
-			Parry: structs.Defence{Skills: map[string]bool{"parry": true}, Recovery: "swordRecovery"},
+			Parry: structs.Defence{Skills: map[string]bool{"parry": true}, Recovery: 2},
 			Dodge: structs.Defence{Skills: map[string]bool{"dodge": true}},
 		},
 	}
@@ -60,23 +60,21 @@ func daggerFighter(parryBonus float64) func(*side) {
 	return func(s *side) {
 		s.Attack = dagger()
 		s.Defences.Parry.Bonus = parryBonus
-		s.Defences.Parry.Recovery = "daggerRecovery"
+		s.Defences.Parry.Recovery = 0.5
 	}
 }
 
-// recoveries are how long each kind of item takes to be ready to defend
-// again. The sword's matches its shortest time between blows, so two swords
-// do not hurry each other.
-var recoveries = map[string]structs.SkillConfig{
-	"swordRecovery":  {Recharge: 2, Reuse: 0.2},
-	"shieldRecovery": {Recharge: 2, Reuse: 0.2},
-	"daggerRecovery": {Recharge: 0.5, Reuse: 0.2},
+// hurried is what is left of a defence used again at once, before any
+// recovery. It is set on the defence skills.
+var hurried = map[string]structs.SkillConfig{
+	"parry": {Reuse: 0.2, Forget: structs.DefaultSkillConfig().Forget},
+	"block": {Reuse: 0.2, Forget: structs.DefaultSkillConfig().Forget},
 }
 
 func unarmoured(s *side) { s.Defences.Parry = structs.Defence{} }
 
 func shield(s *side) {
-	s.Defences.Block = structs.Defence{Skills: map[string]bool{"block": true}, Recovery: "shieldRecovery"}
+	s.Defences.Block = structs.Defence{Skills: map[string]bool{"block": true}, Recovery: 2}
 }
 
 func with(s side, change func(*side)) side {
@@ -123,7 +121,7 @@ func scenarios() []scenario {
 		{Name: "A against a crate", A: person("A", 10), B: side{Name: "B", Health: 10}},
 	}
 	for i := range all {
-		configs := maps.Clone(recoveries)
+		configs := maps.Clone(hurried)
 		maps.Copy(configs, all[i].SkillConfigs)
 		all[i].SkillConfigs = configs
 	}

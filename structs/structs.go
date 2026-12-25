@@ -273,7 +273,7 @@ func (c *Challenge) CheckWithDetails(ctx Context, challenger *Object, targetID s
 	// Sorted so the same roll always blames the same skill: map order is random.
 	for _, name := range slices.Sorted(maps.Keys(c.Skills)) {
 		skill := challenger.Unsafe.Skills[name]
-		effective := skill.chargedPracticalLevel(ctx)
+		effective := skill.chargedPracticalLevel(ctx, 0)
 		// Use inverse of effective as weight (clamped to avoid division by zero/negative)
 		weight := 1.0 / math.Max(1, effective)
 		weights = append(weights, skillWeight{name, weight})
@@ -411,6 +411,12 @@ func (o *Object) AddDescriptionChallenge(added Challenge) (*Object, error) {
 // IMPORTANT: Must be called immediately before Roll since Roll updates LastUsedAt.
 // IMPORTANT: Caller must hold write access to the object (modifies Skills).
 func (o *Object) EffectiveSkills(ctx Context, skills map[string]bool) float64 {
+	return o.effectiveSkills(ctx, skills, 0)
+}
+
+// effectiveSkills is EffectiveSkills for a use with its own recovery time,
+// see Skill.rechargeCoeff. It must be followed by roll with the same recovery.
+func (o *Object) effectiveSkills(ctx Context, skills map[string]bool, recovery SkillDuration) float64 {
 	if len(skills) == 0 {
 		return 0
 	}
@@ -427,7 +433,7 @@ func (o *Object) EffectiveSkills(ctx Context, skills map[string]bool) float64 {
 		o.Unsafe.Skills[name] = skill
 
 		// Get effective level (Practical + recharge penalty)
-		sum += skill.chargedPracticalLevel(ctx)
+		sum += skill.chargedPracticalLevel(ctx, recovery)
 	}
 
 	return sum / float64(len(skills))
@@ -440,6 +446,11 @@ func (o *Object) EffectiveSkills(ctx Context, skills map[string]bool) float64 {
 // If rng is provided, uses it (for static challenges needing multiple rolls from same sequence).
 // IMPORTANT: Caller must hold write access to the object (modifies Skills).
 func (o *Object) Roll(ctx Context, skills map[string]bool, target string, precomputedEffective, opposingEffective float64, rng *rand.Rand) float64 {
+	return o.roll(ctx, skills, target, precomputedEffective, opposingEffective, 0, rng)
+}
+
+// roll is Roll for a use with its own recovery time, see Skill.rechargeCoeff.
+func (o *Object) roll(ctx Context, skills map[string]bool, target string, precomputedEffective, opposingEffective float64, recoveryTime SkillDuration, rng *rand.Rand) float64 {
 	if rng == nil {
 		rng = multiSkillRng(ctx, skills, o.Unsafe.ID, target)
 	}
@@ -466,7 +477,7 @@ func (o *Object) Roll(ctx Context, skills map[string]bool, target string, precom
 		}
 
 		// Update state after learning
-		rechargeCoeff := skill.rechargeCoeff(ctx)
+		rechargeCoeff := skill.rechargeCoeff(ctx, recoveryTime)
 		skill.LastBase = float32(rechargeCoeff)
 		skill.LastUsedAt = at.Uint64()
 
@@ -978,7 +989,7 @@ func (s *Skill) specificRecharge(at Timestamp, recharge SkillDuration) float64 {
 // - Add growthGain to both Practical and Theoretical
 func (s *Skill) learningGains(ctx Context, challengeLevel float64) (recoveryGain, growthGain float64) {
 	// Use same recharge calculation as skill use (includes cumulative Reuse penalty)
-	rechargeCoeff := s.rechargeCoeff(ctx)
+	rechargeCoeff := s.rechargeCoeff(ctx, 0)
 
 	// Part 1: Recovery (Practical → Theoretical)
 	// Recover proportional to gap, modified by recharge
@@ -1027,18 +1038,25 @@ func (s *Skill) practicalPostForget(ctx Context) float64 {
 
 // rechargeCoeff returns the amount of skill level useable considering recharge time.
 // If Recharge is 0 (no cooldown), returns 1.0 (fully available).
-func (s *Skill) rechargeCoeff(ctx Context) float64 {
+//
+// recovery is used in place of the skill's configured Recharge for this use
+// if it is the longer of the two. It lets the thing a skill is used with
+// set how soon it can be used again: a heavy sword parries slower than a
+// dagger with the same skill. The longer one counts, so a quick weapon
+// cannot make a skill that tires recover faster.
+func (s *Skill) rechargeCoeff(ctx Context, recovery SkillDuration) float64 {
 	if s.LastUsedAt == 0 {
 		return 1.0
 	}
 
 	cfg := ctx.ServerConfig()
 	sk := cfg.GetSkillConfig(s.Name)
-	if sk.Recharge == 0 {
+	recovery = max(recovery, sk.Recharge)
+	if recovery == 0 {
 		return 1.0
 	}
 	at := Stamp(ctx.Now())
-	rechargeCoeff := s.specificRecharge(at, sk.Recharge)
+	rechargeCoeff := s.specificRecharge(at, recovery)
 	cumulativeReuse := float64(s.LastBase) * sk.Reuse
 	return cumulativeReuse + (1-cumulativeReuse)*rechargeCoeff
 }
@@ -1046,8 +1064,8 @@ func (s *Skill) rechargeCoeff(ctx Context) float64 {
 // chargedPracticalLevel returns the skill's practical level with recharge penalty applied.
 // effective = Practical + 10 * log10(rechargeCoeff)
 // Caller should ensure forgetting has been applied to Practical if needed.
-func (s *Skill) chargedPracticalLevel(ctx Context) float64 {
-	rechargeCoeff := math.Max(MinValue, s.rechargeCoeff(ctx))
+func (s *Skill) chargedPracticalLevel(ctx Context, recovery SkillDuration) float64 {
+	rechargeCoeff := math.Max(MinValue, s.rechargeCoeff(ctx, recovery))
 	return float64(s.Practical) + 10*math.Log10(rechargeCoeff)
 }
 

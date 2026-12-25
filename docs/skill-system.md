@@ -130,11 +130,17 @@ If no `Forget` is configured, `forgottenPractical = skill.Practical`.
 
 Skills need recovery time between uses. The recharge coefficient penalizes rapid reuse:
 
-If the skill has a `Recharge` duration configured:
+A single use may bring its own recovery time, for what the skill is used
+with: a parry with a heavy sword recovers slower than one with a dagger. The
+longer of that time and the skill's configured `Recharge` is used. Only
+combat defences do this so far, see
+[combat-system.md](combat-system.md#phases).
+
+If there is a recharge time:
 
 ```
 nanosSinceLastUse = now - skill.LastUsedAt
-rechargeFraction = nanosSinceLastUse / skillConfig.Recharge
+rechargeFraction = nanosSinceLastUse / max(skillConfig.Recharge, recovery of this use)
 baseRecharge = min(1, rechargeFraction^2)
 
 cumulativeReuse = skill.LastBase * skillConfig.Reuse

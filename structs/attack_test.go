@@ -380,28 +380,26 @@ func TestApproachIsContestedWhenOnlyTheAttackerIsContent(t *testing.T) {
 }
 
 func TestResolveDefenceUsedAgainTooSoonIsWeaker(t *testing.T) {
-	config := NewServerConfig()
-	config.SetSkillConfig("swordRecovery", SkillConfig{Recharge: 2})
 	start := time.Unix(1000, 0)
 	attacker := fighter("a", 100, map[string]float32{"sword": 20})
 	defender := fighter("d", 100, map[string]float32{"parry": defended})
-	defences := Defences{Parry: Defence{Skills: map[string]bool{"parry": true}, Recovery: "swordRecovery"}}
-	parried := func(after time.Duration) float64 {
-		ctx := newTestContext(config, start.Add(after))
+	parried := func(after time.Duration, recovery SkillDuration) float64 {
+		ctx := newTestContext(NewServerConfig(), start.Add(after))
+		defences := Defences{Parry: Defence{Skills: map[string]bool{"parry": true}, Recovery: recovery}}
 		return testSword.Resolve(ctx, attacker, defender, defences, 0, fixedRng(t, 0.9, 0.5, 0)).Removed[ParryPhase]
 	}
 
-	if got := parried(0); !near(got, 5) {
+	if got := parried(0, 2); !near(got, 5) {
 		t.Errorf("first parry removed %v, want 5", got)
 	}
-	// Half the recharge time has passed: a quarter of the strength.
-	if got := parried(time.Second); !near(got, 1.25) {
-		t.Errorf("parry after 1s removed %v, want 1.25", got)
+	// Half the recovery time has passed: a quarter of the strength.
+	if got := parried(time.Second, 2); !near(got, 1.25) {
+		t.Errorf("parry after half its recovery removed %v, want 1.25", got)
 	}
-	if got := parried(4 * time.Second); !near(got, 5) {
-		t.Errorf("parry after a full recovery removed %v, want 5", got)
+	if got := parried(2*time.Second, 0.5); !near(got, 5) {
+		t.Errorf("a quick weapon's parry a second later removed %v, want 5", got)
 	}
-	if timer := defender.Unsafe.Skills["swordRecovery"]; timer.Practical != 0 || timer.Theoretical != 0 {
-		t.Errorf("the recovery timer gained a level: %+v", timer)
+	if got := parried(2*time.Second, 0); !near(got, 5) {
+		t.Errorf("parry without a recovery time removed %v, want 5", got)
 	}
 }

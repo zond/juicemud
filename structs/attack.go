@@ -30,35 +30,11 @@ type Defence struct {
 	// Bonus is added to the level of the roll: the size and shape of the
 	// body for dodge, how well the item suits the job for parry and block.
 	Bonus float64
-	// Recovery names a timer, configured like a skill, that the defence
-	// starts each time it is used. Used again before the timer's recharge
-	// time has passed, the roll is lower. It makes a slow weapon parry
-	// badly against a fast one, or against two opponents. Empty means the
-	// defence is ready again at once.
-	Recovery string
-}
-
-// useRecovery starts the named recovery timer and returns the levels, zero
-// or less, that it costs a roll made now.
-//
-// The timer is kept among the skills for their recharge and reuse rules,
-// but it is not rolled with them: skills rolled together are averaged, and
-// a timer has no level to average. It never goes through Roll, so it
-// cannot be trained.
-func (o *Object) useRecovery(ctx Context, name string) float64 {
-	if name == "" {
-		return 0
-	}
-	timer := o.Unsafe.Skills[name]
-	timer.Name = name
-	coeff := timer.rechargeCoeff(ctx)
-	timer.LastBase = float32(coeff)
-	timer.LastUsedAt = Stamp(ctx.Now()).Uint64()
-	if o.Unsafe.Skills == nil {
-		o.Unsafe.Skills = map[string]Skill{}
-	}
-	o.Unsafe.Skills[name] = timer
-	return 10 * math.Log10(math.Max(MinValue, coeff))
+	// Recovery is how long after its skills were last used the defence is
+	// at full strength again. Sooner than that the roll is lower, so a slow
+	// weapon parries badly against a fast one or against two opponents.
+	// The recharge time of a skill counts instead if it is longer.
+	Recovery SkillDuration
 }
 
 // Defences are what a defender has against one attack.
@@ -194,7 +170,7 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 		phases = append(phases, phase{BlockPhase, defences.Block})
 	}
 	level := func(p phase) float64 {
-		return p.Bonus - DefencePenalty + defender.useRecovery(ctx, p.Recovery) + defender.EffectiveSkills(ctx, p.Skills)
+		return p.Bonus - DefencePenalty + defender.effectiveSkills(ctx, p.Skills, p.Recovery)
 	}
 
 	// EffectiveSkills applies forgetting each time it is called, so every
@@ -215,7 +191,7 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 		if i > 0 {
 			phaseLevel = level(phase)
 		}
-		removed := math.Min(left, defender.Roll(ctx, phase.Skills, attacker.Unsafe.ID, phaseLevel, attackLevel, rng))
+		removed := math.Min(left, defender.roll(ctx, phase.Skills, attacker.Unsafe.ID, phaseLevel, attackLevel, phase.Recovery, rng))
 		result.Removed[phase.name] = removed
 		left -= removed
 		if left == 0 {
