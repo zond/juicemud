@@ -643,38 +643,37 @@ result, about 0.91 at ten levels better.
 
 ### What the simulations showed
 
-**Step 1.** 2,000 fights per scenario. Both fighters have 100 health and a
-sword used every 2 to 4 seconds.
-
-The first run had 20 written damage on the sword. An even duel then took
-about 35 attacks, and that many attacks average the luck away: a fighter two
-levels better at everything won 98.7% of the time. So the sword's written
-damage was doubled to 40, and these are the results with that:
+**Step 1.** 4,000 fights per scenario. A person has 10 health. A sword has
+10 written damage, so a perfect blow kills, and is used every 2 to 4
+seconds.
 
 | Scenario | A wins | Median length |
 |---|---|---|
-| Equal, all skills 10 | 50% | 26 s |
-| A one level better in all skills | 80% | 24 s |
-| A two levels better in all skills | 94% | 20 s |
-| A five levels better in all skills | 100% | 12 s |
-| A two levels better at sword only | 78% | 20 s |
-| A five levels better at sword only | 94% | 14 s |
-| A all sword (20/0), B all dodge (0/20) | 49% | 26 s |
-| A ten levels better at speed only | 68% | 22 s |
-| A dagger (half damage, twice as often), B sword | 52% | 26 s |
-| Equal, sword and dodge tire | 51% | 26 s |
-| A against a crate with 100 health | 100% | 10 s |
+| Equal, all skills 10 | 50% | 11 s |
+| A one level better in all skills | 71% | 10 s |
+| A two levels better in all skills | 87% | 9 s |
+| A five levels better in all skills | 99% | 6 s |
+| A two levels better at sword only | 71% | 9 s |
+| A five levels better at sword only | 85% | 6 s |
+| A all sword (20/0), B all dodge (0/20) | 50% | 10 s |
+| A ten levels better at speed only | 64% | 9 s |
+| A dagger (half damage, twice as often), B sword | 55% | 10 s |
+| Equal, sword and dodge tire | 50% | 11 s |
+| A against a crate with 10 health | 100% | 6 s |
 
-- An equal duel now takes about 17 attacks, half of which land.
-- More written damage means fewer blows and more upsets. With a sword-only
-  edge of two levels the better fighter won 86% at 20 damage, 78% at 40 and
-  74% at 60.
+- An equal duel takes about 7 attacks, half of which land. It is over in
+  two to four landed blows.
+- How deadly a weapon is against health sets how much luck there is. With
+  the sword at a fifth of a person's health an even duel took 35 attacks,
+  and a sword-only edge of two levels won 86%. At two fifths it won 78%,
+  and at a perfect blow kills, 71%.
 - Being better at everything is three edges at once: attack, dodge and
-  speed. That is why "two levels better in all skills" is so much stronger
-  than two levels at the sword.
+  speed. That is why "two levels better in all skills" is stronger than two
+  levels at the sword.
 - Tiring changes nothing in an even duel: both sides tire alike, and only
   the ratio of the rolls matters.
-- Passing out from a blow to the head (step 3) should add more upsets.
+- A dagger beats a sword slightly, because the sword wastes more of its
+  damage on blows that kill with health to spare.
 
 Known risks to watch for:
 

@@ -9,7 +9,7 @@ import (
 func sword() *structs.Attack {
 	return &structs.Attack{
 		Skills:      map[string]bool{"sword": true},
-		Damage:      map[string]float64{"slashing": 40},
+		Damage:      map[string]float64{"slashing": 10},
 		Speed:       structs.Challenge{Skills: map[string]bool{"speed": true}, Level: 10},
 		MinInterval: 2,
 		MaxInterval: 4,
@@ -19,7 +19,7 @@ func sword() *structs.Attack {
 // dagger does half the sword's damage twice as often.
 func dagger() *structs.Attack {
 	d := sword()
-	d.Damage = map[string]float64{"piercing": 20}
+	d.Damage = map[string]float64{"piercing": 5}
 	d.MinInterval, d.MaxInterval = 1, 2
 	return d
 }
@@ -28,7 +28,7 @@ func dagger() *structs.Attack {
 func person(name string, level float32) side {
 	return side{
 		Name:   name,
-		Health: 100,
+		Health: 10,
 		Skills: map[string]float32{"sword": level, "dodge": level, "speed": level},
 		Attack: sword(),
 		Dodge:  structs.Dodge{Skills: map[string]bool{"dodge": true}},
@@ -87,7 +87,7 @@ func scenarios() []scenario {
 		{
 			Name: "A against a crate",
 			A:    person("A", 10),
-			B:    side{Name: "B", Health: 100},
+			B:    side{Name: "B", Health: 10},
 		},
 	}
 }
