@@ -632,12 +632,45 @@ The goals the design is measured against are in
 
 ## E. Scope and document
 
-- **E1. What is in the first version (open).** Ranged, cover, grappling,
+- **E1. What is in the first version (decided).** Ranged, cover, grappling,
   guarding, terrain, stances and status effects are all specified before one
   attack works.
-- **E2. Phase plan (open).** Phase 8 depends on status effects "for wounds",
-  which are not status effects. Phase 11 depends on an undefined
+
+  **Decision:** Build in small steps and simulate each one before the next.
+  The build list below is the plan and the record.
+  - Steps 1 to 9 are the core rules, in simulation only.
+  - Step 10 wires the core into the server, so fights can be played.
+  - After that each feature is one step with two halves: simulate it, and
+    when it is accepted, wire it in. Nothing is wired that has not been
+    simulated and accepted.
+  - Not designed yet, each to get its own short design round at its turn:
+    fleeing and moving during a fight, ranged attacks, aiming at a part,
+    status effects, cover, flanking, grappling, guarding, terrain.
+  - The rewritten design doc describes what is decided and lists the
+    undesigned features by name only. The old text for them is removed.
+- **E2. Phase plan (decided).** Phase 8 depends on status effects "for
+  wounds", which are not status effects. Phase 11 depends on an undefined
   `MovementConfig`.
+
+  **Decision:** The old fourteen phases are replaced by this build list.
+  Status is one of: not started, built, simulated, accepted. Each step gets
+  a line on what the simulation showed and what changed because of it.
+
+  | Step | Adds | The simulation answers | Status |
+  |---|---|---|---|
+  | 1 | The duel: two fighters with only body health, one attack each, dodge, attack timing on a fake clock, death at zero, and the simulation program | Does skill difference decide fights the way it should? How long do fights last? | not started |
+  | 2 | Parry and block | Are equal fights with all three defences too slow? (A9) | not started |
+  | 3 | Body parts: where a hit lands, part damage, passing out | Do fights end in believable ways? | not started |
+  | 4 | Severing and the part tree | How often are limbs lost? | not started |
+  | 5 | Bleeding and healing | Do the wounded die, recover or linger for sensible times? | not started |
+  | 6 | Armour | Is armour worth wearing without making fights endless? | not started |
+  | 7 | Gear condition and wear | Does gear last a sensible number of fights? | not started |
+  | 8 | Holding rules, natural weapons, several attacking parts | Is two fists against one sword a fair picture? | not started |
+  | 9 | Several fighters, split attention | Do three against one and one against three come out right? | not started |
+  | 10 | Server wiring: queue, configs, script functions, events, fight text, the hiding rule (D10), movement rendering (G2) | Not simulated; tested through the game | not started |
+  | 11 | Stances (C4) | Do stances give real choices? | not started |
+  | 12 | Fleeing and moving during a fight (to be designed) | | not started |
+  | later | Ranged attacks, aiming at a part, status effects, cover, flanking, grappling, guarding, terrain (to be designed, one step each) | | not started |
 - **E3. Stale details (open).** Wrong signatures for `Roll`, `Check` and
   `ctx.Now()`; a `BaseDamage` field that does not exist; `map[string]any` in
   the message renderer; `float32` against `float64`; interval limits.
