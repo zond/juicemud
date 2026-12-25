@@ -671,11 +671,27 @@ The goals the design is measured against are in
   | 11 | Stances (C4) | Do stances give real choices? | not started |
   | 12 | Fleeing and moving during a fight (to be designed) | | not started |
   | later | Ranged attacks, aiming at a part, status effects, cover, flanking, grappling, guarding, terrain (to be designed, one step each) | | not started |
-- **E3. Stale details (open).** Wrong signatures for `Roll`, `Check` and
+- **E3. Stale details (decided).** Wrong signatures for `Roll`, `Check` and
   `ctx.Now()`; a `BaseDamage` field that does not exist; `map[string]any` in
   the message renderer; `float32` against `float64`; interval limits.
-- **E4. Form of the doc (open).** It mixes design, plan and status, and
-  documents much that is not built. Decide what the rewritten doc contains.
+
+  **Decision:** Settled by the rewrite. Nearly all of it is in sections
+  that are removed. What remains is checked against the source.
+- **E4. Form of the doc (decided).** It mixes design, plan and status, and
+  documents much that is not built.
+
+  **Decision:**
+  - One document in three parts: design goals (with the timing rule from
+    D4 and the map rule from B1), the design, and the build list from E2.
+  - The design part says once, at the top, that it is a plan. Sections are
+    marked as built when their step is accepted and wired in.
+  - Rules in words and small tables, not Go structs. Field names appear
+    only once the fields exist.
+  - No per-phase integration analysis, edge case list or numbered list of
+    key decisions.
+  - Undesigned features are one short list by name.
+  - This issue file is deleted when the rewrite is done.
+  - Wizard-facing documentation comes with step 10.
 
 ## F. After the design is settled
 
