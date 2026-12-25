@@ -67,23 +67,6 @@ Last updated: 2026-01-09
 
 ## Medium Priority
 
-### 4. structs/combat.go - TakeDamage (~150 lines)
-**Priority: MEDIUM**
-
-**Issues:**
-- Many sequential calculations (damage, overkill, severing, bleeding)
-- Wound level calculation uses cascading if-else with magic numbers
-- Multiple result conditions mixed together
-
-**Suggested fix:**
-- Extract `calculateWoundLevel(damageFraction float64) int32`
-- Extract `handleSeverance(...)` method
-- Consider result builder pattern
-
-**Estimated reduction:** ~20-30 lines, better testability
-
----
-
 ### 5. game/connection.go - objectAttempter.attempt (~135 lines)
 **Priority: MEDIUM**
 

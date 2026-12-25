@@ -36,6 +36,8 @@ func (c *simContext) ServerConfig() *structs.ServerConfig { return c.config }
 type side struct {
 	Name   string
 	Health float32
+	// Body is the body type. Empty is the built-in humanoid.
+	Body   string
 	Skills map[string]float32
 	// Attack is nil for something that does not fight back.
 	Attack   *structs.Attack
@@ -47,13 +49,17 @@ type side struct {
 	Spent map[string]float32
 }
 
-// footing is how the side contests distance: with its footwork, for the
-// best distance of its attack. A side that does not attack does not contest.
-func (s side) footing() structs.Footing {
-	if s.Attack == nil {
+// footing is how the fighter contests distance: with its footwork, for the
+// best distance of its attack. One that cannot attack does not contest.
+func (f *fighter) footing(ctx structs.Context) structs.Footing {
+	if !f.canAttack(ctx) {
 		return structs.Footing{}
 	}
-	return structs.Footing{Skills: s.Footwork, Distance: s.Attack.Distance}
+	return structs.Footing{Skills: f.Footwork, Distance: f.Attack.Distance}
+}
+
+func (f *fighter) canAttack(ctx structs.Context) bool {
+	return f.Attack != nil && !f.object.Unconscious(ctx)
 }
 
 type scenario struct {
@@ -73,11 +79,15 @@ type fighter struct {
 }
 
 func newFighter(s side) *fighter {
+	if s.Body == "" {
+		s.Body = "humanoid"
+	}
 	o := &structs.Object{Unsafe: &structs.ObjectDO{
-		ID:        s.Name,
-		Health:    s.Health,
-		MaxHealth: s.Health,
-		Skills:    map[string]structs.Skill{},
+		ID:           s.Name,
+		Health:       s.Health,
+		MaxHealth:    s.Health,
+		BodyConfigID: s.Body,
+		Skills:       map[string]structs.Skill{},
 	}}
 	for name, level := range s.Skills {
 		o.Unsafe.Skills[name] = structs.Skill{Name: name, Practical: level, Theoretical: level}
@@ -92,6 +102,10 @@ type outcome struct {
 	Landed   int
 	// Beaten is how many of B died.
 	Beaten int
+	// Helpless is whether the loser passed out before the blow that killed.
+	Helpless bool
+	// Parts counts the blows that landed, by body part.
+	Parts map[string]int
 	// StoppedBy counts the attacks each phase stopped, by phase name.
 	StoppedBy map[string]int
 }
@@ -102,6 +116,9 @@ func fight(sc scenario, rng *rand.Rand, out io.Writer) outcome {
 	ctx := &simContext{Context: context.Background(), now: start, config: structs.NewServerConfig()}
 	for name, cfg := range sc.SkillConfigs {
 		ctx.config.SetSkillConfig(name, cfg)
+	}
+	for name, body := range structs.DefaultBodyConfigs() {
+		ctx.config.SetBodyConfig(name, body)
 	}
 
 	fighters := []*fighter{newFighter(sc.A), newFighter(sc.B)}
@@ -120,9 +137,9 @@ func fight(sc scenario, rng *rand.Rand, out io.Writer) outcome {
 
 	distance := startDistance(fighters)
 
-	result := outcome{StoppedBy: map[string]int{}}
+	result := outcome{StoppedBy: map[string]int{}, Parts: map[string]int{}}
 	for {
-		attacker, defender := nextAttacker(fighters, rng)
+		attacker, defender := nextAttacker(ctx, fighters, rng)
 		if attacker == nil || attacker.next.Sub(start) > fightLimit {
 			result.Duration = fightLimit
 			fmt.Fprintf(out, "no result after %v\n", fightLimit)
@@ -132,7 +149,8 @@ func fight(sc scenario, rng *rand.Rand, out io.Writer) outcome {
 		result.Duration = ctx.now.Sub(start)
 		result.Attacks++
 
-		distance = structs.Approach(ctx, attacker.object, defender.object, attacker.footing(), defender.footing(), distance, rng)
+		wasOut := defender.object.Unconscious(ctx)
+		distance = structs.Approach(ctx, attacker.object, defender.object, attacker.footing(ctx), defender.footing(ctx), distance, rng)
 		r := attacker.Attack.Resolve(ctx, attacker.object, defender.object, defender.Defences, distance, rng)
 		attacker.next = ctx.now.Add(r.Next)
 
@@ -149,15 +167,20 @@ func fight(sc scenario, rng *rand.Rand, out io.Writer) outcome {
 			continue
 		}
 		result.Landed++
+		result.Parts[r.Part]++
 		total := 0.0
 		for _, amount := range r.Damage {
 			total += amount
 		}
-		fmt.Fprintf(out, " -> %.1f damage, %s at %.1f of %.0f\n",
-			total, defender.Name, defender.object.Unsafe.Health, defender.Health)
-		if defender.object.Unsafe.Health > 0 {
+		fmt.Fprintf(out, " -> %.1f damage to the %s, %s at %.1f of %.0f\n",
+			total, r.Part, defender.Name, defender.object.Unsafe.Health, defender.Health)
+		if !defender.object.Dead() {
+			if !wasOut && defender.object.Unconscious(ctx) {
+				fmt.Fprintf(out, "%s passes out.\n", defender.Name)
+			}
 			continue
 		}
+		result.Helpless = wasOut
 		if defender == fighters[1] {
 			result.Beaten++
 		}
@@ -189,14 +212,14 @@ func startDistance(fighters []*fighter) float64 {
 
 // nextAttacker returns whoever attacks next and whom they attack, or nil if
 // nobody can attack. A tie is settled by the rng so neither side is favoured.
-func nextAttacker(fighters []*fighter, rng *rand.Rand) (attacker, defender *fighter) {
+func nextAttacker(ctx structs.Context, fighters []*fighter, rng *rand.Rand) (attacker, defender *fighter) {
 	a, b := fighters[0], fighters[1]
-	switch {
-	case a.Attack == nil && b.Attack == nil:
+	switch aCan, bCan := a.canAttack(ctx), b.canAttack(ctx); {
+	case !aCan && !bCan:
 		return nil, nil
-	case b.Attack == nil:
+	case !bCan:
 		return a, b
-	case a.Attack == nil:
+	case !aCan:
 		return b, a
 	case a.next.Equal(b.next) && rng.IntN(2) == 0, a.next.Before(b.next):
 		return a, b
@@ -211,6 +234,8 @@ type summary struct {
 	attacks   int
 	landed    int
 	beaten    int
+	helpless  int
+	parts     map[string]int
 	stoppedBy map[string]int
 }
 
@@ -220,6 +245,12 @@ func (s *summary) add(o outcome) {
 	s.attacks += o.Attacks
 	s.landed += o.Landed
 	s.beaten += o.Beaten
+	if o.Helpless {
+		s.helpless++
+	}
+	for part, n := range o.Parts {
+		s.parts[part] += n
+	}
 	for phase, n := range o.StoppedBy {
 		s.stoppedBy[phase] += n
 	}
@@ -232,7 +263,7 @@ func (s *summary) percentile(p float64) time.Duration {
 
 func run(scenarios []scenario, fights int, seed uint64, logDir string, loggedFights int) error {
 	table := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(table, "scenario\tA wins\tB wins\tno result\tB beaten\tmedian time\t10%-90% time\tattacks/fight\tparried\tdodged\tblocked\tlanded")
+	fmt.Fprintln(table, "scenario\tA wins\tB wins\tno result\tB beaten\tkilled helpless\tmedian time\t10%-90% time\tattacks/fight\tparried\tdodged\tblocked\tlanded")
 	for i, sc := range scenarios {
 		out := io.Discard
 		if logDir != "" {
@@ -243,7 +274,7 @@ func run(scenarios []scenario, fights int, seed uint64, logDir string, loggedFig
 			defer f.Close()
 			out = f
 		}
-		sum := &summary{wins: map[string]int{}, stoppedBy: map[string]int{}}
+		sum := &summary{wins: map[string]int{}, stoppedBy: map[string]int{}, parts: map[string]int{}}
 		for n := range fights {
 			if n == loggedFights {
 				out = io.Discard
@@ -254,9 +285,9 @@ func run(scenarios []scenario, fights int, seed uint64, logDir string, loggedFig
 		}
 		pct := func(n int) string { return fmt.Sprintf("%.1f%%", 100*float64(n)/float64(fights)) }
 		of := func(n int) string { return fmt.Sprintf("%.0f%%", 100*float64(n)/float64(sum.attacks)) }
-		fmt.Fprintf(table, "%s\t%s\t%s\t%s\t%.1f\t%v\t%v-%v\t%.1f\t%s\t%s\t%s\t%s\n",
+		fmt.Fprintf(table, "%s\t%s\t%s\t%s\t%.1f\t%s\t%v\t%v-%v\t%.1f\t%s\t%s\t%s\t%s\n",
 			sc.Name, pct(sum.wins[sc.A.Name]), pct(sum.wins[sc.B.Name]), pct(sum.wins[""]),
-			float64(sum.beaten)/float64(fights),
+			float64(sum.beaten)/float64(fights), pct(sum.helpless),
 			sum.percentile(0.5), sum.percentile(0.1), sum.percentile(0.9),
 			float64(sum.attacks)/float64(fights),
 			of(sum.stoppedBy[structs.ParryPhase]), of(sum.stoppedBy[structs.DodgePhase]),

@@ -2,22 +2,26 @@ package structs
 
 // BodyPartConfig defines the properties of a body part in a BodyConfig.
 type BodyPartConfig struct {
-	// HealthFraction is the fraction of the object's MaxHealth this part has.
-	// Normalized at runtime so exact values don't matter, only ratios.
-	// Example: torso=0.4, head=0.15, each arm=0.1, each leg=0.125
+	// Parent is the part this one is attached to. Exactly one part, the
+	// root, has none.
+	Parent string
+
+	// HealthFraction is the part's full health as a share of the object's
+	// MaxHealth. The shares need not add up to 1: body health and part
+	// health are separate pools.
 	HealthFraction float64
 
-	// HitWeight determines how likely this part is to be hit.
-	// Normalized at runtime. Severed parts are excluded from calculations.
+	// HitWeight determines how likely this part is to be hit, relative to
+	// the other parts. 0 means it is never hit.
 	HitWeight float64
 
-	// Vital means 0 health = unconscious, severed = death.
-	// Typically true for head, torso.
-	Vital bool
+	// DamageMult is applied to damage that lands on the part. 0 means 1,
+	// so that a part without one is an ordinary part.
+	DamageMult float64
 
-	// Central means severing produces "cut in half" message instead of "X cut off".
-	// Typically true for torso.
-	Central bool
+	// Vital means the body passes out while the part is disabled. The root
+	// is always vital.
+	Vital bool
 
 	// SeverThreshold is the multiplier for severing check.
 	// Severing occurs when: (overkill * damageType.SeverMult) > (partMaxHealth * SeverThreshold)
@@ -55,13 +59,20 @@ type DamageTypeConfig struct {
 // DefaultBodyConfigs returns the built-in body configurations.
 func DefaultBodyConfigs() map[string]BodyConfig {
 	return map[string]BodyConfig{
+		// object is for things: one part, so a hit always lands on it and
+		// the thing is disabled exactly when it is destroyed.
+		"object": {
+			Parts: map[string]BodyPartConfig{
+				"body": {HealthFraction: 1, HitWeight: 1},
+			},
+		},
 		"humanoid": {
 			Parts: map[string]BodyPartConfig{
 				"head": {
+					Parent:         "torso",
 					HealthFraction: 0.10,
 					HitWeight:      0.10,
 					Vital:          true,
-					Central:        false,
 					SeverThreshold: 1.5,
 					CanBleed:       true,
 					CanWield:       false,
@@ -71,87 +82,86 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 					HealthFraction: 0.30,
 					HitWeight:      0.30,
 					Vital:          true,
-					Central:        true,
 					SeverThreshold: 0, // Cannot sever torso
 					CanBleed:       true,
 					CanWield:       false,
 					CanWear:        true,
 				},
 				"leftArm": {
+					Parent:         "torso",
 					HealthFraction: 0.10,
 					HitWeight:      0.10,
 					Vital:          false,
-					Central:        false,
 					SeverThreshold: 1.0,
 					CanBleed:       true,
 					CanWield:       false,
 					CanWear:        true,
 				},
 				"rightArm": {
+					Parent:         "torso",
 					HealthFraction: 0.10,
 					HitWeight:      0.10,
 					Vital:          false,
-					Central:        false,
 					SeverThreshold: 1.0,
 					CanBleed:       true,
 					CanWield:       false,
 					CanWear:        true,
 				},
 				"leftHand": {
+					Parent:         "leftArm",
 					HealthFraction: 0.05,
 					HitWeight:      0.05,
 					Vital:          false,
-					Central:        false,
 					SeverThreshold: 0.8,
 					CanBleed:       true,
 					CanWield:       true,
 					CanWear:        true,
 				},
 				"rightHand": {
+					Parent:         "rightArm",
 					HealthFraction: 0.05,
 					HitWeight:      0.05,
 					Vital:          false,
-					Central:        false,
 					SeverThreshold: 0.8,
 					CanBleed:       true,
 					CanWield:       true,
 					CanWear:        true,
 				},
 				"leftLeg": {
+					Parent:         "torso",
 					HealthFraction: 0.10,
 					HitWeight:      0.10,
 					Vital:          false,
-					Central:        false,
 					SeverThreshold: 1.0,
 					CanBleed:       true,
 					CanWield:       false,
 					CanWear:        true,
 				},
 				"rightLeg": {
+					Parent:         "torso",
 					HealthFraction: 0.10,
 					HitWeight:      0.10,
 					Vital:          false,
-					Central:        false,
 					SeverThreshold: 1.0,
 					CanBleed:       true,
 					CanWield:       false,
 					CanWear:        true,
 				},
 				"leftFoot": {
+					Parent:         "leftLeg",
 					HealthFraction: 0.05,
 					HitWeight:      0.05,
 					Vital:          false,
-					Central:        false,
 					SeverThreshold: 0.8,
 					CanBleed:       true,
 					CanWield:       false,
 					CanWear:        true,
 				},
 				"rightFoot": {
+					Parent:         "rightLeg",
 					HealthFraction: 0.05,
 					HitWeight:      0.05,
 					Vital:          false,
-					Central:        false,
 					SeverThreshold: 0.8,
 					CanBleed:       true,
 					CanWield:       false,

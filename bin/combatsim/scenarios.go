@@ -158,7 +158,7 @@ func scenarios() []scenario {
 		{Name: "A spear, B dagger", A: with(person("A", 10), func(s *side) { s.Attack = spear() }), B: with(person("B", 10), daggerFighter(0))},
 		{Name: "parry and dodge, skills tire", A: person("A", 10), B: person("B", 10), SkillConfigs: tire},
 		both(scenario{Name: "all three, skills tire", A: person("A", 10), B: person("B", 10), SkillConfigs: tire}, shield),
-		{Name: "A against a crate", A: person("A", 10), B: side{Name: "B", Health: 10}},
+		{Name: "A against a crate", A: person("A", 10), B: side{Name: "B", Health: 10, Body: "object"}},
 	}
 	spearman := func(s *side) { s.Attack = spear() }
 	duel := scenario{Name: "parry and dodge, equal", A: person("A", 10), B: person("B", 10)}

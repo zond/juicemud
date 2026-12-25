@@ -5,10 +5,9 @@ none of it is built yet. The [build list](#build-list) at the end says what
 exists, step by step, and each section here will be marked as built when its
 step is done.
 
-What the code has today is an early draft from before this design: body
-types, damage types and a `TakeDamage` function in `structs/combat.go` and
-`structs/combatconfig.go`. Nothing calls them outside tests, scripts cannot
-reach them, and they will be reworked to match this document.
+What is built so far cannot be reached from the game: scripts have no
+functions for it and nothing in the server calls it. It runs in tests and in
+the simulation program.
 
 Combat is built on the skill system. Read
 [skill-system.md](skill-system.md) first.
@@ -710,11 +709,11 @@ line on what its simulation showed and what changed because of it, under
 |---|---|---|---|
 | 0 | Fix: a failed check could blame a different skill each time for the same roll | | accepted |
 | 1 | The duel: two fighters with only body health, one attack each, dodge, attack timing on a fake clock, death at zero, and the simulation program | Does skill difference decide fights the way it should? How long do fights last? | accepted |
-| 2 | Parry and block | Are equal fights with all three defences too slow? | simulated |
-| 2b | Distance and footwork | Does the longer weapon have an edge that good footwork can beat? | simulated |
-| 2d | Recovery time on parry and block | Does a fast weapon get an edge over a slow one, without changing fights between like weapons? | simulated |
-| 2c | Effort: a stamina roll with every attack and defence | Does tiring bring down a strong fighter who faces many, without odd winners? | simulated |
-| 3 | Body parts: where a hit lands, part damage, passing out | Do fights end in believable ways? | not started |
+| 2 | Parry and block | Are equal fights with all three defences too slow? | accepted |
+| 2b | Distance and footwork | Does the longer weapon have an edge that good footwork can beat? | accepted |
+| 2d | Recovery time on parry and block | Does a fast weapon get an edge over a slow one, without changing fights between like weapons? | accepted |
+| 2c | Effort: a stamina roll with every attack and defence | Does tiring bring down a strong fighter who faces many, without odd winners? | accepted |
+| 3 | Body parts: where a hit lands, part damage, passing out | Do fights end in believable ways? | simulated |
 | 4 | Severing and the part tree | How often are limbs lost? | not started |
 | 5 | Bleeding and healing | Do the wounded die, recover or linger for sensible times? | not started |
 | 6 | Critical hits | How often do they happen, and do they make duels too short? | not started |
@@ -731,8 +730,11 @@ line on what its simulation showed and what changed because of it, under
 
 - `structs/attack.go` has the attack with parry, dodge and block as phases,
   the approach to the best distance, the speed roll, and the quality
-  function. Damage goes straight to body
-  health.
+  function.
+- `structs/combat.go` has hits on body parts and the checks for dead and
+  unconscious. `structs/combatconfig.go` has the body types. Its fields for
+  severing, bleeding, holding and wearing are from an earlier draft and are
+  not used yet.
 - `bin/combatsim` runs the scenarios in `bin/combatsim/scenarios.go`:
 
   ```sh
@@ -926,6 +928,34 @@ beats the column.
   Holding rules come in step 9.
 - First tried with stamina in the skill list of every roll. Averaging then
   halved every other skill edge: two levels better at the sword won 65%.
+
+**Step 3.** Fighters have the built-in humanoid body. A hit lands on a part
+by hit weight, the body loses the damage wherever it landed, and a fighter
+with the head or torso disabled passes out. Nothing wakes them yet, so the
+other fighter finishes them. 4,000 fights per scenario, without effort
+rolls unless it says so.
+
+| Scenario | A wins before | A wins with bodies | Median length | Loser killed helpless |
+|---|---|---|---|---|
+| Parry and dodge, equal | 49% | 49% | 9 s | 62% |
+| All three, equal | 50% | 50% | 20 s | 67% |
+| A two better at sword only | 77% | 69% | 8 s | 60% |
+| A has a shield, B has none | 87% | 77% | 12 s | 62% |
+| A cannot parry, B can | 16% | 27% | 7 s | 56% |
+| A spear, B sword | 79% | 73% | 21 s | 58% |
+| A five better at everything, line of 20, with effort | 9.6 killed | 10.4 killed | | |
+
+- Fights are a third shorter and less decided by skill. Six fights in ten
+  are settled by one blow that knocks the loser out.
+- The risk below came true. The head has a tenth of the body's health, so
+  with 10 health any blow to it of 1 damage or more knocks a person out. A
+  blow to the torso needs 3.
+- Most killing blows land on a limb: of 650 logged deaths, 180 were by a
+  blow to the torso, 65 to the head, and 400 to an arm, leg, hand or foot.
+  A hand with half a point of health takes a blow of 7 and the body loses
+  all 7. That is the rule as written, and it does not read as believable.
+- A disabled arm or leg changes nothing yet. Holding rules come in step 9.
+- Not accepted yet.
 
 Known risks to watch for:
 

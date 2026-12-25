@@ -7,7 +7,8 @@ import (
 	"time"
 )
 
-// fixedSource makes a rand.Rand return chosen Float64 values, in order.
+// fixedSource makes a rand.Rand return chosen Float64 values, in order. An
+// attack that lands uses one more number than its rolls, to pick the part.
 type fixedSource struct {
 	t      *testing.T
 	floats []float64
@@ -27,8 +28,17 @@ func fixedRng(t *testing.T, floats ...float64) *rand.Rand {
 	return rand.New(&fixedSource{t: t, floats: floats})
 }
 
+// testConfig is a server config with the built-in body types.
+func testConfig() *ServerConfig {
+	config := NewServerConfig()
+	for name, body := range DefaultBodyConfigs() {
+		config.SetBodyConfig(name, body)
+	}
+	return config
+}
+
 func fighter(id string, health float32, skills map[string]float32) *Object {
-	o := &Object{Unsafe: &ObjectDO{ID: id, Health: health, MaxHealth: health, Skills: map[string]Skill{}}}
+	o := &Object{Unsafe: &ObjectDO{ID: id, Health: health, MaxHealth: health, BodyConfigID: "object", Skills: map[string]Skill{}}}
 	for name, level := range skills {
 		o.Unsafe.Skills[name] = Skill{Name: name, Practical: level, Theoretical: level}
 	}
@@ -67,12 +77,12 @@ func TestQuality(t *testing.T) {
 
 func TestResolveDamageIsShareOfForceLeft(t *testing.T) {
 	now := time.Unix(1000, 0)
-	ctx := newTestContext(NewServerConfig(), now)
+	ctx := newTestContext(testConfig(), now)
 	attacker := fighter("a", 100, map[string]float32{"sword": 20})
 	defender := fighter("d", 100, map[string]float32{"dodge": defended})
 
 	// Level 20 rolls up to 100, level 10 up to 10: force 50, dodge 5.
-	got := testSword.Resolve(ctx, attacker, defender, testDodge, 0, fixedRng(t, 0.5, 0.5))
+	got := testSword.Resolve(ctx, attacker, defender, testDodge, 0, fixedRng(t, 0.5, 0.5, 0))
 
 	if !near(got.Force, 50) || !near(got.Removed[DodgePhase], 5) || got.StoppedBy != "" {
 		t.Fatalf("got force %v, removed %v, stopped by %q; want 50, dodge 5, not stopped", got.Force, got.Removed, got.StoppedBy)
@@ -96,7 +106,7 @@ func TestResolveDamageIsShareOfForceLeft(t *testing.T) {
 }
 
 func TestResolveStoppedByDodge(t *testing.T) {
-	ctx := newTestContext(NewServerConfig(), time.Unix(1000, 0))
+	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
 	attacker := fighter("a", 100, map[string]float32{"sword": 10})
 	defender := fighter("d", 100, map[string]float32{"dodge": defended})
 
@@ -114,11 +124,11 @@ func TestResolveStoppedByDodge(t *testing.T) {
 }
 
 func TestResolveNeverExceedsWrittenDamage(t *testing.T) {
-	ctx := newTestContext(NewServerConfig(), time.Unix(1000, 0))
+	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
 	attacker := fighter("a", 100, map[string]float32{"sword": 200})
 	defender := fighter("d", 100, map[string]float32{"dodge": 0})
 
-	got := testSword.Resolve(ctx, attacker, defender, testDodge, 0, fixedRng(t, 0.999, 0))
+	got := testSword.Resolve(ctx, attacker, defender, testDodge, 0, fixedRng(t, 0.999, 0, 0))
 
 	if got.Damage["slashing"] > 20 {
 		t.Errorf("got damage %v, more than the written 20", got.Damage)
@@ -129,7 +139,7 @@ func TestResolveNeverExceedsWrittenDamage(t *testing.T) {
 }
 
 func TestResolveSplitsMixedDamageEvenly(t *testing.T) {
-	ctx := newTestContext(NewServerConfig(), time.Unix(1000, 0))
+	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
 	attacker := fighter("a", 100, map[string]float32{"sword": 10})
 	defender := fighter("d", 100, map[string]float32{"dodge": defended})
 	flaming := &Attack{
@@ -137,7 +147,7 @@ func TestResolveSplitsMixedDamageEvenly(t *testing.T) {
 		Damage: map[string]float64{"slashing": 10, "fire": 4},
 	}
 
-	got := flaming.Resolve(ctx, attacker, defender, testDodge, 0, fixedRng(t, 0.8, 0.4))
+	got := flaming.Resolve(ctx, attacker, defender, testDodge, 0, fixedRng(t, 0.8, 0.4, 0))
 
 	if !near(got.Damage["slashing"], 5) || !near(got.Damage["fire"], 2) {
 		t.Errorf("got damage %v, want half of each type", got.Damage)
@@ -148,11 +158,11 @@ func TestResolveSplitsMixedDamageEvenly(t *testing.T) {
 }
 
 func TestResolveHealthStopsAtZero(t *testing.T) {
-	ctx := newTestContext(NewServerConfig(), time.Unix(1000, 0))
+	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
 	attacker := fighter("a", 100, map[string]float32{"sword": 20})
 	defender := fighter("d", 5, map[string]float32{"dodge": 0})
 
-	testSword.Resolve(ctx, attacker, defender, testDodge, 0, fixedRng(t, 0.9, 0))
+	testSword.Resolve(ctx, attacker, defender, testDodge, 0, fixedRng(t, 0.9, 0, 0))
 
 	if defender.Unsafe.Health != 0 {
 		t.Errorf("got health %v, want 0", defender.Unsafe.Health)
@@ -160,12 +170,12 @@ func TestResolveHealthStopsAtZero(t *testing.T) {
 }
 
 func TestResolveTargetThatCannotDodgeUsesBonusAlone(t *testing.T) {
-	ctx := newTestContext(NewServerConfig(), time.Unix(1000, 0))
+	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
 	attacker := fighter("a", 100, map[string]float32{"sword": 10})
 	crate := fighter("crate", 100, nil)
 
 	// A bonus of 10 rolls up to 10, like a skill at level 10 would.
-	got := testSword.Resolve(ctx, attacker, crate, Defences{Dodge: Defence{Bonus: 10 + DefencePenalty}}, 0, fixedRng(t, 0.8, 0.2))
+	got := testSword.Resolve(ctx, attacker, crate, Defences{Dodge: Defence{Bonus: 10 + DefencePenalty}}, 0, fixedRng(t, 0.8, 0.2, 0))
 
 	if !near(got.Force, 8) || !near(got.Removed[DodgePhase], 2) {
 		t.Errorf("got force %v, removed %v; want 8, dodge 2", got.Force, got.Removed)
@@ -176,7 +186,7 @@ func TestResolveTargetThatCannotDodgeUsesBonusAlone(t *testing.T) {
 }
 
 func TestIntervalWithoutSpeedChallengeIsMidRange(t *testing.T) {
-	ctx := newTestContext(NewServerConfig(), time.Unix(1000, 0))
+	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
 	attacker := fighter("a", 100, nil)
 
 	if got := testSword.Interval(ctx, attacker, "d", fixedRng(t)); got != 3*time.Second {
@@ -191,7 +201,7 @@ func TestIntervalFollowsSpeedRoll(t *testing.T) {
 		MaxInterval: 4,
 	}
 	interval := func(level float32, yours, challenge float64) time.Duration {
-		ctx := newTestContext(NewServerConfig(), time.Unix(1000, 0))
+		ctx := newTestContext(testConfig(), time.Unix(1000, 0))
 		attacker := fighter("a", 100, map[string]float32{"speed": level})
 		return quick.Interval(ctx, attacker, "d", fixedRng(t, yours, challenge))
 	}
@@ -215,12 +225,12 @@ var testAllDefences = Defences{
 }
 
 func TestResolveEachPhaseWearsDownTheForce(t *testing.T) {
-	ctx := newTestContext(NewServerConfig(), time.Unix(1000, 0))
+	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
 	attacker := fighter("a", 100, map[string]float32{"sword": 20})
 	defender := fighter("d", 100, map[string]float32{"parry": defended, "dodge": defended, "block": defended})
 
 	// Force 50; parry, dodge and block take 2, 3 and 5, leaving 40 of 50.
-	got := testSword.Resolve(ctx, attacker, defender, testAllDefences, 0, fixedRng(t, 0.5, 0.2, 0.3, 0.5))
+	got := testSword.Resolve(ctx, attacker, defender, testAllDefences, 0, fixedRng(t, 0.5, 0.2, 0.3, 0.5, 0))
 
 	if !near(got.Removed[ParryPhase], 2) || !near(got.Removed[DodgePhase], 3) || !near(got.Removed[BlockPhase], 5) {
 		t.Errorf("got removed %v, want parry 2, dodge 3, block 5", got.Removed)
@@ -232,7 +242,7 @@ func TestResolveEachPhaseWearsDownTheForce(t *testing.T) {
 
 func TestResolveStopsAtThePhaseThatLeavesNothing(t *testing.T) {
 	now := time.Unix(1000, 0)
-	ctx := newTestContext(NewServerConfig(), now)
+	ctx := newTestContext(testConfig(), now)
 	attacker := fighter("a", 100, map[string]float32{"sword": 10})
 	defender := fighter("d", 100, map[string]float32{"parry": defended, "dodge": defended, "block": defended})
 
@@ -261,12 +271,12 @@ func TestResolveStopsAtThePhaseThatLeavesNothing(t *testing.T) {
 }
 
 func TestResolveSkipsPhasesTheDefenderCannotUse(t *testing.T) {
-	ctx := newTestContext(NewServerConfig(), time.Unix(1000, 0))
+	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
 	attacker := fighter("a", 100, map[string]float32{"sword": 10})
 	defender := fighter("d", 100, map[string]float32{"dodge": defended, "block": defended})
 	defences := Defences{Dodge: testAllDefences.Dodge, Block: testAllDefences.Block}
 
-	got := testSword.Resolve(ctx, attacker, defender, defences, 0, fixedRng(t, 0.9, 0.1, 0.2))
+	got := testSword.Resolve(ctx, attacker, defender, defences, 0, fixedRng(t, 0.9, 0.1, 0.2, 0))
 
 	if _, rolled := got.Removed[ParryPhase]; rolled {
 		t.Errorf("parried with nothing to parry with: %v", got.Removed)
@@ -277,11 +287,11 @@ func TestResolveSkipsPhasesTheDefenderCannotUse(t *testing.T) {
 }
 
 func TestResolveDefenceRollsBelowItsSkillLevel(t *testing.T) {
-	ctx := newTestContext(NewServerConfig(), time.Unix(1000, 0))
+	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
 	attacker := fighter("a", 100, map[string]float32{"sword": 20})
 	defender := fighter("d", 100, map[string]float32{"dodge": 20})
 
-	got := testSword.Resolve(ctx, attacker, defender, testDodge, 0, fixedRng(t, 0.5, 0.5))
+	got := testSword.Resolve(ctx, attacker, defender, testDodge, 0, fixedRng(t, 0.5, 0.5, 0))
 
 	if want := 0.5 * math.Pow(10, (20-DefencePenalty)/10.0); !near(got.Removed[DodgePhase], want) || got.StoppedBy != "" {
 		t.Errorf("the same roll at the same level removed %v of %v; want %v, less than the attack", got.Removed[DodgePhase], got.Force, want)
@@ -289,12 +299,12 @@ func TestResolveDefenceRollsBelowItsSkillLevel(t *testing.T) {
 }
 
 func TestResolveParryBonusRaisesTheParry(t *testing.T) {
-	ctx := newTestContext(NewServerConfig(), time.Unix(1000, 0))
+	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
 	attacker := fighter("a", 100, map[string]float32{"sword": 20})
 	defender := fighter("d", 100, map[string]float32{"parry": defended, "dodge": defended})
 	defences := Defences{Parry: Defence{Skills: map[string]bool{"parry": true}, Bonus: -10}, Dodge: testDodge.Dodge}
 
-	got := testSword.Resolve(ctx, attacker, defender, defences, 0, fixedRng(t, 0.5, 0.5, 0.5))
+	got := testSword.Resolve(ctx, attacker, defender, defences, 0, fixedRng(t, 0.5, 0.5, 0.5, 0))
 
 	if !near(got.Removed[ParryPhase], 0.5) || !near(got.Removed[DodgePhase], 5) {
 		t.Errorf("got removed %v, want parry 0.5 (ten levels down) and dodge 5", got.Removed)
@@ -305,9 +315,9 @@ var testDagger = &Attack{Skills: map[string]bool{"dagger": true}, Damage: map[st
 
 func TestResolveIsWeakerAwayFromItsBestDistance(t *testing.T) {
 	force := func(distance float64) float64 {
-		ctx := newTestContext(NewServerConfig(), time.Unix(1000, 0))
+		ctx := newTestContext(testConfig(), time.Unix(1000, 0))
 		attacker := fighter("a", 100, map[string]float32{"dagger": 20})
-		return testDagger.Resolve(ctx, attacker, fighter("d", 100, nil), Defences{}, distance, fixedRng(t, 0.5, 0.5)).Force
+		return testDagger.Resolve(ctx, attacker, fighter("d", 100, nil), Defences{}, distance, fixedRng(t, 0.5, 0.5, 0)).Force
 	}
 
 	if got := force(0.5); !near(got, 50) {
@@ -327,7 +337,7 @@ var testFootwork = map[string]bool{"footwork": true}
 
 func approach(t *testing.T, mine, theirs, distance float64, rolls ...float64) (float64, *Object, *Object) {
 	t.Helper()
-	ctx := newTestContext(NewServerConfig(), time.Unix(1000, 0))
+	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
 	attacker := fighter("a", 100, map[string]float32{"footwork": 10})
 	defender := fighter("d", 100, map[string]float32{"footwork": 10})
 	got := Approach(ctx, attacker, defender, Footing{testFootwork, mine}, Footing{testFootwork, theirs}, distance, fixedRng(t, rolls...))
@@ -346,7 +356,7 @@ func TestApproachRollsNothingWhenBothHaveTheirDistance(t *testing.T) {
 }
 
 func TestApproachUncontestedReachesWantedDistance(t *testing.T) {
-	ctx := newTestContext(NewServerConfig(), time.Unix(1000, 0))
+	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
 
 	got := Approach(ctx, fighter("a", 100, nil), fighter("crate", 100, nil), Footing{testFootwork, 0.5}, Footing{}, 3, fixedRng(t))
 
@@ -384,9 +394,9 @@ func TestResolveDefenceUsedAgainTooSoonIsWeaker(t *testing.T) {
 	attacker := fighter("a", 100, map[string]float32{"sword": 20})
 	defender := fighter("d", 100, map[string]float32{"parry": defended})
 	parried := func(after time.Duration, recovery SkillDuration) float64 {
-		ctx := newTestContext(NewServerConfig(), start.Add(after))
+		ctx := newTestContext(testConfig(), start.Add(after))
 		defences := Defences{Parry: Defence{Skills: map[string]bool{"parry": true}, Recovery: recovery}}
-		return testSword.Resolve(ctx, attacker, defender, defences, 0, fixedRng(t, 0.9, 0.5, 0)).Removed[ParryPhase]
+		return testSword.Resolve(ctx, attacker, defender, defences, 0, fixedRng(t, 0.9, 0.5, 0, 0)).Removed[ParryPhase]
 	}
 
 	if got := parried(0, 2); !near(got, 5) {
@@ -411,9 +421,9 @@ func TestResolveLostEffortRollWeakensTheAttack(t *testing.T) {
 	tiring := *testSword
 	tiring.Effort = testEffort
 	force := func(stamina, effort float64) (float64, *Object) {
-		ctx := newTestContext(NewServerConfig(), now)
+		ctx := newTestContext(testConfig(), now)
 		attacker := fighter("a", 100, map[string]float32{"sword": 20, "stamina": 0})
-		return tiring.Resolve(ctx, attacker, fighter("d", 100, nil), Defences{}, 0, fixedRng(t, stamina, effort, 0.5, 0)).Force, attacker
+		return tiring.Resolve(ctx, attacker, fighter("d", 100, nil), Defences{}, 0, fixedRng(t, stamina, effort, 0.5, 0, 0)).Force, attacker
 	}
 
 	// Stamina rolls a fifth of what the effort does: a fifth of the force.
@@ -431,11 +441,11 @@ func TestResolveLostEffortRollWeakensTheAttack(t *testing.T) {
 
 func TestResolveLostEffortRollWeakensTheDefence(t *testing.T) {
 	parried := func(stamina, effort float64) float64 {
-		ctx := newTestContext(NewServerConfig(), time.Unix(1000, 0))
+		ctx := newTestContext(testConfig(), time.Unix(1000, 0))
 		attacker := fighter("a", 100, map[string]float32{"sword": 20})
 		defender := fighter("d", 100, map[string]float32{"parry": defended, "stamina": 0})
 		defences := Defences{Parry: Defence{Skills: map[string]bool{"parry": true}, Effort: testEffort}}
-		return testSword.Resolve(ctx, attacker, defender, defences, 0, fixedRng(t, stamina, effort, 0.9, 0.5, 0)).Removed[ParryPhase]
+		return testSword.Resolve(ctx, attacker, defender, defences, 0, fixedRng(t, stamina, effort, 0.9, 0.5, 0, 0)).Removed[ParryPhase]
 	}
 
 	if got := parried(0.1, 0.5); !near(got, 1) {
@@ -443,5 +453,163 @@ func TestResolveLostEffortRollWeakensTheDefence(t *testing.T) {
 	}
 	if got := parried(0.5, 0.1); !near(got, 5) {
 		t.Errorf("won effort roll: parry removed %v, want 5", got)
+	}
+}
+
+func TestHitPartFollowsHitWeight(t *testing.T) {
+	body := BodyConfig{Parts: map[string]BodyPartConfig{
+		"a":     {HitWeight: 1},
+		"b":     {HitWeight: 3},
+		"never": {},
+	}}
+
+	for roll, want := range map[float64]string{0: "a", 0.24: "a", 0.26: "b", 0.99: "b"} {
+		if got := body.hitPart(fixedRng(t, roll)); got != want {
+			t.Errorf("roll %v landed on %q, want %q", roll, got, want)
+		}
+	}
+	if got := (BodyConfig{Parts: map[string]BodyPartConfig{"never": {}}}).hitPart(fixedRng(t, 0.5)); got != "" {
+		t.Errorf("a body with nothing to hit was hit on %q", got)
+	}
+}
+
+// testBody has a sturdy root, a fragile vital head and an ordinary arm.
+var testBody = BodyConfig{Parts: map[string]BodyPartConfig{
+	"arm":   {Parent: "torso", HealthFraction: 0.2, HitWeight: 1},
+	"head":  {Parent: "torso", HealthFraction: 0.1, HitWeight: 1, DamageMult: 2, Vital: true},
+	"torso": {HealthFraction: 0.5, HitWeight: 2},
+}}
+
+// bodied returns a context that knows testBody and an unarmed, unskilled
+// object with that body and 100 health.
+func bodied(t *testing.T) (Context, *Object) {
+	t.Helper()
+	config := testConfig()
+	config.SetBodyConfig("test", testBody)
+	o := fighter("d", 100, nil)
+	o.Unsafe.BodyConfigID = "test"
+	return newTestContext(config, time.Unix(1000, 0)), o
+}
+
+// strike lands a blow of 20 written damage on the part the roll picks:
+// below 0.25 the arm, below 0.5 the head, otherwise the torso.
+func strike(t *testing.T, ctx Context, defender *Object, part float64) AttackResult {
+	t.Helper()
+	attacker := fighter("a", 100, map[string]float32{"sword": 20})
+	// Force 50, and an unskilled dodge takes nothing worth counting.
+	return testSword.Resolve(ctx, attacker, defender, Defences{}, 0, fixedRng(t, 0.5, 0, part))
+}
+
+func TestResolveHurtsThePartAndTheBody(t *testing.T) {
+	ctx, defender := bodied(t)
+
+	got := strike(t, ctx, defender, 0.1)
+
+	if got.Part != "arm" || !near(got.Damage["slashing"], 20) {
+		t.Fatalf("got %v damage on %q, want 20 on the arm", got.Damage, got.Part)
+	}
+	if !near(float64(defender.Unsafe.Health), 80) {
+		t.Errorf("got body health %v, want 80", defender.Unsafe.Health)
+	}
+	if left, full := defender.partHealth("arm", testBody.Parts["arm"]); !near(left, 0) || !near(full, 20) {
+		t.Errorf("arm has %v of %v, want 0 of 20", left, full)
+	}
+	if len(defender.Unsafe.BodyParts) != 1 {
+		t.Errorf("parts that were not hit got a record: %v", defender.Unsafe.BodyParts)
+	}
+	if defender.Unconscious(ctx) {
+		t.Errorf("passed out from a disabled arm")
+	}
+}
+
+func TestResolveDamageMultiplierOfThePart(t *testing.T) {
+	ctx, defender := bodied(t)
+
+	got := strike(t, ctx, defender, 0.3)
+
+	if got.Part != "head" || !near(got.Damage["slashing"], 40) {
+		t.Errorf("got %v damage on %q, want 40 on the head", got.Damage, got.Part)
+	}
+	if !near(float64(defender.Unsafe.Health), 60) {
+		t.Errorf("got body health %v, want 60", defender.Unsafe.Health)
+	}
+}
+
+func TestPartHealthStopsAtMinusItsFullHealth(t *testing.T) {
+	ctx, defender := bodied(t)
+
+	strike(t, ctx, defender, 0.3)
+
+	// The head has 10 and took 40.
+	if left, _ := defender.partHealth("head", testBody.Parts["head"]); !near(left, -10) {
+		t.Errorf("head has %v, want -10", left)
+	}
+}
+
+func TestUnconsciousWhenAVitalPartOrTheRootIsDisabled(t *testing.T) {
+	ctx, defender := bodied(t)
+	if defender.Unconscious(ctx) {
+		t.Fatalf("unhurt and unconscious")
+	}
+
+	strike(t, ctx, defender, 0.3)
+	if !defender.Unconscious(ctx) || defender.Dead() {
+		t.Errorf("after a blow that disabled the head: unconscious %v, dead %v; want unconscious and alive", defender.Unconscious(ctx), defender.Dead())
+	}
+
+	ctx, defender = bodied(t)
+	for range 3 {
+		strike(t, ctx, defender, 0.9)
+	}
+	// The torso is not marked vital, but it is the root. It has 50 and took 60.
+	if !defender.Unconscious(ctx) {
+		t.Errorf("conscious with the root part disabled")
+	}
+}
+
+func TestDeadIsNotUnconscious(t *testing.T) {
+	ctx, defender := bodied(t)
+	for range 6 {
+		strike(t, ctx, defender, 0.9)
+	}
+
+	if !defender.Dead() || defender.Unconscious(ctx) {
+		t.Errorf("after 120 damage: dead %v, unconscious %v; want dead and not unconscious", defender.Dead(), defender.Unconscious(ctx))
+	}
+}
+
+func TestResolveUnconsciousDefenderHasOnlyTheDodgeBonus(t *testing.T) {
+	ctx, defender := bodied(t)
+	defender.Unsafe.Skills = map[string]Skill{"parry": {Name: "parry", Practical: 30}, "dodge": {Name: "dodge", Practical: 30}}
+	defences := Defences{
+		Parry: Defence{Skills: map[string]bool{"parry": true}},
+		Dodge: Defence{Skills: map[string]bool{"dodge": true}, Bonus: defended},
+	}
+	strike(t, ctx, defender, 0.3)
+	attacker := fighter("a", 100, map[string]float32{"sword": 20})
+
+	got := testSword.Resolve(ctx, attacker, defender, defences, 0, fixedRng(t, 0.5, 0.5, 0.9))
+
+	if _, parried := got.Removed[ParryPhase]; parried {
+		t.Errorf("parried while unconscious: %v", got.Removed)
+	}
+	if !near(got.Removed[DodgePhase], 5) {
+		t.Errorf("dodge removed %v, want 5: the bonus alone, without the skill", got.Removed[DodgePhase])
+	}
+	if used := defender.Unsafe.Skills["dodge"].LastUsedAt; used != 0 {
+		t.Errorf("dodge skill was used while unconscious")
+	}
+}
+
+func TestResolveCannotHurtWhatHasNoBody(t *testing.T) {
+	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
+	attacker := fighter("a", 100, map[string]float32{"sword": 20})
+	wall := fighter("wall", 100, nil)
+	wall.Unsafe.BodyConfigID = ""
+
+	got := testSword.Resolve(ctx, attacker, wall, Defences{}, 0, fixedRng(t, 0.5, 0))
+
+	if got.Part != "" || len(got.Damage) != 0 || wall.Unsafe.Health != 100 {
+		t.Errorf("got %v damage on %q, health %v; want none", got.Damage, got.Part, wall.Unsafe.Health)
 	}
 }

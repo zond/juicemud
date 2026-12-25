@@ -773,7 +773,7 @@ func (movement *Movement) UnmarshalPlain(tn int, b []byte) (n int, err error) {
 
 // Struct - BodyPartState
 type BodyPartState struct {
-    Health float32
+    Damage float32
     Severed bool
 }
 
@@ -814,7 +814,7 @@ func (bodyPartState *BodyPartState) Marshal(b []byte) {
 func (bodyPartState *BodyPartState) marshal(tn int, b []byte, id uint16) (n int) {
     n = bgenimpl.MarshalTag(tn, b, bgenimpl.Container, id)
     n = bgenimpl.MarshalTag(n, b, bgenimpl.Fixed32, 1)
-    n = bstd.MarshalFloat32(n, b, bodyPartState.Health)
+    n = bstd.MarshalFloat32(n, b, bodyPartState.Damage)
     n = bgenimpl.MarshalTag(n, b, bgenimpl.Fixed8, 2)
     n = bstd.MarshalBool(n, b, bodyPartState.Severed)
 
@@ -827,7 +827,7 @@ func (bodyPartState *BodyPartState) marshal(tn int, b []byte, id uint16) (n int)
 // MarshalPlain - BodyPartState
 func (bodyPartState *BodyPartState) MarshalPlain(tn int, b []byte) (n int) {
     n = tn
-    n = bstd.MarshalFloat32(n, b, bodyPartState.Health)
+    n = bstd.MarshalFloat32(n, b, bodyPartState.Damage)
     n = bstd.MarshalBool(n, b, bodyPartState.Severed)
     return n
 }
@@ -854,7 +854,7 @@ func (bodyPartState *BodyPartState) unmarshal(tn int, b []byte, r []uint16, id u
         return
     }
     if ok {
-        if n, bodyPartState.Health, err = bstd.UnmarshalFloat32(n, b); err != nil {
+        if n, bodyPartState.Damage, err = bstd.UnmarshalFloat32(n, b); err != nil {
             return
         }
     }
@@ -876,7 +876,7 @@ func (bodyPartState *BodyPartState) unmarshal(tn int, b []byte, r []uint16, id u
 // UnmarshalPlain - BodyPartState
 func (bodyPartState *BodyPartState) UnmarshalPlain(tn int, b []byte) (n int, err error) {
     n = tn
-    if n, bodyPartState.Health, err = bstd.UnmarshalFloat32(n, b); err != nil {
+    if n, bodyPartState.Damage, err = bstd.UnmarshalFloat32(n, b); err != nil {
         return
     }
     if n, bodyPartState.Severed, err = bstd.UnmarshalBool(n, b); err != nil {

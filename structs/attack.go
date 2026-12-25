@@ -89,6 +89,9 @@ type AttackResult struct {
 	// StoppedBy is the phase that left nothing of the force, or empty if the
 	// attack got through.
 	StoppedBy string
+	// Part is the body part the attack landed on, or empty if it was
+	// stopped or the defender cannot be hurt.
+	Part string
 	// Damage is what the defender took, per damage type.
 	Damage map[string]float64
 	// Next is the time until the attacker's next attack.
@@ -160,15 +163,20 @@ func (a *Attack) distancePenalty(distance float64) float64 {
 	return (a.Distance - distance) * TooClosePenalty
 }
 
-// Resolve works out one attack and applies its damage to the defender's
-// health. The force of the attack is worn down by parry, dodge and block in
-// turn, and what is left decides the share of the written damage that lands.
+// Resolve works out one attack and applies its damage to the defender. The
+// force of the attack is worn down by parry, dodge and block in turn, and
+// what is left decides the share of the written damage that lands, on a
+// body part picked by hit weight. A defender without a body type or health
+// takes no damage. An unconscious defender has only its dodge bonus.
 // distance is how far apart the two are, see Approach; away from the
 // attack's best distance the attack is weaker.
 // It knows nothing about queues or clocks beyond ctx.Now(), so a server and
 // a simulation can both call it.
 // Caller must hold write access to both objects. rng must not be nil.
 func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defences, distance float64, rng *rand.Rand) AttackResult {
+	if defender.Unconscious(ctx) {
+		defences = Defences{Dodge: Defence{Bonus: defences.Dodge.Bonus}}
+	}
 	type phase struct {
 		name string
 		Defence
@@ -213,15 +221,14 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 		}
 	}
 
-	if left > 0 {
-		share := left / result.Force
-		result.Damage = make(map[string]float64, len(a.Damage))
-		total := 0.0
-		for damageType, amount := range a.Damage {
-			result.Damage[damageType] = amount * share
-			total += amount * share
+	if cfg, ok := defender.bodyConfig(ctx); ok && left > 0 {
+		if result.Part = cfg.hitPart(rng); result.Part != "" {
+			landed := make(map[string]float64, len(a.Damage))
+			for damageType, amount := range a.Damage {
+				landed[damageType] = amount * left / result.Force
+			}
+			result.Damage = defender.takeHit(result.Part, cfg.Parts[result.Part], landed)
 		}
-		defender.Unsafe.Health = float32(math.Max(0, float64(defender.Unsafe.Health)-total))
 	}
 
 	result.Next = a.Interval(ctx, attacker, defender.Unsafe.ID, rng)
