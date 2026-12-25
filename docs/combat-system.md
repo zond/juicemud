@@ -1025,13 +1025,14 @@ per scenario.
   yet beyond the blow that took it: holding rules come in step 9 and
   bleeding in step 5.
 - Limbs are lost far too often. A sword fight costs one part on average,
-  and two in five blows that land on a limb take it off. An arm has 2
+  and about half of the sword blows that land on a limb take it off (14
+  of 29 in the logs that were read). An arm has 2
   health and comes off when a blow goes 2 beyond that, so any sword blow
   of 4 on an unhurt arm is enough.
 - One sword fight in six ends with a head cut off, which is the only way a
   single blow kills now.
 - Daggers cut off hands and feet in two fights out of five, and never a
-  head. Piercing damage severs at three tenths of the rate of slashing.
+  head. Piercing damage severs half as readily as slashing.
 - Not accepted yet.
 
 Known risks to watch for:
