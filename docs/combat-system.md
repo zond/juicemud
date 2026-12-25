@@ -528,7 +528,8 @@ Condition is lost through the normal damage rule:
   wear factor. If the attack has a wear challenge, the wear is scaled by its
   quality like a penalty: a clean cut spares the blade. A rifle shot has no
   wear challenge, so the barrel wears the same for everyone.
-- A parry costs nothing. Natural attacks are body parts and do not wear.
+- A parry costs nothing: it turns the blow aside, where a block takes it on
+  the item. Natural attacks are body parts and do not wear.
 
 Every roll made with an item is lowered by its condition penalty times the
 share of condition lost. At zero the item is broken: it cannot attack, parry,
@@ -706,7 +707,8 @@ valid: no modifiers and no rolls.
 
 Each of these gets its own short design round when its turn comes: fleeing
 and moving during a fight, ranged attacks, aiming at a part, status effects,
-cover, flanking, grappling, guarding, terrain.
+cover, flanking, grappling, guarding, terrain, and a successful parry making
+the parrier's next attack better.
 
 Until fleeing is designed, walking out of the room ends a fight at no cost.
 
