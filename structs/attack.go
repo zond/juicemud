@@ -23,6 +23,16 @@ type Attack struct {
 	// Penetration is how many levels the attack takes off armour's
 	// protection, per damage type.
 	Penetration map[string]float64
+	// Weapon is the item the attack is made with. Callers must not attack
+	// with a broken one. It is worn by the damage the attack deals, times
+	// WearFactor.
+	Weapon     Gear
+	WearFactor float64
+	// Wear is rolled when the attack lands, normally the attacker's skill
+	// against how delicate the weapon is. A perfect roll spares the weapon
+	// and the worst roll wears it in full. No challenge means the weapon
+	// wears the same for everyone, as a rifle barrel does.
+	Wear Challenge
 	// Effort is rolled with every use of the attack, normally the attacker's
 	// stamina against how heavy the weapon is. A lost roll lowers the attack
 	// by the levels it was lost by; a won roll changes nothing. No
@@ -52,12 +62,62 @@ type Defence struct {
 	Recovery SkillDuration
 	// Effort is rolled with every use of the defence, like Attack.Effort.
 	Effort Challenge
+	// Gear is the item the defence is made with. A block wears it by the
+	// damage it stopped. A parry costs it nothing.
+	Gear
 }
 
 // strain rolls an effort challenge and returns the levels, zero or less,
 // that it costs the roll it belongs to.
 func strain(ctx Context, effort Challenge, who *Object, targetID string, rng *rand.Rand) float64 {
 	return math.Min(0, effort.Check(ctx, who, targetID, rng))
+}
+
+// Gear is an item used in a fight and how much its condition matters. An
+// item's condition is its body health. The zero Gear is no item: a bare
+// hand, or something that does not wear out.
+type Gear struct {
+	// Item is the object in use.
+	Item *Object
+	// ConditionPenalty is how many levels a roll made with the item loses
+	// when its condition is all gone, and in proportion before that.
+	ConditionPenalty float64
+}
+
+// Broken reports whether the item has lost all its condition. A broken item
+// cannot attack, parry, block or protect.
+func (g Gear) Broken() bool {
+	return g.Item != nil && g.Item.Dead()
+}
+
+// penalty is how many levels the item's condition takes off a roll.
+func (g Gear) penalty() float64 {
+	if g.Item == nil || g.Item.Unsafe.MaxHealth <= 0 {
+		return 0
+	}
+	return g.ConditionPenalty * float64(1-g.Item.Unsafe.Health/g.Item.Unsafe.MaxHealth)
+}
+
+// wear damages the item through the normal damage rule. An item without a
+// body does not wear out.
+func (g Gear) wear(ctx Context, damage map[string]float64, rng *rand.Rand) {
+	if g.Item == nil {
+		return
+	}
+	if cfg, ok := g.Item.bodyConfig(ctx); ok {
+		if part := g.Item.hitPart(cfg, rng); part != "" {
+			g.Item.takeHit(ctx, cfg, part, damage)
+		}
+	}
+}
+
+// scaled returns the damage amounts times a factor.
+func scaled(damage map[string]float64, factor float64) map[string]float64 {
+	result := make(map[string]float64, len(damage))
+	for damageType, amount := range damage {
+		result[damageType] = amount * factor
+	}
+	return result
 }
 
 // Defences are what a defender has against one attack.
@@ -81,18 +141,35 @@ type Armour struct {
 	// protects at its written levels for anyone.
 	Use Challenge
 	// UsePenalty is how many levels the worst use roll takes off the
-	// protection. A perfect roll takes off none.
+	// protection. An even roll or better takes off none.
 	UsePenalty float64
+	// Deflection is the most of a blow, from 0 to 1, that the armour can
+	// turn aside without being worn by it. A use roll better than even
+	// deflects part of this, and only a perfect one all of it.
+	Deflection float64
+	// Gear is the worn item. It is worn by the damage it stopped and did
+	// not deflect.
+	Gear
 }
 
 // stops returns the force the layer takes from a blow of one damage type,
 // given the quality of the wearer's use roll and the attack's penetration.
+//
+// Protection is full from an even use roll, and deflection only starts
+// there: a wearer first learns to be protected and then to spare the armour.
 func (a Armour) stops(damageType string, quality, penetration float64) float64 {
 	level, protects := a.Protection[damageType]
-	if !protects {
+	if !protects || a.Broken() {
 		return 0
 	}
-	return math.Pow(10, (level-a.UsePenalty*(1-quality)-penetration)/10) / 2
+	clumsiness := math.Max(0, 1-2*quality)
+	return math.Pow(10, (level-a.UsePenalty*clumsiness-a.penalty()-penetration)/10) / 2
+}
+
+// deflected is the share of a blow the layer turns aside at a use roll of
+// the given quality.
+func (a Armour) deflected(quality float64) float64 {
+	return a.Deflection * math.Max(0, 2*quality-1)
 }
 
 // DefencePenalty is taken off the level of every defence roll. Stopping a
@@ -241,9 +318,12 @@ func (a *Attack) land(ctx Context, attacker, defender *Object, cfg BodyConfig, l
 		} else if awake {
 			quality = Quality(layer.Use.Check(ctx, defender, attacker.Unsafe.ID, rng))
 		}
+		stopped := make(map[string]float64, len(forces))
 		for damageType, force := range forces {
 			forces[damageType] = math.Max(0, force-layer.stops(damageType, quality, a.Penetration[damageType]))
+			stopped[damageType] = written * (force - forces[damageType]) / result.Force * (1 - layer.deflected(quality))
 		}
+		layer.wear(ctx, stopped, rng)
 	}
 	through := 0.0
 	for _, force := range forces {
@@ -271,6 +351,19 @@ func (a *Attack) land(ctx Context, attacker, defender *Object, cfg BodyConfig, l
 	if !defender.Dead() {
 		result.Bleeding = defender.openWound(ctx, cfg, result.Part, landed, result.Severed, rng)
 	}
+	a.wearWeapon(ctx, attacker, defender, result.Damage, rng)
+}
+
+// wearWeapon wears the attack's weapon by the damage it dealt.
+func (a *Attack) wearWeapon(ctx Context, attacker, defender *Object, dealt map[string]float64, rng *rand.Rand) {
+	if a.Weapon.Item == nil || a.WearFactor <= 0 {
+		return
+	}
+	factor := a.WearFactor
+	if a.Wear.HasChallenge() {
+		factor *= 1 - Quality(a.Wear.Check(ctx, attacker, defender.Unsafe.ID, rng))
+	}
+	a.Weapon.wear(ctx, scaled(dealt, factor), rng)
 }
 
 // severity is how critical a hit is that kept the given share of its force:
@@ -289,7 +382,8 @@ func (a *Attack) severity(share float64) float64 {
 // wound, and a clean enough hit is critical: it does extra damage. Armour on
 // the part takes its share of the force first, and may stop the attack.
 // A defender without a body type or health takes no damage. An unconscious
-// defender has only its dodge bonus and its armour, worn badly.
+// defender has only its dodge bonus and its armour, worn badly. Items named
+// as Gear lose condition, and a broken one does nothing.
 // distance is how far apart the two are, see Approach; away from the
 // attack's best distance the attack is weaker.
 // It knows nothing about queues or clocks beyond ctx.Now(), so a server and
@@ -306,16 +400,16 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 		Defence
 	}
 	var phases []phase
-	if len(defences.Parry.Skills) > 0 {
+	if len(defences.Parry.Skills) > 0 && !defences.Parry.Broken() {
 		phases = append(phases, phase{ParryPhase, defences.Parry})
 	}
 	// A body that cannot dodge still gets its bonus: a crate is small or large.
 	phases = append(phases, phase{DodgePhase, defences.Dodge})
-	if len(defences.Block.Skills) > 0 {
+	if len(defences.Block.Skills) > 0 && !defences.Block.Broken() {
 		phases = append(phases, phase{BlockPhase, defences.Block})
 	}
 	level := func(p phase) float64 {
-		return p.Bonus - DefencePenalty + strain(ctx, p.Effort, defender, attacker.Unsafe.ID, rng) + defender.effectiveSkills(ctx, p.Skills, p.Recovery)
+		return p.Bonus - DefencePenalty - p.penalty() + strain(ctx, p.Effort, defender, attacker.Unsafe.ID, rng) + defender.effectiveSkills(ctx, p.Skills, p.Recovery)
 	}
 
 	// EffectiveSkills applies forgetting each time it is called, so every
@@ -323,7 +417,7 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 	// clock. That is why later phases are levelled only when reached. The
 	// first phase is always reached, and its level is what the attacker
 	// learns against.
-	attackLevel := attacker.EffectiveSkills(ctx, a.Skills) - a.distancePenalty(distance) + strain(ctx, a.Effort, attacker, defender.Unsafe.ID, rng)
+	attackLevel := attacker.EffectiveSkills(ctx, a.Skills) - a.distancePenalty(distance) - a.Weapon.penalty() + strain(ctx, a.Effort, attacker, defender.Unsafe.ID, rng)
 	firstLevel := level(phases[0])
 	result := AttackResult{
 		Force:   attacker.Roll(ctx, a.Skills, defender.Unsafe.ID, attackLevel, firstLevel, rng),
@@ -338,6 +432,9 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 		}
 		removed := math.Min(left, defender.roll(ctx, phase.Skills, attacker.Unsafe.ID, phaseLevel, attackLevel, phase.Recovery, rng))
 		result.Removed[phase.name] = removed
+		if phase.name == BlockPhase {
+			phase.wear(ctx, scaled(a.Damage, removed/result.Force), rng)
+		}
 		left -= removed
 		if left == 0 {
 			result.StoppedBy = phase.name

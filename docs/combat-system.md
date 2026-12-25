@@ -219,15 +219,14 @@ An armour type has:
 - a deflection share, from 0 to 1.
 
 When the force reaches a layer, the wearer rolls the use challenge. Each
-protection level is lowered by the use penalty scaled by the quality (a
-perfect roll loses none of it, the worst roll all of it, and so does an
-unconscious wearer), by the
+protection level is lowered by the use penalty scaled by the quality, by the
 armour's [condition penalty](#condition), and by the attack's penetration for
 that damage type (a number of levels written on the attack).
 
 The layer then removes a set amount of force for each damage type: what a
 defence roll at that level removes on average, half of 10^(level/10). A
-type the armour has no level for is not protected against. The armour itself does not roll. Armour worn
+type the armour has no level for is not protected against. The armour
+itself does not roll. Armour worn
 well is a wall, and the fight is about wearing it down or hitting somewhere
 else.
 
@@ -237,6 +236,22 @@ most of its slashing and little of its fire. The attack is stopped by armour
 only if every type is reduced to nothing.
 
 Armour never protects better than its written levels, whoever wears it.
+
+The use roll does two things, one after the other. An even roll is where the
+wearer's skill matches the armour's awkwardness.
+
+| Use roll | Protection | Deflection |
+|---|---|---|
+| Hopeless | Written level less the whole use penalty | None |
+| Halfway to even | Less half the penalty | None |
+| Even | Full | None |
+| Halfway to perfect | Full | Half the deflection share |
+| Perfect | Full | The whole deflection share |
+
+So a wearer first learns to be protected, and the last of their mastery
+spares the armour, not themselves. What is deflected does not
+[wear the armour](#condition). An unconscious wearer gets the hopeless
+roll.
 
 ### Damage
 
@@ -506,8 +521,8 @@ Condition is lost through the normal damage rule:
 
 - A shield or weapon that blocks takes the written damage times the share of
   force it removed.
-- Armour takes the same, times (1 − deflection share × the quality of the
-  wearer's use roll). The deflection share is a ceiling set by the armour, so
+- Armour takes the same, less what the wearer's use roll
+  [deflected](#armour). The deflection share is a ceiling set by the armour, so
   no wearer can make armour that never wears.
 - A weapon that lands an attack takes the damage it dealt times the attack's
   wear factor. If the attack has a wear challenge, the wear is scaled by its
@@ -726,8 +741,8 @@ line on what its simulation showed and what changed because of it, under
 | 4 | Severing and the part tree | How often are limbs lost? | accepted |
 | 5 | Bleeding and healing | Do the wounded die, recover or linger for sensible times? | accepted |
 | 6 | Critical hits | How often do they happen, and do they make duels too short? | accepted |
-| 7 | Armour | Is armour worth wearing without making fights endless? | simulated |
-| 8 | Gear condition and wear | Does gear last a sensible number of fights? | not started |
+| 7 | Armour | Is armour worth wearing without making fights endless? | accepted |
+| 8 | Gear condition and wear | Does gear last a sensible number of fights? | simulated |
 | 9 | Holding rules, natural attacks, several attacking parts | Is two fists against one sword a fair picture? | not started |
 | 10 | Several fighters, split attention | Do three against one and one against three come out right? | not started |
 | 11 | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
@@ -742,8 +757,8 @@ line on what its simulation showed and what changed because of it, under
   function.
 - `structs/combat.go` has hits on body parts and the checks for dead and
   unconscious, severing, wounds, healing and critical hits. Armour layers
-  are in `structs/attack.go`; what is worn where, and armour's condition,
-  are not built. Waking, wound levels and the
+  and the wear on weapons, shields and armour are in `structs/attack.go`.
+  What is held and worn where is not built: a caller hands the items in. Waking, wound levels and the
   other [body moments](#body-moments) have no events yet: that is step 11.
   `structs/combatconfig.go` has the body types and damage types. The
   fields for holding and wearing are from an earlier draft and are not
@@ -1195,6 +1210,45 @@ shirt. All fighters have every skill at 10 unless it says so.
   levels better at the sword wins 91% in mail against 74% without.
 - The damage type decides. Mail is weak against points, so in mail the
   dagger beats the sword and the spear nearly always does.
+- Not accepted yet.
+
+**Step 8.** Items lose condition and work worse as they do. Armour now
+protects in full from an even use roll, and deflects only above that. The
+numbers are placeholders: a weapon has 10 condition and takes a twentieth
+of the damage it deals, less for a good wear roll; a shield has 40; leather
+60 with a deflection share of 0.1, mail 200 with 0.4, plate 300 with 0.8.
+Every item costs 10 levels when its condition is gone. 4,000 fights per
+scenario, equal skills unless it says so. Wear is the share of condition A's
+item loses in one fight.
+
+| Scenario | A wins | Median length | Weapon wear | Shield wear | Armour wear |
+|---|---|---|---|---|---|
+| Parry and dodge, equal | 50% | 18 s | 1.9% | | |
+| All three, equal | 50% | 38 s | 1.9% | 19% | |
+| A has a shield, B has none | 81% | 23 s | 2.5% | 12% | |
+| A leather, B none | 69% | 21 s | 2.2% | | 4.5% |
+| A mail, B none | 94% | 24 s | 2.6% | | 2.9% |
+| A plate, B none | 99% | 25 s | 2.7% | | 2.4% |
+| A plate, B mail | 88% | 81 s | 2.4% | | 8.0% |
+| Both mail | 50% | 64 s | 1.8% | | 7.6% |
+| Both plate | 52% | 2.4 min | 1.8% | | 14% |
+| Both mail and shield | 50% | 2.1 min | 1.9% | 49% | 9.2% |
+
+- A weapon lasts about 50 fights, a shield 5 to 8 against unarmoured
+  opponents and 2 in a long armoured fight, mail 13 to 35 fights and plate 7
+  to 40. Leather lasts about 20.
+- Wear shortens the longest fights. Mail and shield against the same took
+  3 minutes before and takes 2 now, because the shields give out.
+- Armour that protects in full from an even roll is stronger for the
+  wearers in these tests, whose skill matches their armour: plate beats
+  mail 88% of the time, up from 75%, and plate against plate takes 2.4
+  minutes, up from 1.5.
+- Plate wears fastest when worn by someone only just good enough, in a long
+  fight. Its high deflection share pays off only for a wearer well above
+  its awkwardness.
+- A weapon is a quarter worn after 15 opponents in a row, which costs 2.5
+  levels. A fighter five levels better now beats a line of 20 in 29% of
+  runs, down from 68%, and kills 14.6 on average, down from 17.1.
 - Not accepted yet.
 
 Known risks to watch for:

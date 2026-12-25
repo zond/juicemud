@@ -127,8 +127,9 @@ func noParry(s *side) { s.Defences.Parry = structs.Defence{} }
 
 // suit returns a kit that covers every part of the humanoid with one layer.
 // The wearer gets the skill the armour is used with at their sword level.
-func suit(armour structs.Armour) func(*side) {
+func suit(armour structs.Armour, health float32) func(*side) {
 	return func(s *side) {
+		s.ArmourHealth = health
 		s.Skills = maps.Clone(s.Skills)
 		for skill := range armour.Use.Skills {
 			s.Skills[skill] = s.Skills["sword"]
@@ -141,9 +142,9 @@ func suit(armour structs.Armour) func(*side) {
 }
 
 // shirt is a suit that covers the torso only.
-func shirt(armour structs.Armour) func(*side) {
+func shirt(armour structs.Armour, health float32) func(*side) {
 	return func(s *side) {
-		suit(armour)(s)
+		suit(armour, health)(s)
 		s.Defences.Armour = map[string][]structs.Armour{"torso": s.Defences.Armour["torso"]}
 	}
 }
@@ -156,14 +157,17 @@ var (
 	leather = structs.Armour{
 		Protection: map[string]float64{"slashing": 3, "piercing": 1, "bludgeoning": 3},
 		Use:        structs.Challenge{Skills: map[string]bool{"light armour": true}}, UsePenalty: 1,
+		Deflection: 0.1,
 	}
 	mail = structs.Armour{
 		Protection: map[string]float64{"slashing": 8, "piercing": 5, "bludgeoning": 2},
 		Use:        structs.Challenge{Skills: map[string]bool{"medium armour": true}, Level: 5}, UsePenalty: 3,
+		Deflection: 0.4,
 	}
 	platemail = structs.Armour{
 		Protection: map[string]float64{"slashing": 11, "piercing": 9, "bludgeoning": 6},
 		Use:        structs.Challenge{Skills: map[string]bool{"heavy armour": true}, Level: 10}, UsePenalty: 5,
+		Deflection: 0.8,
 	}
 )
 
@@ -267,20 +271,20 @@ func scenarios() []scenario {
 		return s
 	}
 	all = append(all,
-		scenario{Name: "A leather, B none", A: p("A", 10, suit(leather)), B: p("B", 10)},
-		scenario{Name: "A mail shirt, B none", A: p("A", 10, shirt(mail)), B: p("B", 10)},
-		scenario{Name: "A mail, B none", A: p("A", 10, suit(mail)), B: p("B", 10)},
-		scenario{Name: "A plate, B none", A: p("A", 10, suit(platemail)), B: p("B", 10)},
-		scenario{Name: "A plate, B mail", A: p("A", 10, suit(platemail)), B: p("B", 10, suit(mail))},
-		scenario{Name: "both mail", A: p("A", 10, suit(mail)), B: p("B", 10, suit(mail))},
-		scenario{Name: "both plate", A: p("A", 10, suit(platemail)), B: p("B", 10, suit(platemail))},
-		scenario{Name: "both mail and shield", A: p("A", 10, suit(mail), shield), B: p("B", 10, suit(mail), shield)},
-		scenario{Name: "both mail, A 2 better at sword only", A: p("A", 10, suit(mail), swordOnly(2)), B: p("B", 10, suit(mail))},
-		scenario{Name: "A none and 5 better at everything, B mail", A: p("A", 15), B: p("B", 10, suit(mail))},
-		scenario{Name: "A none and 5 better at everything, B plate", A: p("A", 15), B: p("B", 10, suit(platemail))},
-		scenario{Name: "A dagger, B sword, both mail", A: p("A", 10, daggerFighter(0), suit(mail)), B: p("B", 10, suit(mail))},
-		scenario{Name: "A spear, B sword, both mail", A: p("A", 10, spearman, suit(mail)), B: p("B", 10, suit(mail))},
-		scenario{Name: "A spear, B sword, both plate", A: p("A", 10, spearman, suit(platemail)), B: p("B", 10, suit(platemail))},
+		scenario{Name: "A leather, B none", A: p("A", 10, suit(leather, 60)), B: p("B", 10)},
+		scenario{Name: "A mail shirt, B none", A: p("A", 10, shirt(mail, 60)), B: p("B", 10)},
+		scenario{Name: "A mail, B none", A: p("A", 10, suit(mail, 200)), B: p("B", 10)},
+		scenario{Name: "A plate, B none", A: p("A", 10, suit(platemail, 300)), B: p("B", 10)},
+		scenario{Name: "A plate, B mail", A: p("A", 10, suit(platemail, 300)), B: p("B", 10, suit(mail, 200))},
+		scenario{Name: "both mail", A: p("A", 10, suit(mail, 200)), B: p("B", 10, suit(mail, 200))},
+		scenario{Name: "both plate", A: p("A", 10, suit(platemail, 300)), B: p("B", 10, suit(platemail, 300))},
+		scenario{Name: "both mail and shield", A: p("A", 10, suit(mail, 200), shield), B: p("B", 10, suit(mail, 200), shield)},
+		scenario{Name: "both mail, A 2 better at sword only", A: p("A", 10, suit(mail, 200), swordOnly(2)), B: p("B", 10, suit(mail, 200))},
+		scenario{Name: "A none and 5 better at everything, B mail", A: p("A", 15), B: p("B", 10, suit(mail, 200))},
+		scenario{Name: "A none and 5 better at everything, B plate", A: p("A", 15), B: p("B", 10, suit(platemail, 300))},
+		scenario{Name: "A dagger, B sword, both mail", A: p("A", 10, daggerFighter(0), suit(mail, 200)), B: p("B", 10, suit(mail, 200))},
+		scenario{Name: "A spear, B sword, both mail", A: p("A", 10, spearman, suit(mail, 200)), B: p("B", 10, suit(mail, 200))},
+		scenario{Name: "A spear, B sword, both plate", A: p("A", 10, spearman, suit(platemail, 300)), B: p("B", 10, suit(platemail, 300))},
 	)
 	for i := range all {
 		configs := maps.Clone(hurried)

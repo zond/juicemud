@@ -1044,11 +1044,12 @@ func TestArmourWornBadlyProtectsLess(t *testing.T) {
 	awkward.UsePenalty = 10
 	worn := map[string][]Armour{"torso": {awkward}}
 
-	// A use roll of 0.75 against 0.25 loses a quarter of the penalty: level
-	// 7.5. An even one loses half: level 5.
+	// An even use roll or better protects in full. A roll of 0.25 against
+	// 0.75 is halfway down to hopeless and loses half the penalty: level 5.
 	for _, use := range []struct{ mine, theirs, want float64 }{
-		{0.75, 0.25, math.Pow(10, 0.75) / 2},
-		{0.5, 0.5, math.Pow(10, 0.5) / 2},
+		{0.75, 0.25, 5},
+		{0.5, 0.5, 5},
+		{0.25, 0.75, math.Pow(10, 0.5) / 2},
 	} {
 		got, _ := armoured(t, testSword, worn, use.mine, use.theirs)
 		if !near(got.Removed[ArmourPhase], use.want) {
@@ -1106,5 +1107,152 @@ func TestArmourMakesAHitLessCritical(t *testing.T) {
 
 	if !near(bare.Severity, 1) || !near(covered.Severity, 0.5) {
 		t.Errorf("severity %v bare and %v through armour, want 1 and 0.5", bare.Severity, covered.Severity)
+	}
+}
+
+// item returns something that wears out, with the given condition left of 10.
+func item(left float32) *Object {
+	o := fighter("item", 10, nil)
+	o.Unsafe.Health = left
+	return o
+}
+
+// blocked lands a sword blow of force 50 and 20 written damage on a
+// defender who blocks at level 10 with the given shield, rolling 0.5.
+func blocked(t *testing.T, shield Gear, rolls ...float64) AttackResult {
+	t.Helper()
+	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
+	attacker := fighter("a", 100, map[string]float32{"sword": 20})
+	defender := fighter("d", 100, map[string]float32{"block": defended})
+	defences := Defences{Block: Defence{Skills: map[string]bool{"block": true}, Gear: shield}}
+	return testSword.Resolve(ctx, attacker, defender, defences, 0, fixedRng(t, rolls...))
+}
+
+func TestBlockWearsTheShieldByWhatItStopped(t *testing.T) {
+	shield := item(10)
+
+	// Attack, dodge, block, where the shield is hit, where the body is hit.
+	got := blocked(t, Gear{Item: shield}, 0.5, 0, 0.5, 0, 0)
+
+	// The block took 5 of 50, a tenth of the 20 written damage.
+	if !near(got.Removed[BlockPhase], 5) || !near(float64(shield.Unsafe.Health), 8) {
+		t.Errorf("block removed %v and the shield has %v left, want 5 and 8", got.Removed[BlockPhase], shield.Unsafe.Health)
+	}
+}
+
+func TestWornShieldBlocksWorse(t *testing.T) {
+	got := blocked(t, Gear{Item: item(5), ConditionPenalty: 10}, 0.5, 0, 0.5, 0, 0)
+
+	// Half the condition gone is half the penalty: level 5.
+	if want := math.Pow(10, 0.5) / 2; !near(got.Removed[BlockPhase], want) {
+		t.Errorf("block removed %v, want %v", got.Removed[BlockPhase], want)
+	}
+}
+
+func TestBrokenShieldCannotBlock(t *testing.T) {
+	got := blocked(t, Gear{Item: item(0)}, 0.5, 0, 0)
+
+	if _, found := got.Removed[BlockPhase]; found {
+		t.Errorf("blocked with a broken shield: %v", got.Removed)
+	}
+}
+
+func TestParryCostsTheWeaponNothing(t *testing.T) {
+	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
+	attacker := fighter("a", 100, map[string]float32{"sword": 20})
+	defender := fighter("d", 100, map[string]float32{"parry": defended})
+	blade := item(10)
+	defences := Defences{Parry: Defence{Skills: map[string]bool{"parry": true}, Gear: Gear{Item: blade}}}
+
+	got := testSword.Resolve(ctx, attacker, defender, defences, 0, fixedRng(t, 0.5, 0.5, 0, 0))
+
+	if !near(got.Removed[ParryPhase], 5) || blade.Unsafe.Health != 10 {
+		t.Errorf("parry removed %v and the blade has %v left, want 5 and 10", got.Removed[ParryPhase], blade.Unsafe.Health)
+	}
+}
+
+// swung lands a blow of force 50 and 20 written damage with a weapon, on
+// the torso of an unarmoured body.
+func swung(t *testing.T, change func(*Attack), rolls ...float64) AttackResult {
+	t.Helper()
+	blade := &Attack{Skills: testSword.Skills, Damage: testSword.Damage}
+	change(blade)
+	ctx, defender := bodied(t)
+	attacker := fighter("a", 100, map[string]float32{"sword": 20})
+	return blade.Resolve(ctx, attacker, defender, Defences{}, 0, fixedRng(t, rolls...))
+}
+
+func TestWeaponWearsByTheDamageItDeals(t *testing.T) {
+	blade := item(10)
+
+	// Attack, dodge, where the body is hit, where the weapon is hit.
+	swung(t, func(a *Attack) { a.Weapon, a.WearFactor = Gear{Item: blade}, 0.25 }, 0.5, 0, 0.9, 0)
+
+	if !near(float64(blade.Unsafe.Health), 5) {
+		t.Errorf("the blade has %v left, want 5: a quarter of the 20 it dealt", blade.Unsafe.Health)
+	}
+}
+
+func TestCleanBlowSparesTheWeapon(t *testing.T) {
+	blade := item(10)
+
+	// The wear roll of 0.75 against 0.25 leaves a quarter of the wear.
+	swung(t, func(a *Attack) {
+		a.Weapon, a.WearFactor = Gear{Item: blade}, 0.25
+		a.Wear = Challenge{Skills: map[string]bool{"care": true}}
+	}, 0.5, 0, 0.9, 0.75, 0.25, 0)
+
+	if !near(float64(blade.Unsafe.Health), 8.75) {
+		t.Errorf("the blade has %v left, want 8.75", blade.Unsafe.Health)
+	}
+}
+
+func TestWornWeaponAttacksWorse(t *testing.T) {
+	got := swung(t, func(a *Attack) { a.Weapon = Gear{Item: item(5), ConditionPenalty: 10} }, 0.5, 0, 0.9)
+
+	// Sword at 20 less half the penalty: level 15.
+	if want := math.Pow(10, 1.5) / 2; !near(got.Force, want) {
+		t.Errorf("force %v, want %v", got.Force, want)
+	}
+}
+
+func TestArmourIsWornByWhatItStopsAndDoesNotDeflect(t *testing.T) {
+	for _, use := range []struct {
+		name  string
+		rolls []float64
+		want  float32
+	}{
+		// The armour stops 5 of 50, a tenth of the 20 written damage.
+		{"an even use roll deflects nothing", []float64{0.5, 0.5, 0}, 8},
+		{"a use roll of 0.75 deflects half of the 0.8", []float64{0.75, 0.25, 0}, 8.8},
+		{"a hopeless use roll stops less, so there is less to wear", []float64{0, 0.5, 0}, 9.8},
+	} {
+		suit := plate(10)
+		suit.Use = Challenge{Skills: map[string]bool{"armour": true}}
+		suit.UsePenalty = 10
+		suit.Deflection = 0.8
+		suit.Gear = Gear{Item: item(10)}
+
+		armoured(t, testSword, map[string][]Armour{"torso": {suit}}, use.rolls...)
+
+		if !near(float64(suit.Item.Unsafe.Health), float64(use.want)) {
+			t.Errorf("%s: armour has %v left, want %v", use.name, suit.Item.Unsafe.Health, use.want)
+		}
+	}
+}
+
+func TestWornArmourProtectsLessAndBrokenArmourNotAtAll(t *testing.T) {
+	worn := plate(10)
+	worn.Gear = Gear{Item: item(5), ConditionPenalty: 10}
+	got, _ := armoured(t, testSword, map[string][]Armour{"torso": {worn}}, 0)
+	if want := math.Pow(10, 0.5) / 2; !near(got.Removed[ArmourPhase], want) {
+		t.Errorf("worn armour removed %v, want %v", got.Removed[ArmourPhase], want)
+	}
+
+	broken := plate(10)
+	broken.Gear = Gear{Item: item(0)}
+	got, _ = armoured(t, testSword, map[string][]Armour{"torso": {broken}}, 0)
+	if got.Removed[ArmourPhase] != 0 || !near(got.Damage["slashing"], 20) {
+		t.Errorf("broken armour removed %v and %v landed, want 0 and 20", got.Removed[ArmourPhase], got.Damage)
 	}
 }

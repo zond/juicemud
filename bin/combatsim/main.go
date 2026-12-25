@@ -37,8 +37,10 @@ type side struct {
 	Name   string
 	Health float32
 	// Body is the body type. Empty is the built-in humanoid.
-	Body   string
-	Skills map[string]float32
+	Body string
+	// ArmourHealth is the full condition of the suit of armour, if any.
+	ArmourHealth float32
+	Skills       map[string]float32
 	// Attack is nil for something that does not fight back.
 	Attack   *structs.Attack
 	Defences structs.Defences
@@ -59,7 +61,7 @@ func (f *fighter) footing(ctx structs.Context) structs.Footing {
 }
 
 func (f *fighter) canAttack(ctx structs.Context) bool {
-	return f.Attack != nil && !f.object.Unconscious(ctx)
+	return f.Attack != nil && !f.Attack.Weapon.Broken() && !f.object.Unconscious(ctx)
 }
 
 type scenario struct {
@@ -75,7 +77,9 @@ type scenario struct {
 type fighter struct {
 	side
 	object *structs.Object
-	next   time.Time
+	// items are what the fighter fights with, by what it is used as.
+	items map[string]*structs.Object
+	next  time.Time
 }
 
 func newFighter(s side) *fighter {
@@ -92,7 +96,60 @@ func newFighter(s side) *fighter {
 	for name, level := range s.Skills {
 		o.Unsafe.Skills[name] = structs.Skill{Name: name, Practical: level, Theoretical: level}
 	}
-	return &fighter{side: s, object: o}
+	f := &fighter{side: s, object: o}
+	f.equip()
+	return f
+}
+
+// The numbers for the test gear are placeholders. Every item gives a roll
+// made with it 10 levels less when its condition is gone.
+const (
+	weaponHealth = 10
+	shieldHealth = 40
+	// weaponWear is the share of the damage a weapon deals that it takes
+	// itself, before the wear roll.
+	weaponWear = 0.05
+)
+
+// equip gives the fighter their own weapon, shield and suit of armour to
+// wear out, so that nothing is shared between fighters or fights.
+func (f *fighter) equip() {
+	f.items = map[string]*structs.Object{}
+	item := func(name string, health float32) structs.Gear {
+		f.items[name] = &structs.Object{Unsafe: &structs.ObjectDO{ID: f.Name + "'s " + name, Health: health, MaxHealth: health, BodyConfigID: "object"}}
+		return structs.Gear{Item: f.items[name], ConditionPenalty: 10}
+	}
+	if f.Attack != nil {
+		attack := *f.Attack
+		attack.Weapon, attack.WearFactor = item("weapon", weaponHealth), weaponWear
+		attack.Wear = structs.Challenge{Skills: attack.Skills, Level: 10}
+		f.Attack = &attack
+		f.Defences.Parry.Gear = attack.Weapon
+	}
+	if len(f.Defences.Block.Skills) > 0 {
+		f.Defences.Block.Gear = item("shield", shieldHealth)
+	}
+	if len(f.Defences.Armour) == 0 {
+		return
+	}
+	suit := item("armour", f.ArmourHealth)
+	worn := make(map[string][]structs.Armour, len(f.Defences.Armour))
+	for part, layers := range f.Defences.Armour {
+		for _, layer := range layers {
+			layer.Gear = suit
+			worn[part] = append(worn[part], layer)
+		}
+	}
+	f.Defences.Armour = worn
+}
+
+// wear is the share of its condition each of the fighter's items has lost.
+func (f *fighter) wear() map[string]float64 {
+	lost := map[string]float64{}
+	for name, item := range f.items {
+		lost[name] = float64(1 - item.Unsafe.Health/item.Unsafe.MaxHealth)
+	}
+	return lost
 }
 
 type outcome struct {
@@ -105,6 +162,8 @@ type outcome struct {
 	// BledOut is how many died of blood loss during the fight, and Wounds
 	// how many wounds were opened.
 	BledOut, Wounds int
+	// Wear is the share of its condition each of A's items lost.
+	Wear map[string]float64
 	// Criticals is how many hits were critical.
 	Criticals int
 	// WinnerDies is whether the winner bled to death afterwards.
@@ -120,7 +179,7 @@ type outcome struct {
 }
 
 // fight runs one fight to the death and writes what happened to out.
-func fight(sc scenario, rng *rand.Rand, out io.Writer) outcome {
+func fight(sc scenario, rng *rand.Rand, out io.Writer) (result outcome) {
 	start := time.Unix(1_000_000_000, 0)
 	ctx := &simContext{Context: context.Background(), now: start, config: structs.NewServerConfig()}
 	for name, cfg := range sc.SkillConfigs {
@@ -149,7 +208,8 @@ func fight(sc scenario, rng *rand.Rand, out io.Writer) outcome {
 
 	distance := startDistance(fighters)
 
-	result := outcome{StoppedBy: map[string]int{}, Parts: map[string]int{}, Severed: map[string]int{}}
+	result = outcome{StoppedBy: map[string]int{}, Parts: map[string]int{}, Severed: map[string]int{}}
+	defer func() { result.Wear = fighters[0].wear() }()
 	// dies handles a death and reports whether it ended the fight.
 	dies := func(dead, other *fighter) bool {
 		if dead == fighters[1] {
@@ -314,6 +374,7 @@ type summary struct {
 	bledOut    int
 	wounds     int
 	criticals  int
+	wear       map[string]float64
 	winnerDies int
 	parts      map[string]int
 	severed    map[string]int
@@ -335,6 +396,9 @@ func (s *summary) add(o outcome) {
 	s.bledOut += o.BledOut
 	s.wounds += o.Wounds
 	s.criticals += o.Criticals
+	for name, lost := range o.Wear {
+		s.wear[name] += lost
+	}
 	for part, n := range o.Parts {
 		s.parts[part] += n
 	}
@@ -364,7 +428,7 @@ func (s *summary) percentile(p float64) time.Duration {
 
 func run(scenarios []scenario, fights int, seed uint64, logDir string, loggedFights int) error {
 	table := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(table, "scenario\tA wins\tB wins\tno result\tB beaten\tkilled helpless\tbeheaded\tlimbs lost\tcriticals\twounds\tbled out\twinner dies\tmedian time\t10%-90% time\tattacks/fight\tparried\tdodged\tblocked\tarmour\tlanded")
+	fmt.Fprintln(table, "scenario\tA wins\tB wins\tno result\tB beaten\tkilled helpless\tbeheaded\tlimbs lost\tcriticals\twounds\tbled out\twinner dies\tmedian time\t10%-90% time\tattacks/fight\tparried\tdodged\tblocked\tarmour\tlanded\tweapon wear\tshield wear\tarmour wear")
 	for i, sc := range scenarios {
 		out := io.Discard
 		if logDir != "" {
@@ -375,7 +439,7 @@ func run(scenarios []scenario, fights int, seed uint64, logDir string, loggedFig
 			defer f.Close()
 			out = f
 		}
-		sum := &summary{wins: map[string]int{}, stoppedBy: map[string]int{}, parts: map[string]int{}, severed: map[string]int{}}
+		sum := &summary{wins: map[string]int{}, stoppedBy: map[string]int{}, parts: map[string]int{}, severed: map[string]int{}, wear: map[string]float64{}}
 		for n := range fights {
 			if n == loggedFights {
 				out = io.Discard
@@ -386,7 +450,7 @@ func run(scenarios []scenario, fights int, seed uint64, logDir string, loggedFig
 		}
 		pct := func(n int) string { return fmt.Sprintf("%.1f%%", 100*float64(n)/float64(fights)) }
 		of := func(n int) string { return fmt.Sprintf("%.0f%%", 100*float64(n)/float64(sum.attacks)) }
-		fmt.Fprintf(table, "%s\t%s\t%s\t%s\t%.1f\t%s\t%s\t%.2f\t%.2f\t%.1f\t%s\t%s\t%v\t%v-%v\t%.1f\t%s\t%s\t%s\t%s\t%s\n",
+		fmt.Fprintf(table, "%s\t%s\t%s\t%s\t%.1f\t%s\t%s\t%.2f\t%.2f\t%.1f\t%s\t%s\t%v\t%v-%v\t%.1f\t%s\t%s\t%s\t%s\t%s\t%.1f%%\t%.1f%%\t%.1f%%\n",
 			sc.Name, pct(sum.wins[sc.A.Name]), pct(sum.wins[sc.B.Name]), pct(sum.wins[""]),
 			float64(sum.beaten)/float64(fights), pct(sum.helpless),
 			pct(sum.severed["head"]), float64(sum.limbsLost())/float64(fights),
@@ -395,7 +459,8 @@ func run(scenarios []scenario, fights int, seed uint64, logDir string, loggedFig
 			sum.percentile(0.5), sum.percentile(0.1), sum.percentile(0.9),
 			float64(sum.attacks)/float64(fights),
 			of(sum.stoppedBy[structs.ParryPhase]), of(sum.stoppedBy[structs.DodgePhase]),
-			of(sum.stoppedBy[structs.BlockPhase]), of(sum.stoppedBy[structs.ArmourPhase]), of(sum.landed))
+			of(sum.stoppedBy[structs.BlockPhase]), of(sum.stoppedBy[structs.ArmourPhase]), of(sum.landed),
+			100*sum.wear["weapon"]/float64(fights), 100*sum.wear["shield"]/float64(fights), 100*sum.wear["armour"]/float64(fights))
 	}
 	return table.Flush()
 }
