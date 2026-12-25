@@ -263,16 +263,12 @@ force left is above it. An attack with none written is never critical, so a
 pebble never opens an artery. The *severity*, from 0 to 1, is how far above
 the mark the blow came.
 
-A critical hit does two things:
-
-- It disables the part, whatever health the part had left: the cut tendon,
-  the broken bone, the eye. On a vital part that is a knockout. The body
-  loses nothing extra for it.
-- It opens a wound whose bleeding is set by the body, not by the damage
-  dealt: the body type's critical bleeding rate, times the severity, times
-  the bleeding multipliers of the damage types and the part. This is the
-  artery, and it is how a pen knife can kill. It takes the place of the
-  hit's ordinary wound, unless that would bleed more.
+An attack with a critical share also has *critical damage*, per damage
+type. A critical hit does its ordinary damage plus the critical damage times
+the severity. The total is applied as any hit: the part is disabled if its
+health runs out, the wound bleeds by the damage, and the part comes off if
+the overkill is enough. So a pen knife with 1 damage and 8 critical damage
+scratches nearly every time, and now and then opens an artery.
 
 The `hit` event says that the hit was critical and how severe, so scripts
 can add what the engine does not know about, such as blindness.
@@ -1099,30 +1095,36 @@ close.
   one fight of three and a beheading in one of thirty.
 
 **Step 6.** A hit that keeps more than the attack's critical share of its
-force is critical. The sword and spear have 0.7, the dagger 0.8. The
-humanoid's worst critical wound starts at 0.3 health a second, a
-placeholder. 4,000 fights per scenario.
+force is critical. The sword and spear have 0.7, the dagger 0.8.
 
-| Scenario | A wins | Median length | Critical hits per fight | Fights with a death by blood loss | Winner dies afterwards |
-|---|---|---|---|---|---|
-| Dodge only, equal | 49% | 7 s | 1.5 | 11% | 15% |
-| Parry and dodge, equal | 48% | 12 s | 0.9 | 9% | 9% |
-| All three, equal | 49% | 26 s | 0.7 | 13% | 7% |
-| A two better at sword only | 70% | 9 s | 1.1 | 8% | 9% |
-| A ten better at everything | 99.9% | 5 s | 1.8 | 10% | 0.1% |
-| A dagger, B dagger | 48% | 11 s | 1.0 | 11% | 17% |
+The first version gave a critical hit two effects of its own: it disabled
+the part outright, and it bled by a rate set on the body type. With 10
+damage that changed nothing but the blood, because a blow that clean had
+already disabled the part. It was replaced by critical damage, applied as
+an ordinary hit.
 
-- Critical hits do not make duels shorter, and do not change who wins.
-  With 10 damage a blow clean enough to be critical already disables
-  whatever it lands on. What they add is blood: a few more deaths by
-  blood loss.
-- About one hit in three is critical. More defences mean fewer, and a
-  master lands more.
-- They matter more for weak weapons, as meant. With all weapon damage at
-  0.6 of what it is now, an even sword fight takes 18 s with or without
-  critical hits, but deaths by blood loss during the fight go from 11% to
-  17%. At 0.4, 26 s and 22%.
-- Not accepted yet.
+Even sword fights with parry and dodge, 4,000 per row. The dagger has half
+of both numbers.
+
+| Sword damage | Critical damage | Median length | With shields | Loser beheaded | Parts lost per fight | Two better at sword wins | Shield against none wins |
+|---|---|---|---|---|---|---|---|
+| 10 | 0 | 12 s | 26 s | 12% | 0.7 | 70% | 81% |
+| 8 | 4 | 14 s | 32 s | 9% | 0.6 | 72% | 84% |
+| 6 | 0 | 18 s | 43 s | 3% | 0.3 | 74% | 86% |
+| 6 | 6 | 17 s | 42 s | 8% | 0.6 | 74% | 86% |
+| 6 | 10 | 17 s | 42 s | 9% | 0.6 | 74% | 86% |
+| 5 | 10 | 20 s | 50 s | 8% | 0.6 | 75% | 89% |
+| 4 | 8 | 24 s | 64 s | 8% | 0.4 | 77% | 91% |
+| 4 | 12 | 23 s | 63 s | 8% | 0.5 | 77% | 91% |
+| 3 | 12 | 29 s | 86 s | 8% | 0.5 | 79% | 93% |
+
+- Ordinary damage sets how long a fight takes and how much skill and a
+  shield count. Critical damage hardly touches either.
+- Critical damage sets how often parts come off. Any amount of it brings
+  beheadings to about 8%, and more of it adds little: the body loses no
+  more than the part can take, so the extra is overkill.
+- About one hit in three is critical, at any of these levels.
+- Not accepted yet. The simulation still runs at 10 and 0.
 
 Known risks to watch for:
 

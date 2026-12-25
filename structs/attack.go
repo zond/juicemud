@@ -10,12 +10,16 @@ import (
 type Attack struct {
 	// Skills are rolled together for the force of the attack.
 	Skills map[string]bool
-	// Damage is the damage per damage type of a perfect, unopposed blow.
-	// No hit does more, at any skill level.
+	// Damage is the damage per damage type of a perfect, unopposed blow,
+	// before anything a critical hit adds.
 	Damage map[string]float64
 	// CriticalShare is the share of the force that must be left for the
 	// hit to be critical. 0 means the attack is never critical.
 	CriticalShare float64
+	// CriticalDamage is what a critical hit adds per damage type, scaled
+	// by its severity. A perfect blow does Damage plus all of this, and no
+	// hit does more, at any skill level.
+	CriticalDamage map[string]float64
 	// Effort is rolled with every use of the attack, normally the attacker's
 	// stamina against how heavy the weapon is. A lost roll lowers the attack
 	// by the levels it was lost by; a won roll changes nothing. No
@@ -187,8 +191,7 @@ func (a *Attack) severity(share float64) float64 {
 // force of the attack is worn down by parry, dodge and block in turn, and
 // what is left decides the share of the written damage that lands, on a
 // body part picked by hit weight. The hit may cut the part off and open a
-// wound, and a clean enough hit is critical: it disables the part and
-// bleeds as the body type says. A defender without a body type or health takes no damage. An unconscious defender has only its dodge bonus.
+// wound, and a clean enough hit is critical: it does extra damage. A defender without a body type or health takes no damage. An unconscious defender has only its dodge bonus.
 // distance is how far apart the two are, see Approach; away from the
 // attack's best distance the attack is weaker.
 // It knows nothing about queues or clocks beyond ctx.Now(), so a server and
@@ -245,16 +248,20 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 
 	if cfg, ok := defender.bodyConfig(ctx); ok && left > 0 {
 		if result.Part = defender.hitPart(cfg, rng); result.Part != "" {
+			share := left / result.Force
+			result.Severity = a.severity(share)
 			landed := make(map[string]float64, len(a.Damage))
 			for damageType, amount := range a.Damage {
-				landed[damageType] = amount * left / result.Force
+				landed[damageType] = amount * share
+			}
+			if result.Severity > 0 {
+				for damageType, amount := range a.CriticalDamage {
+					landed[damageType] += amount * result.Severity
+				}
 			}
 			result.Damage, result.Severed = defender.takeHit(ctx, cfg, result.Part, landed)
-			if result.Severity = a.severity(left / result.Force); result.Severity > 0 && !result.Severed {
-				defender.disable(result.Part, cfg.Parts[result.Part])
-			}
 			if !defender.Dead() {
-				result.Bleeding = defender.openWound(ctx, cfg, result.Part, landed, result.Severed, result.Severity, rng)
+				result.Bleeding = defender.openWound(ctx, cfg, result.Part, landed, result.Severed, rng)
 			}
 		}
 	}

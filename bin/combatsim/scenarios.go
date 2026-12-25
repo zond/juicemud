@@ -9,23 +9,30 @@ import (
 	"github.com/zond/juicemud/structs"
 )
 
+// swordDamage and swordCritical are what a perfect sword blow does, and what
+// the most severe critical hit adds to it. They are variables so that a run
+// can try other values.
+var swordDamage, swordCritical = 10.0, 0.0
+
 func sword() *structs.Attack {
 	return &structs.Attack{
-		Skills:        map[string]bool{"sword": true},
-		Damage:        map[string]float64{"slashing": 10},
-		CriticalShare: 0.7,
-		Distance:      1.2,
-		Speed:         structs.Challenge{Skills: map[string]bool{"speed": true}, Level: 10},
-		MinInterval:   2,
-		MaxInterval:   4,
+		Skills:         map[string]bool{"sword": true},
+		Damage:         map[string]float64{"slashing": swordDamage},
+		CriticalShare:  0.7,
+		CriticalDamage: map[string]float64{"slashing": swordCritical},
+		Distance:       1.2,
+		Speed:          structs.Challenge{Skills: map[string]bool{"speed": true}, Level: 10},
+		MinInterval:    2,
+		MaxInterval:    4,
 	}
 }
 
 // dagger does half the sword's damage twice as often.
 func dagger() *structs.Attack {
 	d := sword()
-	d.Damage = map[string]float64{"piercing": 5}
+	d.Damage = map[string]float64{"piercing": swordDamage / 2}
 	d.CriticalShare = 0.8
+	d.CriticalDamage = map[string]float64{"piercing": swordCritical / 2}
 	d.Distance = 0.6
 	d.MinInterval, d.MaxInterval = 1, 2
 	return d
@@ -50,7 +57,8 @@ func person(name string, level float32) side {
 // spear does the sword's damage from twice as far away.
 func spear() *structs.Attack {
 	s := sword()
-	s.Damage = map[string]float64{"piercing": 10}
+	s.Damage = map[string]float64{"piercing": swordDamage}
+	s.CriticalDamage = map[string]float64{"piercing": swordCritical}
 	s.Distance = 2.5
 	return s
 }

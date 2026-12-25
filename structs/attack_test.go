@@ -927,64 +927,53 @@ func TestSeveredPartBleedsFromTheStumpAndDoesNotHeal(t *testing.T) {
 }
 
 // clean lands a blow that keeps nine tenths of its force on the torso of a
-// bleeder whose worst critical wound drains 1 a second.
-func clean(t *testing.T, damageType string, damage, criticalShare float64, change func(*BodyConfig)) (AttackResult, Context, *Object) {
+// bleeder. The blade does 10 slashing and, when critical, up to 40 piercing
+// more.
+func clean(t *testing.T, criticalShare float64) (AttackResult, *Object) {
 	t.Helper()
-	body := bleeder()
-	body.CriticalBleed = 1
-	if change != nil {
-		change(&body)
+	ctx, defender := bodiedAs(t, bleeder())
+	blade := &Attack{
+		Skills:         map[string]bool{"sword": true},
+		Damage:         map[string]float64{"slashing": 10},
+		CriticalShare:  criticalShare,
+		CriticalDamage: map[string]float64{"piercing": 40},
 	}
-	ctx, defender := bodiedAs(t, body)
-	blade := &Attack{Skills: map[string]bool{"sword": true}, Damage: map[string]float64{damageType: damage}, CriticalShare: criticalShare}
 	attacker := fighter("a", 100, map[string]float32{"sword": 20})
 	// Force 50, of which the dodge bonus takes 5.
 	dodge := Defences{Dodge: Defence{Bonus: defended}}
-	return blade.Resolve(ctx, attacker, defender, dodge, 0, fixedRng(t, 0.5, 0.5, 0.9)), ctx, defender
+	return blade.Resolve(ctx, attacker, defender, dodge, 0, fixedRng(t, 0.5, 0.5, 0.9)), defender
 }
 
-func TestCriticalHitDisablesThePartAtNoCostToTheBody(t *testing.T) {
-	got, ctx, defender := clean(t, "slashing", 2, 0.8, nil)
+func TestCriticalHitAddsDamageBySeverity(t *testing.T) {
+	got, defender := clean(t, 0.8)
 
 	// 0.9 of the force is left, halfway from the mark of 0.8 to 1.
 	if !near(got.Severity, 0.5) {
 		t.Fatalf("severity %v, want 0.5", got.Severity)
 	}
-	if left, _ := defender.partHealth("torso", bleeder().Parts["torso"]); !near(left, 0) || !defender.Unconscious(ctx) {
-		t.Errorf("torso has %v left, unconscious %v; want a disabled torso and a knockout", left, defender.Unconscious(ctx))
+	if !near(got.Damage["slashing"], 9) || !near(got.Damage["piercing"], 20) {
+		t.Errorf("got %v, want 9 slashing and half of the 40 critical piercing", got.Damage)
 	}
-	if !near(float64(defender.Unsafe.Health), 98.2) {
-		t.Errorf("body health %v, want 98.2: only the 1.8 that landed", defender.Unsafe.Health)
-	}
-}
-
-func TestCriticalHitBleedsBySeverityNotDamage(t *testing.T) {
-	if got, _, _ := clean(t, "slashing", 2, 0.8, nil); !near(got.Bleeding, 0.5) {
-		t.Errorf("a slash of severity 0.5 drains %v, want 0.5", got.Bleeding)
-	}
-	if got, _, _ := clean(t, "bludgeoning", 2, 0.8, nil); !near(got.Bleeding, 0.25) {
-		t.Errorf("a blunt blow of severity 0.5 drains %v, want 0.25", got.Bleeding)
-	}
-	if got, _, _ := clean(t, "fire", 2, 0.8, nil); got.Bleeding != 0 {
-		t.Errorf("a critical burn drains %v, want nothing", got.Bleeding)
+	if !near(float64(defender.Unsafe.Health), 71) {
+		t.Errorf("body health %v, want 71", defender.Unsafe.Health)
 	}
 }
 
-func TestCriticalHitBleedsAtLeastAsMuchAsItsDamage(t *testing.T) {
-	got, _, _ := clean(t, "slashing", 20, 0.8, func(body *BodyConfig) { body.CriticalBleed = 0.1 })
+func TestCriticalDamageBleedsLikeAnyDamage(t *testing.T) {
+	got, _ := clean(t, 0.8)
 
-	// 18 landed, which bleeds 0.18 on its own, above 0.1 times 0.5.
-	if !near(got.Bleeding, 0.18) {
-		t.Errorf("drains %v, want 0.18", got.Bleeding)
+	// 9 slashing bleeds at 1 and 20 piercing at 1.2, times the factor 0.01.
+	if !near(got.Bleeding, 0.33) {
+		t.Errorf("drains %v, want 0.33", got.Bleeding)
 	}
 }
 
 func TestHitBelowTheCriticalShareIsOrdinary(t *testing.T) {
 	for _, share := range []float64{0, 0.9, 0.95} {
-		got, ctx, defender := clean(t, "slashing", 2, share, nil)
-		if got.Severity != 0 || got.Bleeding != 0 || defender.Unconscious(ctx) {
-			t.Errorf("critical share %v: severity %v, bleeding %v, unconscious %v; want an ordinary hit",
-				share, got.Severity, got.Bleeding, defender.Unconscious(ctx))
+		got, defender := clean(t, share)
+		if got.Severity != 0 || len(got.Damage) != 1 || !near(float64(defender.Unsafe.Health), 91) {
+			t.Errorf("critical share %v: severity %v, damage %v, health %v; want an ordinary hit of 9",
+				share, got.Severity, got.Damage, defender.Unsafe.Health)
 		}
 	}
 }

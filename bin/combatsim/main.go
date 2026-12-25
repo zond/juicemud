@@ -405,6 +405,8 @@ func main() {
 	seed := flag.Uint64("seed", 1, "Seed for the random numbers. The same seed gives the same fights.")
 	logDir := flag.String("logs", "", "Directory to write fight logs to, one file per scenario. Empty writes none.")
 	logged := flag.Int("logged", 5, "Fights per scenario to write to the log.")
+	flag.Float64Var(&swordDamage, "damage", swordDamage, "Damage of a perfect sword or spear blow. The dagger does half.")
+	flag.Float64Var(&swordCritical, "critical", swordCritical, "Damage the most severe critical hit adds for a sword or spear. The dagger adds half.")
 	flag.Parse()
 
 	if *logDir != "" {
