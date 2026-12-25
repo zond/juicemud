@@ -115,6 +115,8 @@ The goals the design is measured against are in
     - reload, unjam, switching weapon, moving: once per action
     - aim rate: once, when aiming starts
     - regeneration: once per hit taken
+    - stance: once per attack made or received, and once when the stance
+      is taken (C4)
   - Regeneration: the body config has a healing challenge. A body without
     one does not heal. Each time the fighter takes damage, the engine settles
     healing up to that moment at the old rate, applies the damage, then rolls
@@ -279,15 +281,89 @@ The goals the design is measured against are in
 
 ## C. Equipment
 
-- **C1. Slot model (open).** Three models in the doc: `Wielding` keyed by
+- **C1. Slot model (decided).** Three models in the doc: `Wielding` keyed by
   body part, `SlotType` plus `SlotsRequired`, and names like
   `rightArm.wield`. Code has `CanWield` and `CanWear` flags.
-- **C2. What makes an object a weapon or armour (open).** No field links an
-  object to a weapon or armour config.
-- **C3. Melee and ranged configs (open).** Two separate config types with
+
+  **Decision:**
+  - Holding: a map from body part to the held object, on the wielder. A part
+    holds one thing. A two-handed weapon appears under each part holding it.
+    A part can hold things if `CanWield` is set.
+  - A weapon says how many holding parts it wants. No slot type, no dotted
+    names.
+  - A weapon can be held with fewer parts than it wants. The weapon config
+    has a penalty per missing hand, taken off the skill level for every roll
+    made with it. One holding part is always enough to use it; a weapon that
+    should be useless one-handed gets a very large penalty.
+  - Wearing: a map from worn object to the order it was put on, on the
+    wearer. The parts an item covers come from its armour config. `CanWear`
+    goes away.
+  - Thickness and looseness stay. An item can be put on if, on every part it
+    covers, the thickness already there adds up to less than its looseness.
+  - An item can be taken off only if nothing put on later covers any of the
+    same parts.
+  - A hit goes through a part's layers from the outermost in.
+  - A viewer sees an item only if it is outermost on at least one part it
+    covers.
+  - Held and worn things stay in the owner's contents. The maps point at
+    them. A pointer to something no longer there is ignored and cleaned up.
+  - When a part is severed (B5): a held item stays wielded if a remaining
+    part holds it, with the missing-hand penalty, and falls to the room
+    otherwise. A worn item covering only lost parts falls to the room. One
+    covering only remaining parts is untouched. One covering both stays
+    worn, loses condition by the share of its covered parts that were lost
+    (counted, not weighted), and gets the usual `damaged` event.
+- **C2. What makes an object a weapon or armour (decided).** No field links
+  an object to a weapon or armour config.
+
+  **Decision:**
+  - An object has two optional fields: a weapon config ID and an armour
+    config ID. Set from script like the body type; an unknown ID is refused.
+  - An object can have both, and a body type as well.
+  - Configs live with the server, like body types. Built-in ones follow B9.
+  - A body part names a weapon config for its natural attack (`fist`,
+    `dragonBite`). The `Unarmed*` fields on parts go away. A part that names
+    nothing cannot attack bare.
+  - Holding something with no weapon config is allowed. That part is busy
+    and has no attack. Nothing is a weapon by default.
+- **C3. Melee and ranged configs (decided).** Two separate config types with
   overlapping fields. A rifle cannot be used as a club.
-- **C4. Stance maths (open).** `DamageModifier` is called a multiplier but is
-  scaled like a bonus, and the code hardcodes 2.0 instead of the range.
+
+  **Decision:**
+  - One weapon config type.
+  - A weapon config holds a map of attacks, keyed by name. Each attack has
+    its own verb, damage amounts, skill challenges and speed. A dagger has
+    `stab` and `throw`; a rifle has `shoot` and `butt`.
+  - On the weapon as a whole: hands wanted and the missing-hand penalty
+    (C1), and how it parries and blocks.
+  - One attack is named as the default. Commands or the player can choose
+    another by name.
+  - Fire modes are attacks (`single`, `burst`, `auto`), not a separate
+    structure.
+  - An attack is ranged if it has a ranged block (range, ammunition,
+    reload). Throwing is a ranged attack whose ammunition is the weapon.
+    The contents of the block are decided with E1.
+- **C4. Stance maths (decided).** `DamageModifier` is called a multiplier but
+  is scaled like a bonus, and the code hardcodes 2.0 instead of the range.
+
+  **Decision:**
+  - Every stance modifier is a number of skill levels, added to one kind of
+    roll before it is made (A1): attack, dodge, parry, block, damage. No
+    multipliers.
+  - The stance has a challenge (skills and a level). It is rolled once per
+    attack for each side: the attacker's roll scales their attack and damage
+    modifiers, the defender's scales their dodge, parry and block modifiers.
+    So the stance skill trains by fighting in the stance.
+  - The roll gives a quality from 0 to 1 for that attack, 0.5 for an even
+    result. Bonuses are multiplied by twice the quality, penalties by twice
+    (1 - quality). A penalty never becomes a bonus. No configurable range.
+  - Only the stance name is stored on the fighter.
+  - Taking a stance takes time. The same challenge is rolled once when the
+    stance is taken, and a better roll makes it quicker.
+  - No stance is valid: no modifiers, no rolls.
+- **C5. Gear condition (open).** Goal 7 says gear wears out, and C1 takes
+  condition off a cut item. What condition is, how it is lost, what a worn
+  item does worse and what happens at zero are not decided.
 
 ## D. Engine fit
 
