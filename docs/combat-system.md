@@ -714,7 +714,8 @@ catch-all type. Deleting a type that a config still uses is refused.
 ## Stances
 
 A stance has modifiers, in skill levels, for attack, parry, dodge and block,
-and a challenge. The challenge is rolled once per attack for each side: the
+and a challenge. Each stance has its own skill, so a fighter learns the
+stances that suit them. The challenge is rolled once per attack for each side: the
 attacker's roll scales their attack modifier, the defender's scales their
 defence modifiers. Bonuses are multiplied by twice the quality, and
 penalties by twice (1 − quality), so a penalty never becomes a bonus.
@@ -1410,8 +1411,8 @@ Accepted.
 
 **Step 11.** A fighter can fight in a stance. Two test stances each move
 three levels between attack and defence. Aggressive gives +3 to attack and
--3 to parry, dodge and block. Defensive is the reverse. Both use one skill,
-"stance", against level 10. 4,000 fights per scenario, sword in one hand,
+-3 to parry, dodge and block. Defensive is the reverse. Each stance has its
+own skill, rolled against level 10. 4,000 fights per scenario, sword in one hand,
 unarmoured, all skills at 10 unless it says so.
 
 | Scenario | A wins | Median length | Attacks that land |

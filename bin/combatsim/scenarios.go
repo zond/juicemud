@@ -46,7 +46,7 @@ func person(name string, level float32) side {
 	return side{
 		Name:     name,
 		Health:   10,
-		Skills:   map[string]float32{"sword": level, "parry": level, "dodge": level, "block": level, "speed": level, "footwork": level, "unarmed": level, "multi wielding": level, "multi targeting": level, "stance": level},
+		Skills:   map[string]float32{"sword": level, "parry": level, "dodge": level, "block": level, "speed": level, "footwork": level, "unarmed": level, "multi wielding": level, "multi targeting": level, "aggressive stance": level, "defensive stance": level},
 		Attack:   sword(),
 		Footwork: map[string]bool{"footwork": true},
 		Defences: structs.Defences{
@@ -82,12 +82,15 @@ func weaponTypes() map[string]structs.WeaponConfig {
 }
 
 // stances are the test stances. Each moves three levels between attack and
-// defence, and is as hard to hold as a skill of 10.
+// defence, and has its own skill, which it is as hard to hold as a skill of
+// 10.
 func stances() map[string]structs.Stance {
-	held := structs.Challenge{Skills: map[string]bool{"stance": true}, Level: 10}
+	held := func(stance string) structs.Challenge {
+		return structs.Challenge{Skills: map[string]bool{stance + " stance": true}, Level: 10}
+	}
 	return map[string]structs.Stance{
-		"aggressive": {Attack: 3, Parry: -3, Dodge: -3, Block: -3, Challenge: held},
-		"defensive":  {Attack: -3, Parry: 3, Dodge: 3, Block: 3, Challenge: held},
+		"aggressive": {Attack: 3, Parry: -3, Dodge: -3, Block: -3, Challenge: held("aggressive")},
+		"defensive":  {Attack: -3, Parry: 3, Dodge: 3, Block: 3, Challenge: held("defensive")},
 	}
 }
 
@@ -391,7 +394,7 @@ func scenarios() []scenario {
 		return func(s *side) { s.Stance = stance }
 	}
 	standing := func(edge float32) func(*side) {
-		return func(s *side) { s.Skills["stance"] += edge }
+		return func(s *side) { s.Skills[s.Stance+" stance"] += edge }
 	}
 	swordsman := holding("", "sword")
 	all = append(all,
