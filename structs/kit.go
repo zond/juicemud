@@ -30,9 +30,12 @@ func (o *Object) usable(cfg BodyConfig, partID string) bool {
 // weaponSources lists what the fighter can fight with: each weapon held in
 // at least one working part, and the natural attack of each working part
 // that holds nothing. A part holding something that is not a weapon is busy.
-func (o *Object) weaponSources(ctx Context, cfg BodyConfig, held map[string]*Object, attacking map[string]bool) []weaponSource {
+func (o *Object) weaponSources(ctx Context, cfg BodyConfig, held map[string]*Object, aims map[string]string) []weaponSource {
 	var sources []weaponSource
-	on := func(partID string) bool { return attacking == nil || attacking[partID] }
+	on := func(partID string) bool {
+		_, aimed := aims[partID]
+		return aims == nil || aimed
+	}
 	holders, attacks := map[*Object]int{}, map[*Object]bool{}
 	first := map[*Object]string{}
 	var items []*Object
@@ -73,19 +76,22 @@ func (o *Object) weaponSources(ctx Context, cfg BodyConfig, held map[string]*Obj
 
 // Kit works out what a fighter can attack and defend with right now, from
 // their body and what their parts hold. held maps a body part to the item in
-// it; an item held in two hands is under both. attacking is the parts the
-// fighter attacks with; nil means every part that can.
+// it; an item held in two hands is under both. aims maps each part the
+// fighter attacks with to the ID of its target; nil means every part that
+// can attack, at one target.
 //
 // attacks has the default attack of each weapon in use, keyed by the first
-// part that holds it. A fighter attacking with more than one gets the body
-// type's multi-wield handicap on each, once per extra. defences has the best
+// part that holds it. A fighter attacking with more than one part gets the
+// body type's multi-wield handicap on each attack, once per extra part, and
+// one aiming at more than one target its multi-target handicap, once per
+// extra target. defences has the best
 // parry and the best block among everything held, attacking or not; dodge
 // and armour are for the caller to add.
 //
 // A weapon held in fewer parts than it wants works at a penalty. A disabled
 // or severed part holds and attacks with nothing, so a fighter who loses a
 // hand keeps a two-handed sword in the other, at that penalty.
-func (o *Object) Kit(ctx Context, held map[string]*Object, attacking map[string]bool) (attacks map[string]Attack, defences Defences) {
+func (o *Object) Kit(ctx Context, held map[string]*Object, aims map[string]string) (attacks map[string]Attack, defences Defences) {
 	attacks = map[string]Attack{}
 	cfg, ok := o.bodyConfig(ctx)
 	if !ok {
@@ -95,7 +101,7 @@ func (o *Object) Kit(ctx Context, held map[string]*Object, attacking map[string]
 		return len(candidate.Skills) > 0 &&
 			(len(best.Skills) == 0 || candidate.Bonus-candidate.penalty() > best.Bonus-best.penalty())
 	}
-	for _, source := range o.weaponSources(ctx, cfg, held, attacking) {
+	for _, source := range o.weaponSources(ctx, cfg, held, aims) {
 		if attack, found := source.weapon.Attacks[source.weapon.Default]; found && source.attacks {
 			attack.Weapon, attack.Penalty = source.gear, source.penalty
 			attacks[source.part] = attack
@@ -111,13 +117,23 @@ func (o *Object) Kit(ctx Context, held map[string]*Object, attacking map[string]
 			defences.Block = block
 		}
 	}
-	if extra := len(attacks) - 1; extra > 0 && cfg.MultiWield.HasChallenge() {
-		for part, attack := range attacks {
-			attack.Handicaps = append(slices.Clone(attack.Handicaps), Handicap{
-				Challenge: cfg.MultiWield, Penalty: cfg.MultiWieldPenalty * float64(extra),
-			})
-			attacks[part] = attack
-		}
+	targets := map[string]bool{}
+	for _, target := range aims {
+		targets[target] = true
 	}
+	handicap(attacks, cfg.MultiWield, cfg.MultiWieldPenalty, len(attacks)-1)
+	handicap(attacks, cfg.MultiTarget, cfg.MultiTargetPenalty, len(targets)-1)
 	return attacks, defences
+}
+
+// handicap adds a handicap to every attack, once for each thing the fighter
+// does beyond the first.
+func handicap(attacks map[string]Attack, challenge Challenge, penalty float64, extra int) {
+	if extra <= 0 || !challenge.HasChallenge() {
+		return
+	}
+	for part, attack := range attacks {
+		attack.Handicaps = append(slices.Clone(attack.Handicaps), Handicap{Challenge: challenge, Penalty: penalty * float64(extra)})
+		attacks[part] = attack
+	}
 }

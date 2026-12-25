@@ -46,7 +46,7 @@ func person(name string, level float32) side {
 	return side{
 		Name:     name,
 		Health:   10,
-		Skills:   map[string]float32{"sword": level, "parry": level, "dodge": level, "block": level, "speed": level, "footwork": level, "unarmed": level, "multi wielding": level},
+		Skills:   map[string]float32{"sword": level, "parry": level, "dodge": level, "block": level, "speed": level, "footwork": level, "unarmed": level, "multi wielding": level, "multi targeting": level},
 		Attack:   sword(),
 		Footwork: map[string]bool{"footwork": true},
 		Defences: structs.Defences{
@@ -351,6 +351,31 @@ func scenarios() []scenario {
 		scenario{Name: "hands: two daggers, 10 better at it, against sword", A: p("A", 10, holding("dagger", "dagger"), everyPart, wielding(10)), B: p("B", 10, holding("", "sword"))},
 		scenario{Name: "hands: greatsword against sword", A: p("A", 10, holding("greatsword", "greatsword")), B: p("B", 10, holding("", "sword"))},
 		scenario{Name: "hands: greatsword in one hand against sword", A: p("A", 10, holding("", "greatsword")), B: p("B", 10, holding("", "sword"))},
+	)
+	spread := func(s *side) { s.Spread = true }
+	targeting := func(edge float32) func(*side) {
+		return func(s *side) { s.Skills["multi targeting"] += edge }
+	}
+	all = append(all,
+		scenario{Name: "many: one against two", A: p("A", 10), B: p("B", 10), Abreast: 2},
+		scenario{Name: "many: one against three", A: p("A", 10), B: p("B", 10), Abreast: 3},
+		scenario{Name: "many: three against one", A: p("A", 10), B: p("B", 10), Allies: 3},
+		scenario{Name: "many: one, 5 better, against two", A: p("A", 15), B: p("B", 10), Abreast: 2},
+		scenario{Name: "many: one, 5 better, against three", A: p("A", 15), B: p("B", 10), Abreast: 3},
+		scenario{Name: "many: one, 10 better, against three", A: p("A", 20), B: p("B", 10), Abreast: 3},
+		scenario{Name: "many: one, 10 better, against six, three at a time", A: p("A", 20), B: p("B", 10), Abreast: 3, Line: 6},
+		scenario{Name: "many: one with a shield against two", A: p("A", 10, shield), B: p("B", 10), Abreast: 2},
+		scenario{Name: "many: one in plate against three", A: p("A", 10, suit(platemail, 300)), B: p("B", 10), Abreast: 3},
+		scenario{Name: "many: two against two", A: p("A", 10), B: p("B", 10), Allies: 2, Abreast: 2},
+		scenario{Name: "many: three against three", A: p("A", 10), B: p("B", 10), Allies: 3, Abreast: 3},
+		scenario{Name: "many: three against two", A: p("A", 10), B: p("B", 10), Allies: 3, Abreast: 2},
+		scenario{Name: "many: two daggers against one sword", A: p("A", 10, daggerFighter(0)), B: p("B", 10), Allies: 2},
+		scenario{Name: "many: two spears against one sword", A: p("A", 10, spearman), B: p("B", 10), Allies: 2},
+		scenario{Name: "many: sword against two fists", A: p("A", 10, holding("", "sword")), B: p("B", 10, holding("", "")), Abreast: 2},
+		scenario{Name: "many: one dagger of two, 5 better, against two", A: p("A", 15, holding("dagger", "dagger")), B: p("B", 10, holding("", "sword")), Abreast: 2},
+		scenario{Name: "many: two daggers, 5 better, on one of two", A: p("A", 15, holding("dagger", "dagger"), everyPart), B: p("B", 10, holding("", "sword")), Abreast: 2},
+		scenario{Name: "many: two daggers, 5 better, spread over two", A: p("A", 15, holding("dagger", "dagger"), everyPart, spread), B: p("B", 10, holding("", "sword")), Abreast: 2},
+		scenario{Name: "many: two daggers, 5 better, spread over two, 10 better at both skills", A: p("A", 15, holding("dagger", "dagger"), everyPart, spread, wielding(10), targeting(10)), B: p("B", 10, holding("", "sword")), Abreast: 2},
 	)
 	for i := range all {
 		configs := maps.Clone(hurried)

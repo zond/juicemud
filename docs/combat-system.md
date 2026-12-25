@@ -159,7 +159,13 @@ more because a dagger half a metre short cannot reach, while a sword half a
 metre too close is only clumsy.
 
 A fighter contests the distance with one opponent only, their target.
-Anyone else attacking them gets their own best distance. A spear and a
+Anyone else attacking them gets their own best distance.
+
+A fighter with several attacks wants one distance, that of their main
+attack, and contests it with the target of that attack. A swordsman does
+not step in to punch: the punch is made from sword distance, at the penalty
+for being too far away. The simulation takes the attack that can do the
+most damage as the main one. How it is chosen in the game is not designed. A spear and a
 dagger against one fighter always have one of the two at the right distance.
 
 ### Phases
@@ -564,10 +570,11 @@ penalty on the body type:
   is not attacking.
 - **Multi targeting.** While their parts are aimed at more than one target,
   every attack rolls the multi-targeting challenge in the same way, for each
-  extra target. Not built yet.
+  extra target.
 
 Both are easy and small for an octopus, hard and large for a person. A
-perfect roll loses none of the penalty and the worst roll all of it.
+perfect roll loses none of the penalty and the worst roll all of it. A
+fighter who does both rolls both.
 
 The engine does not pick targets and does not make anyone hit back. Scripts
 decide.
@@ -762,7 +769,7 @@ line on what its simulation showed and what changed because of it, under
 | 7 | Armour | Is armour worth wearing without making fights endless? | accepted |
 | 8 | Gear condition and wear | Does gear last a sensible number of fights? | accepted |
 | 9 | Holding rules, natural attacks, several attacking parts | Is two fists against one sword a fair picture? | accepted |
-| 10 | Several fighters, split attention | Do three against one and one against three come out right? | not started |
+| 10 | Several fighters, multi targeting | Do three against one and one against three come out right? | simulated |
 | 11 | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 | 12 | Stances | Do stances give real choices? | not started |
 | 13 | Fleeing and moving during a fight (to be designed) | | not started |
@@ -776,16 +783,18 @@ line on what its simulation showed and what changed because of it, under
 - `structs/combat.go` has hits on body parts and the checks for dead and
   unconscious, severing, wounds, healing and critical hits. Armour layers
   and the wear on weapons, shields and armour are in `structs/attack.go`.
-  What is worn where is not built: a caller hands the armour in.
+  What is worn where is not built: a caller hands the armour in. Waking,
+  wound levels and the other [body moments](#body-moments) have no events
+  yet: that is step 11.
+- `structs/combatconfig.go` has the body types, damage types and weapon
+  types, with one weapon type built in, `fist`.
 - `structs/kit.go` works out a fighter's attacks, parry and block from their
-  body and what their parts hold. Weapon types are in
-  `structs/combatconfig.go`, with one built in, `fist`. An object can store
-  its weapon type and what each part holds, but nothing in the server sets
-  them yet, and targets and attack times per part are not stored. Waking, wound levels and the
-  other [body moments](#body-moments) have no events yet: that is step 11.
-  `structs/combatconfig.go` has the body types and damage types. The
-  fields for holding and wearing are from an earlier draft and are not
-  used yet.
+  body, what their parts hold and whom each part is aimed at, with the
+  handicaps for multi wielding and multi targeting. An object can store its
+  weapon type and what each part holds, but nothing in the server sets them
+  yet, and targets and attack times per part are not stored. The caller
+  keeps the distance between each pair of fighters and decides who
+  contests it.
 - `bin/combatsim` runs the scenarios in `bin/combatsim/scenarios.go`:
 
   ```sh
@@ -794,7 +803,7 @@ line on what its simulation showed and what changed because of it, under
 
   It prints one line per scenario and, with `-logs`, writes the first few
   fights of each to a file, blow by blow. The same `-seed` gives the same
-  fights.
+  fights. `-only` runs the scenarios with the given text in their name.
 
 Quality is the winning side's share of the two rolls: 0.5 for an even
 result, about 0.91 at ten levels better.
@@ -1334,6 +1343,68 @@ fights per scenario, unarmoured, all skills at 10 unless it says so.
   10.
 
 Accepted.
+
+**Step 10.** Several fighters fight at once. Each attack has a target. A
+fighter contests the distance with the target of their main attack only,
+and anyone else attacking them gets the distance they want. A fighter whose
+parts aim at more than one target rolls multi targeting with every attack.
+
+In the simulation the fighters of a team start on different opponents. One
+whose target dies or passes out goes on to one still standing, and the
+attack is timed afresh. The helpless are killed last.
+
+3,000 fights per scenario, sword, parry and dodge, unarmoured, all skills at
+10 unless it says so. The even team fights were run 20,000 times.
+
+| Scenario | A wins | Median length |
+|---|---|---|
+| One against one | 50% | 18 s |
+| One against two | 3% | 11 s |
+| One against three | 0.1% | 6 s |
+| Three against one | 99.9% | 6 s |
+| One, five better at everything, against two | 95% | 18 s |
+| One, five better, against three | 75% | 25 s |
+| One, ten better, against three | 99% | 17 s |
+| One, ten better, against six, three at a time | 98% | 34 s |
+| One with a shield against two | 12% | 17 s |
+| One in plate against three | 25% | 39 s |
+| Two against two | 50% | 22 s |
+| Three against three | 50% | 24 s |
+| Three against two | 93% | 16 s |
+| Two with daggers against one sword | 99% | 10 s |
+| Sword against two bare fists | 18% | 16 s |
+
+- Numbers win. Between equals, one against two wins 3 fights in 100, and
+  three against two win 93.
+- Skill can make up for numbers. Five levels better beats two nearly
+  always and three in three fights out of four.
+- The lone fighter cannot parry everything. A parry needs time to recover,
+  so the share of all attacks that is parried falls from 23% one against
+  one to 14% one against three.
+- A shield or plate helps the outnumbered, but not enough: plate wins 99%
+  against one unarmoured opponent and 25% against three.
+- Two daggers against a sword nearly always win, where one dagger wins 41%.
+  The swordsman can keep only one of them at a distance.
+
+Multi targeting, with A five levels better at everything, holding two
+daggers, against two with swords. The humanoid's multi-targeting challenge
+is at level 10 and its penalty is 8 levels per extra target.
+
+| A fights with | A wins | Median length |
+|---|---|---|
+| One dagger | 98% | 16 s |
+| Both daggers at one opponent | 99% | 10 s |
+| A dagger at each opponent | 97% | 15 s |
+| A dagger at each, ten better at multi wielding and multi targeting | 99% | 10 s |
+
+- Aiming at two opponents at once is never better than both weapons at one
+  of them. Even with the skills to do it for free, it only draws level.
+  Killing one opponent first is the better plan. Multi targeting is a way
+  to do something else, such as holding one opponent off, not a way to win
+  faster.
+- Not simulated: a team of different fighters, such as a spear and a
+  dagger together. A simulated team has one kind of fighter.
+- Not accepted yet.
 
 Known risks to watch for:
 

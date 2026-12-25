@@ -174,7 +174,7 @@ func TestKitAttacksOnlyWithThePartsNamed(t *testing.T) {
 	ctx := kitContext()
 	held := map[string]*Object{"leftHand": weapon("shield", 10), "rightHand": weapon("sword", 10)}
 
-	attacks, defences := human().Kit(ctx, held, map[string]bool{"rightHand": true})
+	attacks, defences := human().Kit(ctx, held, map[string]string{"rightHand": "foe"})
 
 	if got := attackers(attacks); !maps.Equal(got, map[string]string{"rightHand": "sword"}) {
 		t.Errorf("attacks with %v, want only the sword", got)
@@ -215,5 +215,25 @@ func TestResolveHandicapLowersTheAttackByHowBadlyItIsRolled(t *testing.T) {
 		if want := math.Pow(10, roll.level/10) / 2; !near(got.Force, want) {
 			t.Errorf("handicap roll %v against %v: force %v, want %v", roll.mine, roll.theirs, got.Force, want)
 		}
+	}
+}
+
+func TestKitHandicapsEveryAttackForEachExtraTarget(t *testing.T) {
+	ctx := kitContext()
+	held := map[string]*Object{"rightHand": weapon("sword", 10)}
+
+	same, _ := human().Kit(ctx, held, map[string]string{"leftHand": "one", "rightHand": "one"})
+	apart, _ := human().Kit(ctx, held, map[string]string{"leftHand": "one", "rightHand": "other"})
+
+	// Two parts at one target is multi wielding only. At two targets it is
+	// multi targeting as well.
+	for part := range same {
+		if len(same[part].Handicaps) != 1 || len(apart[part].Handicaps) != 2 {
+			t.Errorf("%s: %d handicaps at one target and %d at two, want 1 and 2",
+				part, len(same[part].Handicaps), len(apart[part].Handicaps))
+		}
+	}
+	if got := apart["rightHand"].Handicaps[1]; !got.Challenge.Skills["multi targeting"] || got.Penalty != 8 {
+		t.Errorf("the second handicap is %+v, want multi targeting at 8", got)
 	}
 }

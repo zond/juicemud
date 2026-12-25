@@ -51,6 +51,11 @@ type BodyConfig struct {
 	// the attack, for each attacking part beyond the first.
 	MultiWieldPenalty float64
 
+	// MultiTarget and MultiTargetPenalty are the same for a fighter whose
+	// parts are aimed at more than one target, for each extra target.
+	MultiTarget        Challenge
+	MultiTargetPenalty float64
+
 	// BleedFactor turns a hit's bleed amount, its damage times the bleeding
 	// multipliers, into the health per second its wound drains at first.
 	BleedFactor float64
@@ -99,13 +104,15 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 		// before it stops working, which has little to do with size: a
 		// head is small and gives way sooner than a leg.
 		"humanoid": {
-			MultiWield:        Challenge{Skills: map[string]bool{"multi wielding": true}, Level: 10},
-			MultiWieldPenalty: 8,
-			BleedFactor:       0.01,
-			LightBleed:        0.01,
-			WoundDuration:     60,
-			Healing:           Challenge{Skills: map[string]bool{"healing": true}},
-			HealTime:          3600,
+			MultiWield:         Challenge{Skills: map[string]bool{"multi wielding": true}, Level: 10},
+			MultiWieldPenalty:  8,
+			MultiTarget:        Challenge{Skills: map[string]bool{"multi targeting": true}, Level: 10},
+			MultiTargetPenalty: 8,
+			BleedFactor:        0.01,
+			LightBleed:         0.01,
+			WoundDuration:      60,
+			Healing:            Challenge{Skills: map[string]bool{"healing": true}},
+			HealTime:           3600,
 			Parts: map[string]BodyPartConfig{
 				"head": {
 					Parent:         "torso",
