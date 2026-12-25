@@ -746,7 +746,7 @@ line on what its simulation showed and what changed because of it, under
 | 5 | Bleeding and healing | Do the wounded die, recover or linger for sensible times? | accepted |
 | 6 | Critical hits | How often do they happen, and do they make duels too short? | accepted |
 | 7 | Armour | Is armour worth wearing without making fights endless? | accepted |
-| 8 | Gear condition and wear | Does gear last a sensible number of fights? | simulated |
+| 8 | Gear condition and wear | Does gear last a sensible number of fights? | accepted |
 | 9 | Holding rules, natural attacks, several attacking parts | Is two fists against one sword a fair picture? | not started |
 | 10 | Several fighters, split attention | Do three against one and one against three come out right? | not started |
 | 11 | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
@@ -1262,7 +1262,7 @@ again. A fighter ten levels better loses 1.4%. Against a line of 20, three,
 five and eight levels better kill 5.6, 13.5 and 19.5, and the sword is a
 third worn at the end.
 
-- Not accepted yet.
+Accepted.
 
 Known risks to watch for:
 
