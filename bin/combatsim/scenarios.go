@@ -13,7 +13,7 @@ import (
 // the most severe critical hit adds to it. swordShare is the share of its
 // force a sword blow must keep to be critical. They are variables so that a
 // run can try other values.
-var swordDamage, swordCritical, swordShare = 10.0, 0.0, 0.7
+var swordDamage, swordCritical, swordShare = 6.0, 6.0, 0.9
 
 func sword() *structs.Attack {
 	return &structs.Attack{

@@ -722,7 +722,7 @@ line on what its simulation showed and what changed because of it, under
 | 3 | Body parts: where a hit lands, part damage, passing out | Do fights end in believable ways? | accepted |
 | 4 | Severing and the part tree | How often are limbs lost? | accepted |
 | 5 | Bleeding and healing | Do the wounded die, recover or linger for sensible times? | accepted |
-| 6 | Critical hits | How often do they happen, and do they make duels too short? | simulated |
+| 6 | Critical hits | How often do they happen, and do they make duels too short? | accepted |
 | 7 | Armour | Is armour worth wearing without making fights endless? | not started |
 | 8 | Gear condition and wear | Does gear last a sensible number of fights? | not started |
 | 9 | Holding rules, natural attacks, several attacking parts | Is two fists against one sword a fair picture? | not started |
@@ -1123,13 +1123,38 @@ of both numbers.
 - Critical damage sets how often parts come off. Any amount of it brings
   beheadings to about 8%, and more of it adds little: the body loses no
   more than the part can take, so the extra is overkill.
-- About one hit in three is critical, at any of these levels.
-- Not accepted yet. The simulation still runs at 10 and 0.
+- About one hit in three is critical, at any of these levels. The
+  critical share sets that and nothing else: at 6 and 6, a share of 0.7
+  gives 1.1 critical hits per fight, 0.9 gives 0.5 and 0.95 gives 0.3.
+
+Accepted with the test weapons at these values: sword and spear 6 damage,
+6 critical damage and a critical share of 0.9; dagger 3, 3 and 0.93. With
+them, 4,000 fights per scenario:
+
+| Scenario | A wins | Median length | Loser beheaded | Parts lost per fight | Critical hits per fight | Winner dies afterwards |
+|---|---|---|---|---|---|---|
+| Parry and dodge, equal | 48% | 18 s | 5% | 0.5 | 0.5 | 9% |
+| All three, equal | 50% | 43 s | 4% | 0.3 | 0.4 | 5% |
+| A two better at sword only | 74% | 14 s | 6% | 0.5 | 0.6 | 8% |
+| A ten better at everything | 99.9% | 6 s | 13% | 0.7 | 1.5 | 0% |
+| A has a shield, B has none | 86% | 23 s | 5% | 0.4 | 0.5 | 3% |
+| A cannot parry, B can | 18% | 12 s | 7% | 0.6 | 0.8 | 7% |
+| A dagger, B sword | 42% | 28 s | 3% | 0.3 | 0.5 | 8% |
+| A dagger, B dagger | 50% | 19 s | 0% | 0.01 | 0.5 | 17% |
+| A spear, B sword | 78% | 42 s | 3% | 0.2 | 0.5 | 3% |
+
+Against a line of 20 with effort rolls, a fighter three, five or eight
+levels better now kills 4.0, 7.5 or 13.6, down from 4.9, 9.6 and 16.3
+before bodies: wounds add up over a long fight, and about half of these
+fighters end by bleeding to death.
+
+For a line of opponents the table's beheaded and blood loss columns count
+events per fight and can pass 100%.
 
 Known risks to watch for:
 
 - **Steps 4 to 6.** A knocked-out fighter takes several blows to kill.
   Check that severing, bleeding and critical hits make a helpless target
   quick to finish.
-- **Sword damage.** It was set so that a perfect blow kills. Once a blow can
-  knock out, cut off a hand or open a wound, it may be too high.
+- **Weapon numbers.** Damage, critical damage and critical share are set
+  for unarmoured fighters. Look at them again when armour is in.
