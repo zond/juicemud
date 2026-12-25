@@ -10,15 +10,16 @@ import (
 )
 
 // swordDamage and swordCritical are what a perfect sword blow does, and what
-// the most severe critical hit adds to it. They are variables so that a run
-// can try other values.
-var swordDamage, swordCritical = 10.0, 0.0
+// the most severe critical hit adds to it. swordShare is the share of its
+// force a sword blow must keep to be critical. They are variables so that a
+// run can try other values.
+var swordDamage, swordCritical, swordShare = 10.0, 0.0, 0.7
 
 func sword() *structs.Attack {
 	return &structs.Attack{
 		Skills:         map[string]bool{"sword": true},
 		Damage:         map[string]float64{"slashing": swordDamage},
-		CriticalShare:  0.7,
+		CriticalShare:  swordShare,
 		CriticalDamage: map[string]float64{"slashing": swordCritical},
 		Distance:       1.2,
 		Speed:          structs.Challenge{Skills: map[string]bool{"speed": true}, Level: 10},
@@ -27,11 +28,12 @@ func sword() *structs.Attack {
 	}
 }
 
-// dagger does half the sword's damage twice as often.
+// dagger does half the sword's damage twice as often, and needs a cleaner
+// blow for a critical hit.
 func dagger() *structs.Attack {
 	d := sword()
 	d.Damage = map[string]float64{"piercing": swordDamage / 2}
-	d.CriticalShare = 0.8
+	d.CriticalShare = 1 - (1-swordShare)*2/3
 	d.CriticalDamage = map[string]float64{"piercing": swordCritical / 2}
 	d.Distance = 0.6
 	d.MinInterval, d.MaxInterval = 1, 2
