@@ -644,27 +644,37 @@ result, about 0.91 at ten levels better.
 ### What the simulations showed
 
 **Step 1.** 2,000 fights per scenario. Both fighters have 100 health and a
-sword with 20 written damage, used every 2 to 4 seconds.
+sword used every 2 to 4 seconds.
+
+The first run had 20 written damage on the sword. An even duel then took
+about 35 attacks, and that many attacks average the luck away: a fighter two
+levels better at everything won 98.7% of the time. So the sword's written
+damage was doubled to 40, and these are the results with that:
 
 | Scenario | A wins | Median length |
 |---|---|---|
-| Equal, all skills 10 | 50% | 53 s |
-| A two levels better in all skills | 98.7% | 39 s |
-| A five levels better | 100% | 23 s |
-| A ten levels better | 100% | 15 s |
-| A all sword (20/0), B all dodge (0/20) | 50% | 53 s |
-| A ten levels better at speed only | 75% | 45 s |
-| A dagger (half damage, twice as often), B sword | 52% | 53 s |
-| Equal, sword and dodge tire | 49% | 53 s |
-| A against a crate with 100 health | 100% | 20 s |
+| Equal, all skills 10 | 50% | 26 s |
+| A one level better in all skills | 80% | 24 s |
+| A two levels better in all skills | 94% | 20 s |
+| A five levels better in all skills | 100% | 12 s |
+| A two levels better at sword only | 78% | 20 s |
+| A five levels better at sword only | 94% | 14 s |
+| A all sword (20/0), B all dodge (0/20) | 49% | 26 s |
+| A ten levels better at speed only | 68% | 22 s |
+| A dagger (half damage, twice as often), B sword | 52% | 26 s |
+| Equal, sword and dodge tire | 51% | 26 s |
+| A against a crate with 100 health | 100% | 10 s |
 
-- An equal duel takes about 35 attacks, half of which land.
-- A small edge decides almost every fight. Two levels better at everything
-  wins 98.7% of the time, because 35 attacks average the luck away. Whether
-  that is wanted is open. Fewer, heavier blows would give more upsets, and
-  so should passing out from a blow to the head in step 3.
+- An equal duel now takes about 17 attacks, half of which land.
+- More written damage means fewer blows and more upsets. With a sword-only
+  edge of two levels the better fighter won 86% at 20 damage, 78% at 40 and
+  74% at 60.
+- Being better at everything is three edges at once: attack, dodge and
+  speed. That is why "two levels better in all skills" is so much stronger
+  than two levels at the sword.
 - Tiring changes nothing in an even duel: both sides tire alike, and only
   the ratio of the rolls matters.
+- Passing out from a blow to the head (step 3) should add more upsets.
 
 Known risks to watch for:
 

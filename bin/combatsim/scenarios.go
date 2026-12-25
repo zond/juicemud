@@ -9,7 +9,7 @@ import (
 func sword() *structs.Attack {
 	return &structs.Attack{
 		Skills:      map[string]bool{"sword": true},
-		Damage:      map[string]float64{"slashing": 20},
+		Damage:      map[string]float64{"slashing": 40},
 		Speed:       structs.Challenge{Skills: map[string]bool{"speed": true}, Level: 10},
 		MinInterval: 2,
 		MaxInterval: 4,
@@ -19,7 +19,7 @@ func sword() *structs.Attack {
 // dagger does half the sword's damage twice as often.
 func dagger() *structs.Attack {
 	d := sword()
-	d.Damage = map[string]float64{"piercing": 10}
+	d.Damage = map[string]float64{"piercing": 20}
 	d.MinInterval, d.MaxInterval = 1, 2
 	return d
 }
@@ -44,10 +44,21 @@ func scenarios() []scenario {
 	tiring := structs.SkillConfig{Recharge: structs.Duration(6 * time.Second), Forget: structs.DefaultSkillConfig().Forget}
 	return []scenario{
 		{Name: "equal", A: person("A", 10), B: person("B", 10)},
+		{Name: "A 1 level better", A: person("A", 11), B: person("B", 10)},
 		{Name: "A 2 levels better", A: person("A", 12), B: person("B", 10)},
 		{Name: "A 5 levels better", A: person("A", 15), B: person("B", 10)},
 		{Name: "A 10 levels better", A: person("A", 20), B: person("B", 10)},
 		{Name: "A 20 levels better", A: person("A", 30), B: person("B", 10)},
+		{
+			Name: "A 2 better at sword only",
+			A:    with(person("A", 10), func(s *side) { s.Skills["sword"] = 12 }),
+			B:    person("B", 10),
+		},
+		{
+			Name: "A 5 better at sword only",
+			A:    with(person("A", 10), func(s *side) { s.Skills["sword"] = 15 }),
+			B:    person("B", 10),
+		},
 		{
 			Name: "equal at level 40",
 			A:    person("A", 40), B: person("B", 40),
