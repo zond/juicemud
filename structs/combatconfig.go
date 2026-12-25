@@ -66,12 +66,16 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 				"body": {HealthFraction: 1, HitWeight: 1},
 			},
 		},
+		// Hit weights follow the size of each part, as its share of the
+		// body's surface. Health fractions are how much a part can take
+		// before it stops working, which has little to do with size: a
+		// head is small and gives way sooner than a leg.
 		"humanoid": {
 			Parts: map[string]BodyPartConfig{
 				"head": {
 					Parent:         "torso",
-					HealthFraction: 0.10,
-					HitWeight:      0.10,
+					HealthFraction: 0.20,
+					HitWeight:      0.09,
 					Vital:          true,
 					SeverThreshold: 1.5,
 					CanBleed:       true,
@@ -79,8 +83,8 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 					CanWear:        true,
 				},
 				"torso": {
-					HealthFraction: 0.30,
-					HitWeight:      0.30,
+					HealthFraction: 0.50,
+					HitWeight:      0.36,
 					Vital:          true,
 					SeverThreshold: 0, // Cannot sever torso
 					CanBleed:       true,
@@ -89,8 +93,8 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 				},
 				"leftArm": {
 					Parent:         "torso",
-					HealthFraction: 0.10,
-					HitWeight:      0.10,
+					HealthFraction: 0.20,
+					HitWeight:      0.07,
 					Vital:          false,
 					SeverThreshold: 1.0,
 					CanBleed:       true,
@@ -99,8 +103,8 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 				},
 				"rightArm": {
 					Parent:         "torso",
-					HealthFraction: 0.10,
-					HitWeight:      0.10,
+					HealthFraction: 0.20,
+					HitWeight:      0.07,
 					Vital:          false,
 					SeverThreshold: 1.0,
 					CanBleed:       true,
@@ -109,8 +113,8 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 				},
 				"leftHand": {
 					Parent:         "leftArm",
-					HealthFraction: 0.05,
-					HitWeight:      0.05,
+					HealthFraction: 0.10,
+					HitWeight:      0.02,
 					Vital:          false,
 					SeverThreshold: 0.8,
 					CanBleed:       true,
@@ -119,8 +123,8 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 				},
 				"rightHand": {
 					Parent:         "rightArm",
-					HealthFraction: 0.05,
-					HitWeight:      0.05,
+					HealthFraction: 0.10,
+					HitWeight:      0.02,
 					Vital:          false,
 					SeverThreshold: 0.8,
 					CanBleed:       true,
@@ -129,8 +133,8 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 				},
 				"leftLeg": {
 					Parent:         "torso",
-					HealthFraction: 0.10,
-					HitWeight:      0.10,
+					HealthFraction: 0.30,
+					HitWeight:      0.14,
 					Vital:          false,
 					SeverThreshold: 1.0,
 					CanBleed:       true,
@@ -139,8 +143,8 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 				},
 				"rightLeg": {
 					Parent:         "torso",
-					HealthFraction: 0.10,
-					HitWeight:      0.10,
+					HealthFraction: 0.30,
+					HitWeight:      0.14,
 					Vital:          false,
 					SeverThreshold: 1.0,
 					CanBleed:       true,
@@ -149,8 +153,8 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 				},
 				"leftFoot": {
 					Parent:         "leftLeg",
-					HealthFraction: 0.05,
-					HitWeight:      0.05,
+					HealthFraction: 0.10,
+					HitWeight:      0.04,
 					Vital:          false,
 					SeverThreshold: 0.8,
 					CanBleed:       true,
@@ -159,8 +163,8 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 				},
 				"rightFoot": {
 					Parent:         "rightLeg",
-					HealthFraction: 0.05,
-					HitWeight:      0.05,
+					HealthFraction: 0.10,
+					HitWeight:      0.04,
 					Vital:          false,
 					SeverThreshold: 0.8,
 					CanBleed:       true,

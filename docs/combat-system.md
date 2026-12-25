@@ -969,19 +969,47 @@ With that change:
 | A cannot parry, B can | 32% | 17 s | 93% |
 | A spear, B sword | 70% | 35 s | 92% |
 
-- A blow now does at most 2 to an arm or leg, 1 to a hand or foot, 2 to the
-  head and 6 to the torso. Nobody dies of one blow.
-- Nearly every fight is decided by a knockout, after which the winner
-  needs several more blows to kill. A helpless target should be easier to
-  finish than that.
-- Skill counts for less, because any blow to the head knocks out and where
-  a blow lands is luck. Protecting a part and aiming at one are not
-  designed yet.
+- Nobody dies of one blow any more, but a blow did at most 2 to the head
+  and still knocked out at 1, so nearly every fight was decided by a
+  knockout that was mostly luck.
+
+The humanoid's numbers were then set by what they mean. Hit weight is the
+size of the part. Health is how much the part can take before it stops
+working.
+
+| Part | Hit weight | Health, as a share of the body's |
+|---|---|---|
+| Head | 9% | 0.2 |
+| Torso | 36% | 0.5 |
+| Each arm | 7% | 0.2 |
+| Each hand | 2% | 0.1 |
+| Each leg | 14% | 0.3 |
+| Each foot | 4% | 0.1 |
+
+| Scenario | A wins | Median length | Loser killed helpless |
+|---|---|---|---|
+| Parry and dodge, equal | 49% | 13 s | 59% |
+| All three, equal | 50% | 28 s | 56% |
+| A two better at sword only | 70% | 10 s | 59% |
+| A has a shield, B has none | 81% | 16 s | 55% |
+| A cannot parry, B can | 25% | 9 s | 59% |
+| A spear, B sword | 74% | 29 s | 53% |
+
+- Fight lengths are back where they were before bodies, and skill counts
+  for more again.
+- About six fights in ten include a knockout. Seven in ten knockouts are by
+  a blow to the torso and three in ten by a blow to the head.
+- A blow to the head needs 2 damage to knock out and can do 4 to the body.
+  A blow to the torso needs 5 and can do all 10.
+- Protecting a part and aiming at one are not designed yet. They belong
+  with stances.
 - A disabled arm or leg changes nothing yet. Holding rules come in step 9.
 - Not accepted yet.
 
 Known risks to watch for:
 
-- **Step 3.** With the built-in humanoid, the head has a small share of
-  health and is vital, so one ordinary blow to it knocks a person out. Choose
-  that number on purpose.
+- **Steps 4 to 6.** A knocked-out fighter takes several blows to kill.
+  Check that severing, bleeding and critical hits make a helpless target
+  quick to finish.
+- **Sword damage.** It was set so that a perfect blow kills. Once a blow can
+  knock out, cut off a hand or open a wound, it may be too high.
