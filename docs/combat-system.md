@@ -333,7 +333,8 @@ A body type has parts, held in a map keyed by part ID. Each part has:
 
 The body type itself has a dodge bonus, a healing challenge, the numbers for
 [bleeding](#bleeding), and a challenge and penalty each for
-[multi wielding and multi targeting](#targets).
+[multi wielding and multi targeting](#targets). It also names the skills
+for footwork and for [backing out of a fight](#fleeing).
 
 Health shares need not add up to 1. Body health and part health are separate
 pools, and nothing adds the parts together. A share of 0 or below is refused.
@@ -579,6 +580,26 @@ fighter who does both rolls both.
 The engine does not pick targets and does not make anyone hit back. Scripts
 decide.
 
+### Fleeing
+
+A fighter leaves a fight by backing away until everyone awake who aims at
+them is far enough off. How far is set on the body type: 5 metres for a
+person. With nobody aiming at them, leaving costs nothing.
+
+Backing away is done in steps, each timed like an attack. A step is the
+usual struggle over [distance](#distance) with each pursuer in turn. The
+one fleeing wants to be one *stride* further away, 2 metres for a person,
+and rolls the body type's retreat skills. A pursuer contests it with their
+footwork if the one fleeing is their target.
+
+A fighter who flees does not attack, and contests the distance with
+everybody, not one opponent. They still parry, dodge and block. Pursuers
+attack as usual, and each of their attacks starts with the same struggle,
+so they can close in again. An attack from too far away is weak.
+
+Chasing someone into the next room, and moving in a fight for other
+reasons, are not designed.
+
 ### Attacks in the queue
 
 The next attack of each part is an event in the engine's event queue. When it
@@ -727,12 +748,10 @@ valid: no modifiers and no rolls.
 
 ## Not designed yet
 
-Each of these gets its own short design round when its turn comes: fleeing
-and moving during a fight, ranged attacks, aiming at a part, status effects,
-cover, flanking, grappling, guarding, terrain, and a successful parry making
-the parrier's next attack better.
-
-Until fleeing is designed, walking out of the room ends a fight at no cost.
+Each of these gets its own short design round when its turn comes: ranged
+attacks, aiming at a part, protecting a part, chasing and moving during a
+fight, status effects, cover, flanking, grappling, guarding, terrain, and a
+successful parry making the parrier's next attack better.
 
 The engine has no pools for stamina or focus. Tiredness is skill recharge,
 and stamina is a skill rolled as [effort](#effort). A wizard who wants mana
@@ -770,7 +789,7 @@ line on what its simulation showed and what changed because of it, under
 | 9 | Holding rules, natural attacks, several attacking parts | Is two fists against one sword a fair picture? | accepted |
 | 10 | Several fighters, multi targeting | Do three against one and one against three come out right? | accepted |
 | 11 | Stances | Do stances give real choices? | accepted |
-| 12 | Fleeing and moving during a fight (to be designed) | | not started |
+| 12 | Fleeing | Can a fighter get away, and from whom? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -794,6 +813,9 @@ line on what its simulation showed and what changed because of it, under
   yet, and targets and attack times per part are not stored. The caller
   keeps the distance between each pair of fighters and decides who
   contests it.
+- Body types name the skills for footwork and for backing out of a fight,
+  with the stride and the distance that is far enough. The caller times
+  the steps and decides when a fighter has got away.
 - Stances are in `structs/attack.go`, and an object can store the name of
   its stance. No stance is built in. The time to take a stance can be
   rolled, but nothing uses it yet.
@@ -1445,6 +1467,48 @@ unarmoured, all skills at 10 unless it says so.
   fight.
 
 Accepted.
+
+**Step 12.** A fighter can back out of a fight. For a person a step back
+takes 1 to 2 seconds and gains up to 2 metres, and 5 metres from every
+pursuer is far enough. 4,000 fights per scenario, sword, parry and dodge,
+unarmoured, all skills at 10 unless it says so. A flees from the start
+unless it says otherwise.
+
+| Scenario | Gets away | Dies | Median length |
+|---|---|---|---|
+| From a sword | 91% | 9% | 21 s |
+| From a sword, footwork five better | 100% | 0% | 6 s |
+| From a sword, footwork five worse | 2% | 98% | 33 s |
+| From a dagger | 88% | 12% | 24 s |
+| From a spear | 96% | 4% | 12 s |
+| From two swords | 30% | 70% | 37 s |
+| From three swords | 3% | 97% | 23 s |
+| From three swords, footwork five better | 98% | 2% | 8 s |
+| In a defensive stance, from a sword | 98% | 2% | 23 s |
+
+A fighter who fights, and flees once at half health or less:
+
+| Scenario | A wins | A dies | A gets away |
+|---|---|---|---|
+| Against a sword | 31% | 36% | 33% |
+| Against a sword, three worse at everything | 2% | 97% | 2% |
+| Against two swords | 1% | 89% | 10% |
+
+- Footwork decides. Five levels better always gets away, five worse almost
+  never.
+- Numbers hold a fighter. An equal gets away from one pursuer nine times
+  in ten, from two three times in ten and from three hardly ever.
+- Fleeing when hurt saves about half of those who would have died: without
+  fleeing an equal fight is lost half the time, with it 36%.
+- A spear is easier to flee from than a sword, not harder as expected. The
+  fight starts at spear distance, which is half the way out.
+- The first version failed. The one fleeing wanted to be 5 metres away,
+  and each won struggle moved them a share of the way there, so they came
+  near and never arrived: equals never got away, and five levels better
+  took a median of 13 minutes. Wanting one stride more each step fixed it.
+- A lost foot or leg does not slow a fighter down. Nothing in the rules
+  ties footwork to legs yet.
+- Not accepted yet.
 
 Known risks to watch for:
 

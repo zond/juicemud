@@ -44,11 +44,10 @@ func dagger() *structs.Attack {
 // dodge, and parry with the sword.
 func person(name string, level float32) side {
 	return side{
-		Name:     name,
-		Health:   10,
-		Skills:   map[string]float32{"sword": level, "parry": level, "dodge": level, "block": level, "speed": level, "footwork": level, "unarmed": level, "multi wielding": level, "multi targeting": level, "aggressive stance": level, "defensive stance": level},
-		Attack:   sword(),
-		Footwork: map[string]bool{"footwork": true},
+		Name:   name,
+		Health: 10,
+		Skills: map[string]float32{"sword": level, "parry": level, "dodge": level, "block": level, "speed": level, "footwork": level, "unarmed": level, "multi wielding": level, "multi targeting": level, "aggressive stance": level, "defensive stance": level},
+		Attack: sword(),
 		Defences: structs.Defences{
 			Parry: structs.Defence{Skills: map[string]bool{"parry": true}, Recovery: 2},
 			Dodge: structs.Defence{Skills: map[string]bool{"dodge": true}},
@@ -413,6 +412,24 @@ func scenarios() []scenario {
 		scenario{Name: "stance: two aggressive against one", A: p("A", 10, swordsman, in("aggressive")), B: p("B", 10, swordsman), Allies: 2},
 		scenario{Name: "stance: aggressive with shield against shield", A: p("A", 10, holding("shield", "sword"), in("aggressive")), B: p("B", 10, holding("shield", "sword"))},
 		scenario{Name: "stance: defensive with shield against shield", A: p("A", 10, holding("shield", "sword"), in("defensive")), B: p("B", 10, holding("shield", "sword"))},
+	)
+	fleeAt := func(share float32) func(*side) {
+		return func(s *side) { s.FleeAt = share }
+	}
+	all = append(all,
+		scenario{Name: "flee: from a sword", A: p("A", 10, fleeAt(1)), B: p("B", 10)},
+		scenario{Name: "flee: from a sword, 5 better footwork", A: p("A", 10, fleeAt(1), footwork(5)), B: p("B", 10)},
+		scenario{Name: "flee: from a sword, 5 worse footwork", A: p("A", 10, fleeAt(1), footwork(-5)), B: p("B", 10)},
+		scenario{Name: "flee: from a dagger", A: p("A", 10, fleeAt(1)), B: p("B", 10, daggerFighter(0))},
+		scenario{Name: "flee: from a spear", A: p("A", 10, fleeAt(1)), B: p("B", 10, spearman)},
+		scenario{Name: "flee: from two swords", A: p("A", 10, fleeAt(1)), B: p("B", 10), Abreast: 2},
+		scenario{Name: "flee: from three swords", A: p("A", 10, fleeAt(1)), B: p("B", 10), Abreast: 3},
+		scenario{Name: "flee: from three swords, 5 better footwork", A: p("A", 10, fleeAt(1), footwork(5)), B: p("B", 10), Abreast: 3},
+		scenario{Name: "flee: in a defensive stance from a sword", A: p("A", 10, swordsman, in("defensive"), fleeAt(1)), B: p("B", 10, swordsman)},
+		scenario{Name: "flee: at half health from a sword", A: p("A", 10, fleeAt(0.5)), B: p("B", 10)},
+		scenario{Name: "flee: at half health from a sword, both do", A: p("A", 10, fleeAt(0.5)), B: p("B", 10, fleeAt(0.5))},
+		scenario{Name: "flee: at half health, 3 worse at everything", A: p("A", 7, fleeAt(0.5)), B: p("B", 10)},
+		scenario{Name: "flee: at half health from two swords", A: p("A", 10, fleeAt(0.5)), B: p("B", 10), Abreast: 2},
 	)
 	for i := range all {
 		configs := maps.Clone(hurried)

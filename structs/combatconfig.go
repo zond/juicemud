@@ -42,6 +42,13 @@ type BodyConfig struct {
 	// Example: "head", "torso", "leftArm", "rightArm", "leftLeg", "rightLeg"
 	Parts map[string]BodyPartConfig
 
+	// Footwork is the skills rolled together to get to, or keep, a
+	// distance in a fight. If empty the body does not contest distance.
+	Footwork map[string]bool
+
+	// Retreat is how the body backs out of a fight.
+	Retreat Retreat
+
 	// MultiWield is rolled with every attack of a fighter who attacks with
 	// more than one part: their skill against how hard this body finds
 	// it. Easy for an octopus, hard for a person.
@@ -104,6 +111,8 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 		// before it stops working, which has little to do with size: a
 		// head is small and gives way sooner than a leg.
 		"humanoid": {
+			Footwork:           map[string]bool{"footwork": true},
+			Retreat:            Retreat{Skills: map[string]bool{"footwork": true}, Stride: 2, Distance: 5, MinInterval: 1, MaxInterval: 2},
 			MultiWield:         Challenge{Skills: map[string]bool{"multi wielding": true}, Level: 10},
 			MultiWieldPenalty:  8,
 			MultiTarget:        Challenge{Skills: map[string]bool{"multi targeting": true}, Level: 10},

@@ -57,21 +57,40 @@ type side struct {
 	Spread bool
 	// Stance is the stance a side with Holds fights in. Empty is none.
 	Stance string
-	// Footwork is the skills rolled to get to, or keep, a distance.
-	Footwork map[string]bool
+	// FleeAt makes the side back out of the fight once their health is at
+	// or below this share of full. 1 is from the start, 0 never.
+	FleeAt float32
 	// Spent is what is left, from 0 to 1, of skills used just before the
 	// fight, by skill name. It is how a side arrives tired.
 	Spent map[string]float32
 }
 
-// footing is how the fighter contests distance: with its footwork, for the
-// best distance of its main attack.
-func (f *fighter) footing() structs.Footing {
+// stepBack is the key of the timer for a fleeing fighter's next step.
+const stepBack = "step back"
+
+// footing is how the fighter contests distance with an opponent now at
+// distance: for the best distance of its main attack, or to get further
+// away if it flees.
+func (f *fighter) footing(ctx *simContext, distance float64) structs.Footing {
+	if f.fleeing {
+		away, _ := f.object.Retreating(ctx, distance)
+		return away
+	}
 	key, found := mainKey(f.attacks)
 	if !found {
 		return structs.Footing{}
 	}
-	return structs.Footing{Skills: f.Footwork, Distance: f.attacks[key].Distance}
+	return f.object.Footing(ctx, f.attacks[key].Distance)
+}
+
+// contesting is the fighter's footing against one opponent. A fighter
+// contests the distance with the target of its main attack only, and one
+// who flees with everybody.
+func (f *fighter) contesting(ctx *simContext, opponent *fighter, distance float64) structs.Footing {
+	if f.fleeing || f.contests() == opponent {
+		return f.footing(ctx, distance)
+	}
+	return structs.Footing{}
 }
 
 // contests is the one opponent the fighter contests distance with: the
@@ -103,8 +122,13 @@ func mainKey(attacks map[string]structs.Attack) (main string, found bool) {
 func (f *fighter) ready(ctx *simContext, enemies []*fighter, rng *rand.Rand) {
 	f.attacks = map[string]structs.Attack{}
 	candidates := worthAttacking(ctx, enemies)
+	awake := !f.object.Unconscious(ctx)
+	f.fleeing = awake && (f.fleeing || f.object.Unsafe.Health <= f.FleeAt*f.Health)
 	switch {
-	case f.object.Unconscious(ctx) || len(candidates) == 0:
+	case f.fleeing && f.Holds != nil:
+		f.kit(ctx, candidates)
+	case f.fleeing:
+	case !awake || len(candidates) == 0:
 	case f.Holds != nil:
 		f.attacks = f.kit(ctx, candidates)
 	case f.Attack != nil && !f.Attack.Weapon.Broken():
@@ -113,14 +137,22 @@ func (f *fighter) ready(ctx *simContext, enemies []*fighter, rng *rand.Rand) {
 	}
 	maps.DeleteFunc(f.nexts, func(key string, _ time.Time) bool {
 		_, found := f.attacks[key]
-		return !found
+		return !found && !(key == stepBack && f.fleeing)
 	})
+	if _, timed := f.nexts[stepBack]; f.fleeing && !timed {
+		f.nexts[stepBack] = ctx.now.Add(f.retreat(ctx).Interval(ctx, f.object, rng))
+	}
 	for _, key := range slices.Sorted(maps.Keys(f.attacks)) {
 		if _, timed := f.nexts[key]; !timed {
 			attack := f.attacks[key]
 			f.nexts[key] = ctx.now.Add(attack.Interval(ctx, f.object, f.targets[key].Name, rng))
 		}
 	}
+}
+
+func (f *fighter) retreat(ctx *simContext) structs.Retreat {
+	cfg, _ := ctx.config.GetBodyConfig(f.Body)
+	return cfg.Retreat
 }
 
 // worthAttacking is the enemies still on their feet, or all of them when
@@ -210,6 +242,9 @@ type fighter struct {
 	targets map[string]*fighter
 	// team is 0 for A and 1 for B, and slot the fighter's number in it.
 	team, slot int
+	// fleeing is whether the fighter is backing out of the fight. One who
+	// has started does not stop.
+	fleeing bool
 }
 
 func newFighter(s side, team, slot int) *fighter {
@@ -318,6 +353,8 @@ type outcome struct {
 	Wear map[string]float64
 	// Criticals is how many hits were critical.
 	Criticals int
+	// Escaped is whether the fight ended with a side getting away.
+	Escaped bool
 	// WinnerDies is whether every winner bled to death afterwards.
 	WinnerDies bool
 	// Helpless is whether the loser passed out before the blow that killed.
@@ -340,6 +377,8 @@ type battle struct {
 	// teams are those still alive, and enlisted how many each has had.
 	teams    [2][]*fighter
 	enlisted [2]int
+	// escaped is how many of each team got away.
+	escaped [2]int
 	// distances is how far apart two fighters are, by the pair in name
 	// order.
 	distances map[[2]*fighter]float64
@@ -414,7 +453,11 @@ func (b *battle) run() {
 		}
 		b.ctx.now = attacker.nexts[key]
 		b.result.Duration = b.ctx.now.Sub(b.start)
-		if !b.bleed() {
+		switch {
+		case b.bleed():
+		case key == stepBack:
+			b.stepBack(attacker)
+		default:
 			b.strike(attacker, key)
 		}
 	}
@@ -488,6 +531,10 @@ func (b *battle) finished() bool {
 		fmt.Fprintln(b.out, "Nobody is left.")
 		return true
 	}
+	// A side that got away has not lost, and the other has not won.
+	if b.result.Escaped = b.escaped[1-winners[0].team] > 0; b.result.Escaped {
+		return true
+	}
 	b.result.Winner = b.side(winners[0].team).Name
 	b.result.WinnerDies = true
 	ended := b.ctx.now
@@ -506,7 +553,38 @@ func (b *battle) distance(x, y *fighter) float64 {
 	if distance, found := b.distances[pair(x, y)]; found {
 		return distance
 	}
-	return max(x.footing().Distance, y.footing().Distance)
+	return max(x.weaponDistance(), y.weaponDistance())
+}
+
+func (f *fighter) weaponDistance() float64 {
+	key, _ := mainKey(f.attacks)
+	return f.attacks[key].Distance
+}
+
+// stepBack is one step of a fleeing fighter away from everyone awake who
+// aims at them. Once all of them are far enough away, the fighter is gone.
+func (b *battle) stepBack(f *fighter) {
+	enough := f.retreat(b.ctx).Distance
+	clear := true
+	fmt.Fprintf(b.out, "%7.1fs  %s backs away:", b.result.Duration.Seconds(), f.Name)
+	for _, enemy := range b.teams[1-f.team] {
+		if !slices.Contains(slices.Collect(maps.Values(enemy.targets)), f) || len(enemy.attacks) == 0 {
+			continue
+		}
+		distance := b.distance(f, enemy)
+		distance = structs.Approach(b.ctx, f.object, enemy.object, f.footing(b.ctx, distance), enemy.contesting(b.ctx, f, distance), distance, b.rng)
+		b.distances[pair(f, enemy)] = distance
+		clear = clear && distance >= enough
+		fmt.Fprintf(b.out, " %.2f m from %s", distance, enemy.Name)
+	}
+	if !clear {
+		fmt.Fprintln(b.out)
+		f.nexts[stepBack] = b.ctx.now.Add(f.retreat(b.ctx).Interval(b.ctx, f.object, b.rng))
+		return
+	}
+	fmt.Fprintf(b.out, " and gets away with %.1f health left.\n", f.object.Unsafe.Health)
+	b.escaped[f.team]++
+	b.teams[f.team] = slices.DeleteFunc(b.teams[f.team], func(other *fighter) bool { return other == f })
 }
 
 func pair(x, y *fighter) [2]*fighter {
@@ -522,12 +600,8 @@ func (b *battle) strike(attacker *fighter, key string) {
 	b.result.Attacks++
 
 	wasOut := defender.object.Unconscious(b.ctx)
-	// A fighter contests the distance with one opponent only.
-	theirs := structs.Footing{}
-	if defender.contests() == attacker {
-		theirs = defender.footing()
-	}
-	distance := structs.Approach(b.ctx, attacker.object, defender.object, attacker.footing(), theirs, b.distance(attacker, defender), b.rng)
+	distance := b.distance(attacker, defender)
+	distance = structs.Approach(b.ctx, attacker.object, defender.object, attacker.footing(b.ctx, distance), defender.contesting(b.ctx, attacker, distance), distance, b.rng)
 	b.distances[pair(attacker, defender)] = distance
 	attack := attacker.attacks[key]
 	r := attack.Resolve(b.ctx, attacker.object, defender.object, defender.Defences, distance, b.rng)
@@ -615,6 +689,7 @@ type summary struct {
 	criticals  int
 	wear       map[string]float64
 	winnerDies int
+	escaped    int
 	parts      map[string]int
 	severed    map[string]int
 	stoppedBy  map[string]int
@@ -631,6 +706,9 @@ func (s *summary) add(o outcome) {
 	}
 	if o.WinnerDies {
 		s.winnerDies++
+	}
+	if o.Escaped {
+		s.escaped++
 	}
 	s.bledOut += o.BledOut
 	s.wounds += o.Wounds
@@ -667,7 +745,7 @@ func (s *summary) percentile(p float64) time.Duration {
 
 func run(scenarios []scenario, only string, fights int, seed uint64, logDir string, loggedFights int) error {
 	table := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(table, "scenario\tA wins\tB wins\tno result\tB beaten\tkilled helpless\tbeheaded\tlimbs lost\tcriticals\twounds\tbled out\twinner dies\tmedian time\t10%-90% time\tattacks/fight\tparried\tdodged\tblocked\tarmour\tlanded\tweapon wear\tshield wear\tarmour wear")
+	fmt.Fprintln(table, "scenario\tA wins\tB wins\tno result\tB beaten\tkilled helpless\tbeheaded\tlimbs lost\tcriticals\twounds\tbled out\twinner dies\tescaped\tmedian time\t10%-90% time\tattacks/fight\tparried\tdodged\tblocked\tarmour\tlanded\tweapon wear\tshield wear\tarmour wear")
 	for i, sc := range scenarios {
 		if !strings.Contains(sc.Name, only) {
 			continue
@@ -692,13 +770,13 @@ func run(scenarios []scenario, only string, fights int, seed uint64, logDir stri
 		}
 		pct := func(n int) string { return fmt.Sprintf("%.1f%%", 100*float64(n)/float64(fights)) }
 		of := func(n int) string { return fmt.Sprintf("%.0f%%", 100*float64(n)/float64(sum.attacks)) }
-		fmt.Fprintf(table, "%s\t%s\t%s\t%s\t%.1f\t%s\t%s\t%.2f\t%.2f\t%.1f\t%s\t%s\t%v\t%v-%v\t%.1f\t%s\t%s\t%s\t%s\t%s\t%.1f%%\t%.1f%%\t%.1f%%\n",
+		fmt.Fprintf(table, "%s\t%s\t%s\t%s\t%.1f\t%s\t%s\t%.2f\t%.2f\t%.1f\t%s\t%s\t%s\t%v\t%v-%v\t%.1f\t%s\t%s\t%s\t%s\t%s\t%.1f%%\t%.1f%%\t%.1f%%\n",
 			sc.Name, pct(sum.wins[sc.A.Name]), pct(sum.wins[sc.B.Name]), pct(sum.wins[""]),
 			float64(sum.beaten)/float64(fights), pct(sum.helpless),
 			pct(sum.severed["head"]), float64(sum.limbsLost())/float64(fights),
 			float64(sum.criticals)/float64(fights),
 			float64(sum.wounds)/float64(fights), pct(sum.bledOut), pct(sum.winnerDies),
-			sum.percentile(0.5), sum.percentile(0.1), sum.percentile(0.9),
+			pct(sum.escaped), sum.percentile(0.5), sum.percentile(0.1), sum.percentile(0.9),
 			float64(sum.attacks)/float64(fights),
 			of(sum.stoppedBy[structs.ParryPhase]), of(sum.stoppedBy[structs.DodgePhase]),
 			of(sum.stoppedBy[structs.BlockPhase]), of(sum.stoppedBy[structs.ArmourPhase]), of(sum.landed),

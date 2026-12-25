@@ -322,12 +322,58 @@ func Quality(score float64) float64 {
 // and gets the middle of its range.
 // Caller must hold write access to the attacker. rng must not be nil.
 func (a *Attack) Interval(ctx Context, attacker *Object, targetID string, rng *rand.Rand) time.Duration {
+	return interval(ctx, attacker, targetID, a.Speed, a.MinInterval, a.MaxInterval, rng)
+}
+
+// interval rolls a speed challenge and returns a time between the slowest,
+// for the worst roll, and the fastest. Without a challenge nothing is rolled
+// and it is the middle.
+func interval(ctx Context, who *Object, targetID string, speed Challenge, fastest, slowest SkillDuration, rng *rand.Rand) time.Duration {
 	quality := 0.5
-	if a.Speed.HasChallenge() {
-		quality = Quality(a.Speed.Check(ctx, attacker, targetID, rng))
+	if speed.HasChallenge() {
+		quality = Quality(speed.Check(ctx, who, targetID, rng))
 	}
-	slowest, fastest := a.MaxInterval.Duration(), a.MinInterval.Duration()
-	return slowest - time.Duration(quality*float64(slowest-fastest))
+	return slowest.Duration() - time.Duration(quality*float64(slowest.Duration()-fastest.Duration()))
+}
+
+// Retreat is how a body backs out of a fight: step by step, each a contest
+// over the distance to everyone who is after it.
+type Retreat struct {
+	// Skills are rolled together against each pursuer's footwork. If empty
+	// the body cannot back out.
+	Skills map[string]bool
+	// Stride is how many metres further away one step can take the body,
+	// if it wins the contest outright.
+	Stride float64
+	// Distance is how far away, in metres, everyone aiming at the body
+	// must be before it can leave.
+	Distance float64
+	// Speed is rolled to time the next step, between MaxInterval for the
+	// worst roll and MinInterval for the best.
+	Speed                    Challenge
+	MinInterval, MaxInterval SkillDuration
+}
+
+// Interval rolls the time until the next step back.
+// Caller must hold write access to who. rng must not be nil.
+func (r Retreat) Interval(ctx Context, who *Object, rng *rand.Rand) time.Duration {
+	return interval(ctx, who, who.Unsafe.ID, r.Speed, r.MinInterval, r.MaxInterval, rng)
+}
+
+// Footing is how the object contests distance when it wants an opponent at
+// distance, with the footwork skills of its body type. An object without a
+// body, or whose body has no footwork, does not contest.
+func (o *Object) Footing(ctx Context, distance float64) Footing {
+	cfg, _ := o.bodyConfig(ctx)
+	return Footing{Skills: cfg.Footwork, Distance: distance}
+}
+
+// Retreating is how the object contests distance while it backs out of a
+// fight, from an opponent now at distance, and whether its body can. It
+// wants the opponent one stride further away than they are.
+func (o *Object) Retreating(ctx Context, distance float64) (Footing, bool) {
+	cfg, _ := o.bodyConfig(ctx)
+	return Footing{Skills: cfg.Retreat.Skills, Distance: distance + cfg.Retreat.Stride}, len(cfg.Retreat.Skills) > 0
 }
 
 // Footing is how a fighter contests the distance to an opponent.
