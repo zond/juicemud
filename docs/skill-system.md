@@ -238,47 +238,17 @@ score = 10 * log10(yourRoll / theirRoll)
 - **-10 = they rolled 10× better** (you were dominated)
 - **0 = evenly matched**
 
-### Combat Example: Attack vs Multiple Defenses
+### One roll against several
 
-The key advantage of the roll-based system is that **one attack roll can be compared against multiple defense rolls**:
+A roll is a plain number, so one roll can be set against several others.
+Combat does this: one attack roll is worn down by the defender's parry,
+dodge and block rolls in turn. See
+[An attack](combat-system.md#an-attack).
 
-```go
-// Compute all effective values first (this persists forgetting)
-attackEff := attacker.EffectiveSkills(ctx, map[string]bool{"swords": true})
-parryEff  := defender.EffectiveSkills(ctx, map[string]bool{"parry": true})
-dodgeEff  := defender.EffectiveSkills(ctx, map[string]bool{"dodge": true})
-blockEff  := defender.EffectiveSkills(ctx, map[string]bool{"block": true})
-
-// Generate rolls
-// Note: opposingEffective affects learning, not roll generation
-attackRoll := attacker.Roll(ctx, map[string]bool{"swords": true}, defender.ID,
-                            attackEff, max(parryEff, dodgeEff, blockEff), nil)
-parryRoll  := defender.Roll(ctx, map[string]bool{"parry": true}, attacker.ID,
-                            parryEff, attackEff, nil)
-dodgeRoll  := defender.Roll(ctx, map[string]bool{"dodge": true}, attacker.ID,
-                            dodgeEff, attackEff, nil)
-blockRoll  := defender.Roll(ctx, map[string]bool{"block": true}, attacker.ID,
-                            blockEff, attackEff, nil)
-
-// Compare via log ratios
-attackVsParry := 10 * math.Log10(attackRoll / parryRoll)  // >0 = attack beats parry
-attackVsDodge := 10 * math.Log10(attackRoll / dodgeRoll)  // >0 = attack beats dodge
-attackVsBlock := 10 * math.Log10(attackRoll / blockRoll)  // >0 = attack beats block
-
-// Determine outcome: attack succeeds only if it beats ALL active defenses
-// Defender chooses which defenses to attempt (each costs stamina/time)
-if attackVsParry > 0 && attackVsDodge > 0 && attackVsBlock > 0 {
-    // Attack hits - apply damage
-} else {
-    // Defended - highest successful defense determines how
-}
-```
-
-**Why this approach?**
-- **One roll, multiple comparisons**: Generate one attack roll, compare against each defense
-- **Defender choice matters**: Defender chooses which defensive skills to use
-- **Fair comparison**: Equal effective levels give 50% win chance
-- **Scale consistency**: +10 effective levels ≈ 10× better roll ≈ ~95% win chance
+`EffectiveSkills` applies forgetting every time it is called, and `Roll`
+resets the clock. So each call to `EffectiveSkills` must be followed by a
+`Roll` of the same skills. Do not work out a level for a roll that may not
+happen.
 
 ## Multi-Skill Challenges
 

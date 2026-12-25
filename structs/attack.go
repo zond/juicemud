@@ -29,14 +29,32 @@ type Dodge struct {
 	Bonus float64
 }
 
+// Defences are what a defender has against one attack.
+type Defences struct {
+	// Parry is the skills rolled to parry. Empty means nothing to parry with.
+	Parry map[string]bool
+	Dodge Dodge
+	// Block is the skills rolled to block. Empty means nothing to block with.
+	Block map[string]bool
+}
+
+// The phases that wear down an attack, in the order they are tried.
+const (
+	ParryPhase = "parry"
+	DodgePhase = "dodge"
+	BlockPhase = "block"
+)
+
 // AttackResult is the record of one attack.
 type AttackResult struct {
 	// Force is the attack roll.
 	Force float64
-	// Dodged is how much of the force the dodge removed.
-	Dodged float64
-	// Stopped is true if nothing of the force was left.
-	Stopped bool
+	// Removed is how much of the force each phase took, by phase name. A
+	// phase that was skipped or never reached has no entry.
+	Removed map[string]float64
+	// StoppedBy is the phase that left nothing of the force, or empty if the
+	// attack got through.
+	StoppedBy string
 	// Damage is what the defender took, per damage type.
 	Damage map[string]float64
 	// Next is the time until the attacker's next attack.
@@ -65,25 +83,55 @@ func (a *Attack) Interval(ctx Context, attacker *Object, targetID string, rng *r
 }
 
 // Resolve works out one attack and applies its damage to the defender's
-// health. It knows nothing about queues or clocks beyond ctx.Now(), so a
-// server and a simulation can both call it.
+// health. The force of the attack is worn down by parry, dodge and block in
+// turn, and what is left decides the share of the written damage that lands.
+// It knows nothing about queues or clocks beyond ctx.Now(), so a server and
+// a simulation can both call it.
 // Caller must hold write access to both objects. rng must not be nil.
-func (a *Attack) Resolve(ctx Context, attacker, defender *Object, dodge Dodge, rng *rand.Rand) AttackResult {
-	attackLevel := attacker.EffectiveSkills(ctx, a.Skills)
-	dodgeLevel := dodge.Bonus + defender.EffectiveSkills(ctx, dodge.Skills)
-
-	result := AttackResult{
-		Force: attacker.Roll(ctx, a.Skills, defender.Unsafe.ID, attackLevel, dodgeLevel, rng),
+func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defences, rng *rand.Rand) AttackResult {
+	type phase struct {
+		name   string
+		skills map[string]bool
+		bonus  float64
 	}
-	// Rolling through the defender applies learning and tiring even when it
-	// has no dodge skills, which is harmless: there are no skills to change.
-	result.Dodged = math.Min(result.Force,
-		defender.Roll(ctx, dodge.Skills, attacker.Unsafe.ID, dodgeLevel, attackLevel, rng))
+	var phases []phase
+	if len(defences.Parry) > 0 {
+		phases = append(phases, phase{name: ParryPhase, skills: defences.Parry})
+	}
+	// A body that cannot dodge still gets its bonus: a crate is small or large.
+	phases = append(phases, phase{DodgePhase, defences.Dodge.Skills, defences.Dodge.Bonus})
+	if len(defences.Block) > 0 {
+		phases = append(phases, phase{name: BlockPhase, skills: defences.Block})
+	}
 
-	if result.Dodged == result.Force {
-		result.Stopped = true
-	} else {
-		share := (result.Force - result.Dodged) / result.Force
+	// EffectiveSkills applies forgetting each time it is called, so every
+	// call must be followed by a Roll of the same skills, which resets the
+	// clock. That is why later phases are levelled only when reached. The
+	// first phase is always reached, and its level is what the attacker
+	// learns against.
+	attackLevel := attacker.EffectiveSkills(ctx, a.Skills)
+	level := phases[0].bonus + defender.EffectiveSkills(ctx, phases[0].skills)
+	result := AttackResult{
+		Force:   attacker.Roll(ctx, a.Skills, defender.Unsafe.ID, attackLevel, level, rng),
+		Removed: map[string]float64{},
+	}
+
+	left := result.Force
+	for i, phase := range phases {
+		if i > 0 {
+			level = phase.bonus + defender.EffectiveSkills(ctx, phase.skills)
+		}
+		removed := math.Min(left, defender.Roll(ctx, phase.skills, attacker.Unsafe.ID, level, attackLevel, rng))
+		result.Removed[phase.name] = removed
+		left -= removed
+		if left == 0 {
+			result.StoppedBy = phase.name
+			break
+		}
+	}
+
+	if left > 0 {
+		share := left / result.Force
 		result.Damage = make(map[string]float64, len(a.Damage))
 		total := 0.0
 		for damageType, amount := range a.Damage {

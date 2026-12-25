@@ -641,7 +641,7 @@ line on what its simulation showed and what changed because of it, under
 |---|---|---|---|
 | 0 | Fix: a failed check could blame a different skill each time for the same roll | | accepted |
 | 1 | The duel: two fighters with only body health, one attack each, dodge, attack timing on a fake clock, death at zero, and the simulation program | Does skill difference decide fights the way it should? How long do fights last? | accepted |
-| 2 | Parry and block | Are equal fights with all three defences too slow? | not started |
+| 2 | Parry and block | Are equal fights with all three defences too slow? | simulated |
 | 3 | Body parts: where a hit lands, part damage, passing out | Do fights end in believable ways? | not started |
 | 4 | Severing and the part tree | How often are limbs lost? | not started |
 | 5 | Bleeding and healing | Do the wounded die, recover or linger for sensible times? | not started |
@@ -657,8 +657,9 @@ line on what its simulation showed and what changed because of it, under
 
 ### What exists
 
-- `structs/attack.go` has the attack with dodge as its only phase, the speed
-  roll, and the quality function. Damage goes straight to body health.
+- `structs/attack.go` has the attack with parry, dodge and block as phases,
+  the speed roll, and the quality function. Damage goes straight to body
+  health.
 - `bin/combatsim` runs the scenarios in `bin/combatsim/scenarios.go`:
 
   ```sh
@@ -706,13 +707,32 @@ seconds.
 - A dagger beats a sword slightly, because the sword wastes more of its
   damage on blows that kill with health to spare.
 
+**Step 2.** 4,000 fights per scenario, same person and sword. Everyone
+dodges. Parry and block are added to both sides unless it says otherwise.
+
+| Scenario | A wins | Median length | Attacks that land |
+|---|---|---|---|
+| Dodge only, equal | 50% | 11 s | 50% |
+| Parry and dodge, equal | 49% | 41 s | 17% |
+| Parry, dodge and block, equal | 50% | 3 min 41 s | 4% |
+| Parry and dodge, A two better at sword | 84% | 23 s | 27% |
+| All three, A two better at sword | 94% | 1 min 17 s | 10% |
+| A has a shield, B has none | 97% | 59 s | 10% |
+| A cannot parry, B can | 6% | 14 s | 34% |
+| Parry and dodge, equal, skills tire | 50% | 1 min 3 s | 11% |
+| All three, equal, skills tire | 47% | 14 min 38 s | 1% |
+
+- The risk came true. Each added defence makes an even fight several times
+  longer, and a longer fight is a more certain one.
+- One more defence than the opponent decides the fight almost alone.
+- Tiring makes it worse, not better. The attacker's skill is used on every
+  attack, but dodge and block are only used when the attack reaches them,
+  so they stay fresher than the attack they face. 7% of the fights with all
+  three defences and tiring had no winner after half an hour.
+- Not accepted. The rule needs changing before step 3.
+
 Known risks to watch for:
 
-- **Step 2.** The arithmetic of one attack was checked on its own, 200,000
-  attacks per case. Between equal fighters with one defence, half the attacks
-  get through with half the written damage on average. With all three
-  defences only 4% get through, with a quarter of the damage. Such fights may
-  be too slow. That check did not include skills tiring.
 - **Step 3.** With the built-in humanoid, the head has a small share of
   health and is vital, so one ordinary blow to it knocks a person out. Choose
   that number on purpose.

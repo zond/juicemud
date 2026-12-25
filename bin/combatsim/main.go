@@ -38,8 +38,8 @@ type side struct {
 	Health float32
 	Skills map[string]float32
 	// Attack is nil for something that does not fight back.
-	Attack *structs.Attack
-	Dodge  structs.Dodge
+	Attack   *structs.Attack
+	Defences structs.Defences
 }
 
 type scenario struct {
@@ -73,6 +73,8 @@ type outcome struct {
 	Duration time.Duration
 	Attacks  int
 	Landed   int
+	// StoppedBy counts the attacks each phase stopped, by phase name.
+	StoppedBy map[string]int
 }
 
 // fight runs one fight to the death and writes what happened to out.
@@ -90,7 +92,7 @@ func fight(sc scenario, rng *rand.Rand, out io.Writer) outcome {
 		}
 	}
 
-	result := outcome{}
+	result := outcome{StoppedBy: map[string]int{}}
 	for {
 		attacker, defender := nextAttacker(fighters, rng)
 		if attacker == nil || attacker.next.Sub(start) > fightLimit {
@@ -102,13 +104,19 @@ func fight(sc scenario, rng *rand.Rand, out io.Writer) outcome {
 		result.Duration = ctx.now.Sub(start)
 		result.Attacks++
 
-		r := attacker.Attack.Resolve(ctx, attacker.object, defender.object, defender.Dodge, rng)
+		r := attacker.Attack.Resolve(ctx, attacker.object, defender.object, defender.Defences, rng)
 		attacker.next = ctx.now.Add(r.Next)
 
-		fmt.Fprintf(out, "%7.1fs  %s attacks %s: force %.2f, dodge removes %.2f",
-			result.Duration.Seconds(), attacker.Name, defender.Name, r.Force, r.Dodged)
-		if r.Stopped {
-			fmt.Fprintln(out, " -> dodged")
+		fmt.Fprintf(out, "%7.1fs  %s attacks %s: force %.2f",
+			result.Duration.Seconds(), attacker.Name, defender.Name, r.Force)
+		for _, phase := range []string{structs.ParryPhase, structs.DodgePhase, structs.BlockPhase} {
+			if removed, found := r.Removed[phase]; found {
+				fmt.Fprintf(out, ", %s -%.2f", phase, removed)
+			}
+		}
+		if r.StoppedBy != "" {
+			result.StoppedBy[r.StoppedBy]++
+			fmt.Fprintf(out, " -> stopped by %s\n", r.StoppedBy)
 			continue
 		}
 		result.Landed++
@@ -150,6 +158,7 @@ type summary struct {
 	durations []time.Duration
 	attacks   int
 	landed    int
+	stoppedBy map[string]int
 }
 
 func (s *summary) add(o outcome) {
@@ -157,6 +166,9 @@ func (s *summary) add(o outcome) {
 	s.durations = append(s.durations, o.Duration)
 	s.attacks += o.Attacks
 	s.landed += o.Landed
+	for phase, n := range o.StoppedBy {
+		s.stoppedBy[phase] += n
+	}
 }
 
 func (s *summary) percentile(p float64) time.Duration {
@@ -166,7 +178,7 @@ func (s *summary) percentile(p float64) time.Duration {
 
 func run(scenarios []scenario, fights int, seed uint64, logDir string, loggedFights int) error {
 	table := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(table, "scenario\tA wins\tB wins\tno result\tmedian time\t10%-90% time\tattacks/fight\tlanded")
+	fmt.Fprintln(table, "scenario\tA wins\tB wins\tno result\tmedian time\t10%-90% time\tattacks/fight\tparried\tdodged\tblocked\tlanded")
 	for i, sc := range scenarios {
 		out := io.Discard
 		if logDir != "" {
@@ -177,7 +189,7 @@ func run(scenarios []scenario, fights int, seed uint64, logDir string, loggedFig
 			defer f.Close()
 			out = f
 		}
-		sum := &summary{wins: map[string]int{}}
+		sum := &summary{wins: map[string]int{}, stoppedBy: map[string]int{}}
 		for n := range fights {
 			if n == loggedFights {
 				out = io.Discard
@@ -187,10 +199,13 @@ func run(scenarios []scenario, fights int, seed uint64, logDir string, loggedFig
 			sum.add(fight(sc, rand.New(rand.NewPCG(seed+uint64(i), uint64(n))), out))
 		}
 		pct := func(n int) string { return fmt.Sprintf("%.1f%%", 100*float64(n)/float64(fights)) }
-		fmt.Fprintf(table, "%s\t%s\t%s\t%s\t%v\t%v-%v\t%.1f\t%.0f%%\n",
+		of := func(n int) string { return fmt.Sprintf("%.0f%%", 100*float64(n)/float64(sum.attacks)) }
+		fmt.Fprintf(table, "%s\t%s\t%s\t%s\t%v\t%v-%v\t%.1f\t%s\t%s\t%s\t%s\n",
 			sc.Name, pct(sum.wins[sc.A.Name]), pct(sum.wins[sc.B.Name]), pct(sum.wins[""]),
 			sum.percentile(0.5), sum.percentile(0.1), sum.percentile(0.9),
-			float64(sum.attacks)/float64(fights), 100*float64(sum.landed)/float64(sum.attacks))
+			float64(sum.attacks)/float64(fights),
+			of(sum.stoppedBy[structs.ParryPhase]), of(sum.stoppedBy[structs.DodgePhase]),
+			of(sum.stoppedBy[structs.BlockPhase]), of(sum.landed))
 	}
 	return table.Flush()
 }
