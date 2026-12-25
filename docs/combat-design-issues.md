@@ -116,6 +116,8 @@ The goals the design is measured against are in
     - aim rate: once, when aiming starts
     - regeneration: once per hit taken
     - weapon wear: once per attack that lands (C5)
+    - split attention: once per attack made while aiming at more than one
+      target (D2)
     - stance: once per attack made or received, and once when the stance
       is taken (C4)
   - Regeneration: the body config has a healing challenge. A body without
@@ -406,10 +408,44 @@ The goals the design is measured against are in
     what happened and when the next attack is due. The server calls it from
     the queue, the simulation from a plain loop.
   - Each attacking part keeps its own timing.
-- **D2. Which target each attack goes to (open).** With several targets and
-  several attacking limbs this is not defined.
-- **D3. Scripts called during an attack (open).** `before*` and `render*`
+- **D2. Which target each attack goes to (decided).** With several targets
+  and several attacking limbs this is not defined.
+
+  **Decision:**
+  - Each attacking part has its own target, stored with its next attack
+    time (D1). A plain `attack` aims every part at the same target. A
+    command or script can aim one part elsewhere.
+  - Changing a part's target costs that part's tempo: its next attack is
+    timed afresh with a new speed roll.
+  - The body config has a split-attention challenge and a split-attention
+    penalty. While a fighter's parts are aimed at more than one target,
+    every attack they make rolls the challenge. The roll gives a quality
+    from 0 to 1, and the attack roll is lowered by penalty × twice
+    (1 - quality) × the number of extra targets. Easy and small for an
+    octopus, hard and large for a humanoid.
+  - A body with no split-attention challenge gets the penalty as written,
+    with no roll.
+  - The penalty is on attack rolls only, not defences.
+  - When a part's target dies, leaves or cannot be reached, that part
+    stops, checked when its attack comes due. The fighter gets a
+    `targetLost` event naming the parts and the reason.
+  - The engine does not pick new targets and does not make anyone hit back.
+    An `attacked` event names the attacker and scripts decide.
+- **D3. Scripts called during an attack (decided).** `before*` and `render*`
   callbacks run script code while both fighters are locked.
+
+  **Decision:**
+  - No script runs while an attack is being worked out. It is Go code from
+    start to finish.
+  - Whatever should change the outcome of an attack is data, set on objects
+    beforehand: damage multipliers, modifiers in skill levels.
+  - Whatever reacts to an attack is an event, sent afterwards. The attack
+    produces one record of what happened. When the locks are released, the
+    events go out through the normal queue.
+  - The four `before` callbacks go away. Thorns: a script on the `hit` event
+    deals a new hit. A ward against death: a script on the `death` event
+    adds health. Refusing to attack: the script does not start the fight.
+  - Messages are made from the record, after the attack (D9).
 - **D4. Timing mechanisms (open).** Regeneration is "lazy" in one place and
   "a ticker" in another; status ticks use the interval queue in one place and
   goroutines in another.
@@ -422,8 +458,28 @@ The goals the design is measured against are in
   `update*Config`. Code: only `setSkillConfig`.
 - **D8. Script access (open).** `setBodyType` is documented for scripts but
   not registered. Decide the script API for combat as a whole.
-- **D9. Messages per observer (open).** Running a script per observer per
+- **D9. Messages per observer (decided).** Running a script per observer per
   message conflicts with "few scripts per attack".
+
+  **Decision:** Fights and movement are shown the same way.
+  - One event per attack (`combat`) or move (`movement`), sent to everyone
+    who perceives it, by the rule movement uses today.
+  - For connected players Go writes the standard text from data: the verb,
+    the names, and for a fight the record from D3.
+  - One object can replace the text: the mover, or whatever made the attack
+    (the weapon object, or the attacker for a natural attack). Having a
+    `renderMovement` or `renderCombat` handler is the switch. No flag.
+  - The handler is called once per event. It gets the record and a map of
+    all watching players keyed by ID, each with what that watcher can see.
+    It returns a map from watcher ID to text. A watcher left out gets the
+    standard text, as does everyone if the handler fails or returns nothing.
+  - Each watcher's event carries their text and their connection prints it.
+    Connections no longer call scripts. A watcher who has since moved out of
+    view is still shown nothing, checked at printing time.
+  - Other objects get the event only if they handle it.
+  - The fifteen separate `render` callbacks go away. Only the attacking side
+    can replace the text; a defender sends its own messages from `hit`.
+  - The movement half is G2.
 - **D10. Ambush and hiding (open).** Attacking deletes description
   challenges for good, including the wizard's own.
 
@@ -456,3 +512,9 @@ The goals the design is measured against are in
   walking the skills map with a seeded random number. The map order is
   random, so the same failure can blame a different skill each time. Fix:
   walk the skill names in sorted order, with a test.
+- **G2. Movement rendering changes to match D9 (to do).** `renderMovement`
+  is called once per move with a map of watchers and returns a map of texts,
+  instead of once per watcher from each connection. `Movement.Active` is
+  removed: it is only read to choose between the standard line and the
+  handler, which having a handler already says. Needs the scripting docs,
+  tests and the HellJuice scripts updated.
