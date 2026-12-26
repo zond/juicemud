@@ -331,3 +331,43 @@ func (v *Object) SetStanceConfigID(p string) {
 	defer v.Unlock()
 	v.Unsafe.StanceConfigID = p
 }
+func (v *Object) GetAimedParts() map[string]bool {
+	v.RLock()
+	defer v.RUnlock()
+	return v.Unsafe.AimedParts
+}
+func (v *Object) SetAimedParts(p map[string]bool) {
+	v.Lock()
+	defer v.Unlock()
+	v.Unsafe.AimedParts = p
+}
+func (v *Object) GetAimStrength() float32 {
+	v.RLock()
+	defer v.RUnlock()
+	return v.Unsafe.AimStrength
+}
+func (v *Object) SetAimStrength(p float32) {
+	v.Lock()
+	defer v.Unlock()
+	v.Unsafe.AimStrength = p
+}
+func (v *Object) GetProtectedParts() map[string]bool {
+	v.RLock()
+	defer v.RUnlock()
+	return v.Unsafe.ProtectedParts
+}
+func (v *Object) SetProtectedParts(p map[string]bool) {
+	v.Lock()
+	defer v.Unlock()
+	v.Unsafe.ProtectedParts = p
+}
+func (v *Object) GetProtectStrength() float32 {
+	v.RLock()
+	defer v.RUnlock()
+	return v.Unsafe.ProtectStrength
+}
+func (v *Object) SetProtectStrength(p float32) {
+	v.Lock()
+	defer v.Unlock()
+	v.Unsafe.ProtectStrength = p
+}

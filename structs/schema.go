@@ -1238,6 +1238,10 @@ type ObjectDO struct {
     WeaponConfigID string
     Held map[string]string
     StanceConfigID string
+    AimedParts map[string]bool
+    AimStrength float32
+    ProtectedParts map[string]bool
+    ProtectStrength float32
 }
 
 // Reserved Ids - ObjectDO
@@ -1273,6 +1277,10 @@ func (objectDO *ObjectDO) size(id uint16) (s int) {
     s += bstd.SizeString(objectDO.WeaponConfigID) + 2
     s += bstd.SizeMap(objectDO.Held, bstd.SizeString, bstd.SizeString) + 2
     s += bstd.SizeString(objectDO.StanceConfigID) + 2
+    s += bstd.SizeMap(objectDO.AimedParts, bstd.SizeString, bstd.SizeBool) + 2
+    s += bstd.SizeFloat32() + 2
+    s += bstd.SizeMap(objectDO.ProtectedParts, bstd.SizeString, bstd.SizeBool) + 2
+    s += bstd.SizeFloat32() + 2
 
     if id > 255 {
         s += 5
@@ -1307,6 +1315,10 @@ func (objectDO *ObjectDO) SizePlain() (s int) {
     s += bstd.SizeString(objectDO.WeaponConfigID)
     s += bstd.SizeMap(objectDO.Held, bstd.SizeString, bstd.SizeString)
     s += bstd.SizeString(objectDO.StanceConfigID)
+    s += bstd.SizeMap(objectDO.AimedParts, bstd.SizeString, bstd.SizeBool)
+    s += bstd.SizeFloat32()
+    s += bstd.SizeMap(objectDO.ProtectedParts, bstd.SizeString, bstd.SizeBool)
+    s += bstd.SizeFloat32()
     return
 }
 
@@ -1363,6 +1375,14 @@ func (objectDO *ObjectDO) marshal(tn int, b []byte, id uint16) (n int) {
     n = bstd.MarshalMap(n, b, objectDO.Held, bstd.MarshalString, bstd.MarshalString)
     n = bgenimpl.MarshalTag(n, b, bgenimpl.Bytes, 23)
     n = bstd.MarshalString(n, b, objectDO.StanceConfigID)
+    n = bgenimpl.MarshalTag(n, b, bgenimpl.ArrayMap, 24)
+    n = bstd.MarshalMap(n, b, objectDO.AimedParts, bstd.MarshalString, bstd.MarshalBool)
+    n = bgenimpl.MarshalTag(n, b, bgenimpl.Fixed32, 25)
+    n = bstd.MarshalFloat32(n, b, objectDO.AimStrength)
+    n = bgenimpl.MarshalTag(n, b, bgenimpl.ArrayMap, 26)
+    n = bstd.MarshalMap(n, b, objectDO.ProtectedParts, bstd.MarshalString, bstd.MarshalBool)
+    n = bgenimpl.MarshalTag(n, b, bgenimpl.Fixed32, 27)
+    n = bstd.MarshalFloat32(n, b, objectDO.ProtectStrength)
 
     n += 2
     b[n-2] = 1
@@ -1396,6 +1416,10 @@ func (objectDO *ObjectDO) MarshalPlain(tn int, b []byte) (n int) {
     n = bstd.MarshalString(n, b, objectDO.WeaponConfigID)
     n = bstd.MarshalMap(n, b, objectDO.Held, bstd.MarshalString, bstd.MarshalString)
     n = bstd.MarshalString(n, b, objectDO.StanceConfigID)
+    n = bstd.MarshalMap(n, b, objectDO.AimedParts, bstd.MarshalString, bstd.MarshalBool)
+    n = bstd.MarshalFloat32(n, b, objectDO.AimStrength)
+    n = bstd.MarshalMap(n, b, objectDO.ProtectedParts, bstd.MarshalString, bstd.MarshalBool)
+    n = bstd.MarshalFloat32(n, b, objectDO.ProtectStrength)
     return n
 }
 
@@ -1659,6 +1683,50 @@ func (objectDO *ObjectDO) unmarshal(tn int, b []byte, r []uint16, id uint16) (n 
             return
         }
     }
+    if n, ok, err = bgenimpl.HandleCompatibility(n, b, objectDORIds, 24); err != nil {
+        if err == bgenimpl.ErrEof {
+            return n, nil
+        }
+        return
+    }
+    if ok {
+        if n, objectDO.AimedParts, err = bstd.UnmarshalMap[string, bool](n, b, bstd.UnmarshalString, bstd.UnmarshalBool); err != nil {
+            return
+        }
+    }
+    if n, ok, err = bgenimpl.HandleCompatibility(n, b, objectDORIds, 25); err != nil {
+        if err == bgenimpl.ErrEof {
+            return n, nil
+        }
+        return
+    }
+    if ok {
+        if n, objectDO.AimStrength, err = bstd.UnmarshalFloat32(n, b); err != nil {
+            return
+        }
+    }
+    if n, ok, err = bgenimpl.HandleCompatibility(n, b, objectDORIds, 26); err != nil {
+        if err == bgenimpl.ErrEof {
+            return n, nil
+        }
+        return
+    }
+    if ok {
+        if n, objectDO.ProtectedParts, err = bstd.UnmarshalMap[string, bool](n, b, bstd.UnmarshalString, bstd.UnmarshalBool); err != nil {
+            return
+        }
+    }
+    if n, ok, err = bgenimpl.HandleCompatibility(n, b, objectDORIds, 27); err != nil {
+        if err == bgenimpl.ErrEof {
+            return n, nil
+        }
+        return
+    }
+    if ok {
+        if n, objectDO.ProtectStrength, err = bstd.UnmarshalFloat32(n, b); err != nil {
+            return
+        }
+    }
     n += 2
     return
 }
@@ -1733,6 +1801,18 @@ func (objectDO *ObjectDO) UnmarshalPlain(tn int, b []byte) (n int, err error) {
         return
     }
     if n, objectDO.StanceConfigID, err = bstd.UnmarshalString(n, b); err != nil {
+        return
+    }
+    if n, objectDO.AimedParts, err = bstd.UnmarshalMap[string, bool](n, b, bstd.UnmarshalString, bstd.UnmarshalBool); err != nil {
+        return
+    }
+    if n, objectDO.AimStrength, err = bstd.UnmarshalFloat32(n, b); err != nil {
+        return
+    }
+    if n, objectDO.ProtectedParts, err = bstd.UnmarshalMap[string, bool](n, b, bstd.UnmarshalString, bstd.UnmarshalBool); err != nil {
+        return
+    }
+    if n, objectDO.ProtectStrength, err = bstd.UnmarshalFloat32(n, b); err != nil {
         return
     }
     return

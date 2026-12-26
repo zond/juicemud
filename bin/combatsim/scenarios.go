@@ -46,7 +46,7 @@ func person(name string, level float32) side {
 	return side{
 		Name:   name,
 		Health: 10,
-		Skills: map[string]float32{"sword": level, "parry": level, "dodge": level, "block": level, "speed": level, "footwork": level, "unarmed": level, "multi wielding": level, "multi targeting": level, "aggressive stance": level, "defensive stance": level},
+		Skills: map[string]float32{"sword": level, "parry": level, "dodge": level, "block": level, "speed": level, "footwork": level, "unarmed": level, "multi wielding": level, "multi targeting": level, "aggressive stance": level, "defensive stance": level, "aim": level, "protect": level},
 		Attack: sword(),
 		Defences: structs.Defences{
 			Parry: structs.Defence{Skills: map[string]bool{"parry": true}, Recovery: 2},
@@ -55,6 +55,10 @@ func person(name string, level float32) side {
 	}
 }
 
+// aimCost and protectCost are how many levels an even roll costs per level
+// of strength. They are placeholders.
+var aimCost, protectCost = 0.1, 0.03
+
 // weaponTypes are the weapon types of fighters who fight with what they
 // hold. The greatsword does half again the sword's damage from further off,
 // more slowly, and wants two hands.
@@ -62,6 +66,7 @@ func weaponTypes() map[string]structs.WeaponConfig {
 	worn := func(attack *structs.Attack) map[string]structs.Attack {
 		attack.WearFactor, attack.Sparing = weaponWear, weaponSparing
 		attack.Wear = structs.Challenge{Skills: attack.Skills, Level: 10}
+		attack.Aim = structs.Focus{Challenge: structs.Challenge{Skills: map[string]bool{"aim": true}, Level: 10}, Cost: aimCost}
 		return map[string]structs.Attack{"attack": *attack}
 	}
 	parry := func(recovery structs.SkillDuration) structs.Defence {
@@ -412,6 +417,55 @@ func scenarios() []scenario {
 		scenario{Name: "stance: two aggressive against one", A: p("A", 10, swordsman, in("aggressive")), B: p("B", 10, swordsman), Allies: 2},
 		scenario{Name: "stance: aggressive with shield against shield", A: p("A", 10, holding("shield", "sword"), in("aggressive")), B: p("B", 10, holding("shield", "sword"))},
 		scenario{Name: "stance: defensive with shield against shield", A: p("A", 10, holding("shield", "sword"), in("defensive")), B: p("B", 10, holding("shield", "sword"))},
+	)
+	aiming := func(strength float32, parts ...string) func(*side) {
+		return func(s *side) { s.Aim, s.AimStrength = parts, strength }
+	}
+	protecting := func(strength float32, parts ...string) func(*side) {
+		return func(s *side) { s.Protect, s.ProtectStrength = parts, strength }
+	}
+	skilled := func(skill string, edge float32) func(*side) {
+		return func(s *side) { s.Skills[skill] += edge }
+	}
+	arms := []string{"leftArm", "rightArm", "leftHand", "rightHand"}
+	legs := []string{"leftLeg", "rightLeg", "leftFoot", "rightFoot"}
+	all = append(all,
+		scenario{Name: "aim: none against none", A: p("A", 10, swordsman), B: p("B", 10, swordsman)},
+		scenario{Name: "aim: head 2", A: p("A", 10, swordsman, aiming(2, "head")), B: p("B", 10, swordsman)},
+		scenario{Name: "aim: head 5", A: p("A", 10, swordsman, aiming(5, "head")), B: p("B", 10, swordsman)},
+		scenario{Name: "aim: head 10", A: p("A", 10, swordsman, aiming(10, "head")), B: p("B", 10, swordsman)},
+		scenario{Name: "aim: head 5, aim 10 better", A: p("A", 10, swordsman, aiming(5, "head"), skilled("aim", 10)), B: p("B", 10, swordsman)},
+		scenario{Name: "aim: head 10, aim 10 better", A: p("A", 10, swordsman, aiming(10, "head"), skilled("aim", 10)), B: p("B", 10, swordsman)},
+		scenario{Name: "aim: head 5, aim 10 worse", A: p("A", 10, swordsman, aiming(5, "head"), skilled("aim", -10)), B: p("B", 10, swordsman)},
+		scenario{Name: "aim: head and torso 5", A: p("A", 10, swordsman, aiming(5, "head", "torso")), B: p("B", 10, swordsman)},
+		scenario{Name: "aim: torso 5", A: p("A", 10, swordsman, aiming(5, "torso")), B: p("B", 10, swordsman)},
+		scenario{Name: "aim: arms 5", A: p("A", 10, swordsman, aiming(5, arms...)), B: p("B", 10, swordsman)},
+		scenario{Name: "aim: sword arm and hand 5", A: p("A", 10, swordsman, aiming(5, "rightArm", "rightHand")), B: p("B", 10, swordsman)},
+		scenario{Name: "aim: sword arm and hand 5, aim 10 better", A: p("A", 10, swordsman, aiming(5, "rightArm", "rightHand"), skilled("aim", 10)), B: p("B", 10, swordsman)},
+		scenario{Name: "aim: sword arm and hand 10, aim 10 better", A: p("A", 10, swordsman, aiming(10, "rightArm", "rightHand"), skilled("aim", 10)), B: p("B", 10, swordsman)},
+		scenario{Name: "aim: sword hand 10, aim 10 better", A: p("A", 10, swordsman, aiming(10, "rightHand"), skilled("aim", 10)), B: p("B", 10, swordsman)},
+		scenario{Name: "aim: legs 5", A: p("A", 10, swordsman, aiming(5, legs...)), B: p("B", 10, swordsman)},
+		scenario{Name: "aim: head 5 against mail", A: p("A", 10, swordsman, aiming(5, "head")), B: p("B", 10, swordsman, suit(mail, 200))},
+		scenario{Name: "aim: none against a mail shirt", A: p("A", 10, swordsman), B: p("B", 10, swordsman, shirt(mail, 60))},
+		scenario{Name: "aim: head and legs 5 against a mail shirt", A: p("A", 10, swordsman, aiming(5, append(legs, "head")...)), B: p("B", 10, swordsman, shirt(mail, 60))},
+		scenario{Name: "aim: head and legs 5 against a mail shirt, aim 5 better", A: p("A", 10, swordsman, aiming(5, append(legs, "head")...), skilled("aim", 5)), B: p("B", 10, swordsman, shirt(mail, 60))},
+		scenario{Name: "aim: head 5, aim 5 better", A: p("A", 10, swordsman, aiming(5, "head"), skilled("aim", 5)), B: p("B", 10, swordsman)},
+		scenario{Name: "protect: none in a mail shirt", A: p("A", 10, swordsman, shirt(mail, 60)), B: p("B", 10, swordsman)},
+		scenario{Name: "protect: head and legs 5 in a mail shirt", A: p("A", 10, swordsman, shirt(mail, 60), protecting(5, append(legs, "head")...)), B: p("B", 10, swordsman)},
+		scenario{Name: "protect: head and legs 5 in a mail shirt, protect 5 better", A: p("A", 10, swordsman, shirt(mail, 60), protecting(5, append(legs, "head")...), skilled("protect", 5)), B: p("B", 10, swordsman)},
+		scenario{Name: "protect: head 5, protect 5 better", A: p("A", 10, swordsman, protecting(5, "head"), skilled("protect", 5)), B: p("B", 10, swordsman)},
+		scenario{Name: "protect: head 2", A: p("A", 10, swordsman, protecting(2, "head")), B: p("B", 10, swordsman)},
+		scenario{Name: "protect: head 5", A: p("A", 10, swordsman, protecting(5, "head")), B: p("B", 10, swordsman)},
+		scenario{Name: "protect: head 10", A: p("A", 10, swordsman, protecting(10, "head")), B: p("B", 10, swordsman)},
+		scenario{Name: "protect: head 5, protect 10 better", A: p("A", 10, swordsman, protecting(5, "head"), skilled("protect", 10)), B: p("B", 10, swordsman)},
+		scenario{Name: "protect: head 5, protect 10 worse", A: p("A", 10, swordsman, protecting(5, "head"), skilled("protect", -10)), B: p("B", 10, swordsman)},
+		scenario{Name: "protect: head and torso 5", A: p("A", 10, swordsman, protecting(5, "head", "torso")), B: p("B", 10, swordsman)},
+		scenario{Name: "protect: head 5 against aim head 5", A: p("A", 10, swordsman, protecting(5, "head")), B: p("B", 10, swordsman, aiming(5, "head"))},
+		scenario{Name: "protect: nothing against aim head 5", A: p("A", 10, swordsman), B: p("B", 10, swordsman, aiming(5, "head"))},
+		scenario{Name: "protect: nothing against a good aimer", A: p("A", 10, swordsman), B: p("B", 10, swordsman, aiming(10, "head"), skilled("aim", 10))},
+		scenario{Name: "protect: head 5 against a good aimer", A: p("A", 10, swordsman, protecting(5, "head")), B: p("B", 10, swordsman, aiming(10, "head"), skilled("aim", 10))},
+		scenario{Name: "protect: head 10, protect 10 better, against a good aimer", A: p("A", 10, swordsman, protecting(10, "head"), skilled("protect", 10)), B: p("B", 10, swordsman, aiming(10, "head"), skilled("aim", 10))},
+		scenario{Name: "protect: head 5 against two", A: p("A", 10, swordsman, protecting(5, "head")), B: p("B", 10, swordsman), Abreast: 2},
 	)
 	fleeAt := func(share float32) func(*side) {
 		return func(s *side) { s.FleeAt = share }

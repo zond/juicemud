@@ -103,6 +103,8 @@ Rolls are made at the moment of the action they affect:
 | Multi targeting | Once per attack made while aiming at more than one target |
 | Healing | Once per hit taken |
 | Stance | Once per attack made or received, and once when the stance is taken |
+| Aim | Once per attack made while aiming at parts |
+| Protect | Once per attack received while protecting parts |
 
 ## An attack
 
@@ -334,7 +336,8 @@ A body type has parts, held in a map keyed by part ID. Each part has:
 The body type itself has a dodge bonus, a healing challenge, the numbers for
 [bleeding](#bleeding), and a challenge and penalty each for
 [multi wielding and multi targeting](#targets). It also names the skills
-for footwork and for [backing out of a fight](#fleeing).
+for footwork and for [backing out of a fight](#fleeing), and the challenge
+and cost for [protecting parts](#aiming-and-protecting).
 
 Health shares need not add up to 1. Body health and part health are separate
 pools, and nothing adds the parts together. A share of 0 or below is refused.
@@ -471,8 +474,9 @@ An object is a weapon if it names a weapon type. A weapon type has a map of
 has `stab` and `throw`; a rifle has `shoot` and `butt`.
 
 Each attack has its own verb, written damage and penetration per damage type,
-attack skills, speed challenge and timing, and wear factor and wear
-challenge.
+attack skills, speed challenge and timing, wear factor and wear
+challenge, and the challenge and cost for
+[aiming](#aiming-and-protecting).
 
 The weapon type as a whole has how many holding parts it wants, a penalty per
 missing hand, how it parries and blocks, and a condition penalty.
@@ -746,10 +750,35 @@ how long: the stance's time on an even roll, none on a perfect one and
 twice as long on the worst. Only the stance name is stored on the fighter. Having no stance is
 valid: no modifiers and no rolls.
 
+## Aiming and protecting
+
+A fighter can aim at some body parts of their targets, and protect some of
+their own. Each choice is a set of part names and a *strength* in levels,
+stored on the fighter, and it stays until changed. Names the other body
+does not have are ignored.
+
+Both work on the [hit weights](#body-types) of the named parts. Aiming
+raises them and protecting lowers them, by a number of levels: ten levels
+is ten times. So an aimed head against an equally protected head is hit as
+often as an ordinary one, and naming every part changes nothing.
+
+Each is rolled once per attack: aim by the attacker, with a challenge named
+by the attack, and protect by the defender, with a challenge named by the
+body type. The challenge is rolled at its level plus the strength, so a
+harder try is harder to pull off.
+
+- The weights move by the strength times twice the quality of the roll.
+- The fighter pays the strength, times a cost from the same config, times
+  twice (1 − quality), in levels. Aiming pays from the attack roll.
+  Protecting pays from every defence roll against that attack.
+
+No parts or no strength means no roll and no cost. An unconscious fighter
+protects nothing.
+
 ## Not designed yet
 
 Each of these gets its own short design round when its turn comes: ranged
-attacks, aiming at a part, protecting a part, chasing and moving during a
+attacks, chasing and moving during a
 fight, status effects, cover, flanking, grappling, guarding, terrain, and a
 successful parry making the parrier's next attack better.
 
@@ -790,6 +819,7 @@ line on what its simulation showed and what changed because of it, under
 | 10 | Several fighters, multi targeting | Do three against one and one against three come out right? | accepted |
 | 11 | Stances | Do stances give real choices? | accepted |
 | 12 | Fleeing | Can a fighter get away, and from whom? | accepted |
+| 13 | Aiming at parts and protecting parts | Are they real choices, and for whom? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -816,6 +846,9 @@ line on what its simulation showed and what changed because of it, under
 - Body types name the skills for footwork and for backing out of a fight,
   with the stride and the distance that is far enough. The caller times
   the steps and decides when a fighter has got away.
+- Aiming and protecting are in `structs/attack.go` as `Focus`. An object
+  can store the parts it aims at and protects, and how hard, but nothing in
+  the server sets them yet.
 - Stances are in `structs/attack.go`, and an object can store the name of
   its stance. No stance is built in. The time to take a stance can be
   rolled, but nothing uses it yet.
@@ -1082,8 +1115,7 @@ working.
   a blow to the torso and three in ten by a blow to the head.
 - A blow to the head needs 2 damage to knock out and can do 4 to the body.
   A blow to the torso needs 5 and can do all 10.
-- Protecting a part and aiming at one are not designed yet. They belong
-  with stances.
+- Protecting a part and aiming at one came in step 13.
 - A disabled arm or leg changes nothing yet. Holding rules come in step 9.
 
 
@@ -1507,6 +1539,55 @@ A fighter who fights, and flees once at half health or less:
   took a median of 13 minutes. Wanting one stride more each step fixed it.
 - A lost foot or leg does not slow a fighter down. Nothing in the rules
   ties footwork to legs yet.
+
+Accepted.
+
+**Step 13.** A fighter can aim at parts and protect parts. Both challenges
+are against level 10. An even aim roll costs the attack 0.1 levels per
+level of strength, and an even protect roll costs each defence 0.03.
+4,000 fights per scenario, sword in one hand, all skills at 10 unless it
+says so. Without either, A wins 50% and 6% of fights end with a head off.
+
+| A aims at | A wins | Heads off |
+|---|---|---|
+| Head, strength 5 | 44% | 9% |
+| Head, strength 10 | 30% | 9% |
+| Head, strength 5, aim five better | 51% | 15% |
+| Head, strength 5, aim ten better | 59% | 23% |
+| Head, strength 10, aim ten better | 60% | 38% |
+| Head, strength 5, aim ten worse | 35% | 6% |
+| Torso, strength 5 | 43% | 4% |
+| Both arms, strength 5 | 37% | 5% |
+| Both legs, strength 5 | 33% | 4% |
+| Sword arm and hand, strength 5, aim ten better | 46% | 5% |
+
+| A protects | Against | A wins |
+|---|---|---|
+| Head, strength 5 | No aim | 49% |
+| Head, strength 10 | No aim | 44% |
+| Head, strength 5, protect ten better | No aim | 53% |
+| Nothing | Head, strength 5 | 56% |
+| Head, strength 5 | Head, strength 5 | 56% |
+| Nothing | Head, strength 10, aim ten better | 42% |
+| Head, strength 5 | Head, strength 10, aim ten better | 44% |
+| Head, strength 10, protect ten better | Head, strength 10, aim ten better | 55% |
+
+- Aiming is for those trained in it. At even skill it loses a little, and
+  more the harder the try. Ten levels better at it wins six fights in ten
+  and takes four times as many heads.
+- Protecting answers an aimer. Against someone who does not aim it gains
+  almost nothing.
+- A level of force is dear. With aiming free, an equal aiming at the head
+  wins only 54%; at 0.5 levels per level of strength they win 15%. That is
+  why the costs are so low.
+- Protecting must cost less than aiming, because its cost comes off up to
+  three defence rolls. At 0.1 it never paid.
+- Aiming at limbs loses, even free. A disabled arm still lets its hand
+  hold a sword, and a lost leg does not slow a fighter. Only the hand
+  itself disarms, and it is a small target.
+- Aiming around a mail shirt, at head and legs, gains nothing at even
+  skill (28% against 33%) and nothing at five better (33%).
+- Not accepted yet.
 
 Known risks to watch for:
 

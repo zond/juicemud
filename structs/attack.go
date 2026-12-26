@@ -42,6 +42,9 @@ type Attack struct {
 	Penalty float64
 	// Stance is the stance the attacker fights in.
 	Stance Stance
+	// Aim is how the attack is aimed at chosen body parts. The weapon type
+	// gives its Challenge and Cost, the attacker its Parts and Strength.
+	Aim Focus
 	// Handicaps are rolled with every use of the attack, for things that
 	// make it harder, such as attacking with several parts at once.
 	Handicaps []Handicap
@@ -129,6 +132,49 @@ func (s Stance) TakeTime(ctx Context, who *Object, rng *rand.Rand) time.Duration
 	return time.Duration(float64(s.Time.Duration()) * 2 * (1 - s.hold(ctx, who, who.Unsafe.ID, rng)))
 }
 
+// Focus is an effort to make hits land more often on some body parts
+// (aiming) or less often (protecting), paid for in levels.
+type Focus struct {
+	// Parts are the body parts it is about.
+	Parts map[string]bool
+	// Strength is how hard the fighter tries, in levels. 0 is not at all.
+	Strength float64
+	// Challenge is rolled with every attack, at its level plus Strength: a
+	// harder try is harder to pull off. Without one every roll is even.
+	Challenge Challenge
+	// Cost is how many levels an even roll costs for each level of
+	// Strength.
+	Cost float64
+}
+
+// roll rolls the focus once. shift is how many levels it moves the hit
+// weight of its parts by, from nothing on the worst roll to twice Strength
+// on a perfect one. cost is the levels it takes off the fighter's rolls,
+// from twice Strength times Cost down to nothing.
+func (f Focus) roll(ctx Context, who *Object, targetID string, rng *rand.Rand) (shift, cost float64) {
+	if f.Strength <= 0 || len(f.Parts) == 0 {
+		return 0, 0
+	}
+	quality := 0.5
+	if f.Challenge.HasChallenge() {
+		harder := f.Challenge
+		harder.Level += float32(f.Strength)
+		quality = Quality(harder.Check(ctx, who, targetID, rng))
+	}
+	return modifier(f.Strength, quality), -modifier(-f.Strength*f.Cost, quality)
+}
+
+// shifts adds the levels the focus moves hit weights by to into, for each
+// of its parts.
+func (f Focus) shifts(into map[string]float64, levels float64) {
+	if levels == 0 {
+		return
+	}
+	for part := range f.Parts {
+		into[part] += levels
+	}
+}
+
 // Handicap is something that makes an attack harder, by how well the
 // attacker copes with it.
 type Handicap struct {
@@ -180,7 +226,7 @@ func (g Gear) wear(ctx Context, damage map[string]float64, rng *rand.Rand) {
 		return
 	}
 	if cfg, ok := g.Item.bodyConfig(ctx); ok {
-		if part := g.Item.hitPart(cfg, rng); part != "" {
+		if part := g.Item.hitPart(cfg, nil, rng); part != "" {
 			g.Item.takeHit(ctx, cfg, part, damage)
 		}
 	}
@@ -202,6 +248,10 @@ type Defences struct {
 	Block Defence
 	// Stance is the stance the defender fights in.
 	Stance Stance
+	// Protect is how the defender keeps hits off chosen body parts. The
+	// body type gives its Challenge and Cost, the defender its Parts and
+	// Strength. Its cost comes off every defence roll.
+	Protect Focus
 	// Armour is the layers worn on each body part, outermost first.
 	Armour map[string][]Armour
 }
@@ -527,7 +577,7 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 	}
 	// The defender's stance is rolled after the attacker's rolls, so it is
 	// set below and read by level only after that.
-	guard := 0.5
+	guard, protectCost := 0.5, 0.0
 	type phase struct {
 		name string
 		Defence
@@ -542,7 +592,7 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 		phases = append(phases, phase{BlockPhase, defences.Block})
 	}
 	level := func(p phase) float64 {
-		return p.Bonus + modifier(defences.Stance.defence(p.name), guard) - DefencePenalty - p.penalty() + strain(ctx, p.Effort, defender, attacker.Unsafe.ID, rng) + defender.effectiveSkills(ctx, p.Skills, p.Recovery)
+		return p.Bonus + modifier(defences.Stance.defence(p.name), guard) - protectCost - DefencePenalty - p.penalty() + strain(ctx, p.Effort, defender, attacker.Unsafe.ID, rng) + defender.effectiveSkills(ctx, p.Skills, p.Recovery)
 	}
 
 	// EffectiveSkills applies forgetting each time it is called, so every
@@ -552,7 +602,14 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 	// learns against.
 	attackLevel := attacker.EffectiveSkills(ctx, a.Skills) - a.distancePenalty(distance) - a.Penalty - a.Weapon.penalty() - a.handicap(ctx, attacker, defender.Unsafe.ID, rng) + strain(ctx, a.Effort, attacker, defender.Unsafe.ID, rng) +
 		modifier(a.Stance.Attack, a.Stance.hold(ctx, attacker, defender.Unsafe.ID, rng))
+	aimed, aimCost := a.Aim.roll(ctx, attacker, defender.Unsafe.ID, rng)
+	attackLevel -= aimCost
 	guard = defences.Stance.hold(ctx, defender, attacker.Unsafe.ID, rng)
+	var protected float64
+	protected, protectCost = defences.Protect.roll(ctx, defender, attacker.Unsafe.ID, rng)
+	shifts := map[string]float64{}
+	a.Aim.shifts(shifts, aimed)
+	defences.Protect.shifts(shifts, -protected)
 	firstLevel := level(phases[0])
 	result := AttackResult{
 		Force:   attacker.Roll(ctx, a.Skills, defender.Unsafe.ID, attackLevel, firstLevel, rng),
@@ -578,7 +635,7 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 	}
 
 	if cfg, ok := defender.bodyConfig(ctx); ok && left > 0 {
-		if result.Part = defender.hitPart(cfg, rng); result.Part != "" {
+		if result.Part = defender.hitPart(cfg, shifts, rng); result.Part != "" {
 			a.land(ctx, attacker, defender, cfg, defences.Armour[result.Part], awake, left, &result, rng)
 		}
 	}

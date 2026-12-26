@@ -467,11 +467,11 @@ func TestHitPartFollowsHitWeight(t *testing.T) {
 	}}
 
 	for roll, want := range map[float64]string{0: "a", 0.24: "a", 0.26: "b", 0.99: "b"} {
-		if got := fighter("d", 100, nil).hitPart(body, fixedRng(t, roll)); got != want {
+		if got := fighter("d", 100, nil).hitPart(body, nil, fixedRng(t, roll)); got != want {
 			t.Errorf("roll %v landed on %q, want %q", roll, got, want)
 		}
 	}
-	if got := fighter("d", 100, nil).hitPart(BodyConfig{Parts: map[string]BodyPartConfig{"never": {}}}, fixedRng(t, 0.5)); got != "" {
+	if got := fighter("d", 100, nil).hitPart(BodyConfig{Parts: map[string]BodyPartConfig{"never": {}}}, nil, fixedRng(t, 0.5)); got != "" {
 		t.Errorf("a body with nothing to hit was hit on %q", got)
 	}
 }
@@ -699,7 +699,7 @@ func TestSeveringTakesWhatIsAttachedBelow(t *testing.T) {
 	}
 	// Head and torso are left, with weights 1 and 2.
 	for roll, want := range map[float64]string{0: "head", 0.3: "head", 0.4: "torso", 0.99: "torso"} {
-		if got := defender.hitPart(severable, fixedRng(t, roll)); got != want {
+		if got := defender.hitPart(severable, nil, fixedRng(t, roll)); got != want {
 			t.Errorf("roll %v landed on %q, want %q", roll, got, want)
 		}
 	}

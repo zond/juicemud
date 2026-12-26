@@ -57,6 +57,10 @@ type side struct {
 	Spread bool
 	// Stance is the stance a side with Holds fights in. Empty is none.
 	Stance string
+	// Aim and Protect are the body parts a side with Holds aims at and
+	// protects, and how hard, in levels.
+	Aim, Protect                 []string
+	AimStrength, ProtectStrength float32
 	// FleeAt makes the side back out of the fight once their health is at
 	// or below this share of full. 1 is from the start, 0 never.
 	FleeAt float32
@@ -183,7 +187,7 @@ func (f *fighter) kit(ctx *simContext, candidates []*fighter) map[string]structs
 		aims[key] = f.aim(key, candidates, n).Name
 	}
 	attacks, defences := f.object.Kit(ctx, f.held, aims)
-	f.Defences.Parry, f.Defences.Block, f.Defences.Stance = defences.Parry, defences.Block, defences.Stance
+	f.Defences.Parry, f.Defences.Block, f.Defences.Stance, f.Defences.Protect = defences.Parry, defences.Block, defences.Stance, defences.Protect
 	return attacks
 }
 
@@ -247,6 +251,14 @@ type fighter struct {
 	fleeing bool
 }
 
+func set(names []string) map[string]bool {
+	result := map[string]bool{}
+	for _, name := range names {
+		result[name] = true
+	}
+	return result
+}
+
 func newFighter(s side, team, slot int) *fighter {
 	if slot > 0 {
 		s.Name = fmt.Sprintf("%s%d", s.Name, slot+1)
@@ -260,7 +272,9 @@ func newFighter(s side, team, slot int) *fighter {
 		MaxHealth:      s.Health,
 		BodyConfigID:   s.Body,
 		StanceConfigID: s.Stance,
-		Skills:         map[string]structs.Skill{},
+		AimedParts:     set(s.Aim), AimStrength: s.AimStrength,
+		ProtectedParts: set(s.Protect), ProtectStrength: s.ProtectStrength,
+		Skills: map[string]structs.Skill{},
 	}}
 	for name, level := range s.Skills {
 		o.Unsafe.Skills[name] = structs.Skill{Name: name, Practical: level, Theoretical: level}
@@ -393,6 +407,7 @@ func fight(sc scenario, rng *rand.Rand, out io.Writer) outcome {
 		ctx.config.SetSkillConfig(name, cfg)
 	}
 	for name, body := range structs.DefaultBodyConfigs() {
+		body.Protect.Cost = protectCost
 		ctx.config.SetBodyConfig(name, body)
 	}
 	for name, kind := range structs.DefaultDamageTypes() {
@@ -793,6 +808,8 @@ func main() {
 	flag.Float64Var(&swordDamage, "damage", swordDamage, "Damage of a perfect sword or spear blow. The dagger does half.")
 	flag.Float64Var(&swordCritical, "critical", swordCritical, "Damage the most severe critical hit adds for a sword or spear. The dagger adds half.")
 	flag.Float64Var(&swordShare, "share", swordShare, "Share of its force a sword or spear blow must keep to be critical. The dagger needs a third less room above it.")
+	flag.Float64Var(&aimCost, "aimcost", aimCost, "Levels an even aim roll takes off the attack, per level of aim strength.")
+	flag.Float64Var(&protectCost, "protectcost", protectCost, "Levels an even protect roll takes off each defence, per level of protect strength.")
 	only := flag.String("only", "", "Run only the scenarios with this in their name.")
 	flag.Parse()
 

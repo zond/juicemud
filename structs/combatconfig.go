@@ -63,6 +63,10 @@ type BodyConfig struct {
 	MultiTarget        Challenge
 	MultiTargetPenalty float64
 
+	// Protect is how the body keeps hits off chosen parts: the challenge
+	// and the cost. See Focus.
+	Protect Focus
+
 	// BleedFactor turns a hit's bleed amount, its damage times the bleeding
 	// multipliers, into the health per second its wound drains at first.
 	BleedFactor float64
@@ -117,6 +121,7 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 			MultiWieldPenalty:  8,
 			MultiTarget:        Challenge{Skills: map[string]bool{"multi targeting": true}, Level: 10},
 			MultiTargetPenalty: 8,
+			Protect:            Focus{Challenge: Challenge{Skills: map[string]bool{"protect": true}, Level: 10}, Cost: 0.03},
 			BleedFactor:        0.01,
 			LightBleed:         0.01,
 			WoundDuration:      60,

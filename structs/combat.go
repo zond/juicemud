@@ -83,25 +83,27 @@ func (cfg BodyConfig) vital(partID string) bool {
 }
 
 // hitPart picks the part a hit lands on, by hit weight, among the parts the
-// body still has. It returns "" if no part can be hit.
-func (o *Object) hitPart(cfg BodyConfig, rng *rand.Rand) string {
+// body still has. shifts moves the weight of a part by a number of levels,
+// up or down; ten levels is ten times. It returns "" if no part can be hit.
+func (o *Object) hitPart(cfg BodyConfig, shifts map[string]float64, rng *rand.Rand) string {
 	// Sorted so the same random number always picks the same part: map
 	// order is random.
 	var targets []string
+	weights := map[string]float64{}
 	total := 0.0
 	for _, partID := range slices.Sorted(maps.Keys(cfg.Parts)) {
-		if weight := cfg.Parts[partID].HitWeight; weight > 0 && !o.severed(cfg, partID) {
+		if weight := cfg.Parts[partID].HitWeight * math.Pow(10, shifts[partID]/10); weight > 0 && !o.severed(cfg, partID) {
 			targets = append(targets, partID)
+			weights[partID] = weight
 			total += weight
 		}
 	}
 	roll, last := rng.Float64()*total, ""
 	for _, partID := range targets {
-		weight := cfg.Parts[partID].HitWeight
-		if last = partID; roll < weight {
+		if last = partID; roll < weights[partID] {
 			break
 		}
-		roll -= weight
+		roll -= weights[partID]
 	}
 	return last
 }
