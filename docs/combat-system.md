@@ -1940,6 +1940,8 @@ What armour costs. "Weightless" is the same armour with no load.
 
 - Armour is nearly free in one fight and costs stamina over several. It
   still pays: the same fighter without armour beats 6.3 of the line.
+  The invariant tests check the two rows straight from three fights
+  against their weightless twins.
 - A shield now costs something to carry: all of its drop is load.
 - Fighters set up with a weapon in their hands used to pay no effort for
   dodging, and now pay for every blow defended. That is about half of the

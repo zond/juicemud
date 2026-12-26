@@ -103,6 +103,10 @@ const (
 	// Boxers hit measurably less hard when tired. It supports the
 	// direction only: the loss measured was a few percent.
 	fatigue = "boxing fatigue studies"
+	// Walking in plate took about twice the energy of walking without. It
+	// supports the direction only, and was not measured in a fight. Mail
+	// is inferred from it.
+	askew = "Askew and others 2012"
 	// Things no study was found for, that follow from how bodies work.
 	plain = "common sense"
 )
@@ -155,6 +159,8 @@ func TestFightsMatchWhatIsKnown(t *testing.T) {
 
 		{"the fresh beat the tired", fatigue, "stamina: A fresh, B straight from one fight", "stamina: parry and dodge, equal", 0.03, aWins},
 		{"the more tired, the worse", fatigue, "stamina: A fresh, B straight from three fights", "stamina: A fresh, B straight from one fight", 0.05, aWins},
+		{"mail tires its wearer", askew, "stamina: sword in weightless mail, from three fights, against fresh sword", "stamina: sword in mail, from three fights, against fresh sword", 0.1, aWins},
+		{"plate tires its wearer", askew, "stamina: sword in weightless plate, from three fights, against fresh sword", "stamina: sword in plate, from three fights, against fresh sword", 0.15, aWins},
 
 		{"a hurt foot is worse for one who needs distance", plain, "legs: spear against sword", "legs: spear on one foot against sword", 0.1, aWins},
 		{"two hurt feet are worse than one", plain, "legs: spear on one foot against sword", "legs: spear on no feet against sword", 0.05, aWins},

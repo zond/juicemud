@@ -371,7 +371,11 @@ func scenarios() []scenario {
 		armour structs.Armour
 		health float32
 	}{{"mail", mail, 200}, {"plate", platemail, 300}} {
+		// The weightless twin shows what the load alone costs.
+		weightless := worn.armour
+		weightless.Load = 0
 		all = append(all,
+			winded(scenario{Name: "sword in weightless " + worn.name + ", from three fights, against fresh sword", A: p("A", 10, suit(weightless, worn.health), after(36)), B: p("B", 10)}),
 			winded(scenario{Name: "sword in " + worn.name + " against sword", A: p("A", 10, suit(worn.armour, worn.health)), B: p("B", 10)}),
 			winded(scenario{Name: "sword in " + worn.name + ", from three fights, against fresh sword", A: p("A", 10, suit(worn.armour, worn.health), after(36)), B: p("B", 10)}),
 			winded(scenario{Name: "sword in " + worn.name + ", 5 better, against a line of 20", A: p("A", 15, suit(worn.armour, worn.health)), B: p("B", 10), Line: 20}),
