@@ -6,8 +6,13 @@ import (
 )
 
 // The fights are random but seeded, so each result is the same every run.
-// The claims are orderings with a margin, not exact numbers, so tuning the
-// rules does not break them unless it breaks what they say.
+// Most claims are orderings with a margin, and the few that give a range
+// keep it wide, so tuning the rules does not break them unless it breaks
+// what they say.
+//
+// Every claim about real fights names what it rests on. Nobody has measured
+// win rates between different weapons, so a source here supports the
+// direction of a claim, never its size, unless the source measured one.
 const invariantFights = 400
 
 type measure func(*summary) float64
@@ -15,6 +20,10 @@ type measure func(*summary) float64
 func aWins(s *summary) float64   { return float64(s.wins["A"]) / invariantFights }
 func escapes(s *summary) float64 { return float64(s.escaped) / invariantFights }
 func beaten(s *summary) float64  { return float64(s.beaten) / invariantFights }
+func seconds(s *summary) float64 { return s.percentile(0.5).Seconds() }
+func winnerDies(s *summary) float64 {
+	return float64(s.winnerDies) / invariantFights
+}
 
 // results runs scenarios by name, each once however often it is asked for.
 type results struct {
@@ -43,10 +52,67 @@ func (r *results) of(name string, m measure) float64 {
 	return m(r.done[name])
 }
 
+// ordering says the first scenario scores higher than the second by at
+// least a margin.
+type ordering struct {
+	claim, basis string
+	more, less   string
+	by           float64
+	of           measure
+}
+
+func (r *results) check(orderings []ordering) {
+	r.t.Helper()
+	for _, c := range orderings {
+		more, less := r.of(c.more, c.of), r.of(c.less, c.of)
+		if more < less+c.by {
+			r.t.Errorf("%s (%s): %q gave %.2f and %q gave %.2f, want the first higher by %.2f", c.claim, c.basis, c.more, more, c.less, less, c.by)
+		}
+	}
+}
+
+const even = "parry and dodge, equal"
+
+// Sources, by the short name used below. Silver, Merkert, and Johnson and
+// MacKay were read; the others are known through summaries.
+const (
+	// George Silver, Paradoxes of Defence (1599), section 21, ranks the
+	// weapons: short staff and half pike over two-handed sword over
+	// one-handed. A polemic, not data, and he also holds that a weapon can
+	// be too long. He does not cover the dagger here.
+	silver = "Silver 1599"
+	// Rating systems of the Elo kind, used for fencing and HEMA, rest on
+	// win rate rising steadily with the skill gap, with upsets at any
+	// small gap.
+	elo = "Elo-type ratings"
+	// Williams, The Knight and the Blast Furnace (2003): mail resists
+	// sword cuts at the energy a man delivers, and points do better
+	// against it.
+	williams = "Williams 2003"
+	// Karger, Niemeyer and Brinkmann (1999), physical activity after
+	// sharp-force wounds: people stay active for seconds to minutes with
+	// wounds that kill them.
+	karger = "Karger et al. 1999"
+	// Merkert (2019) timed longsword bouts between nine fencers, ended by
+	// one decisive hit or two lesser ones: mean 25 s, from 8 s to 89 s.
+	merkert = "Merkert 2019"
+	// Johnson and MacKay (2015), on numbers in melee: more attackers win,
+	// and narrow ground gives the outnumbered one-on-one fights. Nothing
+	// on fleeing.
+	johnson = "Johnson and MacKay 2015"
+	// Boxers hit measurably less hard when tired. It supports the
+	// direction only: the loss measured was a few percent.
+	fatigue = "boxing fatigue studies"
+	// Things no study was found for, that follow from how bodies work.
+	plain = "common sense"
+)
+
+// TestEvenFightsAreEven checks that nothing favours one side of a mirror
+// match. It rests on symmetry alone.
 func TestEvenFightsAreEven(t *testing.T) {
 	r := newResults(t)
 	for _, name := range []string{
-		"parry and dodge, equal",
+		even,
 		"all three, equal",
 		"A dagger, B dagger",
 		"hands: fist against fist",
@@ -60,56 +126,74 @@ func TestEvenFightsAreEven(t *testing.T) {
 	}
 }
 
-func TestCombatOrderings(t *testing.T) {
+// TestFightsMatchWhatIsKnown checks the rules against what is known about
+// real fights.
+func TestFightsMatchWhatIsKnown(t *testing.T) {
 	r := newResults(t)
-	const even = "parry and dodge, equal"
-	for _, c := range []struct {
-		why        string
-		more, less string
-		by         float64
-		of         measure
-	}{
-		{"a longer weapon wins", "A spear, B sword", even, 0.1, aWins},
-		{"a longer weapon wins", even, "A dagger, B sword", 0.1, aWins},
-		{"a longer weapon wins", "A spear, B dagger", even, 0.1, aWins},
-		{"a two-handed sword beats a one-handed", "hands: greatsword against sword", even, 0.03, aWins},
+	r.check([]ordering{
+		{"a longer weapon wins", silver, "A spear, B sword", even, 0.1, aWins},
+		{"a longer weapon wins", plain, even, "A dagger, B sword", 0.1, aWins},
+		{"a longer weapon wins", plain, "A spear, B dagger", even, 0.1, aWins},
+		{"a two-handed sword beats a one-handed", silver, "hands: greatsword against sword", even, 0.03, aWins},
+		{"armed beats unarmed", plain, even, "hands: fist against sword", 0.3, aWins},
 
-		{"more skill wins more", "A 2 better at sword only", even, 0.1, aWins},
-		{"more skill wins more", "A 5 better at sword only", "A 2 better at sword only", 0.05, aWins},
-		{"skill at everything beats skill at one thing", "A 2 better at everything", "A 2 better at sword only", 0.05, aWins},
-		{"footwork gets the short weapon in", "A dagger, 5 better footwork, B sword", "A dagger, B sword", 0.2, aWins},
+		{"more skill wins more", elo, "A 2 better at sword only", even, 0.1, aWins},
+		{"more skill wins more", elo, "A 5 better at sword only", "A 2 better at sword only", 0.05, aWins},
 
-		{"a hurt foot is worse for one who needs distance", "legs: spear against sword", "legs: spear on one foot against sword", 0.1, aWins},
-		{"two hurt feet are worse than one", "legs: spear on one foot against sword", "legs: spear on no feet against sword", 0.05, aWins},
-		{"a hurt foot is worse for one who needs distance", "legs: dagger against sword", "legs: dagger on one foot against sword", 0.1, aWins},
-		{"a lame opponent is easier", "legs: spear against sword on one foot", "legs: spear against sword", 0.05, aWins},
-		{"it is harder to flee on a hurt foot", "flee: from a sword", "legs: flee on one foot from a sword", 0.2, escapes},
-		{"it is easier to flee from the lame", "legs: flee from a sword on one foot", "flee: from a sword", 0.05, escapes},
-		{"a weapon in too few hands is worse", "hands: greatsword against sword", "hands: greatsword in one hand against sword", 0.2, aWins},
-		{"a weapon in too few hands tires sooner", "stamina: effort only: two hands, 5 better, against a line of 20", "stamina: effort only: one hand, 5 better, against a line of 20", 1, beaten},
-		{"no parry is worse", even, "A cannot parry, B can", 0.2, aWins},
+		{"armour helps", plain, "A leather, B none", even, 0.1, aWins},
+		{"heavier armour helps more", plain, "A mail, B none", "A leather, B none", 0.1, aWins},
+		{"heavier armour helps more", plain, "A plate, B mail", even, 0.1, aWins},
+		// The spear against the sword in mail would not do here: the
+		// spear gains from mail even when mail stops both alike.
+		{"mail stops cuts better than thrusts", williams, "A dagger, B sword, both mail", "A dagger, B sword", 0.1, aWins},
+		{"armour lengthens a fight", plain, "both mail", even, 10, seconds},
 
-		{"a shield helps", "A has a shield, B has none", even, 0.1, aWins},
-		{"armour helps", "A leather, B none", even, 0.1, aWins},
-		{"heavier armour helps more", "A mail, B none", "A leather, B none", 0.1, aWins},
-		{"heavier armour helps more", "A plate, B mail", even, 0.1, aWins},
+		{"numbers win", johnson, even, "many: one against two", 0.3, aWins},
+		{"numbers win", johnson, "many: one, 5 better, against two", "many: one, 5 better, against three", 0.05, aWins},
+		{"numbers win", johnson, "many: three against two", even, 0.2, aWins},
+		{"it is harder to flee from more", plain, "flee: from a sword", "flee: from two swords", 0.2, escapes},
 
-		{"numbers win", even, "many: one against two", 0.3, aWins},
-		{"numbers win", "many: one against two", "many: one against three", 0, aWins},
-		{"numbers win", "many: three against two", even, 0.2, aWins},
-		{"skill can beat numbers", "many: one, 5 better, against two", "many: one against two", 0.3, aWins},
-		{"it is harder to flee from more", "flee: from a sword", "flee: from two swords", 0.2, escapes},
+		{"the fresh beat the tired", fatigue, "stamina: A fresh, B straight from one fight", "stamina: parry and dodge, equal", 0.03, aWins},
+		{"the more tired, the worse", fatigue, "stamina: A fresh, B straight from three fights", "stamina: A fresh, B straight from one fight", 0.05, aWins},
 
-		{"the fresh beat the tired", "stamina: A fresh, B straight from one fight", "stamina: parry and dodge, equal", 0.03, aWins},
-		{"the more tired, the worse", "stamina: A fresh, B straight from three fights", "stamina: A fresh, B straight from one fight", 0.05, aWins},
+		{"a hurt foot is worse for one who needs distance", plain, "legs: spear against sword", "legs: spear on one foot against sword", 0.1, aWins},
+		{"two hurt feet are worse than one", plain, "legs: spear on one foot against sword", "legs: spear on no feet against sword", 0.05, aWins},
+		{"a hurt foot is worse for one who needs distance", plain, "legs: dagger against sword", "legs: dagger on one foot against sword", 0.1, aWins},
+		{"a lame opponent is easier", plain, "legs: spear against sword on one foot", "legs: spear against sword", 0.05, aWins},
+		{"it is harder to flee on a hurt foot", plain, "flee: from a sword", "legs: flee on one foot from a sword", 0.2, escapes},
+		{"it is easier to flee from the lame", plain, "legs: flee from a sword on one foot", "flee: from a sword", 0.05, escapes},
+		{"a weapon in too few hands is worse", plain, "hands: greatsword against sword", "hands: greatsword in one hand against sword", 0.2, aWins},
+		{"a weapon in too few hands tires sooner", plain, "stamina: effort only: two hands, 5 better, against a line of 20", "stamina: effort only: one hand, 5 better, against a line of 20", 1, beaten},
+		{"a shield helps", plain, "A has a shield, B has none", even, 0.1, aWins},
+		{"one who cannot parry is worse off", plain, even, "A cannot parry, B can", 0.2, aWins},
+	})
 
-		{"holding a stance well pays", "stance: aggressive, 10 better at it, against none", "stance: aggressive against none", 0.1, aWins},
-		{"holding a stance badly costs", "stance: aggressive against none", "stance: aggressive, 10 worse at it, against none", 0.1, aWins},
-		{"a trained aim beats an untrained", "aim: head 5, aim 10 better", "aim: head 5, aim 10 worse", 0.1, aWins},
-	} {
-		more, less := r.of(c.more, c.of), r.of(c.less, c.of)
-		if more < less+c.by {
-			t.Errorf("%s: %q gave %.2f and %q gave %.2f, want the first higher by %.2f", c.why, c.more, more, c.less, less, c.by)
-		}
+	// The weaker fighter still wins sometimes.
+	if got := r.of("A 2 better at sword only", aWins); got > 0.95 {
+		t.Errorf("upsets happen (%s): two levels better wins %.0f%%, want the weaker to win sometimes", elo, 100*got)
 	}
+	// Some winners die of their wounds afterwards.
+	if got := r.of(even, winnerDies); got < 0.02 || got > 0.3 {
+		t.Errorf("mortal wounds do not stop a fighter at once (%s): the winner dies afterwards in %.0f%% of even fights, want between 2%% and 30%%", karger, 100*got)
+	}
+	// The measured bouts ended on a hit judged decisive, and ours go on
+	// until one side is dead, so the range is kept loose.
+	if got := r.of(even, seconds); got < 10 || got > 60 {
+		t.Errorf("an even unarmoured fight lasts tens of seconds (%s): median %.0f s", merkert, got)
+	}
+}
+
+// TestOurOwnRules checks what the design promises and no source says: that
+// a choice helps when done well and hurts when done badly (design goal 6 of
+// docs/combat-system.md), and that skill counts wherever it is used.
+func TestOurOwnRules(t *testing.T) {
+	const goal = "the design"
+	newResults(t).check([]ordering{
+		{"holding a stance well pays", goal, "stance: aggressive, 10 better at it, against none", "stance: aggressive against none", 0.1, aWins},
+		{"holding a stance badly costs", goal, "stance: aggressive against none", "stance: aggressive, 10 worse at it, against none", 0.1, aWins},
+		{"a trained aim beats an untrained", goal, "aim: head 5, aim 10 better", "aim: head 5, aim 10 worse", 0.1, aWins},
+		{"skill at everything beats skill at one thing", goal, "A 2 better at everything", "A 2 better at sword only", 0.05, aWins},
+		{"skill can beat numbers", goal, "many: one, 5 better, against two", "many: one against two", 0.3, aWins},
+		{"footwork gets the short weapon in", goal, "A dagger, 5 better footwork, B sword", "A dagger, B sword", 0.2, aWins},
+	})
 }

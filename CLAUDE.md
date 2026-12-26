@@ -100,6 +100,21 @@ this rule is.
 - Commit at natural boundaries: not so often that the history is noise, not so
   seldom that a commit is hard to understand.
 - Commit messages say what changed and why.
+- Every change gets an adversarial review before it is committed: a
+  fresh agent that did not write it, and is not told what to conclude,
+  tries to find what is wrong with it. Fix what it finds, or say why not.
+- Every change must leave a coherent structure that can be defended. If it
+  only works as a special case next to the existing rules, change the
+  rules or drop the change.
+- Every change must keep to three ideals that hold for the whole project:
+  cheap to run, open to scripts, and working with sane defaults when
+  nothing is configured.
+- Review the whole rule system the engine supports, skills and combat
+  together, at regular points and not only change by change: at least
+  each time a build step in `docs/combat-system.md` is about to be marked
+  accepted. Look for rules that do the same job in different ways, rules
+  that cannot name their purpose, and text that no longer matches the
+  code. Put what is found in `docs/combat-issues.md`.
 
 ### Go MCP server
 
