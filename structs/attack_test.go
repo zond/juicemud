@@ -247,8 +247,9 @@ func TestResolveOutOfReachStrikesNoBlow(t *testing.T) {
 
 func TestIntervalFollowsSpeedRoll(t *testing.T) {
 	quick := &Attack{
-		Speed: Challenge{Skills: map[string]bool{"speed": true}, Level: 10},
-		Pace:  2,
+		Speed:    map[string]bool{"speed": true},
+		Handling: 10,
+		Pace:     2,
 	}
 	interval := func(level float32, yours, challenge float64) time.Duration {
 		ctx := newTestContext(testConfig(), time.Unix(1000, 0))
@@ -1286,25 +1287,50 @@ func TestWeaponWearsByTheDamageItDeals(t *testing.T) {
 }
 
 func TestCleanBlowSparesTheWeapon(t *testing.T) {
+	// The blow has a force of 50, and a quarter of the 20 dealt is 5.
 	for _, wear := range []struct {
-		name         string
-		mine, theirs float64
-		want         float64
+		name              string
+		handling, sparing float64
+		want              float64
 	}{
-		// A quarter of the 20 dealt is 5.
-		{"an even wear roll spares nothing", 0.5, 0.5, 5},
-		{"a poor wear roll wears no more than in full", 0.25, 0.75, 5},
-		{"a wear roll of 0.75 spares half of the 0.8", 0.75, 0.25, 7},
+		{"a blow at the mark spares nothing", 20, 0.8, 5},
+		{"a blow below the mark wears no more than in full", 30, 0.8, 5},
+		// Three times the mark is a quality of 0.75.
+		{"a blow at three times the mark spares half of the 0.8", 10 * math.Log10(100.0/3), 0.8, 7},
+		{"a weapon that cannot be spared wears in full", 0, 0, 5},
 	} {
 		blade := item(10)
 		swung(t, func(a *Attack) {
 			a.Weapon, a.WearFactor = Gear{Item: blade}, 0.25
-			a.Wear, a.Sparing = Challenge{Skills: map[string]bool{"care": true}}, 0.8
-		}, 0.5, 0, 0.9, wear.mine, wear.theirs, 0)
+			a.Handling, a.Sparing = wear.handling, wear.sparing
+		}, 0.5, 0, 0.9, 0)
 
 		if !near(float64(blade.Unsafe.Health), wear.want) {
 			t.Errorf("%s: the blade has %v left, want %v", wear.name, blade.Unsafe.Health, wear.want)
 		}
+	}
+}
+
+func TestWeaponIsSparedByTheForceOfTheBlowNotWhatGetsThrough(t *testing.T) {
+	blade := item(10)
+	ctx, defender := bodied(t)
+	attacker := fighter("a", 100, map[string]float32{"sword": 20})
+	// The blow's force of 50 is three times the mark: half the sparing.
+	swing := &Attack{
+		Skills: testSword.Skills, Damage: testSword.Damage,
+		Weapon: Gear{Item: blade}, WearFactor: 0.25, Sparing: 0.8, Handling: 10 * math.Log10(100.0/3),
+	}
+	// A dodge at level 12 takes some of the force away.
+	defences := Defences{Dodge: Defence{Bonus: 15}}
+
+	got := swing.Resolve(ctx, attacker, defender, defences, 0, fixedRng(t, 0.5, 0.5, 0.9, 0))
+
+	dealt := sum(got.Damage)
+	if dealt >= 20 || dealt <= 0 {
+		t.Fatalf("the blow dealt %v, want some of the 20 dodged", dealt)
+	}
+	if want := 10 - dealt*0.25*0.6; !near(float64(blade.Unsafe.Health), want) {
+		t.Errorf("the blade has %v left, want %v", blade.Unsafe.Health, want)
 	}
 }
 

@@ -28,14 +28,15 @@ type Attack struct {
 	// WearFactor.
 	Weapon     Gear
 	WearFactor float64
-	// Wear is rolled when the attack lands, normally the attacker's skill
-	// against how delicate the weapon is. An even roll or worse wears the
-	// weapon in full. A better one spares it part of Sparing, and only a
-	// perfect one all of it. No challenge means the weapon wears the same
-	// for everyone, as a rifle barrel does.
-	Wear Challenge
+	// Handling is how hard the attack is to make well, as a level. It is
+	// the level of the speed roll and of the aim roll, and the mark a
+	// blow's force must pass to spare the weapon.
+	Handling float64
 	// Sparing is the most of the wear, from 0 to 1, that a clean blow can
-	// avoid.
+	// avoid. A blow no stronger than an even roll at Handling wears the
+	// weapon in full. A stronger one spares it part of Sparing, by more
+	// the stronger it is. 0 means the weapon wears the same for everyone,
+	// as a rifle barrel does.
 	Sparing float64
 	// Penalty is how many levels the attack roll loses to how the weapon is
 	// held, such as a two-handed sword in one hand.
@@ -44,6 +45,7 @@ type Attack struct {
 	Stance Stance
 	// Aim is how the attack is aimed at chosen body parts. The weapon type
 	// gives its Challenge and Cost, the attacker its Parts and Strength.
+	// The challenge names the skills. Its level counts on top of Handling.
 	Aim Focus
 	// Handicaps are rolled with every use of the attack, for things that
 	// make it harder, such as being one of several parts attacking at
@@ -64,9 +66,10 @@ type Attack struct {
 	// Reach is the furthest away, in metres, the attack can be made from.
 	// From further off no blow is struck. 0 means it has no limit.
 	Reach float64
-	// Speed is rolled after each attack to pick the time to the next one,
-	// between Pace for the best roll and twice that for the worst.
-	Speed Challenge
+	// Speed is the skills rolled against Handling after each attack to
+	// pick the time to the next one, between Pace for the best roll and
+	// twice that for the worst. Without any the roll counts as even.
+	Speed map[string]bool
 	// Pace is the time one use takes. Kit overwrites it with the pace of
 	// the weapon, see WeaponConfig.Pace. An attack with none is made again
 	// at once.
@@ -188,7 +191,8 @@ type Focus struct {
 	Parts map[string]bool
 	// Strength is how hard the fighter tries, in levels. 0 is not at all.
 	Strength float64
-	// Challenge is rolled with every attack, at its level plus Strength: a
+	// Challenge is rolled with every attack, at its level plus Strength,
+	// and for an aim plus the attack's Handling: a
 	// harder try is harder to pull off. Without one every roll is even.
 	Challenge Challenge
 	// Cost is how many levels an even roll costs for each level of
@@ -196,19 +200,19 @@ type Focus struct {
 	Cost float64
 }
 
-// roll rolls the focus once. shift is how many levels it moves the hit
-// weight of its parts by, from nothing on the worst roll to twice Strength
-// on a perfect one. cost is the levels it takes off the fighter's rolls,
+// roll rolls the focus once, at a level raised by harder. shift is how many
+// levels it moves the hit weight of its parts by, from nothing on the worst
+// roll to twice Strength on a perfect one. cost is the levels it takes off the fighter's rolls,
 // from twice Strength times Cost down to nothing.
-func (f Focus) roll(ctx Context, who *Object, targetID string, rng *rand.Rand) (shift, cost float64) {
+func (f Focus) roll(ctx Context, who *Object, targetID string, harder float64, rng *rand.Rand) (shift, cost float64) {
 	if f.Strength <= 0 || len(f.Parts) == 0 {
 		return 0, 0
 	}
 	quality := 0.5
 	if f.Challenge.HasChallenge() {
-		harder := f.Challenge
-		harder.Level += float32(f.Strength)
-		quality = Quality(harder.Check(ctx, who, targetID, rng))
+		challenge := f.Challenge
+		challenge.Level += float32(f.Strength + harder)
+		quality = Quality(challenge.Check(ctx, who, targetID, rng))
 	}
 	return modifier(f.Strength, quality), -modifier(-f.Strength*f.Cost, quality)
 }
@@ -420,10 +424,10 @@ func Quality(score float64) float64 {
 	return 1 / (1 + math.Pow(10, -score/10))
 }
 
-// Interval rolls the attack's handicaps and speed challenge and returns the
+// Interval rolls the attack's handicaps and speed skills and returns the
 // time until the attacker's next attack. What the handicaps cost makes it
-// longer. An attack without a speed challenge and with no such cost gets
-// the middle of its range.
+// longer. An attack without speed skills and with no such cost gets the
+// middle of its range.
 // Caller must hold write access to the attacker. rng must not be nil.
 func (a *Attack) Interval(ctx Context, attacker *Object, targetID string, rng *rand.Rand) time.Duration {
 	return a.interval(ctx, attacker, targetID, a.handicap(ctx, attacker, targetID, rng), rng)
@@ -431,7 +435,8 @@ func (a *Attack) Interval(ctx Context, attacker *Object, targetID string, rng *r
 
 // interval is Interval for handicaps already rolled, at a cost in levels.
 func (a *Attack) interval(ctx Context, attacker *Object, targetID string, cost float64, rng *rand.Rand) time.Duration {
-	return interval(ctx, attacker, targetID, a.Speed, a.Pace, cost, rng)
+	speed := Challenge{Skills: a.Speed, Level: float32(a.Handling)}
+	return interval(ctx, attacker, targetID, speed, a.Pace, cost, rng)
 }
 
 // interval rolls a speed challenge, lowered by a cost in levels, and
@@ -595,19 +600,24 @@ func (a *Attack) land(ctx Context, attacker, defender *Object, cfg BodyConfig, l
 	if !defender.Dead() {
 		result.Bleeding = defender.openWound(ctx, cfg, result.Part, landed, result.Severed, rng)
 	}
-	a.wearWeapon(ctx, attacker, defender, result.Damage, rng)
+	a.wearWeapon(ctx, result.Force, result.Damage, rng)
 }
 
-// wearWeapon wears the attack's weapon by the damage it dealt.
-func (a *Attack) wearWeapon(ctx Context, attacker, defender *Object, dealt map[string]float64, rng *rand.Rand) {
+// wearWeapon wears the attack's weapon by the damage it dealt. A blow of
+// more force than an even roll at the attack's handling level spares it.
+// The level does not roll: like armour's protection it counts as its
+// average, half of the most it could roll.
+//
+// force is the blow's before any defence, so everything that weakens the
+// attack makes it harder on the weapon, the weapon's own bad condition
+// included: a notched blade cuts less cleanly and wears faster.
+func (a *Attack) wearWeapon(ctx Context, force float64, dealt map[string]float64, rng *rand.Rand) {
 	if a.Weapon.Item == nil || a.WearFactor <= 0 {
 		return
 	}
-	factor := a.WearFactor
-	if a.Wear.HasChallenge() {
-		factor *= 1 - a.Sparing*mastery(Quality(a.Wear.Check(ctx, attacker, defender.Unsafe.ID, rng)))
-	}
-	a.Weapon.wear(ctx, scaled(dealt, factor), rng)
+	mark := math.Pow(10, a.Handling/10) / 2
+	spared := a.Sparing * mastery(force/(force+mark))
+	a.Weapon.wear(ctx, scaled(dealt, a.WearFactor*(1-spared)), rng)
 }
 
 // severity is how critical a hit is that kept the given share of its force:
@@ -677,11 +687,11 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 	attackLevel := attacker.EffectiveSkills(ctx, a.Skills) - a.distancePenalty(distance) - a.Penalty - a.Weapon.penalty() - handicapped - a.Effort.cost(ctx, attacker, defender.Unsafe.ID, rng) +
 		modifier(a.Stance.Attack, a.Stance.hold(ctx, attacker, defender.Unsafe.ID, rng))
 	overwork(ctx, a.Effort, a.Overwork, attacker, defender.Unsafe.ID, rng)
-	aimed, aimCost := a.Aim.roll(ctx, attacker, defender.Unsafe.ID, rng)
+	aimed, aimCost := a.Aim.roll(ctx, attacker, defender.Unsafe.ID, a.Handling, rng)
 	attackLevel -= aimCost
 	guard = defences.Stance.hold(ctx, defender, attacker.Unsafe.ID, rng)
 	var protected float64
-	protected, protectCost = defences.Protect.roll(ctx, defender, attacker.Unsafe.ID, rng)
+	protected, protectCost = defences.Protect.roll(ctx, defender, attacker.Unsafe.ID, 0, rng)
 	tired = defences.Effort.cost(ctx, defender, attacker.Unsafe.ID, rng)
 	shifts := map[string]float64{}
 	a.Aim.shifts(shifts, aimed)

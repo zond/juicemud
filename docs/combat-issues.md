@@ -20,11 +20,10 @@ effect. These are the places that do not yet fit, or raise a question.
 Recommendation: one function that gives the quality of a challenge, 0.5
 when there is none.
 
-**A7. The wear roll trains the weapon skill a second time per blow.**
+**A7. A handicap rolled for an attack that is out of reach trains its
+skill.** Multi wielding trains from a fist that never strikes.
 
 Recommendation: decide whether a side roll should train the skill at all.
-The same goes for a handicap rolled for an attack that is out of reach:
-multi wielding trains from a fist that never strikes.
 
 ## B. Results that look wrong
 
@@ -94,6 +93,9 @@ should aiming at a second target cost the leading attack too?
 - Load is relative to the body: the same sword is as much work for a
   giant as for a person.
 - How well plate protects.
+- A worn weapon wears faster, because its blows have less force. Over a
+  line of 20 that costs the fighter four points. Accepted as one rule
+  with no exception; say if the weapon's condition should be left out.
 - The pace rule, one to two paces between attacks. Two attacks of one
   weapon cannot be paced differently.
 - A weapon type with no pace attacks again at once. Give it a default,

@@ -112,7 +112,7 @@ depends on what the skill is to the action.
 | pulls against someone else's | **Contest.** Both roll. The winner's lead, as a share of both rolls together, says how far things move their way: not at all on an even result. | Footwork, backing out of a fight |
 | is needed, but does not make the action better | **Requirement.** No cost at an even roll or better, rising to a written penalty at the worst roll. | Effort, multi wielding, multi targeting, armour use |
 | buys a gain at a price | **Trade.** The gain is as written at an even roll, nothing at the worst and double at the best. The price is the other way round. | Stances, aiming, protecting |
-| can spare what it uses | **Finesse.** Nothing up to an even roll, rising to a written share at a perfect one. | Weapon wear, armour deflection (from the same roll as armour use) |
+| can spare what it uses | **Finesse.** Nothing up to an even roll, rising towards a written share the better it is. | Weapon wear (from the force of the attack roll), armour deflection (from the same roll as armour use) |
 | sets how fast | **Rate.** The quality picks a place between the slowest and the fastest. For healing the slowest is not at all, and for taking a stance the fastest is no time. | Attack speed, steps back, healing, time to take a stance |
 
 A challenge that is not written means no roll, and counts as an even one:
@@ -129,7 +129,6 @@ Rolls are made at the moment of the action they affect:
 | Effort | Once per attack made, and once per attack defended against, if the body has an effort challenge. More often with a weapon in too few hands |
 | Speed | Once per attack, to time the next one |
 | Armour use | Once per layer, per hit that reaches it |
-| Weapon wear | Once per attack that lands |
 | Multi wielding | Once per attack, except the main one, made while attacking with more than one part |
 | Multi targeting | Once per attack, except the main one, made while aiming at more than one target |
 | Healing | Once per hit taken |
@@ -386,8 +385,9 @@ A weapon type has one number for how quick it is: its *pace*, the time one
 use of it takes. The same weight and length make a weapon slow to swing
 and slow to bring back, so the pace sets both:
 
-- Its attacks come between one and two paces apart. Each attack has a
-  speed challenge. It is rolled after the attack, and its quality picks
+- Its attacks come between one and two paces apart. Each attack names
+  speed skills. They are rolled after the attack against its
+  [handling level](#weapons), and the quality picks
   the time to the next one in that range: one pace for the best roll, two
   for the worst. What the attack's [handicaps](#targets) cost comes off
   the roll first.
@@ -565,9 +565,12 @@ An object is a weapon if it names a weapon type. A weapon type has a map of
 has `stab` and `throw`; a rifle has `shoot` and `butt`.
 
 Each attack has its own verb, written damage and penetration per damage type,
-attack skills, best distance and reach, speed challenge, wear factor and
-wear challenge, and the challenge and cost for
-[aiming](#aiming-and-protecting).
+attack skills, best distance and reach, wear factor and sparing share, and
+a *handling level*: how hard the attack is to make well. One level does
+three jobs. The attack's speed skills are rolled against it, its
+[aiming](#aiming-and-protecting) skills are rolled against it, and a
+blow's force is measured against it to see whether the weapon is
+[spared](#condition). The attack also has the cost of aiming.
 
 The weapon type as a whole has how many holding parts it wants, a penalty per
 missing hand, how it parries and blocks, a condition penalty, its
@@ -640,11 +643,17 @@ Condition is lost through the normal damage rule:
   [deflected](#armour). The deflection share is a ceiling set by the armour, so
   no wearer can make armour that never wears.
 - A weapon that lands an attack takes the damage it dealt times the attack's
-  wear factor. If the attack has a wear challenge, a roll better than even
-  spares the weapon part of that, up to the attack's sparing share at a
-  perfect roll: a clean cut spares the blade. An even roll or worse wears
-  it in full. This is the same shape as armour's deflection. A rifle shot has no
-  wear challenge, so the barrel wears the same for everyone.
+  wear factor. A clean cut spares the blade, and nothing more is rolled
+  for it: the blow's own force is measured against the attack's
+  [handling level](#weapons). A force no greater than an even roll at that
+  level wears the weapon in full. A greater one spares it part of the
+  attack's sparing share: a third of it at twice that force, four fifths
+  at ten times. This is the same shape as armour's deflection, and like
+  armour's protection the handling level does not roll. A rifle shot has
+  no sparing share, so the barrel wears the same for everyone. The force
+  is the blow's before any defence, so whatever weakens the attack is
+  also harder on the weapon: a bad distance, tiredness, an off hand, and
+  the weapon's own bad condition. A worn weapon wears faster.
 - A parry costs nothing: it turns the blow aside, where a block takes it on
   the item. Natural attacks are body parts and do not wear.
 
@@ -870,10 +879,10 @@ raises them and protecting lowers them, by a number of levels: ten levels
 is ten times. So an aimed head against an equally protected head is hit as
 often as an ordinary one, and naming every part changes nothing.
 
-Each is rolled once per attack: aim by the attacker, with a challenge named
-by the attack, and protect by the defender, with a challenge named by the
-body type. The challenge is rolled at its level plus the strength, so a
-harder try is harder to pull off.
+Each is rolled once per attack: aim by the attacker, with skills named by
+the attack against its [handling level](#weapons), and protect by the
+defender, with a challenge named by the body type. Either is rolled at
+its level plus the strength, so a harder try is harder to pull off.
 
 - The weights move by the strength times twice the quality of the roll.
 - The fighter pays the strength, times a cost from the same config, times
@@ -950,6 +959,7 @@ line on what its simulation showed and what changed because of it, under
 | 15 | Reach, and a main attack that pays nothing for the parts beside it | Is a second weapon never worse than none? Does reach help the long weapon? | simulated |
 | 16 | Effort from the body and the load of all gear, one roll per blow defended | Is armour cheap in one fight and tiring over many? | simulated |
 | 17 | One pace per weapon type for attack timing and defence recovery | Do results stay the same with one number where there were three? | simulated |
+| 18 | One handling level per attack for speed, aim and wear, and wear from the attack roll | Does a weapon still last a sensible number of fights? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -1988,6 +1998,33 @@ greatsword's longest interval from 5 to 6 seconds.
   levels better against two with daggers. They win 72% of the time, and
   55% if their parry recovers in the sword's 2 seconds. The invariant
   tests check this.
+- Not accepted yet.
+
+**Step 18: one handling level, and wear from the attack roll.** An attack
+had a speed challenge, an aim challenge and a wear challenge, each with
+its own level, and the wear challenge was a second roll of the weapon
+skill for every blow that landed. It now has one handling level for all
+three, and wear is read from the force of the blow itself. Every test
+weapon had 10 for all three levels and has a handling level of 10. The
+column is the share of its condition A's weapon loses in a fight.
+
+| Scenario | Wear before | Wear now |
+|---|---|---|
+| A 5 better at everything | 2.1% | 2.0% |
+| A 10 better at everything | 1.4% | 1.3% |
+| Dagger against sword | 0.7% | 0.8% |
+| Spear against sword | 2.5% | 2.7% |
+| Spear against sword, both in mail | 2.5% | 2.6% |
+| A 5 better at everything, against a line of 20 | 29.3% | 31.0% |
+
+- Weapons last as long as they did.
+- Win rates in duels moved by a point or less. The fighter holding a line
+  of 20 without effort gets through all of them 12% of the time, where it
+  was 16%. A worn weapon attacks at a lower level, so its blows now have
+  less force and spare it less: wear feeds on itself over a long fight.
+  The old wear roll ignored the weapon's condition. Leaving the condition
+  out of the force was tried and gave 20%. It is kept in, as one rule
+  with no exception.
 - Not accepted yet.
 
 Known risks to watch for:

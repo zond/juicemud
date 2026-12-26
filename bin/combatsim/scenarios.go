@@ -27,7 +27,8 @@ func sword() *structs.Attack {
 		CriticalDamage: map[string]float64{"slashing": swordCritical},
 		Distance:       1.2,
 		Reach:          1.2 + beyond,
-		Speed:          structs.Challenge{Skills: map[string]bool{"speed": true}, Level: 10},
+		Speed:          map[string]bool{"speed": true},
+		Handling:       10,
 		Pace:           2,
 	}
 }
@@ -84,8 +85,7 @@ var loads = map[string]float64{
 func weaponTypes() map[string]structs.WeaponConfig {
 	worn := func(attack *structs.Attack) map[string]structs.Attack {
 		attack.WearFactor, attack.Sparing = weaponWear, weaponSparing
-		attack.Wear = structs.Challenge{Skills: attack.Skills, Level: 10}
-		attack.Aim = structs.Focus{Challenge: structs.Challenge{Skills: map[string]bool{"aim": true}, Level: 10}, Cost: aimCost}
+		attack.Aim = structs.Focus{Challenge: structs.Challenge{Skills: map[string]bool{"aim": true}}, Cost: aimCost}
 		return map[string]structs.Attack{"attack": *attack}
 	}
 	parry := structs.Defence{Skills: map[string]bool{"parry": true}}

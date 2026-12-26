@@ -34,7 +34,7 @@ func TestFocusRollScalesShiftAndCostByTheRoll(t *testing.T) {
 		{0.75, 0.25 / harder, 6, 1},
 		{0.25, 0.75 / harder, 2, 3},
 	} {
-		shift, cost := focus.roll(ctx, fighter("a", 100, nil), "d", fixedRng(t, c.mine, c.theirs))
+		shift, cost := focus.roll(ctx, fighter("a", 100, nil), "d", 0, fixedRng(t, c.mine, c.theirs))
 		if !near(shift, c.shift) || !near(cost, c.cost) {
 			t.Errorf("roll %v against %v: shift %v cost %v, want %v and %v", c.mine, c.theirs, shift, cost, c.shift, c.cost)
 		}
@@ -46,7 +46,7 @@ func TestFocusRollIsHarderTheStrongerItIs(t *testing.T) {
 	focus := Focus{Parts: head, Strength: 10, Cost: 1, Challenge: Challenge{Skills: map[string]bool{"aim": true}}}
 
 	// Equal rolls against a challenge ten levels up: one part in eleven.
-	shift, cost := focus.roll(ctx, fighter("a", 100, nil), "d", fixedRng(t, 0.5, 0.5))
+	shift, cost := focus.roll(ctx, fighter("a", 100, nil), "d", 0, fixedRng(t, 0.5, 0.5))
 
 	if !near(shift, 20.0/11) || !near(cost, 200.0/11) {
 		t.Errorf("shift %v cost %v, want %v and %v", shift, cost, 20.0/11, 200.0/11)
@@ -57,7 +57,7 @@ func TestFocusRollWithoutPartsOrStrengthDoesNothing(t *testing.T) {
 	ctx := kitContext()
 	for _, focus := range []Focus{{Parts: head, Cost: 1}, {Strength: 5, Cost: 1}} {
 		// No random numbers are given, so a roll would fail the test.
-		if shift, cost := focus.roll(ctx, fighter("a", 100, nil), "d", fixedRng(t)); shift != 0 || cost != 0 {
+		if shift, cost := focus.roll(ctx, fighter("a", 100, nil), "d", 0, fixedRng(t)); shift != 0 || cost != 0 {
 			t.Errorf("%+v: shift %v cost %v, want none", focus, shift, cost)
 		}
 	}
@@ -76,6 +76,22 @@ func TestResolveAimCostsTheAttackForce(t *testing.T) {
 	}
 }
 
+func TestResolveAimIsRolledAgainstTheHandlingLevel(t *testing.T) {
+	ctx := kitContext()
+	swing := *testSword
+	swing.Handling = 10
+	swing.Aim = Focus{Parts: head, Strength: 5, Cost: 1, Challenge: Challenge{Skills: map[string]bool{"aim": true}}}
+	// Aim at 15 is level with handling 10 plus strength 5, so equal rolls
+	// are an even roll, which costs the 5 levels.
+	attacker := fighter("a", 100, map[string]float32{"sword": 20, "aim": 15})
+
+	got := swing.Resolve(ctx, attacker, fighter("d", 100, nil), Defences{}, 0, fixedRng(t, 0.5, 0.5, 0.5, 0, 0, 0))
+
+	if want := math.Pow(10, 1.5) / 2; !near(got.Force/want, 1) {
+		t.Errorf("force %v, want %v", got.Force, want)
+	}
+}
+
 func TestResolveProtectCostsTheDefenceRolls(t *testing.T) {
 	ctx := kitContext()
 	defences := Defences{Dodge: testDodge.Dodge, Protect: Focus{Parts: head, Strength: 5, Cost: 1}}
@@ -83,6 +99,24 @@ func TestResolveProtectCostsTheDefenceRolls(t *testing.T) {
 	defender := fighter("d", 100, map[string]float32{"dodge": 20})
 
 	got := testSword.Resolve(ctx, attacker, defender, defences, 0, fixedRng(t, 0.9, 0.5, 0, 0, 0, 0))
+
+	if want := math.Pow(10, (15.0-DefencePenalty)/10) / 2; !near(got.Removed[DodgePhase]/want, 1) {
+		t.Errorf("dodge took %v, want %v", got.Removed[DodgePhase], want)
+	}
+}
+
+func TestResolveProtectIsNotRolledAgainstTheAttacksHandling(t *testing.T) {
+	ctx := kitContext()
+	protect := Focus{Parts: head, Strength: 5, Cost: 1, Challenge: Challenge{Skills: map[string]bool{"protect": true}}}
+	defences := Defences{Dodge: testDodge.Dodge, Protect: protect}
+	attacker := fighter("a", 100, map[string]float32{"sword": 40})
+	// Protect at 5 is level with the strength, so equal rolls are even and
+	// cost the 5 levels, however hard the attacker's weapon is to handle.
+	defender := fighter("d", 100, map[string]float32{"dodge": 20, "protect": 5})
+	awkward := *testSword
+	awkward.Handling = 10
+
+	got := awkward.Resolve(ctx, attacker, defender, defences, 0, fixedRng(t, 0.5, 0.5, 0.9, 0.5, 0, 0, 0, 0))
 
 	if want := math.Pow(10, (15.0-DefencePenalty)/10) / 2; !near(got.Removed[DodgePhase]/want, 1) {
 		t.Errorf("dodge took %v, want %v", got.Removed[DodgePhase], want)
