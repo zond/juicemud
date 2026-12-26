@@ -63,9 +63,12 @@ var aimCost, protectCost = 0.1, 0.03
 // that does not work. It is a placeholder.
 var footLevels = 3.0
 
+// effortPenalty is how many levels the worst effort roll costs.
+var effortPenalty = 10.0
+
 // strenuous gives every attack, parry and block of a weapon type an effort
 // roll.
-func strenuous(weapon structs.WeaponConfig, effort structs.Challenge) structs.WeaponConfig {
+func strenuous(weapon structs.WeaponConfig, effort structs.Requirement) structs.WeaponConfig {
 	attacks := map[string]structs.Attack{}
 	for name, attack := range weapon.Attacks {
 		attack.Effort = effort
@@ -183,7 +186,7 @@ func winded(sc scenario) scenario {
 		sc.SkillConfigs = map[string]structs.SkillConfig{}
 	}
 	sc.SkillConfigs["stamina"] = structs.SkillConfig{Recharge: 600, Reuse: staminaReuse, Forget: structs.DefaultSkillConfig().Forget}
-	effort := structs.Challenge{Skills: map[string]bool{"stamina": true}}
+	effort := structs.Requirement{Challenge: structs.Challenge{Skills: map[string]bool{"stamina": true}}, Penalty: effortPenalty}
 	sc.Effort = effort
 	return both(sc, func(s *side) {
 		s.Skills = maps.Clone(s.Skills)
@@ -216,7 +219,7 @@ func suit(armour structs.Armour, health float32) func(*side) {
 	return func(s *side) {
 		s.ArmourHealth = health
 		s.Skills = maps.Clone(s.Skills)
-		for skill := range armour.Use.Skills {
+		for skill := range armour.Use.Challenge.Skills {
 			s.Skills[skill] = s.Skills["sword"]
 		}
 		s.Defences.Armour = map[string][]structs.Armour{}
@@ -241,17 +244,17 @@ func shirt(armour structs.Armour, health float32) func(*side) {
 var (
 	leather = structs.Armour{
 		Protection: map[string]float64{"slashing": 3, "piercing": 1, "bludgeoning": 3},
-		Use:        structs.Challenge{Skills: map[string]bool{"light armour": true}}, UsePenalty: 1,
+		Use:        structs.Requirement{Challenge: structs.Challenge{Skills: map[string]bool{"light armour": true}}, Penalty: 1},
 		Deflection: 0.1,
 	}
 	mail = structs.Armour{
 		Protection: map[string]float64{"slashing": 8, "piercing": 5, "bludgeoning": 2},
-		Use:        structs.Challenge{Skills: map[string]bool{"medium armour": true}, Level: 5}, UsePenalty: 3,
+		Use:        structs.Requirement{Challenge: structs.Challenge{Skills: map[string]bool{"medium armour": true}, Level: 5}, Penalty: 3},
 		Deflection: 0.4,
 	}
 	platemail = structs.Armour{
 		Protection: map[string]float64{"slashing": 11, "piercing": 9, "bludgeoning": 6},
-		Use:        structs.Challenge{Skills: map[string]bool{"heavy armour": true}, Level: 10}, UsePenalty: 5,
+		Use:        structs.Requirement{Challenge: structs.Challenge{Skills: map[string]bool{"heavy armour": true}, Level: 10}, Penalty: 5},
 		Deflection: 0.8,
 	}
 )

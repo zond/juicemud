@@ -128,7 +128,7 @@ func TestKitWeaponInFewerHandsIsMoreWork(t *testing.T) {
 func TestOverworkSpendsEffortWithoutMakingTheRollHarder(t *testing.T) {
 	config := testConfig()
 	config.SetSkillConfig("stamina", SkillConfig{Recharge: 600, Reuse: 0.5})
-	effort := Challenge{Skills: map[string]bool{"stamina": true}, Level: 10}
+	effort := Requirement{Challenge: Challenge{Skills: map[string]bool{"stamina": true}, Level: 10}, Penalty: 10}
 	spent := func(overwork float64) (float64, float32) {
 		ctx := newTestContext(config, time.Unix(1000, 0))
 		who := fighter("a", 100, map[string]float32{"stamina": 30})
@@ -151,7 +151,7 @@ func TestOverworkSpendsEffortWithoutMakingTheRollHarder(t *testing.T) {
 	// Nothing to roll means nothing extra to roll either.
 	ctx := newTestContext(config, time.Unix(1000, 0))
 	who := fighter("a", 100, map[string]float32{"stamina": 30})
-	if cost := strain(ctx, Challenge{}, 3, who, "d", fixedRng(t)); cost != 0 || who.Unsafe.Skills["stamina"].LastUsedAt != 0 {
+	if cost := strain(ctx, Requirement{}, 3, who, "d", fixedRng(t)); cost != 0 || who.Unsafe.Skills["stamina"].LastUsedAt != 0 {
 		t.Errorf("overwork without an effort challenge cost %v or used stamina", cost)
 	}
 }

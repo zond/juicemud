@@ -108,9 +108,9 @@ func (o *Object) weaponSources(ctx Context, cfg BodyConfig, held map[string]*Obj
 //
 // attacks has the default attack of each weapon in use, keyed by the first
 // part that holds it. A fighter attacking with more than one part gets the
-// body type's multi-wield handicap on each attack, once per extra part, and
-// one aiming at more than one target its multi-target handicap, once per
-// extra target. Every attack and the defences carry the fighter's stance,
+// body type's multi-wield handicap on each attack, with its penalty counted
+// once per extra part, and one aiming at more than one target its
+// multi-target handicap, counted once per extra target. Every attack and the defences carry the fighter's stance,
 // every attack the parts they aim at and the defences the parts they
 // protect.
 // defences has the best
@@ -167,19 +167,20 @@ func (o *Object) Kit(ctx Context, held map[string]*Object, aims map[string]strin
 			attacks[part] = attack
 		}
 	}
-	handicap(attacks, cfg.MultiWield, cfg.MultiWieldPenalty, len(attacks)-1)
-	handicap(attacks, cfg.MultiTarget, cfg.MultiTargetPenalty, len(targets)-1)
+	handicap(attacks, cfg.MultiWield, len(attacks)-1)
+	handicap(attacks, cfg.MultiTarget, len(targets)-1)
 	return attacks, defences
 }
 
-// handicap adds a handicap to every attack, once for each thing the fighter
-// does beyond the first.
-func handicap(attacks map[string]Attack, challenge Challenge, penalty float64, extra int) {
-	if extra <= 0 || !challenge.HasChallenge() {
+// handicap adds a handicap to every attack, with its penalty counted once
+// for each thing the fighter does beyond the first.
+func handicap(attacks map[string]Attack, each Requirement, extra int) {
+	if extra <= 0 || !each.Challenge.HasChallenge() {
 		return
 	}
+	each.Penalty *= float64(extra)
 	for part, attack := range attacks {
-		attack.Handicaps = append(slices.Clone(attack.Handicaps), Handicap{Challenge: challenge, Penalty: penalty * float64(extra)})
+		attack.Handicaps = append(slices.Clone(attack.Handicaps), each)
 		attacks[part] = attack
 	}
 }

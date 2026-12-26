@@ -47,12 +47,11 @@ type Attack struct {
 	Aim Focus
 	// Handicaps are rolled with every use of the attack, for things that
 	// make it harder, such as attacking with several parts at once.
-	Handicaps []Handicap
+	Handicaps []Requirement
 	// Effort is rolled with every use of the attack, normally the attacker's
-	// stamina against how heavy the weapon is. A lost roll lowers the attack
-	// by the levels it was lost by; a won roll changes nothing. No
-	// challenge means the attack takes no effort.
-	Effort Challenge
+	// stamina against how heavy the weapon is. No challenge means the
+	// attack takes no effort.
+	Effort Requirement
 	// Overwork is how many extra times the effort is rolled, for a weapon
 	// held in fewer parts than it wants. A fraction is the chance of one
 	// more.
@@ -80,7 +79,7 @@ type Defence struct {
 	// The recharge time of a skill counts instead if it is longer.
 	Recovery SkillDuration
 	// Effort is rolled with every use of the defence, like Attack.Effort.
-	Effort Challenge
+	Effort Requirement
 	// Overwork is like Attack.Overwork.
 	Overwork float64
 	// Gear is the item the defence is made with. A block wears it by the
@@ -88,17 +87,49 @@ type Defence struct {
 	Gear
 }
 
-// strain rolls an effort challenge and returns the levels, zero or less,
-// that it costs the roll it belongs to.
+// Requirement is a skill an action needs without being made better by it:
+// stamina to swing a sword, the knack of using two weapons at once, being
+// used to the weight of mail. Someone good enough pays nothing, and nobody
+// gains from being better than that.
+type Requirement struct {
+	// Challenge is the skill against how much of it the action needs. No
+	// challenge means the action needs nothing.
+	Challenge Challenge
+	// Penalty is how many levels the worst roll costs. An even roll or
+	// better costs none.
+	Penalty float64
+}
+
+// cost rolls the requirement and returns the levels it costs this time.
+func (r Requirement) cost(ctx Context, who *Object, targetID string, rng *rand.Rand) float64 {
+	if !r.Challenge.HasChallenge() {
+		return 0
+	}
+	return r.at(Quality(r.Challenge.Check(ctx, who, targetID, rng)))
+}
+
+// at is what a roll of the given quality costs.
+func (r Requirement) at(quality float64) float64 {
+	return r.Penalty * clumsiness(quality)
+}
+
+// clumsiness is how far a roll's quality is below even, from 0 at an even
+// roll or better to 1 at the worst. It is the mirror of mastery.
+func clumsiness(quality float64) float64 {
+	return math.Max(0, 1-2*quality)
+}
+
+// strain rolls an effort requirement and returns the levels it costs the
+// roll it belongs to.
 //
 // overwork is how many extra times the effort is rolled first, with the
 // results thrown away: the work tires the fighter sooner without making this
 // roll any harder. A fraction is the chance of one more.
-func strain(ctx Context, effort Challenge, overwork float64, who *Object, targetID string, rng *rand.Rand) float64 {
-	for ; effort.HasChallenge() && overwork > 0 && overwork > rng.Float64(); overwork-- {
-		effort.Check(ctx, who, targetID, rng)
+func strain(ctx Context, effort Requirement, overwork float64, who *Object, targetID string, rng *rand.Rand) float64 {
+	for ; effort.Challenge.HasChallenge() && overwork > 0 && overwork > rng.Float64(); overwork-- {
+		effort.Challenge.Check(ctx, who, targetID, rng)
 	}
-	return math.Min(0, effort.Check(ctx, who, targetID, rng))
+	return effort.cost(ctx, who, targetID, rng)
 }
 
 // Stance is a way of standing in a fight that trades one thing for another.
@@ -188,21 +219,11 @@ func (f Focus) shifts(into map[string]float64, levels float64) {
 	}
 }
 
-// Handicap is something that makes an attack harder, by how well the
-// attacker copes with it.
-type Handicap struct {
-	// Challenge is the attacker's skill against how hard it is to cope.
-	Challenge Challenge
-	// Penalty is how many levels the worst roll takes off the attack. A
-	// perfect roll takes off none.
-	Penalty float64
-}
-
 // handicap is how many levels the attack loses to its handicaps this time.
 func (a *Attack) handicap(ctx Context, attacker *Object, targetID string, rng *rand.Rand) float64 {
 	lost := 0.0
 	for _, handicap := range a.Handicaps {
-		lost += handicap.Penalty * (1 - Quality(handicap.Challenge.Check(ctx, attacker, targetID, rng)))
+		lost += handicap.cost(ctx, attacker, targetID, rng)
 	}
 	return lost
 }
@@ -277,12 +298,10 @@ type Armour struct {
 	// against.
 	Protection map[string]float64
 	// Use is the wearer's skill against how awkward the armour is, rolled
-	// for each blow that reaches the layer. No challenge means the armour
-	// protects at its written levels for anyone.
-	Use Challenge
-	// UsePenalty is how many levels the worst use roll takes off the
-	// protection. An even roll or better takes off none.
-	UsePenalty float64
+	// for each blow that reaches the layer. Its cost comes off the
+	// protection. No challenge means the armour protects at its written
+	// levels for anyone.
+	Use Requirement
 	// Deflection is the most of a blow, from 0 to 1, that the armour can
 	// turn aside without being worn by it. A use roll better than even
 	// deflects part of this, and only a perfect one all of it.
@@ -302,8 +321,7 @@ func (a Armour) stops(damageType string, quality, penetration float64) float64 {
 	if !protects || a.Broken() {
 		return 0
 	}
-	clumsiness := math.Max(0, 1-2*quality)
-	return math.Pow(10, (level-a.UsePenalty*clumsiness-a.penalty()-penetration)/10) / 2
+	return math.Pow(10, (level-a.Use.at(quality)-a.penalty()-penetration)/10) / 2
 }
 
 // deflected is the share of a blow the layer turns aside at a use roll of
@@ -516,10 +534,10 @@ func (a *Attack) land(ctx Context, attacker, defender *Object, cfg BodyConfig, l
 		// Using armour well is turning to meet the blow with it, which
 		// nobody does unconscious.
 		quality := 0.0
-		if !layer.Use.HasChallenge() {
-			quality = 1
+		if !layer.Use.Challenge.HasChallenge() {
+			quality = 0.5
 		} else if awake {
-			quality = Quality(layer.Use.Check(ctx, defender, attacker.Unsafe.ID, rng))
+			quality = Quality(layer.Use.Challenge.Check(ctx, defender, attacker.Unsafe.ID, rng))
 		}
 		stopped := make(map[string]float64, len(forces))
 		for damageType, force := range forces {
@@ -615,7 +633,7 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 		phases = append(phases, phase{BlockPhase, defences.Block})
 	}
 	level := func(p phase) float64 {
-		return p.Bonus + modifier(defences.Stance.defence(p.name), guard) - protectCost - DefencePenalty - p.penalty() + strain(ctx, p.Effort, p.Overwork, defender, attacker.Unsafe.ID, rng) + defender.effectiveSkills(ctx, p.Skills, p.Recovery)
+		return p.Bonus + modifier(defences.Stance.defence(p.name), guard) - protectCost - DefencePenalty - p.penalty() - strain(ctx, p.Effort, p.Overwork, defender, attacker.Unsafe.ID, rng) + defender.effectiveSkills(ctx, p.Skills, p.Recovery)
 	}
 
 	// EffectiveSkills applies forgetting each time it is called, so every
@@ -623,7 +641,7 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 	// clock. That is why later phases are levelled only when reached. The
 	// first phase is always reached, and its level is what the attacker
 	// learns against.
-	attackLevel := attacker.EffectiveSkills(ctx, a.Skills) - a.distancePenalty(distance) - a.Penalty - a.Weapon.penalty() - a.handicap(ctx, attacker, defender.Unsafe.ID, rng) + strain(ctx, a.Effort, a.Overwork, attacker, defender.Unsafe.ID, rng) +
+	attackLevel := attacker.EffectiveSkills(ctx, a.Skills) - a.distancePenalty(distance) - a.Penalty - a.Weapon.penalty() - a.handicap(ctx, attacker, defender.Unsafe.ID, rng) - strain(ctx, a.Effort, a.Overwork, attacker, defender.Unsafe.ID, rng) +
 		modifier(a.Stance.Attack, a.Stance.hold(ctx, attacker, defender.Unsafe.ID, rng))
 	aimed, aimCost := a.Aim.roll(ctx, attacker, defender.Unsafe.ID, rng)
 	attackLevel -= aimCost

@@ -12,36 +12,13 @@ Each issue has a recommendation. None of them is decided.
 
 ## A. How a roll becomes an effect
 
-The same idea is done in several ways. See
-[Rolls](combat-system.md#rolls) for the rule the design states.
+[Rolls](combat-system.md#rolls) lists the six ways a roll becomes an
+effect. These are the places that do not yet fit, or raise a question.
 
-**A1. Skills that are needed but do not make the action better.** Three
-rules do this, each differently.
-
-| Rule | An even roll costs | The worst roll costs |
-|---|---|---|
-| Armour use | Nothing | The written penalty |
-| Multi wielding, multi targeting | Half the written penalty | The written penalty |
-| Effort | Nothing | No limit: the levels the roll was lost by |
-
-The design text says a fourth thing: an even roll costs the penalty as
-written, the worst costs double.
-
-Recommendation: one rule, the armour one. No cost at an even roll or
-better, rising to a written penalty at the worst. Effort would need a
-written penalty per weapon. Both changes need new simulation runs.
-
-**A2. A missing challenge means different things.** The design says a
-challenge that is not written counts as an even roll. Armour without a use
-challenge counts as a perfect roll, so it deflects its whole share and
-hardly wears.
-
-Recommendation: an even roll everywhere.
-
-**A3. Each caller handles a missing challenge itself**, in six places.
+**A3. Each caller handles a missing challenge itself**, in several places.
 
 Recommendation: one function that gives the quality of a challenge, 0.5
-when there is none. It removes A2 as well.
+when there is none.
 
 **A4. Two kinds of modifier, not stated as a principle.** A skill modifier
 (a hurt foot, a temporary effect) changes one skill, and counts for less
@@ -68,13 +45,15 @@ recovery time was tried: the dagger against the sword fell from 40% to 22%.
 
 **A7. The wear roll trains the weapon skill a second time per blow.**
 
-Recommendation: decide after A1, which may change how side rolls train.
+Recommendation: decide whether a side roll should train the skill at all.
 
 ## B. Results that look wrong
 
 **B1. The spear does better against the sword than against the dagger**
-(88% and 79%). A longer reach difference should give a larger edge. Not
-explained yet.
+(88% and 79%). A longer reach difference should give a larger edge: that
+is common sense and what fencers say, not something measured. Possible
+cause, not tested: the dagger's parry recovers four times as fast as the
+sword's, at the same level, and a real dagger parries a spear badly.
 
 **B2. Spear against sword, both in mail, is 98%.** Too one-sided.
 
@@ -89,11 +68,36 @@ it is the best explanation of the numbers.
 away from two swords, up from 30%.
 
 **B6. A dagger beats a sword 60% of the time when both wear mail.** An
-earlier item, still open.
+earlier item, still open. Mail does stop cuts better than thrusts, so the
+direction is right. The size is the question.
+
+**B7. Aiming at what armour leaves bare does not pay.** Against a mail
+shirt a swordsman wins less when aiming at head and legs than when not
+aiming; the numbers are under step 13 of
+[what the simulations showed](combat-system.md#what-the-simulations-showed).
+In the mass graves of Visby (1361) and Towton (1461) the wounds are on
+heads and limbs where the torso was armoured, so it should pay.
+
+**B8. The spear costs nothing in one hand.** The accounts of spear against
+sword describe a spear in two hands. Ours is as good in one, which favours
+spear and shield most.
+
+**B9. It is easier to flee from a spear (93%) than from a dagger (77%).**
+Probably because the fight starts further apart. It looks backwards for a
+weapon with reach. No evidence was found either way.
+
+**B10. Arms and hands are hit in 18% of blows that land.** Defence wounds,
+mostly on hands and forearms, are found on 38% to 61% of people killed
+with blades, in forensic studies from Quebec and Istanbul. The two numbers do not measure the same thing, but ours may
+be low. Part of the real number comes from warding off blows with the
+arms, which we do not model.
 
 ## C. Numbers to look at again
 
-- The multi-wield penalty of the built-in person, 8 levels, is steep.
+- The built-in person's multi-wielding and multi-targeting: level 15,
+  penalty 8. Set to stay near earlier results, not from any source.
+- The effort penalty, 10 levels in the simulations. No weapon type has one
+  built in.
 - How well plate protects.
 - The default recovery time of a defence.
 - Damage, critical damage and critical share of weapons were set for
@@ -108,7 +112,8 @@ earlier item, still open.
 
 ## E. Tests
 
-- The orderings in `bin/combatsim/invariants_test.go` are my own list. They
-  are to be replaced by ones with a stated source, after research into what
-  is known about real fights.
+- B1 and B7 are orderings that fail today: B1 rests on common sense, B7
+  on grave finds. They become tests when they are fixed.
+- "More attackers help less after three or four" has evidence behind it
+  but cannot be tested: nothing limits how many can reach one fighter.
 - There is no scenario for a fighter who starts wounded in the body.

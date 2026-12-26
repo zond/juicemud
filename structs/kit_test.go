@@ -207,16 +207,42 @@ func TestKitHandicapsEveryAttackForEachExtraAttackingPart(t *testing.T) {
 	}
 }
 
+func TestKitHandicapPenaltyCountsOnceForEachExtraPart(t *testing.T) {
+	ctx := kitContext()
+	arm := BodyPartConfig{Parent: "body", HealthFraction: 0.2, HitWeight: 1, NaturalAttack: "fist"}
+	ctx.ServerConfig().SetBodyConfig("three arms", BodyConfig{
+		Parts: map[string]BodyPartConfig{
+			"body": {HealthFraction: 1, HitWeight: 1},
+			"a":    arm, "b": arm, "c": arm,
+		},
+		MultiWield: Requirement{Challenge: Challenge{Skills: map[string]bool{"multi wielding": true}}, Penalty: 8},
+	})
+	who := fighter("h", 100, nil)
+	who.Unsafe.BodyConfigID = "three arms"
+
+	attacks, _ := who.Kit(ctx, nil, nil)
+
+	if len(attacks) != 3 {
+		t.Fatalf("%d attacks, want 3", len(attacks))
+	}
+	for part, attack := range attacks {
+		if len(attack.Handicaps) != 1 || attack.Handicaps[0].Penalty != 16 {
+			t.Errorf("%s with three attacking parts: handicaps %+v, want one of 16", part, attack.Handicaps)
+		}
+	}
+}
+
 func TestResolveHandicapLowersTheAttackByHowBadlyItIsRolled(t *testing.T) {
 	ctx := kitContext()
 	juggling := &Attack{
 		Skills: testSword.Skills, Damage: testSword.Damage,
-		Handicaps: []Handicap{{Challenge: Challenge{Skills: map[string]bool{"multi wielding": true}}, Penalty: 20}},
+		Handicaps: []Requirement{{Challenge: Challenge{Skills: map[string]bool{"multi wielding": true}}, Penalty: 20}},
 	}
 
 	for _, roll := range []struct{ mine, theirs, level float64 }{
-		{0.5, 0.5, 10},   // An even roll loses half the penalty.
-		{0.75, 0.25, 15}, // Three quarters of the way to perfect loses a quarter.
+		{0.5, 0.5, 20},   // An even roll loses nothing.
+		{0.75, 0.25, 20}, // Nor does a better one.
+		{0.25, 0.75, 10}, // Half way from even to the worst loses half the penalty.
 	} {
 		attacker := fighter("a", 100, map[string]float32{"sword": 20})
 		got := juggling.Resolve(ctx, attacker, fighter("d", 100, nil), Defences{}, 0, fixedRng(t, roll.mine, roll.theirs, 0.5, 0, 0))

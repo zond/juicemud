@@ -85,7 +85,7 @@ A roll is made against one of two things: an opponent's roll, or a fixed
 level such as the weight of a weapon or the awkwardness of a suit of mail.
 A set of skills plus a fixed level is a *challenge*, as in the skill system.
 
-Three things recur below.
+Two things recur below.
 
 - **Modifiers are skill levels.** Anything that makes a roll better or worse
   is a number of levels added to the skill level before the roll. Ten levels
@@ -93,11 +93,22 @@ Three things recur below.
 - **Quality.** Where a roll decides "how well", its score is squeezed into a
   number from 0 to 1, with 0.5 for an even result. This is the roll's
   *quality*.
-- **Penalties scaled by quality.** A penalty is a number of levels written
-  in a config. What applies is the penalty times twice (1 − quality): an
-  even roll gives the penalty as written, a very good roll gives none, a
-  very bad roll gives double. A challenge that is not written means no roll,
-  and the penalty applies as written.
+
+Every roll in combat turns into an effect in one of six ways. Which one
+depends on what the skill is to the action.
+
+| The skill... | Rule | Used for |
+|---|---|---|
+| is what the action is made of | **Amount.** The skills are rolled together, and the roll is the amount. | The force of an attack, and what a parry, dodge or block takes off it |
+| pulls against someone else's | **Contest.** Both roll. The winner's lead, as a share of both rolls together, says how far things move their way: not at all on an even result. | Footwork, backing out of a fight |
+| is needed, but does not make the action better | **Requirement.** No cost at an even roll or better, rising to a written penalty at the worst roll. | Effort, multi wielding, multi targeting, armour use |
+| buys a gain at a price | **Trade.** The gain is as written at an even roll, nothing at the worst and double at the best. The price is the other way round. | Stances, aiming, protecting |
+| can spare what it uses | **Finesse.** Nothing up to an even roll, rising to a written share at a perfect one. | Weapon wear, armour deflection (from the same roll as armour use) |
+| sets how fast | **Rate.** The quality picks a place between the slowest and the fastest. For healing the slowest is not at all, and for taking a stance the fastest is no time. | Attack speed, steps back, healing, time to take a stance |
+
+A challenge that is not written means no roll, and counts as an even one:
+a requirement costs nothing, a trade applies as written. The exception is
+[healing](#healing): a body with no healing challenge does not heal.
 
 Rolls are made at the moment of the action they affect:
 
@@ -133,14 +144,17 @@ An attack, parry, dodge or block may have an *effort challenge*: normally
 the fighter's stamina against a level for how heavy the thing is to use. It
 is rolled every time the attack or defence is used.
 
-- If the roll is won, nothing changes.
-- If it is lost, the attack or defence rolls lower by the number of levels
-  it was lost by.
+It is a [requirement](#rolls), with a written penalty: how many levels
+being worn out can cost at most.
+
+- An even roll or better changes nothing.
+- A worse one lowers the attack or defence, by more the worse it is, up to
+  the penalty.
 
 Stamina is an ordinary skill with a long recharge time. A rested fighter
-with trained stamina almost never loses the roll. Each use wears stamina
+with trained stamina almost never rolls below even. Each use wears stamina
 down a little, and when it has sunk to the level of the challenge half the
-rolls are lost. So tiring does nothing for a while and then stifles
+rolls cost something. So tiring does nothing for a while and then weighs on
 everything, and a higher stamina level lasts longer.
 
 A weapon held in fewer parts than it wants is more work: its effort is
@@ -248,12 +262,12 @@ against a poor defence is the heavy blow.
 An armour type has:
 
 - a protection level per damage type,
-- a use challenge: the wearer's skills against how awkward the armour is,
-- a use penalty, in levels,
+- a use [requirement](#rolls): the wearer's skills against how awkward the
+  armour is, and a penalty in levels,
 - a deflection share, from 0 to 1.
 
-When the force reaches a layer, the wearer rolls the use challenge. Each
-protection level is lowered by the use penalty scaled by the quality, by the
+When the force reaches a layer, the wearer rolls the use requirement. Each
+protection level is lowered by what it costs, by the
 armour's [condition penalty](#condition), and by the attack's penetration for
 that damage type (a number of levels written on the attack).
 
@@ -605,8 +619,8 @@ Doing several things at once is two skills, each with a challenge and a
 penalty on the body type:
 
 - **Multi wielding.** While a fighter attacks with more than one part, every
-  attack they make rolls the multi-wielding challenge, and is lowered by the
-  penalty, scaled by the quality, for each attacking part beyond the first.
+  attack they make rolls the multi-wielding [requirement](#rolls), whose
+  penalty counts once for each attacking part beyond the first.
   A sword and a free fist is two parts. A shield does not count: blocking
   is not attacking.
 - **Multi targeting.** While their parts are aimed at more than one target,
@@ -614,7 +628,6 @@ penalty on the body type:
   extra target.
 
 Both are easy and small for an octopus, hard and large for a person. A
-perfect roll loses none of the penalty and the worst roll all of it. A
 fighter who does both rolls both.
 
 The engine does not pick targets and does not make anyone hit back. Scripts
@@ -818,6 +831,24 @@ attacks, chasing and moving during a
 fight, effects that do more than change skills, cover, flanking, grappling, guarding, terrain, and a
 successful parry making the parrier's next attack better.
 
+Reading about real fights turned up more that the design lacks. The order
+is a judgement of how much each would change a fight.
+
+1. Both fighters hitting at once. In an analysis of some 314,000
+   exchanges in tournaments with blunt swords, both scored in 13% to 26%,
+   depending on the rules.
+2. What armour costs the wearer in stamina and movement. Walking in 30 to
+   50 kg of plate took about twice the energy of walking without (Askew
+   and others, 2012).
+3. Gaps within a covered part, such as a visor or an armpit, for an aim to
+   find. Parts with no armour at all can be aimed at today.
+4. Room: a doorway that lets one fighter meet two one at a time, a limit
+   on how many can reach one fighter, and the danger of turning to run.
+5. Losing the will to fight before being disabled. This probably belongs
+   in scripts.
+
+Grappling, already named above, is what a dagger is for once inside.
+
 The engine has no pools for stamina or focus. Tiredness is skill recharge,
 and stamina is a skill rolled as [effort](#effort). A wizard who wants mana
 or rage keeps a number in script state.
@@ -901,10 +932,12 @@ line on what its simulation showed and what changed because of it, under
   It prints one line per scenario and, with `-logs`, writes the first few
   fights of each to a file, blow by blow. The same `-seed` gives the same
   fights. `-only` runs the scenarios with the given text in their name.
-  `bin/combatsim/invariants_test.go` checks orderings that must hold
-  whatever the tuning: a longer weapon wins, more skill wins more, fewer
-  working limbs is worse, armour and numbers help. It runs with the other
-  tests.
+  `bin/combatsim/invariants_test.go` checks what must hold whatever the
+  tuning. Most checks are orderings: a longer weapon wins, more skill wins
+  more, fewer working limbs is worse, armour and numbers help. A few are
+  wide ranges, such as how long an even fight lasts. Each check about real
+  fights names what it rests on: a source or common sense. It runs with
+  the other tests.
 
 Quality is the winning side's share of the two rolls: 0.5 for an even
 result, about 0.91 at ten levels better.
@@ -1402,7 +1435,7 @@ The numbers are placeholders. A fist does 2 bludgeoning damage every 1 to 2
 seconds from half a metre, and at first could not parry or block. The greatsword does
 half again the sword's damage from 1.6 m every 3 to 5 seconds, wants two
 hands and loses 5 levels per missing hand. The humanoid's multi-wielding
-challenge is at level 10 and its penalty is 8 levels per extra part. 1,500
+challenge was at level 10 at this step, and its penalty is 8 levels per extra part. 1,500
 fights per scenario, unarmoured, all skills at 10 unless it says so.
 
 | Scenario | A wins | Median length |
@@ -1487,7 +1520,7 @@ attack is timed afresh. The helpless are killed last.
 
 Multi targeting, with A five levels better at everything, holding two
 daggers, against two with swords. The humanoid's multi-targeting challenge
-is at level 10 and its penalty is 8 levels per extra target.
+was at level 10 at this step, and its penalty is 8 levels per extra target.
 
 | A fights with | A wins | Median length |
 |---|---|---|
@@ -1729,6 +1762,32 @@ and a sword that wants two hands at no other penalty:
 - Fleeing from several got easier, because the pursuers close slower.
 - Orderings like these are now checked by tests next to the simulation
   program (`bin/combatsim/invariants_test.go`).
+
+Effort, multi wielding and multi targeting were then moved to the one
+[requirement](#rolls) rule that armour use already had: no cost at an even
+roll or better, rising to a written penalty at the worst.
+
+- Effort used to cost the levels the roll was lost by, without limit. With
+  a penalty of 10 levels no result moved by more than three points. Against
+  a line of 20, a fighter eight levels better beats 14.5 with a two-handed
+  sword in two hands and 9.5 with it in one, up from 13.6 and 7.9.
+- Multi wielding used to cost half its penalty at an even roll. With no
+  cost there, a person at the level of the challenge fought much better
+  with two weapons than the steps before showed: sword and fist against
+  sword won 62%, up from 35%. The person's multi-wielding and
+  multi-targeting levels were raised from 10 to 15 to keep it hard:
+
+| Scenario | A wins | Before |
+|---|---|---|
+| Both fists against one fist | 49% | 40% |
+| Both fists, ten better at multi wielding, against one fist | 89% | 85% |
+| Sword and fist against sword | 41% | 35% |
+| Sword and fist, ten better at multi wielding, against sword | 68% | 62% |
+| Two daggers against sword | 50% | 46% |
+| Two daggers, ten better at multi wielding, against sword | 79% | 73% |
+
+- Armour without a use requirement counted as a perfect use roll and
+  deflected its whole share. It now counts as an even one.
 - Not accepted yet.
 
 Known risks to watch for:

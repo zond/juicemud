@@ -418,7 +418,9 @@ func TestResolveDefenceUsedAgainTooSoonIsWeaker(t *testing.T) {
 	}
 }
 
-var testEffort = Challenge{Skills: map[string]bool{"stamina": true}}
+// The worst effort roll costs 15 levels, so one two thirds of the way down
+// from even costs 10.
+var testEffort = Requirement{Challenge: Challenge{Skills: map[string]bool{"stamina": true}}, Penalty: 15}
 
 func TestResolveLostEffortRollWeakensTheAttack(t *testing.T) {
 	now := time.Unix(1000, 0)
@@ -430,16 +432,24 @@ func TestResolveLostEffortRollWeakensTheAttack(t *testing.T) {
 		return tiring.Resolve(ctx, attacker, fighter("d", 100, nil), Defences{}, 0, fixedRng(t, stamina, effort, 0.5, 0, 0)).Force, attacker
 	}
 
-	// Stamina rolls a fifth of what the effort does: a fifth of the force.
+	// Stamina rolls a fifth of what the effort does: a quality of a
+	// sixth, two thirds of the penalty, a tenth of the force.
 	got, attacker := force(0.1, 0.5)
-	if !near(got, 10) {
-		t.Errorf("lost effort roll: got force %v, want 10", got)
+	if !near(got, 5) {
+		t.Errorf("lost effort roll: got force %v, want 5", got)
 	}
 	if attacker.Unsafe.Skills["stamina"].LastUsedAt != Stamp(now).Uint64() {
 		t.Errorf("stamina was not used by the attack")
 	}
 	if got, _ := force(0.5, 0.1); !near(got, 50) {
 		t.Errorf("won effort roll: got force %v, want 50, no more than without the roll", got)
+	}
+	if got, _ := force(0.5, 0.5); !near(got, 50) {
+		t.Errorf("even effort roll: got force %v, want 50", got)
+	}
+	// However badly it is lost, it costs the 15 levels and no more.
+	if got, _ := force(0, 0.5); !near(got, 50/math.Pow(10, 1.5)) {
+		t.Errorf("worst effort roll: got force %v, want %v", got, 50/math.Pow(10, 1.5))
 	}
 }
 
@@ -452,8 +462,8 @@ func TestResolveLostEffortRollWeakensTheDefence(t *testing.T) {
 		return testSword.Resolve(ctx, attacker, defender, defences, 0, fixedRng(t, stamina, effort, 0.9, 0.5, 0, 0)).Removed[ParryPhase]
 	}
 
-	if got := parried(0.1, 0.5); !near(got, 1) {
-		t.Errorf("lost effort roll: parry removed %v, want 1 (a fifth of 5)", got)
+	if got := parried(0.1, 0.5); !near(got, 0.5) {
+		t.Errorf("lost effort roll: parry removed %v, want 0.5 (a tenth of 5)", got)
 	}
 	if got := parried(0.5, 0.1); !near(got, 5) {
 		t.Errorf("won effort roll: parry removed %v, want 5", got)
@@ -1041,8 +1051,7 @@ func TestArmourProtectsOnlyThePartItCoversAndTheTypesItNames(t *testing.T) {
 
 func TestArmourWornBadlyProtectsLess(t *testing.T) {
 	awkward := plate(10)
-	awkward.Use = Challenge{Skills: map[string]bool{"armour": true}}
-	awkward.UsePenalty = 10
+	awkward.Use = Requirement{Challenge: Challenge{Skills: map[string]bool{"armour": true}}, Penalty: 10}
 	worn := map[string][]Armour{"torso": {awkward}}
 
 	// An even use roll or better protects in full. A roll of 0.25 against
@@ -1061,8 +1070,7 @@ func TestArmourWornBadlyProtectsLess(t *testing.T) {
 
 func TestUnconsciousWearerGetsTheWholeUsePenalty(t *testing.T) {
 	awkward := plate(10)
-	awkward.Use = Challenge{Skills: map[string]bool{"armour": true}}
-	awkward.UsePenalty = 10
+	awkward.Use = Requirement{Challenge: Challenge{Skills: map[string]bool{"armour": true}}, Penalty: 10}
 	ctx, defender := bodied(t)
 	strike(t, ctx, defender, 0.3)
 	attacker := fighter("a", 100, map[string]float32{"sword": 20})
@@ -1238,8 +1246,7 @@ func TestArmourIsWornByWhatItStopsAndDoesNotDeflect(t *testing.T) {
 		{"a hopeless use roll stops less, so there is less to wear", []float64{0, 0.5, 0}, 9.8},
 	} {
 		suit := plate(10)
-		suit.Use = Challenge{Skills: map[string]bool{"armour": true}}
-		suit.UsePenalty = 10
+		suit.Use = Requirement{Challenge: Challenge{Skills: map[string]bool{"armour": true}}, Penalty: 10}
 		suit.Deflection = 0.8
 		suit.Gear = Gear{Item: item(10)}
 
@@ -1248,6 +1255,20 @@ func TestArmourIsWornByWhatItStopsAndDoesNotDeflect(t *testing.T) {
 		if !near(float64(suit.Item.Unsafe.Health), float64(use.want)) {
 			t.Errorf("%s: armour has %v left, want %v", use.name, suit.Item.Unsafe.Health, use.want)
 		}
+	}
+}
+
+func TestArmourWithoutAUseRequirementIsWornAsByAnEvenRoll(t *testing.T) {
+	suit := plate(10)
+	suit.Deflection = 0.8
+	suit.Gear = Gear{Item: item(10)}
+
+	armoured(t, testSword, map[string][]Armour{"torso": {suit}}, 0)
+
+	// It stops 5 of 50, a tenth of the 20 written damage, and deflects
+	// none of it: nobody is rolling to spare it.
+	if got := suit.Item.Unsafe.Health; !near(float64(got), 8) {
+		t.Errorf("armour has %v left, want 8", got)
 	}
 }
 
