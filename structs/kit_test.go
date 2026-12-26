@@ -269,7 +269,7 @@ func TestKitHandicapPenaltyCountsOnceForEachExtraPart(t *testing.T) {
 func TestResolveHandicapLowersTheAttackByHowBadlyItIsRolled(t *testing.T) {
 	ctx := kitContext()
 	juggling := &Attack{
-		Skills: testSword.Skills, Damage: testSword.Damage, MinInterval: 2, MaxInterval: 4,
+		Skills: testSword.Skills, Damage: testSword.Damage, Pace: 2,
 		Handicaps: []Requirement{{Challenge: Challenge{Skills: map[string]bool{"multi wielding": true}}, Penalty: 20}},
 	}
 
@@ -379,5 +379,27 @@ func TestKitEffortComesFromTheBodyAndAllGear(t *testing.T) {
 	cut := attacks["rightHand"]
 	if defences.Effort.Challenge.HasChallenge() || cut.Effort.Challenge.HasChallenge() {
 		t.Errorf("a body without effort got an effort challenge from its gear")
+	}
+}
+
+func TestKitPacesAttacksAndDefencesByTheWeapon(t *testing.T) {
+	ctx := kitContext()
+	for name, pace := range map[string]SkillDuration{"sword": 2, "shield": 3} {
+		kind, _ := ctx.ServerConfig().GetWeaponConfig(name)
+		kind.Pace = pace
+		ctx.ServerConfig().SetWeaponConfig(name, kind)
+	}
+	held := map[string]*Object{"rightHand": weapon("sword", 10), "leftHand": weapon("shield", 10)}
+	attacks, defences := human().Kit(ctx, held, nil, map[string]string{"rightHand": "foe"})
+
+	// The sword's attacks come one to two paces apart: one and a half
+	// without a speed roll.
+	sword := attacks["rightHand"]
+	if got := sword.Interval(ctx, human(), "foe", fixedRng(t)); got != 3*time.Second {
+		t.Errorf("the sword's next attack is in %v, want 3s", got)
+	}
+	// The shield parries and blocks best here, at its own pace.
+	if defences.Parry.Recovery != 3 || defences.Block.Recovery != 3 {
+		t.Errorf("parry recovers in %v and block in %v, want the shield's 3", defences.Parry.Recovery, defences.Block.Recovery)
 	}
 }

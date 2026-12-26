@@ -28,8 +28,7 @@ func sword() *structs.Attack {
 		Distance:       1.2,
 		Reach:          1.2 + beyond,
 		Speed:          structs.Challenge{Skills: map[string]bool{"speed": true}, Level: 10},
-		MinInterval:    2,
-		MaxInterval:    4,
+		Pace:           2,
 	}
 }
 
@@ -41,7 +40,7 @@ func dagger() *structs.Attack {
 	d.CriticalShare = 1 - (1-swordShare)*2/3
 	d.CriticalDamage = map[string]float64{"piercing": swordCritical / 2}
 	d.Distance, d.Reach = 0.6, 0.6+beyond
-	d.MinInterval, d.MaxInterval = 1, 2
+	d.Pace = 1
 	return d
 }
 
@@ -55,7 +54,7 @@ func person(name string, level float32) side {
 		Attack: sword(),
 		Load:   loads["sword"],
 		Defences: structs.Defences{
-			Parry: structs.Defence{Skills: map[string]bool{"parry": true}, Recovery: 2},
+			Parry: structs.Defence{Skills: map[string]bool{"parry": true}, Recovery: sword().Pace},
 			Dodge: structs.Defence{Skills: map[string]bool{"dodge": true}},
 		},
 	}
@@ -89,25 +88,23 @@ func weaponTypes() map[string]structs.WeaponConfig {
 		attack.Aim = structs.Focus{Challenge: structs.Challenge{Skills: map[string]bool{"aim": true}, Level: 10}, Cost: aimCost}
 		return map[string]structs.Attack{"attack": *attack}
 	}
-	parry := func(recovery structs.SkillDuration) structs.Defence {
-		return structs.Defence{Skills: map[string]bool{"parry": true}, Recovery: recovery}
-	}
-	short := parry(0.5)
+	parry := structs.Defence{Skills: map[string]bool{"parry": true}}
+	short := parry
 	short.Bonus = daggerParry
 	great := sword()
 	great.Damage = map[string]float64{"slashing": swordDamage * 1.5}
 	great.CriticalDamage = map[string]float64{"slashing": swordCritical * 1.5}
 	great.Distance, great.Reach = 1.6, 1.6+beyond
-	great.MinInterval, great.MaxInterval = 3, 5
+	great.Pace = 3
 	return map[string]structs.WeaponConfig{
-		"sword":      {Load: loads["sword"], Default: "attack", Attacks: worn(sword()), Parry: parry(2), ConditionPenalty: 10},
-		"dagger":     {Load: loads["dagger"], Default: "attack", Attacks: worn(dagger()), Parry: short, ConditionPenalty: 10},
-		"spear":      {Load: loads["spear"], Default: "attack", Attacks: worn(spear()), Parry: parry(2), ConditionPenalty: 10},
-		"greatsword": {Load: loads["greatsword"], Default: "attack", Attacks: worn(great), Parry: parry(3), ConditionPenalty: 10, Hands: 2, HandPenalty: 5},
+		"sword":      {Load: loads["sword"], Pace: sword().Pace, Default: "attack", Attacks: worn(sword()), Parry: parry, ConditionPenalty: 10},
+		"dagger":     {Load: loads["dagger"], Pace: dagger().Pace, Default: "attack", Attacks: worn(dagger()), Parry: short, ConditionPenalty: 10},
+		"spear":      {Load: loads["spear"], Pace: spear().Pace, Default: "attack", Attacks: worn(spear()), Parry: parry, ConditionPenalty: 10},
+		"greatsword": {Load: loads["greatsword"], Pace: great.Pace, Default: "attack", Attacks: worn(great), Parry: parry, ConditionPenalty: 10, Hands: 2, HandPenalty: 5},
 		// bastard is a sword that wants two hands but loses nothing on the
 		// roll in one, so that only the extra effort tells them apart.
-		"bastard": {Load: loads["bastard"], Default: "attack", Attacks: worn(sword()), Parry: parry(2), ConditionPenalty: 10, Hands: 2},
-		"shield":  {Load: loads["shield"], Block: structs.Defence{Skills: map[string]bool{"block": true}, Recovery: 2}, ConditionPenalty: 10},
+		"bastard": {Load: loads["bastard"], Pace: sword().Pace, Default: "attack", Attacks: worn(sword()), Parry: parry, ConditionPenalty: 10, Hands: 2},
+		"shield":  {Load: loads["shield"], Pace: 2, Block: structs.Defence{Skills: map[string]bool{"block": true}}, ConditionPenalty: 10},
 	}
 }
 
@@ -162,7 +159,7 @@ func daggerFighter(parryBonus float64) func(*side) {
 	return func(s *side) {
 		s.Attack, s.Load = dagger(), loads["dagger"]
 		s.Defences.Parry.Bonus = parryBonus
-		s.Defences.Parry.Recovery = 0.5
+		s.Defences.Parry.Recovery = s.Attack.Pace
 	}
 }
 
@@ -252,7 +249,7 @@ var (
 )
 
 func shield(s *side) {
-	s.Defences.Block = structs.Defence{Skills: map[string]bool{"block": true}, Recovery: 2}
+	s.Defences.Block = structs.Defence{Skills: map[string]bool{"block": true}, Recovery: weaponTypes()["shield"].Pace}
 }
 
 func with(s side, change func(*side)) side {
@@ -424,6 +421,12 @@ func scenarios() []scenario {
 		scenario{Name: "many: three against three", A: p("A", 10), B: p("B", 10), Allies: 3, Abreast: 3},
 		scenario{Name: "many: three against two", A: p("A", 10), B: p("B", 10), Allies: 3, Abreast: 2},
 		scenario{Name: "many: two daggers against one sword", A: p("A", 10, daggerFighter(daggerParry)), B: p("B", 10), Allies: 2},
+		// Blows from two daggers come faster than a sword's parry recovers,
+		// and about as fast as a dagger's. The slow twin differs only in
+		// how long its parry takes to recover. Three levels better makes
+		// the fight close enough for that to show.
+		scenario{Name: "many: one dagger, 3 better, against two daggers", A: p("A", 13, daggerFighter(daggerParry)), B: p("B", 10, daggerFighter(daggerParry)), Abreast: 2},
+		scenario{Name: "many: one dagger whose parry recovers like a sword's, 3 better, against two daggers", A: p("A", 13, daggerFighter(daggerParry), func(s *side) { s.Defences.Parry.Recovery = sword().Pace }), B: p("B", 10, daggerFighter(daggerParry)), Abreast: 2},
 		scenario{Name: "many: two spears against one sword", A: p("A", 10, spearman), B: p("B", 10), Allies: 2},
 		scenario{Name: "many: sword against two fists", A: p("A", 10, holding("", "sword")), B: p("B", 10, holding("", "")), Abreast: 2},
 		scenario{Name: "many: one dagger of two, 5 better, against two", A: p("A", 15, holding("dagger", "dagger")), B: p("B", 10, holding("", "sword")), Abreast: 2},

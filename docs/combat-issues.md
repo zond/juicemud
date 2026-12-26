@@ -20,12 +20,6 @@ effect. These are the places that do not yet fit, or raise a question.
 Recommendation: one function that gives the quality of a challenge, 0.5
 when there is none.
 
-**A6. Two ways to say "how soon again".** An attack rolls its speed for
-the time to the next one. A defence has a recovery time on its skills.
-
-Recommendation: keep both unless one can do the other's job. Removing the
-recovery time was tried: the dagger against the sword fell from 40% to 22%.
-
 **A7. The wear roll trains the weapon skill a second time per blow.**
 
 Recommendation: decide whether a side roll should train the skill at all.
@@ -100,7 +94,10 @@ should aiming at a second target cost the leading attack too?
 - Load is relative to the body: the same sword is as much work for a
   giant as for a person.
 - How well plate protects.
-- The default recovery time of a defence.
+- The pace rule, one to two paces between attacks. Two attacks of one
+  weapon cannot be paced differently.
+- A weapon type with no pace attacks again at once. Give it a default,
+  or refuse it, before the server is wired.
 - Damage, critical damage and critical share of weapons were set for
   unarmoured fighters.
 

@@ -60,13 +60,13 @@ func TestRetreatMovesTheDistanceByTheContest(t *testing.T) {
 
 func TestRetreatIntervalFollowsTheSpeedRoll(t *testing.T) {
 	ctx := kitContext()
-	steps := Retreat{MinInterval: 1, MaxInterval: 3}
+	steps := Retreat{Pace: 2}
 
-	if got := steps.Interval(ctx, human(), fixedRng(t)); got != 2*time.Second {
-		t.Errorf("without a speed challenge a step takes %v, want 2s", got)
+	if got := steps.Interval(ctx, human(), fixedRng(t)); got != 3*time.Second {
+		t.Errorf("without a speed challenge a step takes %v, want 3s", got)
 	}
 	steps.Speed = Challenge{Skills: map[string]bool{"speed": true}}
-	if got := steps.Interval(ctx, human(), fixedRng(t, 0.75, 0.25)); got.Round(time.Millisecond) != 1500*time.Millisecond {
-		t.Errorf("a good speed roll gives %v, want 1.5s", got)
+	if got := steps.Interval(ctx, human(), fixedRng(t, 0.75, 0.25)); got.Round(time.Millisecond) != 2500*time.Millisecond {
+		t.Errorf("a good speed roll gives %v, want 2.5s", got)
 	}
 }

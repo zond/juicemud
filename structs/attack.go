@@ -65,10 +65,12 @@ type Attack struct {
 	// From further off no blow is struck. 0 means it has no limit.
 	Reach float64
 	// Speed is rolled after each attack to pick the time to the next one,
-	// between MaxInterval (worst) and MinInterval (best).
-	Speed       Challenge
-	MinInterval SkillDuration
-	MaxInterval SkillDuration
+	// between Pace for the best roll and twice that for the worst.
+	Speed Challenge
+	// Pace is the time one use takes. Kit overwrites it with the pace of
+	// the weapon, see WeaponConfig.Pace. An attack with none is made again
+	// at once.
+	Pace SkillDuration
 }
 
 // Defence is one way a defender takes force out of an attack.
@@ -80,8 +82,10 @@ type Defence struct {
 	// body for dodge, how well the item suits the job for parry and block.
 	Bonus float64
 	// Recovery is how long after its skills were last used the defence is
-	// at full strength again. Sooner than that the roll is lower, so a slow
-	// weapon parries badly against a fast one or against two opponents.
+	// at full strength again. Kit overwrites it for a parry or block with
+	// the pace of the weapon, see WeaponConfig.Pace. Sooner than that the
+	// roll is lower, so a slow weapon parries badly against a fast one or
+	// against two opponents.
 	// The recharge time of a skill counts instead if it is longer.
 	Recovery SkillDuration
 	// Overwork is like Attack.Overwork: extra rolls of Defences.Effort
@@ -427,19 +431,19 @@ func (a *Attack) Interval(ctx Context, attacker *Object, targetID string, rng *r
 
 // interval is Interval for handicaps already rolled, at a cost in levels.
 func (a *Attack) interval(ctx Context, attacker *Object, targetID string, cost float64, rng *rand.Rand) time.Duration {
-	return interval(ctx, attacker, targetID, a.Speed, a.MinInterval, a.MaxInterval, cost, rng)
+	return interval(ctx, attacker, targetID, a.Speed, a.Pace, cost, rng)
 }
 
 // interval rolls a speed challenge, lowered by a cost in levels, and
-// returns a time between the slowest, for the worst roll, and the fastest.
+// returns a time between the pace, for the best roll, and twice the pace.
 // Without a challenge nothing is rolled and the roll counts as even.
-func interval(ctx Context, who *Object, targetID string, speed Challenge, fastest, slowest SkillDuration, cost float64, rng *rand.Rand) time.Duration {
+func interval(ctx Context, who *Object, targetID string, speed Challenge, pace SkillDuration, cost float64, rng *rand.Rand) time.Duration {
 	score := 0.0
 	if speed.HasChallenge() {
 		score = speed.Check(ctx, who, targetID, rng)
 	}
 	quality := Quality(score - cost)
-	return slowest.Duration() - time.Duration(quality*float64(slowest.Duration()-fastest.Duration()))
+	return time.Duration((2 - quality) * float64(pace.Duration()))
 }
 
 // Retreat is how a body backs out of a fight: step by step, each a contest
@@ -454,16 +458,16 @@ type Retreat struct {
 	// Distance is how far away, in metres, everyone aiming at the body
 	// must be before it can leave.
 	Distance float64
-	// Speed is rolled to time the next step, between MaxInterval for the
-	// worst roll and MinInterval for the best.
-	Speed                    Challenge
-	MinInterval, MaxInterval SkillDuration
+	// Speed is rolled to time the next step, between Pace for the best
+	// roll and twice that for the worst.
+	Speed Challenge
+	Pace  SkillDuration
 }
 
 // Interval rolls the time until the next step back.
 // Caller must hold write access to who. rng must not be nil.
 func (r Retreat) Interval(ctx Context, who *Object, rng *rand.Rand) time.Duration {
-	return interval(ctx, who, who.Unsafe.ID, r.Speed, r.MinInterval, r.MaxInterval, 0, rng)
+	return interval(ctx, who, who.Unsafe.ID, r.Speed, r.Pace, 0, rng)
 }
 
 // Footing is how the object contests distance when it wants an opponent at

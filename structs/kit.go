@@ -142,12 +142,13 @@ func (o *Object) Kit(ctx Context, held map[string]*Object, worn map[string][]Arm
 	}
 	for _, source := range o.weaponSources(ctx, cfg, held, aims) {
 		if attack, found := source.weapon.Attacks[source.weapon.Default]; found && source.attacks {
-			attack.Weapon, attack.Penalty = source.gear, source.penalty
+			attack.Weapon, attack.Penalty, attack.Pace = source.gear, source.penalty, source.weapon.Pace
 			attack.Overwork = source.missing
 			attacks[source.part] = attack
 		}
 		parry, block := source.weapon.Parry, source.weapon.Block
 		parry.Gear, block.Gear = source.gear, source.gear
+		parry.Recovery, block.Recovery = source.weapon.Pace, source.weapon.Pace
 		parry.Bonus -= source.penalty
 		block.Bonus -= source.penalty
 		parry.Overwork, block.Overwork = source.missing, source.missing

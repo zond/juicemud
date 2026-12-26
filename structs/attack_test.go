@@ -50,10 +50,9 @@ func fighter(id string, health float32, skills map[string]float32) *Object {
 
 var (
 	testSword = &Attack{
-		Skills:      map[string]bool{"sword": true},
-		Damage:      map[string]float64{"slashing": 20},
-		MinInterval: 2,
-		MaxInterval: 4,
+		Skills: map[string]bool{"sword": true},
+		Damage: map[string]float64{"slashing": 20},
+		Pace:   2,
 	}
 	testDodge = Defences{Dodge: Defence{Skills: map[string]bool{"dodge": true}}}
 )
@@ -248,9 +247,8 @@ func TestResolveOutOfReachStrikesNoBlow(t *testing.T) {
 
 func TestIntervalFollowsSpeedRoll(t *testing.T) {
 	quick := &Attack{
-		Speed:       Challenge{Skills: map[string]bool{"speed": true}, Level: 10},
-		MinInterval: 2,
-		MaxInterval: 4,
+		Speed: Challenge{Skills: map[string]bool{"speed": true}, Level: 10},
+		Pace:  2,
 	}
 	interval := func(level float32, yours, challenge float64) time.Duration {
 		ctx := newTestContext(testConfig(), time.Unix(1000, 0))

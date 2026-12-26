@@ -131,7 +131,7 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 		// head is small and gives way sooner than a leg.
 		"humanoid": {
 			Footwork:      map[string]bool{"footwork": true},
-			Retreat:       Retreat{Skills: map[string]bool{"footwork": true}, Stride: 2, Distance: 5, MinInterval: 1, MaxInterval: 2},
+			Retreat:       Retreat{Skills: map[string]bool{"footwork": true}, Stride: 2, Distance: 5, Pace: 1},
 			MultiWield:    Requirement{Challenge: Challenge{Skills: map[string]bool{"multi wielding": true}, Level: 15}, Penalty: 8},
 			MultiTarget:   Requirement{Challenge: Challenge{Skills: map[string]bool{"multi targeting": true}, Level: 15}, Penalty: 8},
 			Protect:       Focus{Challenge: Challenge{Skills: map[string]bool{"protect": true}, Level: 10}, Cost: 0.03},
@@ -236,8 +236,8 @@ func DefaultDamageTypes() map[string]DamageTypeConfig {
 // WeaponConfig is a weapon type: what can be done with a kind of item, or
 // with a bare body part.
 type WeaponConfig struct {
-	// Attacks are the ways to attack with it, by name. Their Weapon and
-	// Penalty are filled in for whoever uses the weapon.
+	// Attacks are the ways to attack with it, by name. Their Weapon,
+	// Penalty, Pace and Effort are overwritten for whoever uses the weapon.
 	Attacks map[string]Attack
 
 	// Default names the attack used when none is asked for.
@@ -245,6 +245,13 @@ type WeaponConfig struct {
 
 	// Hands is how many holding parts the weapon wants. 0 means 1.
 	Hands int
+
+	// Pace is how long one use of the weapon takes. Its attacks come
+	// between one and two paces apart, by their speed roll, and its parry
+	// and block are at full strength again one pace after their last use.
+	// One number for both, because the same weight and length make a
+	// weapon slow to swing and slow to bring back.
+	Pace SkillDuration
 
 	// Load is how much work the weapon is to fight with. See
 	// BodyConfig.EffortUnder.
@@ -255,7 +262,8 @@ type WeaponConfig struct {
 	HandPenalty float64
 
 	// Parry and Block are how the weapon does each. One without skills
-	// cannot. Their Gear is filled in for whoever uses the weapon.
+	// cannot. Their Gear and Recovery are overwritten for whoever uses the
+	// weapon.
 	Parry Defence
 	Block Defence
 
@@ -283,16 +291,15 @@ func DefaultWeaponConfigs() map[string]WeaponConfig {
 			Default: "punch",
 			// A hand can knock a blow aside, with difficulty. It cannot
 			// take one.
-			Parry: Defence{Skills: map[string]bool{"parry": true}, Bonus: -5, Recovery: 1},
+			Pace:  1,
+			Parry: Defence{Skills: map[string]bool{"parry": true}, Bonus: -5},
 			Attacks: map[string]Attack{
 				"punch": {
-					Skills:      map[string]bool{"unarmed": true},
-					Damage:      map[string]float64{"bludgeoning": 2},
-					Distance:    0.5,
-					Reach:       1,
-					Speed:       Challenge{Skills: map[string]bool{"speed": true}, Level: 10},
-					MinInterval: 1,
-					MaxInterval: 2,
+					Skills:   map[string]bool{"unarmed": true},
+					Damage:   map[string]float64{"bludgeoning": 2},
+					Distance: 0.5,
+					Reach:    1,
+					Speed:    Challenge{Skills: map[string]bool{"speed": true}, Level: 10},
 				},
 			},
 		},

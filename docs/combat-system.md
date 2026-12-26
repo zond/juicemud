@@ -263,15 +263,16 @@ For parry, dodge and block the amount is a roll of the defender's skill.
   rat.
 - Parry and block roll at the skill plus a bonus written on the item used:
   negative for a dagger parrying, positive for a large shield blocking.
-- A parry or block may have a *recovery time*, written on the item. A
-  defence whose skill was used less than that long ago rolls lower: a sword
-  that takes 2 seconds to recover parries a second blow after 1 second at a
-  quarter of its strength. This is how a fast weapon, or a second opponent,
-  gets past a slow one. It is the skill's own
-  [recharge rule](skill-system.md), with the item's time used when it is
-  longer than the skill's.
+- A parry or block has a *recovery time*: the [pace](#timing) of the
+  weapon it is made with. A defence whose skill was used less than that
+  long ago rolls lower: a sword with a pace of 2 seconds parries a second
+  blow after 1 second at a quarter of its strength. This is how a fast
+  weapon, or a second opponent, gets past a slow one. It is the skill's
+  own [recharge rule](skill-system.md), with the weapon's pace used when
+  it is longer than the skill's. A dodge is not made with a weapon. It
+  can have a recovery time of its own, which no body type sets yet.
 - Attacks have no recovery time. How often a weapon attacks is already set
-  by its speed roll. Weakening attacks made soon after a parry was tried,
+  by its pace and speed roll. Weakening attacks made soon after a parry was tried,
   and let a dagger beat a sword 98% of the time.
 - Every one of these rolls is then lowered by the *defence penalty*, 3
   levels. Stopping a blow is harder than striking one. Without the penalty
@@ -381,10 +382,24 @@ share, so armour protects against critical hits on the parts it covers.
 
 ### Timing
 
-Each attack has a speed challenge, and a shortest and longest time between
-uses. After each attack the speed challenge is rolled, and its quality picks
-the time to the next attack within that range. What the attack's
-[handicaps](#targets) cost comes off the roll first.
+A weapon type has one number for how quick it is: its *pace*, the time one
+use of it takes. The same weight and length make a weapon slow to swing
+and slow to bring back, so the pace sets both:
+
+- Its attacks come between one and two paces apart. Each attack has a
+  speed challenge. It is rolled after the attack, and its quality picks
+  the time to the next one in that range: one pace for the best roll, two
+  for the worst. What the attack's [handicaps](#targets) cost comes off
+  the roll first.
+- Its parry and block are at full strength one pace after their last use,
+  and [weaker sooner](#phases).
+
+The two work differently on purpose. An attacker chooses when to strike,
+so an attack waits. A defender does not choose when the blow comes, so a
+defence can always be tried and is only weaker when hurried.
+
+Steps [back out of a fight](#fleeing) are timed the same way, by a pace
+written on the body type.
 
 ## Bodies
 
@@ -550,13 +565,13 @@ An object is a weapon if it names a weapon type. A weapon type has a map of
 has `stab` and `throw`; a rifle has `shoot` and `butt`.
 
 Each attack has its own verb, written damage and penetration per damage type,
-attack skills, best distance and reach, speed challenge and timing, wear factor and wear
-challenge, and the challenge and cost for
+attack skills, best distance and reach, speed challenge, wear factor and
+wear challenge, and the challenge and cost for
 [aiming](#aiming-and-protecting).
 
 The weapon type as a whole has how many holding parts it wants, a penalty per
-missing hand, how it parries and blocks, a condition penalty, and its
-[load](#effort).
+missing hand, how it parries and blocks, a condition penalty, its
+[load](#effort) and its [pace](#timing).
 
 A body part's natural attack is a weapon type too. A hand names `fist`, a
 dragon's jaw names `dragonBite`. Punching and stabbing run through the same
@@ -934,6 +949,7 @@ line on what its simulation showed and what changed because of it, under
 | 14 | Skill modifiers from hurt parts and temporary effects, hurt legs and hands, more effort with fewer hands, slower closing | Does a lame fighter lose the distance and fail to get away? Is a weapon in too few hands tiring? | simulated |
 | 15 | Reach, and a main attack that pays nothing for the parts beside it | Is a second weapon never worse than none? Does reach help the long weapon? | simulated |
 | 16 | Effort from the body and the load of all gear, one roll per blow defended | Is armour cheap in one fight and tiring over many? | simulated |
+| 17 | One pace per weapon type for attack timing and defence recovery | Do results stay the same with one number where there were three? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -1948,6 +1964,30 @@ What armour costs. "Weightless" is the same armour with no load.
   greatsword's drop, and most of the drop for the fighter holding a line
   with a two-handed grip, who beats 12.0 of 20 where it was 15.2. The
   rest is load.
+- Not accepted yet.
+
+**Step 17: one pace per weapon type.** An attack used to have a shortest
+and a longest interval, and a parry or block its own recovery time. A
+weapon type now has one pace. The sword, spear and fist already fitted
+the rule. The dagger's recovery went from 0.5 to 1 second, and the
+greatsword's longest interval from 5 to 6 seconds.
+
+| Scenario | Before | Now |
+|---|---|---|
+| Dagger against sword | 12% | 12% |
+| Two daggers against sword | 36% | 36% |
+| Greatsword against sword | 63% | 57% |
+| Greatsword against sword, with effort | 58% | 54% |
+
+- No dagger result against one opponent changed. A parry that recovers
+  in half a second instead of one only matters when blows come less than
+  a second apart, and a sword strikes every 2 to 4 seconds.
+- The greatsword lost about five points because its slowest swing got
+  slower.
+- Two new scenarios have blows coming that fast: a dagger fighter three
+  levels better against two with daggers. They win 72% of the time, and
+  55% if their parry recovers in the sword's 2 seconds. The invariant
+  tests check this.
 - Not accepted yet.
 
 Known risks to watch for:
