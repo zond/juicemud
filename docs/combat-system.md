@@ -85,11 +85,20 @@ A roll is made against one of two things: an opponent's roll, or a fixed
 level such as the weight of a weapon or the awkwardness of a suit of mail.
 A set of skills plus a fixed level is a *challenge*, as in the skill system.
 
-Two things recur below.
+Three things recur below.
 
 - **Modifiers are skill levels.** Anything that makes a roll better or worse
   is a number of levels added to the skill level before the roll. Ten levels
   always means ten times better.
+- **Two kinds of modifier.** A *skill modifier* is broad: it changes one
+  skill for everything the fighter does with it, as a hurt foot lowers
+  footwork. It counts for less where that skill is rolled together with
+  others. See [skill modifiers](skill-system.md#skill-modifiers). A *roll
+  modifier* is narrow: it changes only the rolls of the actions it is
+  about, and is not averaged with anything. Distance, a weapon in too few
+  hands, damaged gear and a stance are of this kind. The narrow kind is
+  used wherever a rule can say which actions it means: a hurt hand hampers
+  the weapon it [holds](#holding), not swordsmanship.
 - **Quality.** Where a roll decides "how well", its score is squeezed into a
   number from 0 to 1, with 0.5 for an even result. This is the roll's
   *quality*.

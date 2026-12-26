@@ -20,16 +20,6 @@ effect. These are the places that do not yet fit, or raise a question.
 Recommendation: one function that gives the quality of a challenge, 0.5
 when there is none.
 
-**A4. Two kinds of modifier, not stated as a principle.** A skill modifier
-(a hurt foot, a temporary effect) changes one skill, and counts for less
-when that skill is rolled together with others. A roll modifier (distance,
-hand penalty, gear condition, stance) counts in full. A hurt leg uses the
-first kind and a hurt hand the second.
-
-Recommendation: write the split down as "the fighter's state changes
-skills, the situation changes the roll", and decide whether a hurt hand
-belongs with the hurt leg.
-
 **A5. Defending costs more stamina than attacking.** The attacker rolls
 effort once per attack. The defender rolls it once per defence the blow
 reaches, up to three times.
