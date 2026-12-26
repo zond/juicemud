@@ -271,9 +271,10 @@ func (c *Challenge) CheckWithDetails(ctx Context, challenger *Object, targetID s
 	totalWeight := 0.0
 
 	// Sorted so the same roll always blames the same skill: map order is random.
+	modifiers := challenger.skillModifiers(ctx)
 	for _, name := range slices.Sorted(maps.Keys(c.Skills)) {
 		skill := challenger.Unsafe.Skills[name]
-		effective := skill.chargedPracticalLevel(ctx, 0)
+		effective := skill.chargedPracticalLevel(ctx, 0) + modifiers[name]
 		// Use inverse of effective as weight (clamped to avoid division by zero/negative)
 		weight := 1.0 / math.Max(1, effective)
 		weights = append(weights, skillWeight{name, weight})
@@ -422,6 +423,7 @@ func (o *Object) effectiveSkills(ctx Context, skills map[string]bool, recovery S
 	}
 
 	sum := 0.0
+	modifiers := o.skillModifiers(ctx)
 	for name := range skills {
 		skill := o.Unsafe.Skills[name]
 		if skill.Name == "" {
@@ -433,10 +435,41 @@ func (o *Object) effectiveSkills(ctx Context, skills map[string]bool, recovery S
 		o.Unsafe.Skills[name] = skill
 
 		// Get effective level (Practical + recharge penalty)
-		sum += skill.chargedPracticalLevel(ctx, recovery)
+		sum += skill.chargedPracticalLevel(ctx, recovery) + modifiers[name]
 	}
 
 	return sum / float64(len(skills))
+}
+
+// skillModifiers is how many levels each skill is changed by right now: by
+// body parts that do not work and by the temporary effects on the object.
+// They change what a roll is made at, not the skill itself. Effects that
+// have run out are removed.
+// Caller must hold write access to the object.
+func (o *Object) skillModifiers(ctx Context) map[string]float64 {
+	modifiers := map[string]float64{}
+	if cfg, ok := o.bodyConfig(ctx); ok {
+		for partID, part := range cfg.Parts {
+			if len(part.Impairs) > 0 && !o.usable(cfg, partID) {
+				for skill, levels := range part.Impairs {
+					modifiers[skill] += levels
+				}
+			}
+		}
+	}
+	now := Stamp(ctx.Now()).Uint64()
+	for id, effect := range o.Unsafe.Effects {
+		if effect.ExpiresAt != 0 && effect.ExpiresAt <= now {
+			delete(o.Unsafe.Effects, id)
+			continue
+		}
+		if cfg, found := ctx.ServerConfig().GetEffect(effect.ConfigID); found {
+			for skill, levels := range cfg.Skills {
+				modifiers[skill] += levels
+			}
+		}
+	}
+	return modifiers
 }
 
 // Roll generates a uniform roll and handles side effects.

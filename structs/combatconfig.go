@@ -28,9 +28,10 @@ type BodyPartConfig struct {
 	// part does not bleed.
 	BleedMult float64
 
-	// Stands is whether the body stands on the part. A body moves less in
-	// a fight by the share of these that do not work.
-	Stands bool
+	// Impairs is how many levels each named skill changes by while the
+	// part does not work: disabled, severed, or below a part that is.
+	// Several such parts add up.
+	Impairs map[string]float64
 
 	// CanHold is whether the part can hold things.
 	CanHold bool
@@ -91,6 +92,13 @@ type BodyConfig struct {
 	// HealTime is how long an even healing roll takes to bring the body
 	// from nothing to full health.
 	HealTime SkillDuration
+}
+
+// EffectConfig is an effect type: what a temporary effect on an object does.
+type EffectConfig struct {
+	// Skills is how many levels each named skill changes by while the
+	// effect lasts.
+	Skills map[string]float64
 }
 
 // DamageTypeConfig defines properties of a damage type.
@@ -197,7 +205,7 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 					HitWeight:      0.04,
 					Vital:          false,
 					BleedMult:      1,
-					Stands:         true,
+					Impairs:        map[string]float64{"footwork": -3},
 				},
 				"rightFoot": {
 					Parent:         "rightLeg",
@@ -205,7 +213,7 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 					HitWeight:      0.04,
 					Vital:          false,
 					BleedMult:      1,
-					Stands:         true,
+					Impairs:        map[string]float64{"footwork": -3},
 				},
 			},
 		},

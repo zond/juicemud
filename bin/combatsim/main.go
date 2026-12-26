@@ -230,6 +230,9 @@ type scenario struct {
 	// fight at once.
 	Line         int
 	SkillConfigs map[string]structs.SkillConfig
+	// Effort is rolled with every attack, parry and block made with a held
+	// weapon, if it has a challenge.
+	Effort structs.Challenge
 }
 
 // fighter is a side in one running fight.
@@ -416,6 +419,12 @@ func fight(sc scenario, rng *rand.Rand, out io.Writer) outcome {
 	}
 	for name, body := range structs.DefaultBodyConfigs() {
 		body.Protect.Cost = protectCost
+		for partID, part := range body.Parts {
+			if _, found := part.Impairs["footwork"]; found {
+				part.Impairs = map[string]float64{"footwork": -footLevels}
+				body.Parts[partID] = part
+			}
+		}
 		ctx.config.SetBodyConfig(name, body)
 	}
 	for name, kind := range structs.DefaultDamageTypes() {
@@ -423,6 +432,7 @@ func fight(sc scenario, rng *rand.Rand, out io.Writer) outcome {
 	}
 	for _, weapons := range []map[string]structs.WeaponConfig{structs.DefaultWeaponConfigs(), weaponTypes()} {
 		for name, weapon := range weapons {
+			weapon = strenuous(weapon, sc.Effort)
 			ctx.config.SetWeaponConfig(name, weapon)
 		}
 	}
@@ -818,6 +828,7 @@ func main() {
 	flag.Float64Var(&swordShare, "share", swordShare, "Share of its force a sword or spear blow must keep to be critical. The dagger needs a third less room above it.")
 	flag.Float64Var(&aimCost, "aimcost", aimCost, "Levels an even aim roll takes off the attack, per level of aim strength.")
 	flag.Float64Var(&protectCost, "protectcost", protectCost, "Levels an even protect roll takes off each defence, per level of protect strength.")
+	flag.Float64Var(&footLevels, "foot", footLevels, "Levels of footwork a person loses for each foot that does not work.")
 	only := flag.String("only", "", "Run only the scenarios with this in their name.")
 	flag.Parse()
 

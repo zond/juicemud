@@ -415,7 +415,7 @@ func (r Retreat) Interval(ctx Context, who *Object, rng *rand.Rand) time.Duratio
 // body, or whose body has no footwork, does not contest.
 func (o *Object) Footing(ctx Context, distance float64) Footing {
 	cfg, _ := o.bodyConfig(ctx)
-	return Footing{Skills: cfg.Footwork, Distance: distance, Lame: o.lame(cfg)}
+	return Footing{Skills: cfg.Footwork, Distance: distance}
 }
 
 // Retreating is how the object contests distance while it backs out of a
@@ -423,7 +423,7 @@ func (o *Object) Footing(ctx Context, distance float64) Footing {
 // wants the opponent one stride further away than they are.
 func (o *Object) Retreating(ctx Context, distance float64) (Footing, bool) {
 	cfg, _ := o.bodyConfig(ctx)
-	return Footing{Skills: cfg.Retreat.Skills, Distance: distance + cfg.Retreat.Stride, Lame: o.lame(cfg)}, len(cfg.Retreat.Skills) > 0
+	return Footing{Skills: cfg.Retreat.Skills, Distance: distance + cfg.Retreat.Stride}, len(cfg.Retreat.Skills) > 0
 }
 
 // Footing is how a fighter contests the distance to an opponent.
@@ -432,25 +432,6 @@ type Footing struct {
 	Skills map[string]bool
 	// Distance is how far away, in metres, the fighter wants the opponent.
 	Distance float64
-	// Lame is the share, from 0 to 1, of what the fighter stands on that
-	// does not work. They move that much less, and at 1 not at all.
-	Lame float64
-}
-
-// lame is the share of the parts the body stands on that do not work.
-func (o *Object) lame(cfg BodyConfig) float64 {
-	stands, lost := 0, 0
-	for partID, part := range cfg.Parts {
-		if part.Stands {
-			if stands++; !o.usable(cfg, partID) {
-				lost++
-			}
-		}
-	}
-	if stands == 0 {
-		return 0
-	}
-	return float64(lost) / float64(stands)
 }
 
 // Approach is the struggle over distance before an attack. It returns the
@@ -462,12 +443,11 @@ func (o *Object) lame(cfg BodyConfig) float64 {
 // Otherwise both roll, and the better roll moves the distance towards what
 // that fighter wants: not at all on an even result, all the way on a far
 // better one. The defender can win, so attacking more often does not give
-// control of the distance. A lame fighter moves less by the share they are
-// lame, and one who cannot move at all does not contest.
+// control of the distance.
 // Caller must hold write access to both objects. rng must not be nil.
 func Approach(ctx Context, attacker, defender *Object, mine, theirs Footing, distance float64, rng *rand.Rand) float64 {
-	if len(theirs.Skills) == 0 || theirs.Lame >= 1 {
-		return distance + (mine.Distance-distance)*(1-mine.Lame)
+	if len(theirs.Skills) == 0 {
+		return mine.Distance
 	}
 	if distance == mine.Distance && distance == theirs.Distance {
 		return distance
@@ -477,9 +457,9 @@ func Approach(ctx Context, attacker, defender *Object, mine, theirs Footing, dis
 	theirRoll := defender.Roll(ctx, theirs.Skills, attacker.Unsafe.ID, theirLevel, myLevel, rng)
 	margin := (myRoll - theirRoll) / (myRoll + theirRoll)
 	if margin < 0 {
-		return distance + (theirs.Distance-distance)*-margin*(1-theirs.Lame)
+		return distance + (theirs.Distance-distance)*-margin
 	}
-	return distance + (mine.Distance-distance)*margin*(1-mine.Lame)
+	return distance + (mine.Distance-distance)*margin
 }
 
 // distancePenalty is the levels an attack loses when made from distance.

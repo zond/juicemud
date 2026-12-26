@@ -19,6 +19,7 @@ type ServerConfig struct {
 	damageTypes        map[string]DamageTypeConfig // Damage type configs (slashing, piercing, etc.)
 	weaponConfigs      map[string]WeaponConfig     // Weapon type configs (fist, sword, etc.)
 	stances            map[string]Stance           // Stances a fighter can take
+	effects            map[string]EffectConfig     // Effect types for temporary effects
 }
 
 // NewServerConfig creates a new ServerConfig with initialized maps.
@@ -30,6 +31,7 @@ func NewServerConfig() *ServerConfig {
 		damageTypes:        make(map[string]DamageTypeConfig),
 		weaponConfigs:      make(map[string]WeaponConfig),
 		stances:            make(map[string]Stance),
+		effects:            make(map[string]EffectConfig),
 	}
 }
 
@@ -196,6 +198,24 @@ func (c *ServerConfig) SetStance(name string, stance Stance) {
 	c.stances[name] = stance
 }
 
+// GetEffect returns the effect type with a name.
+func (c *ServerConfig) GetEffect(name string) (EffectConfig, bool) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	effect, ok := c.effects[name]
+	return effect, ok
+}
+
+// SetEffect sets an effect type.
+func (c *ServerConfig) SetEffect(name string, effect EffectConfig) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.effects == nil {
+		c.effects = make(map[string]EffectConfig)
+	}
+	c.effects[name] = effect
+}
+
 // serverConfigJSON is the JSON serialization format for ServerConfig.
 // Used for persistence to root object state.
 type serverConfigJSON struct {
@@ -208,6 +228,7 @@ type serverConfigJSON struct {
 	DamageTypes        map[string]DamageTypeConfig
 	WeaponConfigs      map[string]WeaponConfig
 	Stances            map[string]Stance
+	Effects            map[string]EffectConfig
 }
 
 // MarshalJSON implements json.Marshaler for ServerConfig.
@@ -222,6 +243,7 @@ func (c *ServerConfig) MarshalJSON() ([]byte, error) {
 		DamageTypes:        maps.Clone(c.damageTypes),
 		WeaponConfigs:      maps.Clone(c.weaponConfigs),
 		Stances:            maps.Clone(c.stances),
+		Effects:            maps.Clone(c.effects),
 	}
 	j.Spawn.Container = c.spawn
 
@@ -268,6 +290,11 @@ func (c *ServerConfig) UnmarshalJSON(data []byte) error {
 		c.stances = make(map[string]Stance)
 	} else {
 		c.stances = j.Stances
+	}
+	if j.Effects == nil {
+		c.effects = make(map[string]EffectConfig)
+	} else {
+		c.effects = j.Effects
 	}
 
 	return nil

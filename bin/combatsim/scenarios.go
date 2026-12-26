@@ -59,6 +59,28 @@ func person(name string, level float32) side {
 // of strength. They are placeholders.
 var aimCost, protectCost = 0.1, 0.03
 
+// footLevels is how many levels of footwork a person loses for each foot
+// that does not work. It is a placeholder.
+var footLevels = 3.0
+
+// strenuous gives every attack, parry and block of a weapon type an effort
+// roll.
+func strenuous(weapon structs.WeaponConfig, effort structs.Challenge) structs.WeaponConfig {
+	attacks := map[string]structs.Attack{}
+	for name, attack := range weapon.Attacks {
+		attack.Effort = effort
+		attacks[name] = attack
+	}
+	weapon.Attacks = attacks
+	if len(weapon.Parry.Skills) > 0 {
+		weapon.Parry.Effort = effort
+	}
+	if len(weapon.Block.Skills) > 0 {
+		weapon.Block.Effort = effort
+	}
+	return weapon
+}
+
 // weaponTypes are the weapon types of fighters who fight with what they
 // hold. The greatsword does half again the sword's damage from further off,
 // more slowly, and wants two hands.
@@ -82,7 +104,10 @@ func weaponTypes() map[string]structs.WeaponConfig {
 		"dagger":     {Default: "attack", Attacks: worn(dagger()), Parry: parry(0.5), ConditionPenalty: 10},
 		"spear":      {Default: "attack", Attacks: worn(spear()), Parry: parry(2), ConditionPenalty: 10},
 		"greatsword": {Default: "attack", Attacks: worn(great), Parry: parry(3), ConditionPenalty: 10, Hands: 2, HandPenalty: 5},
-		"shield":     {Block: structs.Defence{Skills: map[string]bool{"block": true}, Recovery: 2}, ConditionPenalty: 10},
+		// bastard is a sword that wants two hands but loses nothing on the
+		// roll in one, so that only the extra effort tells them apart.
+		"bastard": {Default: "attack", Attacks: worn(sword()), Parry: parry(2), ConditionPenalty: 10, Hands: 2},
+		"shield":  {Block: structs.Defence{Skills: map[string]bool{"block": true}, Recovery: 2}, ConditionPenalty: 10},
 	}
 }
 
@@ -159,12 +184,13 @@ func winded(sc scenario) scenario {
 	}
 	sc.SkillConfigs["stamina"] = structs.SkillConfig{Recharge: 600, Reuse: staminaReuse, Forget: structs.DefaultSkillConfig().Forget}
 	effort := structs.Challenge{Skills: map[string]bool{"stamina": true}}
+	sc.Effort = effort
 	return both(sc, func(s *side) {
+		s.Skills = maps.Clone(s.Skills)
+		s.Skills["stamina"] = 10
 		if s.Attack == nil {
 			return
 		}
-		s.Skills = maps.Clone(s.Skills)
-		s.Skills["stamina"] = 10
 		attack := *s.Attack
 		attack.Effort = effort
 		s.Attack = &attack
@@ -495,7 +521,26 @@ func scenarios() []scenario {
 		}
 	}
 	dagger := daggerFighter(0)
+	// nimble puts footwork into the attack and the dodge, as a wizard might
+	// for a sword.
+	nimble := func(s *side) {
+		attack := *s.Attack
+		attack.Skills = map[string]bool{"sword": true, "footwork": true}
+		s.Attack = &attack
+		s.Defences.Dodge.Skills = map[string]bool{"dodge": true, "footwork": true}
+	}
 	all = append(all,
+		scenario{Name: "legs: nimble sword against nimble sword", A: p("A", 10, nimble), B: p("B", 10, nimble)},
+		scenario{Name: "legs: nimble sword on one foot against nimble sword", A: p("A", 10, nimble, hurt("leftFoot")), B: p("B", 10, nimble)},
+		scenario{Name: "legs: nimble sword on no feet against nimble sword", A: p("A", 10, nimble, hurt("leftFoot", "rightFoot")), B: p("B", 10, nimble)},
+		winded(scenario{Name: "greatsword against sword", A: p("A", 10, holding("greatsword", "greatsword")), B: p("B", 10, swordsman)}),
+		winded(scenario{Name: "greatsword in one hand against sword", A: p("A", 10, holding("", "greatsword")), B: p("B", 10, swordsman)}),
+		winded(scenario{Name: "greatsword in one hand against greatsword in one hand", A: p("A", 10, holding("", "greatsword")), B: p("B", 10, holding("", "greatsword"))}),
+		winded(scenario{Name: "effort only: two hands against two hands", A: p("A", 10, holding("bastard", "bastard")), B: p("B", 10, holding("bastard", "bastard"))}),
+		winded(scenario{Name: "effort only: one hand against two hands", A: p("A", 10, holding("", "bastard")), B: p("B", 10, holding("bastard", "bastard"))}),
+		winded(scenario{Name: "effort only: one hand against two of two hands", A: p("A", 10, holding("", "bastard")), B: p("B", 10, holding("bastard", "bastard")), Abreast: 2}),
+		winded(scenario{Name: "effort only: two hands against two of two hands", A: p("A", 10, holding("bastard", "bastard")), B: p("B", 10, holding("bastard", "bastard")), Abreast: 2}),
+		winded(scenario{Name: "greatsword against two swords", A: p("A", 10, holding("greatsword", "greatsword")), B: p("B", 10, swordsman), Abreast: 2}),
 		scenario{Name: "legs: sword on one foot against sword", A: p("A", 10, hurt("leftFoot")), B: p("B", 10)},
 		scenario{Name: "legs: sword on no feet against sword", A: p("A", 10, hurt("leftFoot", "rightFoot")), B: p("B", 10)},
 		scenario{Name: "legs: spear against sword", A: p("A", 10, spearman), B: p("B", 10)},

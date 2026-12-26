@@ -2,6 +2,7 @@ package structs
 
 import (
 	"maps"
+	"math"
 	"slices"
 )
 
@@ -13,6 +14,9 @@ type weaponSource struct {
 	gear   Gear
 	// penalty is in levels, for holding parts the weapon wants and lacks.
 	penalty float64
+	// heavier is how many levels harder every effort roll with it is, for
+	// the same reason: the work of all the hands falls on those left.
+	heavier float32
 	// attacks is whether the fighter attacks with it, not only defends.
 	attacks bool
 }
@@ -68,10 +72,12 @@ func (o *Object) weaponSources(ctx Context, cfg BodyConfig, held map[string]*Obj
 		if !found || gear.Broken() {
 			continue
 		}
-		missing := max(1, weapon.Hands) - holders[item]
+		wanted := max(1, weapon.Hands)
+		missing := max(0, wanted-holders[item])
 		sources = append(sources, weaponSource{
 			part: first[item], weapon: weapon, gear: gear,
-			penalty: weapon.HandPenalty * float64(max(0, missing)),
+			penalty: weapon.HandPenalty * float64(missing),
+			heavier: float32(10 * math.Log10(float64(wanted)/float64(wanted-missing))),
 			attacks: attacks[item],
 		})
 	}
@@ -95,7 +101,9 @@ func (o *Object) weaponSources(ctx Context, cfg BodyConfig, held map[string]*Obj
 // parry and the best block among everything held, attacking or not; dodge
 // and armour are for the caller to add.
 //
-// A weapon held in fewer parts than it wants works at a penalty. A disabled
+// A weapon held in fewer parts than it wants works at a penalty, and its
+// effort challenges are harder in proportion: one hand doing the work of two
+// faces twice the challenge. A disabled
 // or severed part holds and attacks with nothing, so a fighter who loses a
 // hand keeps a two-handed sword in the other, at that penalty.
 func (o *Object) Kit(ctx Context, held map[string]*Object, aims map[string]string) (attacks map[string]Attack, defences Defences) {
@@ -111,12 +119,15 @@ func (o *Object) Kit(ctx Context, held map[string]*Object, aims map[string]strin
 	for _, source := range o.weaponSources(ctx, cfg, held, aims) {
 		if attack, found := source.weapon.Attacks[source.weapon.Default]; found && source.attacks {
 			attack.Weapon, attack.Penalty = source.gear, source.penalty
+			attack.Effort.Level += source.heavier
 			attacks[source.part] = attack
 		}
 		parry, block := source.weapon.Parry, source.weapon.Block
 		parry.Gear, block.Gear = source.gear, source.gear
 		parry.Bonus -= source.penalty
 		block.Bonus -= source.penalty
+		parry.Effort.Level += source.heavier
+		block.Effort.Level += source.heavier
 		if better(parry, defences.Parry) {
 			defences.Parry = parry
 		}

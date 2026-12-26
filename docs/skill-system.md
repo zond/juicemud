@@ -229,6 +229,28 @@ skill.LastUsedAt = now              // Mark usage time
 
 If learning is enabled, recovery and growth are also applied (see Learning section).
 
+## Skill modifiers
+
+A skill modifier is a number of levels, plus or minus, for one named skill.
+It is added to the skill's effective level every time that level is read,
+so every roll and every challenge sees it. It changes what the roll is made
+at, not the stored skill: training and forgetting go on as if it were not
+there.
+
+Modifiers come from two places, and they add up:
+
+- **Body parts that do not work.** A part in a body type can name skills
+  and levels (`Impairs`). They apply while the part is disabled, severed, or
+  attached below a part that is. Nothing is stored for this; it follows
+  from the state of the body. The built-in person loses 3 levels of
+  footwork for each foot.
+- **Temporary effects.** An object stores effects in a map, keyed by an ID
+  the caller picks. Each names an *effect type* from the server config and
+  the game time it runs out; 0 is never. The effect type lists skills and
+  levels. An effect that has run out is ignored and removed the next time
+  the object's skills are read. An effect whose type is not in the config
+  does nothing. Scripts cannot add or remove effects yet; that is planned.
+
 ## Skill vs Skill Comparison
 
 For combat and opposed checks, **do NOT use Challenge**. Instead use `EffectiveSkills` + `Roll` directly:

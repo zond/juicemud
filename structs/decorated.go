@@ -261,16 +261,6 @@ func (v *Object) SetBodyParts(p map[string]BodyPartState) {
 	defer v.Unlock()
 	v.Unsafe.BodyParts = p
 }
-func (v *Object) GetStatusEffects() []StatusEffect {
-	v.RLock()
-	defer v.RUnlock()
-	return v.Unsafe.StatusEffects
-}
-func (v *Object) SetStatusEffects(p []StatusEffect) {
-	v.Lock()
-	defer v.Unlock()
-	v.Unsafe.StatusEffects = p
-}
 func (v *Object) GetWounds() []Wound {
 	v.RLock()
 	defer v.RUnlock()
@@ -370,4 +360,14 @@ func (v *Object) SetProtectStrength(p float32) {
 	v.Lock()
 	defer v.Unlock()
 	v.Unsafe.ProtectStrength = p
+}
+func (v *Object) GetEffects() map[string]Effect {
+	v.RLock()
+	defer v.RUnlock()
+	return v.Unsafe.Effects
+}
+func (v *Object) SetEffects(p map[string]Effect) {
+	v.Lock()
+	defer v.Unlock()
+	v.Unsafe.Effects = p
 }

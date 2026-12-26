@@ -132,6 +132,10 @@ down a little, and when it has sunk to the level of the challenge half the
 rolls are lost. So tiring does nothing for a while and then stifles
 everything, and a higher stamina level lasts longer.
 
+A weapon held in fewer parts than it wants takes more effort, in
+proportion: one hand doing the work of two faces twice the challenge, which
+is 3 levels more.
+
 Stamina is kept out of the skill lists of the attack and the defences.
 Skills rolled together are averaged, which would make stamina count as
 much as the weapon skill at all times.
@@ -163,12 +167,10 @@ metre too close is only clumsy.
 A fighter contests the distance with one opponent only, their target.
 Anyone else attacking them gets their own best distance.
 
-A fighter moves less when the parts their body stands on do not
-[work](#holding): by the share of them that is gone. A person with one
-working foot moves half as far as their roll would take them. With none,
-they do not move and do not contest the distance at all, so everyone gets
-the distance they want to them. This is all that movement in a fight
-is; crawling away outside a fight is up to the wizard.
+Hurt legs count through [skill modifiers](skill-system.md#skill-modifiers):
+a person loses 3 levels of footwork for each foot that does not
+[work](#holding). Three levels halve a roll, so one foot is half the
+footwork and none is a quarter.
 
 A fighter with several attacks wants one distance, that of their main
 attack, and contests it with the target of that attack. A swordsman does
@@ -339,7 +341,7 @@ A body type has parts, held in a map keyed by part ID. Each part has:
 | Bleed multiplier | 0 means it does not bleed. |
 | Can hold | Whether it can hold things. |
 | Natural attack | A weapon type for attacking with the bare part, if any. |
-| Stands | Whether the body stands on the part. For a person, the feet. |
+| Impairs | Skills that change while the part does not work, and by how many levels each. See [skill modifiers](skill-system.md#skill-modifiers). |
 
 The body type itself has a dodge bonus, a healing challenge, the numbers for
 [bleeding](#bleeding), and a challenge and penalty each for
@@ -791,7 +793,7 @@ protects nothing.
 
 Each of these gets its own short design round when its turn comes: ranged
 attacks, chasing and moving during a
-fight, status effects, cover, flanking, grappling, guarding, terrain, and a
+fight, effects that do more than change skills, cover, flanking, grappling, guarding, terrain, and a
 successful parry making the parrier's next attack better.
 
 The engine has no pools for stamina or focus. Tiredness is skill recharge,
@@ -832,7 +834,7 @@ line on what its simulation showed and what changed because of it, under
 | 11 | Stances | Do stances give real choices? | accepted |
 | 12 | Fleeing | Can a fighter get away, and from whom? | accepted |
 | 13 | Aiming at parts and protecting parts | Are they real choices, and for whom? | accepted |
-| 14 | Hurt legs: moving less on fewer working feet | Does a lame fighter lose the distance and fail to get away? | simulated |
+| 14 | Skill modifiers from broken parts and temporary effects, hurt legs, more effort with fewer hands | Does a lame fighter lose the distance and fail to get away? Is a weapon in too few hands tiring? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -859,6 +861,9 @@ line on what its simulation showed and what changed because of it, under
 - Body types name the skills for footwork and for backing out of a fight,
   with the stride and the distance that is far enough. The caller times
   the steps and decides when a fighter has got away.
+- Skill modifiers are in `structs/structs.go`. An object can store
+  temporary effects, but nothing in the server adds or removes them yet,
+  and no effect type is built in.
 - Aiming and protecting are in `structs/attack.go` as `Focus`. An object
   can store the parts it aims at and protects, and how hard, but nothing in
   the server sets them yet.
@@ -1610,42 +1615,64 @@ says so. Without either, A wins 50% and 6% of fights end with a head off.
 
 Accepted.
 
-**Step 14.** A fighter moves less by the share of their feet that do not
-work, and with none does not contest the distance. 3,000 fights per
-scenario, all skills at 10, parry and dodge, unarmoured.
+**Step 14.** Skills can be changed by body parts that do not work and by
+temporary effects. A person loses 3 levels of footwork for each foot that
+does not work. A weapon in fewer hands than it wants takes more effort.
+2,000 to 3,000 fights per scenario, all skills at 10, parry and dodge,
+unarmoured.
 
 | Scenario | A wins |
 |---|---|
-| Sword against sword, A on one foot or none | 50% |
+| Sword against sword, A on one foot or none | 51% |
 | Spear against sword | 78% |
-| Spear on one foot against sword | 56% |
-| Spear on no feet against sword | 5% |
+| Spear on one foot against sword | 30% |
+| Spear on no feet against sword | 10% |
 | Spear against sword on one foot | 97% |
-| Dagger against sword | 38% |
-| Dagger on one foot against sword | 15% |
-| Dagger against sword on one foot | 56% |
+| Dagger against sword | 39% |
+| Dagger on one foot against sword | 12% |
+| Dagger against sword on one foot | 71% |
+| Sword on one foot, footwork in the attack and dodge skills, against the same whole | 21% |
+| The same on no feet | 7% |
 
 | A flees from a sword | Gets away |
 |---|---|
-| Whole | 85% |
-| On one foot | 29% |
+| Whole | 84% |
+| On one foot | 9% |
 | On one foot, footwork five better | 99% |
-| On no feet | 0% |
-| Whole, the pursuer on one foot | 98% |
+| On no feet | 1% |
+| Whole, the pursuer on one foot | 100% |
+
+With an effort roll on every attack and parry, stamina 10 against level 0:
+
+| Scenario | A wins |
+|---|---|
+| A sword that wants two hands, in two, against the same | 49% |
+| The same in one hand, at no other penalty, against it in two | 42% |
+| Greatsword against sword | 61% |
+| Greatsword in one hand against sword | 4% |
 
 - Feet matter exactly when distance does. Two swordsmen want the same
-  distance, so a lame one loses nothing. A lame spearman cannot keep a
-  sword off, and a lame swordsman cannot get inside a spear.
-- A lame fighter rarely gets away, unless their footwork is much better.
-- Feet are also hurt during fights, which moved earlier results. Fleeing
-  whole from a sword now succeeds 85% of the time, down from 91%, and from
-  two swords 23%, down from 30%. Fleeing at half health gets away 23% of
-  the time, down from 33%. The dagger against the sword wins 37%, down
-  from 40%, because the dagger has to close in.
-- Aiming at legs still does not pay. A sword aiming at a spearman's legs,
-  ten levels better at aiming, wins 19% against 22% without. A leg is a
-  large target but takes three points to disable, and one leg only halves
-  the movement.
+  distance, so a lame one loses nothing, unless a wizard puts footwork
+  into the sword's skills: then one foot loses four fights in five.
+- A lame spearman cannot keep a sword off, a lame swordsman cannot get
+  inside a spear, and a lame fighter does not get away.
+- Footwork is sensitive. Ten levels per foot left a one-footed spearman
+  winning 9% and nobody fleeing; three levels, which halves the roll, is
+  already a heavy handicap.
+- The first version was a special rule: a fighter moved less by the share
+  of feet lost. Skill modifiers replaced it, so that one mechanism covers
+  legs, hands on a ladder and a curse, and the wizard sets the numbers.
+- Fewer hands cost seven points through effort alone. For the greatsword
+  it hardly shows, because its penalty of five levels on the roll has
+  already lost the fight.
+- Feet are also hurt during fights, which moved earlier results by three
+  to five points where distance matters. Fleeing whole from a sword
+  succeeds 84% of the time, down from 91%, and from two swords 23%, down
+  from 30%. Fleeing at half health gets away 23% of the time, down from
+  33%. The dagger against the sword wins 37%, down from 40%, and two
+  daggers against a sword 49%, down from 53%.
+- Aiming at legs still does not pay: a swordsman ten levels better at
+  aiming wins 23% against a spearman, the same as without.
 - Not accepted yet.
 
 Known risks to watch for:
