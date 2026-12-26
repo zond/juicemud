@@ -218,7 +218,8 @@ wants the best distance of their own attack.
 
 The attack roll is then lowered for the distance that is still wrong: 10
 levels per metre too far away, 4 levels per metre too close. These two,
-the closing pace and the defence penalty are the server's *combat rules*:
+the closing pace, the defence penalty and the
+[opening after a parry](#phases) are the server's *combat rules*:
 a wizard can set them, and a server that sets none gets these values. Too far costs
 more because a dagger at full stretch has little behind it, while a sword
 half a metre too close is only clumsy.
@@ -277,6 +278,18 @@ For parry, dodge and block the amount is a roll of the defender's skill.
   own [recharge rule](skill-system.md), with the weapon's pace used when
   it is longer than the skill's. A dodge is not made with a weapon. It
   can have a recovery time of its own, which no body type sets yet.
+- A parry that stops a blow outright leaves the attacker *open*: their
+  weapon is knocked out of line and they are off balance. Until their
+  next attack with that weapon is due they lose 3 levels off their dodge
+  and off every roll made with that weapon, so its parry and block.
+  Anyone can use the opening, not only the one who parried. What they
+  hold in the other hand is where it was, so a shield or second weapon
+  is not affected, and a fighter with two weapons parries with the other
+  one meanwhile. A parried fist only costs the dodge. Openings do not
+  add up: the one that lasts longest counts. Only a parry does this. A
+  dodge or block that stops a blow does not: a parry turns the blow
+  aside, the others only keep it off. The mark is a
+  temporary effect named `opened` on the fighter and on the weapon.
 - Attacks have no recovery time. How often a weapon attacks is already set
   by its pace and speed roll. Weakening attacks made soon after a parry was tried,
   and let a dagger beat a sword 98% of the time.
@@ -911,8 +924,8 @@ unconscious fighter protects nothing.
 
 Each of these gets its own short design round when its turn comes: ranged
 attacks, chasing and moving during a
-fight, effects that do more than change skills, cover, flanking, grappling, guarding, terrain, and a
-successful parry making the parrier's next attack better.
+fight, effects that do more than change skills, cover, flanking,
+grappling, guarding and terrain.
 
 Reading about real fights turned up more that the design lacks. The order
 is a judgement of how much each would change a fight.
@@ -977,6 +990,7 @@ line on what its simulation showed and what changed because of it, under
 | 18 | One handling level per attack for speed, aim and wear, and wear from the attack roll | Does a weapon still last a sensible number of fights? | accepted |
 | 19 | Effort for the struggle over distance, no aiming without a cost, dodge on the body type, combat rules as settings | Does the lighter fighter gain where the two want different distances? | simulated |
 | 20 | Every simulated fighter armed by the kit, parry and block useless when used again at once, missing hands slow and unsteady the aim, a shield that parries and bashes | Do results hold when the simulator uses only what a server uses? | simulated |
+| 21 | A parried blow leaves the attacker open until their next attack | Does it shorten fights without changing which weapon wins? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -1004,8 +1018,8 @@ line on what its simulation showed and what changed because of it, under
   with the stride and the distance that is far enough. The caller times
   the steps and decides when a fighter has got away.
 - Skill modifiers are in `structs/structs.go`. An object can store
-  temporary effects, but nothing in the server adds or removes them yet,
-  and no effect type is built in.
+  temporary effects. The only one the engine adds is the mark after a
+  parried blow, and no effect type is built in.
 - Aiming and protecting are in `structs/attack.go` as `Focus`. An object
   can store the parts it aims at and protects, and how hard, but nothing in
   the server sets them yet.
@@ -2107,4 +2121,25 @@ fights each.
 - The shield's parry and bash change nothing measurable: a sword
   parries better, and the bash is not the main attack. They matter to a
   fighter with a dagger and a shield, or one whose sword breaks.
+- Not accepted yet.
+
+**Step 21: the opening after a parry.** 2,000 fights each, without the
+opening and with it at 3 levels.
+
+| Scenario, A wins | Without | With | Time without | Time with |
+|---|---|---|---|---|
+| Sword against sword | 51% | 49% | 18 s | 15 s |
+| Sword, shield and dodge against the same | 49% | 49% | 36 s | 28 s |
+| Dagger against sword | 13% | 14% | 20 s | 17 s |
+| Spear against sword | 88% | 81% | 34 s | 30 s |
+| Sword and shield against sword | 78% | 76% | 23 s | 19 s |
+| Two daggers against a sword | 41% | 39% | 16 s | 15 s |
+
+- Fights are shorter, by about a sixth between two swords and a fifth
+  with shields, and even fights stay even.
+- 35 of 219 scenarios move by 3 points or more. Nearly all have a spear
+  in them, and the spear loses about 7 points. It strikes while the
+  shorter weapon cannot reach, so it is the one parried most, and each
+  parried thrust leaves it open. It still wins four fights in five.
+- The shield keeps its worth, since a parried sword does not lower it.
 - Not accepted yet.

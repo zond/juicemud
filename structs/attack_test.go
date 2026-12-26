@@ -1549,3 +1549,85 @@ func TestWeaponInTooFewHandsIsSlowerAndHarderToAim(t *testing.T) {
 		t.Errorf("in one hand the aimed blow has force %v, want less than a tenth of %v: the aim costs more too", clumsy, even)
 	}
 }
+
+func TestParriedBlowOpensTheAttackerAndTheirWeaponUntilTheirNextAttack(t *testing.T) {
+	now := time.Unix(1000, 0)
+	ctx := newTestContext(testConfig(), now)
+	skills := map[string]float32{"sword": 20, "parry": 20, "dodge": 20, "block": 20}
+	parry := Defences{Parry: Defence{Skills: map[string]bool{"parry": true}}}
+	blade := func() Gear {
+		return Gear{Item: &Object{Unsafe: &ObjectDO{ID: "blade", Health: 10, MaxHealth: 10}}}
+	}
+	swing := *testSword
+	swing.Pace, swing.Weapon = 2, blade()
+	opening := DefaultCombatRules().Opening
+
+	// A parry that takes only part of the blow opens nothing.
+	attacker := fighter("a", 100, skills)
+	if r := swing.Resolve(ctx, attacker, fighter("d", 100, skills), parry, 0, fixedRng(t, 0.9, 0.1, 0.5, 0, 0, 0, 0, 0)); r.StoppedBy != "" {
+		t.Fatalf("the weak parry stopped the blow")
+	}
+	if attacker.opening(ctx) != 0 || swing.Weapon.penalty(ctx) != 0 {
+		t.Errorf("a blow that got through left its attacker open")
+	}
+
+	// One that stops it opens the attacker and the weapon, and nothing
+	// else they hold, until the next attack with it is due.
+	r := swing.Resolve(ctx, attacker, fighter("d", 100, skills), parry, 0, fixedRng(t, 0.1, 0.9))
+	if r.StoppedBy != ParryPhase {
+		t.Fatalf("stopped by %q, want the parry", r.StoppedBy)
+	}
+	other := blade()
+	if got := swing.Weapon.penalty(ctx); got != opening {
+		t.Errorf("rolls with the parried weapon lose %v levels, want %v", got, opening)
+	}
+	if got := other.penalty(ctx); got != 0 {
+		t.Errorf("rolls with another item lose %v levels, want 0", got)
+	}
+	due := newTestContext(testConfig(), now.Add(r.Next))
+	if attacker.opening(due) != 0 || swing.Weapon.penalty(due) != 0 {
+		t.Errorf("still open when the next attack is due")
+	}
+
+	// The open fighter dodges worse by the opening, and parries with the
+	// parried weapon worse by it. A dodge that stops a blow opens nobody.
+	guard := Defences{Dodge: Defence{Skills: map[string]bool{"dodge": true}}}
+	foe := fighter("d", 100, skills)
+	fresh := testSword.Resolve(ctx, foe, fighter("x", 100, skills), guard, 0, fixedRng(t, 0.9, 0.5, 0, 0, 0)).Removed[DodgePhase]
+	opened := testSword.Resolve(ctx, foe, attacker, guard, 0, fixedRng(t, 0.9, 0.5, 0, 0, 0)).Removed[DodgePhase]
+	if want := fresh * math.Pow(10, -opening/10); !near(opened, want) {
+		t.Errorf("the open fighter's dodge took %v, want %v", opened, want)
+	}
+	if foe.opening(ctx) != 0 {
+		t.Errorf("a dodged blow left its attacker open")
+	}
+	withBlade := Defences{Parry: Defence{Skills: map[string]bool{"parry": true}, Gear: swing.Weapon}}
+	withOther := Defences{Parry: Defence{Skills: map[string]bool{"parry": true}, Gear: other}}
+	parried := func(who *Object, with Defences) float64 {
+		return testSword.Resolve(ctx, fighter("e", 100, skills), who, with, 0, fixedRng(t, 0.9, 0.5, 0, 0, 0, 0)).Removed[ParryPhase]
+	}
+	steady := parried(fighter("y", 100, skills), withOther)
+	if got, want := parried(fighter("y", 100, skills), withBlade), steady*math.Pow(10, -opening/10); !near(got, want) {
+		t.Errorf("a parry with the parried weapon took %v, want %v", got, want)
+	}
+	if got := parried(attacker, withOther); !near(got, steady) {
+		t.Errorf("the open fighter's parry with another item took %v, want %v as when not open", got, steady)
+	}
+
+	// A block that stops a blow opens nobody.
+	blocked := fighter("b", 100, skills)
+	shield := Defences{Block: Defence{Skills: map[string]bool{"block": true}}}
+	if r := swing.Resolve(ctx, blocked, fighter("d", 100, skills), shield, 0, fixedRng(t, 0.1, 0, 0.9)); r.StoppedBy != BlockPhase {
+		t.Fatalf("stopped by %q, want the block", r.StoppedBy)
+	}
+	if blocked.opening(ctx) != 0 {
+		t.Errorf("a blocked blow left its attacker open")
+	}
+
+	// A shorter opening does not replace a longer one.
+	attacker.open(Stamp(now.Add(time.Hour)).Uint64())
+	attacker.open(Stamp(now.Add(time.Minute)).Uint64())
+	if got := attacker.Unsafe.Effects[Opened].ExpiresAt; got != Stamp(now.Add(time.Hour)).Uint64() {
+		t.Errorf("the opening ends at %v, want the later time kept", got)
+	}
+}

@@ -59,6 +59,8 @@ heads and limbs where the torso was armoured, so it should pay.
 **B8. The spear costs nothing in one hand.** The accounts of spear against
 sword describe a spear in two hands. Ours is as good in one, which favours
 spear and shield most.
+Decided: the test gear gets two spears, a short one for one hand and a
+long one that wants two, instead of one spear that is both. Not built.
 
 **B9. It is easier to flee from a spear (93%) than from a dagger (82%).**
 Probably because the fight starts further apart. It looks backwards for a

@@ -150,6 +150,13 @@ type CombatRules struct {
 	// not, so the longer weapon is easier to keep at its distance than to
 	// get inside of.
 	ClosingPace float64
+
+	// Opening is how many levels a fighter loses when their blow is
+	// parried, until their next attack with that weapon is due: off
+	// their dodge, and off every roll made with the weapon, which is
+	// knocked out of line. Whatever else they hold is where it was.
+	// A parry is a redirection, so this belongs to the parry alone.
+	Opening float64
 }
 
 // UnmarshalJSON reads the rules over the built-in ones, so that a server
@@ -166,7 +173,7 @@ func (r *CombatRules) UnmarshalJSON(data []byte) error {
 
 // DefaultCombatRules returns the combat rules of a server that has set none.
 func DefaultCombatRules() CombatRules {
-	return CombatRules{DefencePenalty: 3, TooFarPenalty: 10, TooClosePenalty: 4, ClosingPace: 0.8}
+	return CombatRules{DefencePenalty: 3, TooFarPenalty: 10, TooClosePenalty: 4, ClosingPace: 0.8, Opening: 3}
 }
 
 // DefaultBodyConfigs returns the built-in body configurations.

@@ -256,12 +256,17 @@ func (g Gear) Broken() bool {
 	return g.Item != nil && g.Item.Dead()
 }
 
-// penalty is how many levels the item's condition takes off a roll.
-func (g Gear) penalty() float64 {
-	if g.Item == nil || g.Item.Unsafe.MaxHealth <= 0 {
+// penalty is how many levels a roll made with the item loses: to its
+// condition, and to having just been parried, see CombatRules.Opening.
+func (g Gear) penalty(ctx Context) float64 {
+	if g.Item == nil {
 		return 0
 	}
-	return g.ConditionPenalty * float64(1-g.Item.Unsafe.Health/g.Item.Unsafe.MaxHealth)
+	penalty := g.Item.opening(ctx)
+	if g.Item.Unsafe.MaxHealth > 0 {
+		penalty += g.ConditionPenalty * float64(1-g.Item.Unsafe.Health/g.Item.Unsafe.MaxHealth)
+	}
+	return penalty
 }
 
 // wear damages the item through the normal damage rule. An item without a
@@ -335,12 +340,12 @@ type Armour struct {
 //
 // Protection is full from an even use roll, and deflection only starts
 // there: a wearer first learns to be protected and then to spare the armour.
-func (a Armour) stops(damageType string, quality, penetration float64) float64 {
+func (a Armour) stops(ctx Context, damageType string, quality, penetration float64) float64 {
 	level, protects := a.Protection[damageType]
 	if !protects || a.Broken() {
 		return 0
 	}
-	return math.Pow(10, (level-a.Use.at(quality)-a.penalty()-penetration)/10) / 2
+	return math.Pow(10, (level-a.Use.at(quality)-a.penalty(ctx)-penetration)/10) / 2
 }
 
 // deflected is the share of a blow the layer turns aside at a use roll of
@@ -561,7 +566,7 @@ func (a *Attack) land(ctx Context, attacker, defender *Object, cfg BodyConfig, l
 		}
 		stopped := make(map[string]float64, len(forces))
 		for damageType, force := range forces {
-			forces[damageType] = math.Max(0, force-layer.stops(damageType, quality, a.Penetration[damageType]))
+			forces[damageType] = math.Max(0, force-layer.stops(ctx, damageType, quality, a.Penetration[damageType]))
 			stopped[damageType] = written * (force - forces[damageType]) / result.Force * (1 - layer.deflected(quality))
 		}
 		layer.wear(ctx, stopped, rng)
@@ -668,7 +673,11 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 	rules := ctx.ServerConfig().GetCombatRules()
 	level := func(p phase) float64 {
 		overwork(ctx, defences.Effort, p.Overwork, defender, attacker.Unsafe.ID, rng)
-		return p.Bonus + modifier(defences.Stance.defence(p.name), guard) - protectCost - rules.DefencePenalty - p.penalty() - tired + defender.effectiveSkills(ctx, p.Skills, p.Recovery)
+		open := 0.0
+		if p.name == DodgePhase && awake {
+			open = defender.opening(ctx)
+		}
+		return p.Bonus + modifier(defences.Stance.defence(p.name), guard) - protectCost - rules.DefencePenalty - p.penalty(ctx) - tired - open + defender.effectiveSkills(ctx, p.Skills, p.Recovery)
 	}
 
 	// EffectiveSkills applies forgetting each time it is called, so every
@@ -677,7 +686,7 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 	// first phase is always reached, and its level is what the attacker
 	// learns against.
 	handicapped := a.handicap(ctx, attacker, defender.Unsafe.ID, rng)
-	attackLevel := attacker.EffectiveSkills(ctx, a.Skills) - a.distancePenalty(rules, distance) - a.Penalty - a.Weapon.penalty() - handicapped - a.Effort.cost(ctx, attacker, defender.Unsafe.ID, rng) +
+	attackLevel := attacker.EffectiveSkills(ctx, a.Skills) - a.distancePenalty(rules, distance) - a.Penalty - a.Weapon.penalty(ctx) - handicapped - a.Effort.cost(ctx, attacker, defender.Unsafe.ID, rng) +
 		modifier(a.Stance.Attack, a.Stance.hold(ctx, attacker, defender.Unsafe.ID, rng))
 	overwork(ctx, a.Effort, a.Overwork, attacker, defender.Unsafe.ID, rng)
 	aimed, aimCost := a.Aim.roll(ctx, attacker, defender.Unsafe.ID, a.Handling+a.Penalty, rng)
@@ -720,5 +729,37 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 	}
 
 	result.Next = a.interval(ctx, attacker, defender.Unsafe.ID, handicapped, rng)
+	if result.StoppedBy == ParryPhase {
+		until := Stamp(ctx.Now().Add(result.Next)).Uint64()
+		attacker.open(until)
+		if a.Weapon.Item != nil {
+			a.Weapon.Item.open(until)
+		}
+	}
 	return result
+}
+
+// Opened is the ID of the effect on a fighter whose blow was parried, and
+// on the weapon they struck with. It has no effect type: it only marks
+// the time, and CombatRules.Opening says what it costs.
+const Opened = "opened"
+
+// open marks the object as open until the given time. A mark already
+// there that lasts longer is kept: openings do not add up.
+func (o *Object) open(until uint64) {
+	if o.Unsafe.Effects[Opened].ExpiresAt >= until {
+		return
+	}
+	if o.Unsafe.Effects == nil {
+		o.Unsafe.Effects = map[string]Effect{}
+	}
+	o.Unsafe.Effects[Opened] = Effect{ExpiresAt: until}
+}
+
+// opening is how many levels the object loses to having been parried.
+func (o *Object) opening(ctx Context) float64 {
+	if o.Unsafe.Effects[Opened].ExpiresAt <= Stamp(ctx.Now()).Uint64() {
+		return 0
+	}
+	return ctx.ServerConfig().GetCombatRules().Opening
 }

@@ -250,7 +250,9 @@ Modifiers come from two places, and they add up:
   the game time it runs out; 0 is never. The effect type lists skills and
   levels. An effect that has run out is ignored and removed the next time
   the object's skills are read. An effect whose type is not in the config
-  does nothing. Scripts cannot add or remove effects yet; that is planned.
+  does nothing to skills. The ID `opened` is taken: the engine uses it,
+  without a type, to mark a fighter whose blow was
+  [parried](combat-system.md#phases). Scripts cannot add or remove effects yet; that is planned.
 
 ## Skill vs Skill Comparison
 

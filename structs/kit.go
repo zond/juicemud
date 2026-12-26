@@ -139,7 +139,7 @@ func (o *Object) Kit(ctx Context, held map[string]*Object, worn map[string][]Arm
 	defences.Effort = cfg.effortUnder(heldLoad(ctx, held) + armourLoad(worn))
 	better := func(candidate, best Defence) bool {
 		return len(candidate.Skills) > 0 &&
-			(len(best.Skills) == 0 || candidate.Bonus-candidate.penalty() > best.Bonus-best.penalty())
+			(len(best.Skills) == 0 || candidate.Bonus-candidate.penalty(ctx) > best.Bonus-best.penalty(ctx))
 	}
 	for _, source := range o.weaponSources(ctx, cfg, held, aims) {
 		if attack, found := source.weapon.Attacks[source.weapon.Default]; found && source.attacks {

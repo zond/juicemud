@@ -410,6 +410,9 @@ func fight(sc scenario, rng *rand.Rand, out io.Writer) outcome {
 	for name, stance := range stances() {
 		ctx.config.SetStance(name, stance)
 	}
+	rules := structs.DefaultCombatRules()
+	rules.Opening = opening
+	ctx.config.SetCombatRules(rules)
 	b := &battle{
 		sc: sc, ctx: ctx, rng: rng, out: out, start: start,
 		distances: map[[2]*fighter]float64{},
@@ -809,6 +812,7 @@ func main() {
 	flag.Float64Var(&effortPenalty, "effort", effortPenalty, "Levels the worst effort roll costs an attack or defence.")
 	flag.Float64Var(&aimCost, "aimcost", aimCost, "Levels an even aim roll takes off the attack, per level of aim strength. 0 means nobody can aim.")
 	flag.Float64Var(&protectCost, "protectcost", protectCost, "Levels an even protect roll takes off each defence, per level of protect strength. 0 means nobody can protect parts.")
+	flag.Float64Var(&opening, "opening", opening, "Levels a parried fighter loses off their dodge and off rolls with the parried weapon, until their next attack.")
 	flag.Float64Var(&footLevels, "foot", footLevels, "Levels of footwork a person loses for each foot that does not work.")
 	only := flag.String("only", "", "Run only the scenarios with this in their name.")
 	flag.Parse()

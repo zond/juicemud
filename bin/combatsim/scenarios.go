@@ -60,6 +60,9 @@ func person(name string, level float32) side {
 // of strength. They are placeholders.
 var aimCost, protectCost = 0.1, 0.03
 
+// opening is CombatRules.Opening for the fights.
+var opening = structs.DefaultCombatRules().Opening
+
 // footLevels is how many levels of footwork a person loses for each foot
 // that does not work. It is a placeholder.
 var footLevels = 3.0
