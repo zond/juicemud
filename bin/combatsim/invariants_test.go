@@ -158,7 +158,8 @@ func TestFightsMatchWhatIsKnown(t *testing.T) {
 
 		{"a hurt foot is worse for one who needs distance", plain, "legs: spear against sword", "legs: spear on one foot against sword", 0.1, aWins},
 		{"two hurt feet are worse than one", plain, "legs: spear on one foot against sword", "legs: spear on no feet against sword", 0.05, aWins},
-		{"a hurt foot is worse for one who needs distance", plain, "legs: dagger against sword", "legs: dagger on one foot against sword", 0.1, aWins},
+		// A dagger wins too seldom against a sword for a wide margin.
+		{"a hurt foot is worse for one who needs distance", plain, "legs: dagger against sword", "legs: dagger on one foot against sword", 0.05, aWins},
 		{"a lame opponent is easier", plain, "legs: spear against sword on one foot", "legs: spear against sword", 0.05, aWins},
 		{"it is harder to flee on a hurt foot", plain, "flee: from a sword", "legs: flee on one foot from a sword", 0.2, escapes},
 		{"it is easier to flee from the lame", plain, "legs: flee from a sword on one foot", "flee: from a sword", 0.05, escapes},

@@ -1852,6 +1852,36 @@ per scenario, all skills at 10, parry and dodge, unarmoured.
 - Both fists against one fist is 79%. That looks too high.
 - Fleeing from several got easier again: pursuers out of reach strike no
   blows, where their wild ones used to land now and then.
+
+The test dagger was then given a parry 3 levels worse than the sword's.
+Until now it parried at the sword's level, which let two daggers beat a
+sword 60% of the time. It still recovers four times as fast. A short blade
+with a small guard and little leverage stops a blow worse than a sword
+does. This is a number on a test weapon, not a rule.
+
+| Scenario | A wins | With the old dagger |
+|---|---|---|
+| Dagger against sword | 12% | 28% |
+| Dagger with 5 better footwork against sword | 61% | 82% |
+| Dagger against dagger | 49% | 50% |
+| Two daggers against sword | 39% | 60% |
+| Two daggers, ten better at multi wielding, against sword | 49% | 68% |
+| Spear against dagger | 93% | 83% |
+| Dagger against sword, both in mail | 33% | 57% |
+| Dagger against sword on one foot | 38% | 61% |
+| Two with daggers against one sword | 94% | 98% |
+
+- Two daggers now lose to a sword unless the fighter is trained for it,
+  and then it is even.
+- A dagger no longer beats a sword when both wear mail.
+- One dagger wins 12% against a sword. The only figure found for this
+  match-up is a guess of about 30% from fencers on a forum, which the old
+  dagger matched and this one does not. Nobody has measured it.
+- With a penalty of 2 levels instead of 3, the dagger wins 16% against a
+  sword, two daggers 45%, trained 55%, and 41% when both wear mail. Either
+  number makes two daggers lose to a sword.
+- A dagger fighter's free fist is worth 15 points against a sword: 27%
+  with it, 12% without.
 - Not accepted yet.
 
 Known risks to watch for:

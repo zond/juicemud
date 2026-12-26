@@ -64,10 +64,6 @@ it is the best explanation of the numbers.
 swords, where it was 30% before closing was slowed and 40% before reach.
 Pursuers out of reach strike no blows.
 
-**B6. A dagger beats a sword 60% of the time when both wear mail.** An
-earlier item, still open. Mail does stop cuts better than thrusts, so the
-direction is right. The size is the question.
-
 **B7. Aiming at what armour leaves bare does not pay.** Against a mail
 shirt a swordsman wins less when aiming at head and legs than when not
 aiming; the numbers are under step 13 of
@@ -79,7 +75,7 @@ heads and limbs where the torso was armoured, so it should pay.
 sword describe a spear in two hands. Ours is as good in one, which favours
 spear and shield most.
 
-**B9. It is easier to flee from a spear (93%) than from a dagger (77%).**
+**B9. It is easier to flee from a spear (93%) than from a dagger (82%).**
 Probably because the fight starts further apart. It looks backwards for a
 weapon with reach. No evidence was found either way.
 
@@ -96,9 +92,10 @@ enough.
 **B12. A second weapon that reaches still adds its attacks in full.** Each
 part has its own timer, as if it were a second fighter, slowed only by
 the multi-wielding cost. One body has one rhythm: a second weapon should
-add some attacks, not twice as many. Two daggers beat a sword 60%. A
-dagger fighter's free fist is worth 19 points against a sword: 47% with
-it, 28% without.
+add some attacks, not twice as many. The results this produces are
+accepted as reasonable for now: with a dagger that parries worse than a
+sword, two daggers win 39% against a sword and one wins 12%. A dagger
+fighter's free fist is still worth 15 points: 27% with it.
 
 **B13. How the main attack is chosen.** It is the one whose perfect blow
 does the most damage. A fighter cannot choose to lead with another. With
@@ -109,6 +106,9 @@ should aiming at a second target cost the leading attack too?
 
 - The built-in person's multi-wielding and multi-targeting: level 15,
   penalty 8. Set to stay near earlier results, not from any source.
+- The test dagger's parry, 3 levels worse than the sword's. One dagger
+  then wins 12% against a sword, where the old dagger's 28% matched the
+  one guess found, about 30%. At 2 levels it wins 16%.
 - Reach: half a metre beyond the best distance for the test weapons and
   the built-in fist. No source.
 - The effort penalty, 10 levels in the simulations. No weapon type has one
