@@ -789,7 +789,7 @@ line on what its simulation showed and what changed because of it, under
 | 9 | Holding rules, natural attacks, several attacking parts | Is two fists against one sword a fair picture? | accepted |
 | 10 | Several fighters, multi targeting | Do three against one and one against three come out right? | accepted |
 | 11 | Stances | Do stances give real choices? | accepted |
-| 12 | Fleeing | Can a fighter get away, and from whom? | simulated |
+| 12 | Fleeing | Can a fighter get away, and from whom? | accepted |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -1266,7 +1266,6 @@ shirt. All fighters have every skill at 10 unless it says so.
   levels better at the sword wins 91% in mail against 74% without.
 - The damage type decides. Mail is weak against points, so in mail the
   dagger beats the sword and the spear nearly always does.
-- Not accepted yet.
 
 **Step 8.** Items lose condition and work worse as they do. Armour now
 protects in full from an even use roll, and deflects only above that. The
@@ -1508,7 +1507,6 @@ A fighter who fights, and flees once at half health or less:
   took a median of 13 minutes. Wanting one stride more each step fixed it.
 - A lost foot or leg does not slow a fighter down. Nothing in the rules
   ties footwork to legs yet.
-- Not accepted yet.
 
 Known risks to watch for:
 

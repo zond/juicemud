@@ -91,12 +91,12 @@ type Snapshottable[T any] interface {
 	Serialized() []byte
 }
 
-func Clone[T any, S Serializable[T]](t *T) (*T, error) {
-	s := S(t)
-	b := make([]byte, s.Size())
-	s.Marshal(b)
+// Clone returns a deep copy of t. It copies from Serialized, not from Size
+// followed by Marshal, because t may change between those two calls and then
+// overrun the buffer.
+func Clone[T any, S Snapshottable[T]](t *T) (*T, error) {
 	result := new(T)
-	if err := S(result).Unmarshal(b); err != nil {
+	if err := S(result).Unmarshal(S(t).Serialized()); err != nil {
 		return nil, juicemud.WithStack(err)
 	}
 	return result, nil
