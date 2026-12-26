@@ -126,7 +126,7 @@ Rolls are made at the moment of the action they affect:
 | Attack | Once per attack |
 | Footwork | Once each per attack, unless both have the distance they want or the target does not contest it |
 | Parry, dodge, block | Once each per attack that reaches them |
-| Effort | Once per attack, and once per defence used, if it has an effort challenge. More often with a weapon in too few hands |
+| Effort | Once per attack made, and once per attack defended against, if the body has an effort challenge. More often with a weapon in too few hands |
 | Speed | Once per attack, to time the next one |
 | Armour use | Once per layer, per hit that reaches it |
 | Weapon wear | Once per attack that lands |
@@ -149,16 +149,30 @@ perfect, unopposed blow. Only a [critical hit](#critical-hits) does more.
 
 ### Effort
 
-An attack, parry, dodge or block may have an *effort challenge*: normally
-the fighter's stamina against a level for how heavy the thing is to use. It
-is rolled every time the attack or defence is used.
+Fighting is work, and more work the more a fighter carries. A body type may
+have an *effort challenge*: normally the fighter's stamina against a level
+for fighting with nothing wielded or worn. A body without one never tires.
+
+Every weapon type and every piece of armour has a *load*: how much work it
+is to fight with, where 1 is as much again as fighting bare. The loads of
+everything the fighter wields and wears are added up, and the total raises
+the level of the challenge. A load of 1 doubles the work, which is 3
+levels; a load of 9 is 10 levels. A suit that covers several parts counts
+once, and a broken item weighs what a whole one does. A natural attack
+has no load: the body's own level is for fighting bare. A shield is carried while attacking and mail while parrying, so the
+one challenge is used for everything the fighter does.
+
+It is rolled once for every attack made, and once for every blow defended
+against, however many defences the blow gets through. Striking is at least
+as much work as warding off, so a defender does not tire three times as
+fast as the one attacking them.
 
 It is a [requirement](#rolls), with a written penalty: how many levels
 being worn out can cost at most.
 
 - An even roll or better changes nothing.
-- A worse one lowers the attack or defence, by more the worse it is, up to
-  the penalty.
+- A worse one lowers the attack, or every defence against that blow, by
+  more the worse it is, up to the penalty.
 
 Stamina is an ordinary skill with a long recharge time. A rested fighter
 with trained stamina almost never rolls below even. Each use wears stamina
@@ -166,11 +180,11 @@ down a little, and when it has sunk to the level of the challenge half the
 rolls cost something. So tiring does nothing for a while and then weighs on
 everything, and a higher stamina level lasts longer.
 
-A weapon held in fewer parts than it wants is more work: its effort is
-rolled one extra time for each [missing part](#holding), before the roll
-that counts. The extra rolls change nothing now, but each wears stamina
-down, so the fighter tires sooner. Half a missing part is an even chance of
-one extra roll.
+A weapon held in fewer parts than it wants is more work: each attack, parry
+or block with it rolls the effort one extra time for each
+[missing part](#holding), after the roll that counts. The extra rolls
+change nothing now, but each wears stamina down, so the fighter tires
+sooner. Half a missing part is an even chance of one extra roll.
 
 Stamina is kept out of the skill lists of the attack and the defences.
 Skills rolled together are averaged, which would make stamina count as
@@ -283,6 +297,7 @@ An armour type has:
 - a protection level per damage type,
 - a use [requirement](#rolls): the wearer's skills against how awkward the
   armour is, and a penalty in levels,
+- a [load](#effort): how much work it is to fight in,
 - a deflection share, from 0 to 1.
 
 When the force reaches a layer, the wearer rolls the use requirement. Each
@@ -393,7 +408,8 @@ A body type has parts, held in a map keyed by part ID. Each part has:
 | Natural attack | A weapon type for attacking with the bare part, if any. |
 | Impairs | Skills that change as the part is hurt, and by how many levels each when it gives [no use](#holding) at all. See [skill modifiers](skill-system.md#skill-modifiers). |
 
-The body type itself has a dodge bonus, a healing challenge, the numbers for
+The body type itself has a dodge bonus, an [effort](#effort) challenge and
+penalty, a healing challenge, the numbers for
 [bleeding](#bleeding), and a challenge and penalty each for
 [multi wielding and multi targeting](#targets). It also names the skills
 for footwork and for [backing out of a fight](#fleeing), and the challenge
@@ -539,7 +555,8 @@ challenge, and the challenge and cost for
 [aiming](#aiming-and-protecting).
 
 The weapon type as a whole has how many holding parts it wants, a penalty per
-missing hand, how it parries and blocks, and a condition penalty.
+missing hand, how it parries and blocks, a condition penalty, and its
+[load](#effort).
 
 A body part's natural attack is a weapon type too. A hand names `fist`, a
 dragon's jaw names `dragonBite`. Punching and stabbing run through the same
@@ -864,9 +881,9 @@ is a judgement of how much each would change a fight.
 1. Both fighters hitting at once. In an analysis of some 314,000
    exchanges in tournaments with blunt swords, both scored in 13% to 26%,
    depending on the rules.
-2. What armour costs the wearer in stamina and movement. Walking in 30 to
-   50 kg of plate took about twice the energy of walking without (Askew
-   and others, 2012).
+2. What armour costs the wearer in movement. Its cost in stamina is its
+   [load](#effort): walking in 30 to 50 kg of plate took about twice the
+   energy of walking without (Askew and others, 2012).
 3. Gaps within a covered part, such as a visor or an armpit, for an aim to
    find. Parts with no armour at all can be aimed at today.
 4. Room: a doorway that lets one fighter meet two one at a time, a limit
@@ -916,6 +933,7 @@ line on what its simulation showed and what changed because of it, under
 | 13 | Aiming at parts and protecting parts | Are they real choices, and for whom? | accepted |
 | 14 | Skill modifiers from hurt parts and temporary effects, hurt legs and hands, more effort with fewer hands, slower closing | Does a lame fighter lose the distance and fail to get away? Is a weapon in too few hands tiring? | simulated |
 | 15 | Reach, and a main attack that pays nothing for the parts beside it | Is a second weapon never worse than none? Does reach help the long weapon? | simulated |
+| 16 | Effort from the body and the load of all gear, one roll per blow defended | Is armour cheap in one fight and tiring over many? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -1891,6 +1909,43 @@ does. This is a number on a test weapon, not a rule.
   number makes two daggers lose to a sword.
 - A dagger fighter's free fist is worth 15 points against a sword: 27%
   with it, 12% without.
+
+**Step 16: effort from the body and all gear.** Effort used to be a
+challenge on each attack, parry and block, rolled for each defence a blow
+reached. It is now one challenge for the body, raised by the load of
+everything wielded and worn, and rolled once per blow defended. The test
+loads are placeholders: dagger 0.1, sword 0.25, spear 0.3, shield 0.4,
+greatsword 0.5, mail 0.7, plate 1. All rows are with effort.
+
+| Scenario | Before | Now |
+|---|---|---|
+| Sword against sword | 51% | 53% |
+| Spear against sword | 90% | 88% |
+| Dagger against sword | 15% | 15% |
+| Sword and shield against sword | 78% | 75% |
+| Greatsword against sword | 63% | 57% |
+| Fresh against one straight from three fights | 80% | 83% |
+| 8 better at everything, beaten of a line of 20 | 11.9 | 11.7 |
+
+What armour costs. "Weightless" is the same armour with no load.
+
+| Scenario | Weightless | With load |
+|---|---|---|
+| Sword in mail against sword | 93% | 90% |
+| Sword in plate against sword | 98% | 98% |
+| In mail, straight from three fights, against a fresh sword | 52% | 29% |
+| In plate, straight from three fights, against a fresh sword | 79% | 48% |
+| In mail, 5 better, beaten of a line of 20 | 8.3 | 7.2 |
+| In plate, 5 better, beaten of a line of 20 | 9.6 | 8.1 |
+
+- Armour is nearly free in one fight and costs stamina over several. It
+  still pays: the same fighter without armour beats 6.3 of the line.
+- A shield now costs something to carry: all of its drop is load.
+- Fighters set up with a weapon in their hands used to pay no effort for
+  dodging, and now pay for every blow defended. That is about half of the
+  greatsword's drop, and most of the drop for the fighter holding a line
+  with a two-handed grip, who beats 12.0 of 20 where it was 15.2. The
+  rest is load.
 - Not accepted yet.
 
 Known risks to watch for:

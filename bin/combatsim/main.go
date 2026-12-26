@@ -45,6 +45,9 @@ type side struct {
 	// Attack is nil for something that does not fight back.
 	Attack   *structs.Attack
 	Defences structs.Defences
+	// Load is how much work the weapon of a side with an Attack is to
+	// fight with.
+	Load float64
 	// Holds is the weapon type in each hand, by body part. If it is set,
 	// even to nothing, the fighter fights with what they hold and with
 	// their free hands, and Attack is not used. A two-handed type in two
@@ -162,7 +165,7 @@ func worthAttacking(ctx *simContext, enemies []*fighter) []*fighter {
 // kit works out the attacks of a fighter who fights with what they hold,
 // aims them, and sets their parry and block.
 func (f *fighter) kit(ctx *simContext, candidates []*fighter) map[string]structs.Attack {
-	every, _ := f.object.Kit(ctx, f.held, nil)
+	every, _ := f.object.Kit(ctx, f.held, f.Defences.Armour, nil)
 	keys := slices.Sorted(maps.Keys(every))
 	if main, found := structs.MainAttack(every); found && !f.EveryPart {
 		keys = []string{main}
@@ -171,8 +174,8 @@ func (f *fighter) kit(ctx *simContext, candidates []*fighter) map[string]structs
 	for n, key := range keys {
 		aims[key] = f.aim(key, candidates, n).Name
 	}
-	attacks, defences := f.object.Kit(ctx, f.held, aims)
-	f.Defences.Parry, f.Defences.Block, f.Defences.Stance, f.Defences.Protect = defences.Parry, defences.Block, defences.Stance, defences.Protect
+	attacks, defences := f.object.Kit(ctx, f.held, f.Defences.Armour, aims)
+	f.Defences.Parry, f.Defences.Block, f.Defences.Stance, f.Defences.Protect, f.Defences.Effort = defences.Parry, defences.Block, defences.Stance, defences.Protect, defences.Effort
 	return attacks
 }
 
@@ -213,8 +216,7 @@ type scenario struct {
 	// fight at once.
 	Line         int
 	SkillConfigs map[string]structs.SkillConfig
-	// Effort is rolled with every attack, parry and block made with a held
-	// weapon, if it has a challenge.
+	// Effort is what fighting takes out of a person. See BodyConfig.Effort.
 	Effort structs.Requirement
 }
 
@@ -338,6 +340,29 @@ func (f *fighter) equip() {
 	f.Defences.Armour = worn
 }
 
+// burden gives a fighter with one Attack the effort of fighting under what
+// they carry. One who fights with what they hold gets it from their kit.
+func (f *fighter) burden(body structs.BodyConfig) {
+	if f.Holds != nil {
+		return
+	}
+	load := f.Load
+	if len(f.Defences.Block.Skills) > 0 {
+		load += loads["shield"]
+	}
+	// A side wears one suit, so any layer has its load.
+	for _, layers := range f.Defences.Armour {
+		load += layers[0].Load
+		break
+	}
+	f.Defences.Effort = body.EffortUnder(load)
+	if f.Attack != nil {
+		attack := *f.Attack
+		attack.Effort = f.Defences.Effort
+		f.Attack = &attack
+	}
+}
+
 // wear is the share of its condition each of the fighter's items has lost.
 func (f *fighter) wear() map[string]float64 {
 	lost := map[string]float64{}
@@ -402,6 +427,9 @@ func fight(sc scenario, rng *rand.Rand, out io.Writer) outcome {
 	}
 	for name, body := range structs.DefaultBodyConfigs() {
 		body.Protect.Cost = protectCost
+		if name == "humanoid" {
+			body.Effort = sc.Effort
+		}
 		for partID, part := range body.Parts {
 			if _, found := part.Impairs["footwork"]; found {
 				part.Impairs = map[string]float64{"footwork": -footLevels}
@@ -415,7 +443,6 @@ func fight(sc scenario, rng *rand.Rand, out io.Writer) outcome {
 	}
 	for _, weapons := range []map[string]structs.WeaponConfig{structs.DefaultWeaponConfigs(), weaponTypes()} {
 		for name, weapon := range weapons {
-			weapon = strenuous(weapon, sc.Effort)
 			ctx.config.SetWeaponConfig(name, weapon)
 		}
 	}
@@ -445,6 +472,9 @@ func (b *battle) side(team int) side {
 // enlist adds a fresh fighter to a team.
 func (b *battle) enlist(team int) *fighter {
 	f := newFighter(b.side(team), team, b.enlisted[team])
+	if body, found := b.ctx.config.GetBodyConfig(f.Body); found {
+		f.burden(body)
+	}
 	b.enlisted[team]++
 	b.teams[team] = append(b.teams[team], f)
 	return f

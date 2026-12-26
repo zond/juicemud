@@ -20,13 +20,6 @@ effect. These are the places that do not yet fit, or raise a question.
 Recommendation: one function that gives the quality of a challenge, 0.5
 when there is none.
 
-**A5. Defending costs more stamina than attacking.** The attacker rolls
-effort once per attack. The defender rolls it once per defence the blow
-reaches, up to three times.
-
-Recommendation: decide whether that is meant. It may be right: defending
-against a blow is more work than giving one.
-
 **A6. Two ways to say "how soon again".** An attack rolls its speed for
 the time to the next one. A defence has a recovery time on its skills.
 
@@ -101,8 +94,11 @@ should aiming at a second target cost the leading attack too?
   one guess found, about 30%. At 2 levels it wins 16%.
 - Reach: half a metre beyond the best distance for the test weapons and
   the built-in fist. No source.
-- The effort penalty, 10 levels in the simulations. No weapon type has one
-  built in.
+- The effort penalty, 10 levels in the simulations, and every load. The
+  built-in person has no effort challenge, so nobody tires unless a
+  wizard sets one. Should they?
+- Load is relative to the body: the same sword is as much work for a
+  giant as for a person.
 - How well plate protects.
 - The default recovery time of a defence.
 - Damage, critical damage and critical share of weapons were set for

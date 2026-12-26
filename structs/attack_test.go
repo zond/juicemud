@@ -507,7 +507,7 @@ func TestResolveLostEffortRollWeakensTheDefence(t *testing.T) {
 		ctx := newTestContext(testConfig(), time.Unix(1000, 0))
 		attacker := fighter("a", 100, map[string]float32{"sword": 20})
 		defender := fighter("d", 100, map[string]float32{"parry": defended, "stamina": 0})
-		defences := Defences{Parry: Defence{Skills: map[string]bool{"parry": true}, Effort: testEffort}}
+		defences := Defences{Parry: Defence{Skills: map[string]bool{"parry": true}}, Effort: testEffort}
 		return testSword.Resolve(ctx, attacker, defender, defences, 0, fixedRng(t, stamina, effort, 0.9, 0.5, 0, 0)).Removed[ParryPhase]
 	}
 
@@ -516,6 +516,42 @@ func TestResolveLostEffortRollWeakensTheDefence(t *testing.T) {
 	}
 	if got := parried(0.5, 0.1); !near(got, 5) {
 		t.Errorf("won effort roll: parry removed %v, want 5", got)
+	}
+}
+
+func TestResolveDefendingAgainstOneBlowIsOneEffort(t *testing.T) {
+	config := testConfig()
+	config.SetSkillConfig("stamina", SkillConfig{Recharge: 600, Reuse: 0.5})
+	ctx := newTestContext(config, time.Unix(1000, 0))
+	attacker := fighter("a", 100, map[string]float32{"sword": 20})
+	defender := fighter("d", 100, map[string]float32{"parry": defended, "dodge": defended, "stamina": 0})
+	defences := Defences{
+		Parry:  Defence{Skills: map[string]bool{"parry": true}},
+		Dodge:  Defence{Skills: map[string]bool{"dodge": true}},
+		Effort: testEffort,
+	}
+
+	// Stamina, effort, attack, parry, dodge. There is no second pair of
+	// effort rolls for the dodge.
+	got := testSword.Resolve(ctx, attacker, defender, defences, 0, fixedRng(t, 0.1, 0.5, 0.9, 0.5, 0.5, 0, 0))
+
+	// The lost effort roll costs both defences 10 levels: each removes a
+	// tenth of its 5.
+	if !near(got.Removed[ParryPhase], 0.5) || !near(got.Removed[DodgePhase], 0.5) {
+		t.Errorf("parry removed %v and dodge %v, want 0.5 each", got.Removed[ParryPhase], got.Removed[DodgePhase])
+	}
+	// Used once, stamina is as spent as one use leaves it.
+	if base := defender.Unsafe.Skills["stamina"].LastBase; base != 1 {
+		t.Errorf("stamina left at %v, want 1: it was used more than once", base)
+	}
+
+	// A blow from out of reach is not defended against, and takes no effort.
+	far := *testSword
+	far.Reach = 1
+	rested := fighter("d", 100, map[string]float32{"parry": defended, "dodge": defended, "stamina": 0})
+	far.Resolve(ctx, attacker, rested, defences, 5, fixedRng(t))
+	if rested.Unsafe.Skills["stamina"].LastUsedAt != 0 {
+		t.Errorf("a blow from out of reach used the defender's stamina")
 	}
 }
 

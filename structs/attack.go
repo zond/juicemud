@@ -49,9 +49,11 @@ type Attack struct {
 	// make it harder, such as being one of several parts attacking at
 	// once. What they cost comes off the attack roll and the speed roll.
 	Handicaps []Requirement
-	// Effort is rolled with every use of the attack, normally the attacker's
-	// stamina against how heavy the weapon is. No challenge means the
-	// attack takes no effort.
+	// Effort is filled in for whoever makes the attack, from their body and
+	// everything they wield and wear. See BodyConfig.EffortUnder. It is
+	// rolled with every use of the attack, normally the attacker's
+	// stamina against how much work fighting is for them. No challenge
+	// means the attack takes no effort.
 	Effort Requirement
 	// Overwork is how many extra times the effort is rolled, for a weapon
 	// held in fewer parts than it wants. A fraction is the chance of one
@@ -82,9 +84,8 @@ type Defence struct {
 	// weapon parries badly against a fast one or against two opponents.
 	// The recharge time of a skill counts instead if it is longer.
 	Recovery SkillDuration
-	// Effort is rolled with every use of the defence, like Attack.Effort.
-	Effort Requirement
-	// Overwork is like Attack.Overwork.
+	// Overwork is like Attack.Overwork: extra rolls of Defences.Effort
+	// each time this defence is used.
 	Overwork float64
 	// Gear is the item the defence is made with. A block wears it by the
 	// damage it stopped. A parry costs it nothing.
@@ -123,17 +124,13 @@ func clumsiness(quality float64) float64 {
 	return math.Max(0, 1-2*quality)
 }
 
-// strain rolls an effort requirement and returns the levels it costs the
-// roll it belongs to.
-//
-// overwork is how many extra times the effort is rolled first, with the
-// results thrown away: the work tires the fighter sooner without making this
-// roll any harder. A fraction is the chance of one more.
-func strain(ctx Context, effort Requirement, overwork float64, who *Object, targetID string, rng *rand.Rand) float64 {
-	for ; effort.Challenge.HasChallenge() && overwork > 0 && overwork > rng.Float64(); overwork-- {
+// overwork rolls an effort requirement that many extra times and throws the
+// results away: the work tires the fighter sooner without making any roll
+// harder. A fraction is the chance of one more.
+func overwork(ctx Context, effort Requirement, times float64, who *Object, targetID string, rng *rand.Rand) {
+	for ; effort.Challenge.HasChallenge() && times > 0 && times > rng.Float64(); times-- {
 		effort.Challenge.Check(ctx, who, targetID, rng)
 	}
-	return effort.cost(ctx, who, targetID, rng)
 }
 
 // Stance is a way of standing in a fight that trades one thing for another.
@@ -284,6 +281,10 @@ type Defences struct {
 	Parry Defence
 	Dodge Defence
 	Block Defence
+	// Effort is rolled once for each blow defended against, and its cost
+	// comes off every defence roll against that blow. Like Attack.Effort
+	// it comes from the body and everything wielded and worn.
+	Effort Requirement
 	// Stance is the stance the defender fights in.
 	Stance Stance
 	// Protect is how the defender keeps hits off chosen body parts. The
@@ -310,6 +311,10 @@ type Armour struct {
 	// turn aside without being worn by it. A use roll better than even
 	// deflects part of this, and only a perfect one all of it.
 	Deflection float64
+	// Load is how much work the armour is to fight in. See
+	// BodyConfig.EffortUnder. An item that covers several parts is counted
+	// once.
+	Load float64
 	// Gear is the worn item. It is worn by the damage it stopped and did
 	// not deflect.
 	Gear
@@ -651,8 +656,12 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 	if len(defences.Block.Skills) > 0 && !defences.Block.Broken() {
 		phases = append(phases, phase{BlockPhase, defences.Block})
 	}
+	// Defending against one blow is one effort, however many defences it
+	// takes. It is set below, with the defender's other rolls.
+	tired := 0.0
 	level := func(p phase) float64 {
-		return p.Bonus + modifier(defences.Stance.defence(p.name), guard) - protectCost - DefencePenalty - p.penalty() - strain(ctx, p.Effort, p.Overwork, defender, attacker.Unsafe.ID, rng) + defender.effectiveSkills(ctx, p.Skills, p.Recovery)
+		overwork(ctx, defences.Effort, p.Overwork, defender, attacker.Unsafe.ID, rng)
+		return p.Bonus + modifier(defences.Stance.defence(p.name), guard) - protectCost - DefencePenalty - p.penalty() - tired + defender.effectiveSkills(ctx, p.Skills, p.Recovery)
 	}
 
 	// EffectiveSkills applies forgetting each time it is called, so every
@@ -661,13 +670,15 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 	// first phase is always reached, and its level is what the attacker
 	// learns against.
 	handicapped := a.handicap(ctx, attacker, defender.Unsafe.ID, rng)
-	attackLevel := attacker.EffectiveSkills(ctx, a.Skills) - a.distancePenalty(distance) - a.Penalty - a.Weapon.penalty() - handicapped - strain(ctx, a.Effort, a.Overwork, attacker, defender.Unsafe.ID, rng) +
+	attackLevel := attacker.EffectiveSkills(ctx, a.Skills) - a.distancePenalty(distance) - a.Penalty - a.Weapon.penalty() - handicapped - a.Effort.cost(ctx, attacker, defender.Unsafe.ID, rng) +
 		modifier(a.Stance.Attack, a.Stance.hold(ctx, attacker, defender.Unsafe.ID, rng))
+	overwork(ctx, a.Effort, a.Overwork, attacker, defender.Unsafe.ID, rng)
 	aimed, aimCost := a.Aim.roll(ctx, attacker, defender.Unsafe.ID, rng)
 	attackLevel -= aimCost
 	guard = defences.Stance.hold(ctx, defender, attacker.Unsafe.ID, rng)
 	var protected float64
 	protected, protectCost = defences.Protect.roll(ctx, defender, attacker.Unsafe.ID, rng)
+	tired = defences.Effort.cost(ctx, defender, attacker.Unsafe.ID, rng)
 	shifts := map[string]float64{}
 	a.Aim.shifts(shifts, aimed)
 	defences.Protect.shifts(shifts, -protected)

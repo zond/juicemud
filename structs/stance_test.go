@@ -77,7 +77,7 @@ func TestKitGivesAttacksAndDefencesTheStoredStance(t *testing.T) {
 	who := human()
 	who.Unsafe.StanceConfigID = "low"
 
-	attacks, defences := who.Kit(ctx, nil, nil)
+	attacks, defences := who.Kit(ctx, nil, nil, nil)
 
 	if defences.Stance.Dodge != 3 {
 		t.Errorf("defences have stance %+v", defences.Stance)
@@ -89,7 +89,7 @@ func TestKitGivesAttacksAndDefencesTheStoredStance(t *testing.T) {
 	}
 
 	who.Unsafe.StanceConfigID = "unknown"
-	if _, defences := who.Kit(ctx, nil, nil); defences.Stance.Dodge != 0 || defences.Stance.Challenge.HasChallenge() {
+	if _, defences := who.Kit(ctx, nil, nil, nil); defences.Stance.Dodge != 0 || defences.Stance.Challenge.HasChallenge() {
 		t.Errorf("an unknown stance gives %+v", defences.Stance)
 	}
 }

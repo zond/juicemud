@@ -2,7 +2,6 @@ package structs
 
 import (
 	"math"
-	"math/rand/v2"
 	"testing"
 	"time"
 )
@@ -109,7 +108,7 @@ func TestKitWeaponInFewerHandsIsMoreWork(t *testing.T) {
 	} {
 		who := human()
 		who.Unsafe.BodyParts = c.parts
-		attacks, defences := who.Kit(ctx, c.held, map[string]string{"rightHand": "d", "leftHand": "d"})
+		attacks, defences := who.Kit(ctx, c.held, nil, map[string]string{"rightHand": "d", "leftHand": "d"})
 		for _, attack := range attacks {
 			// The free fist of a one-handed grip attacks too.
 			if attack.Weapon.Item != great {
@@ -129,29 +128,47 @@ func TestOverworkSpendsEffortWithoutMakingTheRollHarder(t *testing.T) {
 	config := testConfig()
 	config.SetSkillConfig("stamina", SkillConfig{Recharge: 600, Reuse: 0.5})
 	effort := Requirement{Challenge: Challenge{Skills: map[string]bool{"stamina": true}, Level: 10}, Penalty: 10}
-	spent := func(overwork float64) (float64, float32) {
-		ctx := newTestContext(config, time.Unix(1000, 0))
-		who := fighter("a", 100, map[string]float32{"stamina": 30})
-		cost := strain(ctx, effort, overwork, who, "d", rand.New(rand.NewPCG(1, 2)))
-		return cost, who.Unsafe.Skills["stamina"].LastBase
-	}
+	// One extra effort roll: the chance of it, then stamina and effort.
+	// The extra rolls come after the one that counts.
+	extra := []float64{0, 0.5, 0.1}
 
 	// A fresh fighter 20 levels above the challenge does not lose the
 	// roll, however many times it is rolled first.
-	for overwork, want := range map[float64]float32{0: 1, 1: 0.5, 2: 0.25} {
-		cost, base := spent(overwork)
-		if cost != 0 {
-			t.Errorf("overwork %v: the roll cost %v levels, want 0", overwork, cost)
+	for times, want := range map[int]float32{0: 1, 1: 0.5, 2: 0.25} {
+		ctx := newTestContext(config, time.Unix(1000, 0))
+		tiring := *testSword
+		tiring.Effort, tiring.Overwork = effort, float64(times)
+		attacker := fighter("a", 100, map[string]float32{"sword": 20, "stamina": 30})
+		rolls := []float64{0.5, 0.1}
+		for range times {
+			rolls = append(rolls, extra...)
 		}
-		if base != want {
-			t.Errorf("overwork %v: stamina left at %v, want %v", overwork, base, want)
+		rolls = append(rolls, 0.5, 0, 0)
+		got := tiring.Resolve(ctx, attacker, fighter("d", 100, nil), Defences{}, 0, fixedRng(t, rolls...))
+		if !near(got.Force, 50) {
+			t.Errorf("overwork %v: force %v, want the full 50", times, got.Force)
+		}
+		if base := attacker.Unsafe.Skills["stamina"].LastBase; base != want {
+			t.Errorf("overwork %v: stamina left at %v, want %v", times, base, want)
 		}
 	}
 
-	// Nothing to roll means nothing extra to roll either.
+	// A defence in too few hands is extra work each time it is used.
 	ctx := newTestContext(config, time.Unix(1000, 0))
-	who := fighter("a", 100, map[string]float32{"stamina": 30})
-	if cost := strain(ctx, Requirement{}, 3, who, "d", fixedRng(t)); cost != 0 || who.Unsafe.Skills["stamina"].LastUsedAt != 0 {
-		t.Errorf("overwork without an effort challenge cost %v or used stamina", cost)
+	defender := fighter("d", 100, map[string]float32{"parry": defended, "stamina": 30})
+	defences := Defences{Parry: Defence{Skills: map[string]bool{"parry": true}, Overwork: 1}, Effort: effort}
+	rolls := append([]float64{0.5, 0.1}, extra...)
+	testSword.Resolve(ctx, fighter("a", 100, map[string]float32{"sword": 20}), defender, defences, 0, fixedRng(t, append(rolls, 0.9, 0.5, 0, 0)...))
+	if base := defender.Unsafe.Skills["stamina"].LastBase; base != 0.5 {
+		t.Errorf("overworked parry: stamina left at %v, want 0.5", base)
+	}
+
+	// Nothing to roll means nothing extra to roll either.
+	lazy := *testSword
+	lazy.Overwork = 3
+	idle := fighter("a", 100, map[string]float32{"sword": 20, "stamina": 30})
+	lazy.Resolve(newTestContext(config, time.Unix(1000, 0)), idle, fighter("d", 100, nil), Defences{}, 0, fixedRng(t, 0.5, 0, 0))
+	if idle.Unsafe.Skills["stamina"].LastUsedAt != 0 {
+		t.Errorf("overwork without an effort challenge used stamina")
 	}
 }

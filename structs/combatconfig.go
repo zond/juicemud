@@ -1,5 +1,7 @@
 package structs
 
+import "math"
+
 // BodyPartConfig defines the properties of a body part in a BodyConfig.
 type BodyPartConfig struct {
 	// Parent is the part this one is attached to. Exactly one part, the
@@ -53,6 +55,11 @@ type BodyConfig struct {
 
 	// Retreat is how the body backs out of a fight.
 	Retreat Retreat
+
+	// Effort is what fighting takes out of the body: normally its stamina
+	// against a level for fighting with nothing wielded or worn. Gear
+	// raises the level. See EffortUnder. A body without it never tires.
+	Effort Requirement
 
 	// MultiWield is rolled with every attack but the main one of a fighter
 	// who attacks with more than one part: their skill against how hard this body finds
@@ -239,6 +246,10 @@ type WeaponConfig struct {
 	// Hands is how many holding parts the weapon wants. 0 means 1.
 	Hands int
 
+	// Load is how much work the weapon is to fight with. See
+	// BodyConfig.EffortUnder.
+	Load float64
+
 	// HandPenalty is how many levels every roll with the weapon loses for
 	// each holding part it wants and does not have.
 	HandPenalty float64
@@ -251,6 +262,18 @@ type WeaponConfig struct {
 	// ConditionPenalty is how many levels a roll with the weapon loses when
 	// its condition is all gone, and in proportion before that.
 	ConditionPenalty float64
+}
+
+// EffortUnder is the effort requirement of a body fighting under a load: the
+// sum of the Load of everything it wields and wears. A load of 1 is as much
+// work again as moving the bare body, so it doubles the work and raises the
+// level by 3. A load below 0 counts as none.
+func (c BodyConfig) EffortUnder(load float64) Requirement {
+	effort := c.Effort
+	if effort.Challenge.HasChallenge() {
+		effort.Challenge.Level += float32(10 * math.Log10(1+max(0, load)))
+	}
+	return effort
 }
 
 // DefaultWeaponConfigs returns the built-in weapon types.

@@ -101,34 +101,41 @@ func (o *Object) weaponSources(ctx Context, cfg BodyConfig, held map[string]*Obj
 }
 
 // Kit works out what a fighter can attack and defend with right now, from
-// their body and what their parts hold. held maps a body part to the item in
-// it; an item held in two hands is under both. aims maps each part the
-// fighter attacks with to the ID of its target; nil means every part that
-// can attack, at one target.
+// their body, what their parts hold and what they wear. held maps a body
+// part to the item in it; an item held in two hands is under both. worn is
+// the layers of armour on each body part, outermost first. aims maps each
+// part the fighter attacks with to the ID of its target; nil means every
+// part that can attack, at one target.
 //
 // attacks has the default attack of each weapon in use, keyed by the first
 // part that holds it. A fighter attacking with more than one part gets the
 // body type's multi-wield handicap on every attack but the main one, with
 // its penalty counted once per extra part, and one aiming at more than one
 // target its multi-target handicap in the same way, counted once per extra
-// target. Every attack and the defences carry the fighter's stance,
-// every attack the parts they aim at and the defences the parts they
-// protect.
-// defences has the best
-// parry and the best block among everything held, attacking or not; dodge
-// and armour are for the caller to add.
+// target. Every attack and the defences carry the fighter's stance, every
+// attack the parts they aim at and the defences the parts they protect.
 //
-// A weapon held in fewer parts than it wants works at a penalty, and takes
-// one more effort roll for each part it lacks. A wounded part counts as
-// part of one, by the share of health it has left. A disabled
-// or severed part holds and attacks with nothing, so a fighter who loses a
-// hand keeps a two-handed sword in the other, at that penalty.
-func (o *Object) Kit(ctx Context, held map[string]*Object, aims map[string]string) (attacks map[string]Attack, defences Defences) {
+// defences has the best parry and the best block among everything held,
+// attacking or not, and the armour; dodge is for the caller to add.
+//
+// Every attack and the defences get the same effort requirement: the body's,
+// under the load of every weapon held and every item of armour worn, each
+// counted once and whether broken or not. Natural attacks have no load:
+// the body's own level is for fighting bare.
+//
+// A weapon held in fewer parts than it wants works at a penalty, and each
+// use of it takes one more effort roll for each part it lacks. A wounded
+// part counts as part of one, by the share of health it has left. A
+// disabled or severed part holds and attacks with nothing, so a fighter who
+// loses a hand keeps a two-handed sword in the other, at that penalty.
+func (o *Object) Kit(ctx Context, held map[string]*Object, worn map[string][]Armour, aims map[string]string) (attacks map[string]Attack, defences Defences) {
 	attacks = map[string]Attack{}
+	defences.Armour = worn
 	cfg, ok := o.bodyConfig(ctx)
 	if !ok {
 		return attacks, defences
 	}
+	defences.Effort = cfg.EffortUnder(heldLoad(ctx, held) + armourLoad(worn))
 	better := func(candidate, best Defence) bool {
 		return len(candidate.Skills) > 0 &&
 			(len(best.Skills) == 0 || candidate.Bonus-candidate.penalty() > best.Bonus-best.penalty())
@@ -158,6 +165,7 @@ func (o *Object) Kit(ctx Context, held map[string]*Object, aims map[string]strin
 	defences.Protect = cfg.Protect
 	defences.Protect.Parts, defences.Protect.Strength = o.Unsafe.ProtectedParts, float64(o.Unsafe.ProtectStrength)
 	for part, attack := range attacks {
+		attack.Effort = defences.Effort
 		attack.Aim.Parts, attack.Aim.Strength = o.Unsafe.AimedParts, float64(o.Unsafe.AimStrength)
 		attacks[part] = attack
 	}
@@ -171,6 +179,41 @@ func (o *Object) Kit(ctx Context, held map[string]*Object, aims map[string]strin
 	handicap(attacks, cfg.MultiWield, len(attacks)-1)
 	handicap(attacks, cfg.MultiTarget, len(targets)-1)
 	return attacks, defences
+}
+
+// heldLoad adds up the load of the weapons held, counting one held in two
+// parts once. Like armourLoad it walks the parts in sorted order.
+func heldLoad(ctx Context, held map[string]*Object) float64 {
+	load := 0.0
+	seen := map[*Object]bool{}
+	for _, part := range slices.Sorted(maps.Keys(held)) {
+		item := held[part]
+		if item == nil || seen[item] {
+			continue
+		}
+		seen[item] = true
+		if weapon, found := ctx.ServerConfig().GetWeaponConfig(item.Unsafe.WeaponConfigID); found {
+			load += weapon.Load
+		}
+	}
+	return load
+}
+
+// armourLoad adds up the load of the armour worn, counting an item that
+// covers several parts once. It walks the parts in sorted order so that the
+// sum does not depend on map order.
+func armourLoad(worn map[string][]Armour) float64 {
+	load := 0.0
+	seen := map[*Object]bool{}
+	for _, part := range slices.Sorted(maps.Keys(worn)) {
+		for _, layer := range worn[part] {
+			if layer.Item == nil || !seen[layer.Item] {
+				load += layer.Load
+			}
+			seen[layer.Item] = true
+		}
+	}
+	return load
 }
 
 // MainAttack is the part whose attack a fighter leads with: the one whose

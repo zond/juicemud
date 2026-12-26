@@ -124,7 +124,7 @@ func TestKitGivesAttacksAndDefencesTheStoredFocus(t *testing.T) {
 	who.Unsafe.AimedParts, who.Unsafe.AimStrength = head, 3
 	who.Unsafe.ProtectedParts, who.Unsafe.ProtectStrength = map[string]bool{"torso": true}, 2
 
-	attacks, defences := who.Kit(ctx, nil, nil)
+	attacks, defences := who.Kit(ctx, nil, nil, nil)
 
 	if !defences.Protect.Parts["torso"] || defences.Protect.Strength != 2 {
 		t.Errorf("defences protect %+v", defences.Protect)
