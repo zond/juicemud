@@ -95,7 +95,8 @@ Three things recur below.
   others. See [skill modifiers](skill-system.md#skill-modifiers). A *roll
   modifier* is narrow: it changes only the rolls of the actions it is
   about, and is not averaged with anything. Distance, a weapon in too few
-  hands, damaged gear and a stance are of this kind. The narrow kind is
+  hands, damaged gear, a stance, the defence penalty, what effort and
+  handicaps cost, and the opening after a parry are of this kind. The narrow kind is
   used wherever a rule can say which actions it means: a hurt hand hampers
   the weapon it [holds](#holding), not swordsmanship.
 - **Quality.** Where a roll decides "how well", its score is squeezed into a
@@ -113,6 +114,10 @@ depends on what the skill is to the action.
 | buys a gain at a price | **Trade.** The gain is as written at an even roll, nothing at the worst and double at the best. The price is the other way round. | Stances, aiming, protecting |
 | can spare what it uses | **Finesse.** Nothing up to an even roll, rising towards a written share the better it is. | Weapon wear (from the force of the attack roll), armour deflection (from the same roll as armour use) |
 | sets how fast | **Rate.** The quality picks a place between the slowest and the fastest. For healing the slowest is not at all, and for taking a stance the fastest is no time. | Attack speed, steps back, healing, time to take a stance |
+
+One effect is not a roll's own: a parry that stops a blow outright
+leaves the attacker [open](#phases) for a fixed number of levels. It
+follows from the result of rolls already made, and nothing more is rolled.
 
 A challenge that is not written means no roll, and counts as an even one:
 a requirement costs nothing, a trade applies as written. The exception is
@@ -410,8 +415,8 @@ and slow to bring back, so the pace sets both:
   speed skills. They are rolled after the attack against its
   [handling level](#weapons), and the quality picks
   the time to the next one in that range: one pace for the best roll, two
-  for the worst. What the attack's [handicaps](#targets) cost comes off
-  the roll first.
+  for the worst. What the attack's [handicaps](#targets) cost, and
+  the penalty for [too few hands](#holding), come off the roll first.
 - Its parry and block are at full strength one pace after their last use,
   and [weaker sooner](#phases).
 
@@ -908,7 +913,8 @@ often as an ordinary one, and naming every part changes nothing.
 Each is rolled once per attack: aim by the attacker, with skills named by
 the attack against its [handling level](#weapons), and protect by the
 defender, with a challenge named by the body type. Either is rolled at
-its level plus the strength, so a harder try is harder to pull off.
+its level plus the strength, so a harder try is harder to pull off. A
+weapon in [too few hands](#holding) adds its penalty to the aim's level.
 
 - The weights move by the strength times twice the quality of the roll.
 - The fighter pays the strength, times a cost from the same config, times
@@ -1000,13 +1006,14 @@ line on what its simulation showed and what changed because of it, under
   the approach to the best distance, the speed roll, and the quality
   function.
 - `structs/combat.go` has hits on body parts and the checks for dead and
-  unconscious, severing, wounds, healing and critical hits. Armour layers
-  and the wear on weapons, shields and armour are in `structs/attack.go`.
+  unconscious, severing, wounds and healing. Critical hits, effort, the
+  opening after a parry, armour layers and the wear on weapons, shields
+  and armour are in `structs/attack.go`.
   What is worn where is not built: a caller hands the armour in. Waking,
   wound levels and the other [body moments](#body-moments) have no events
   yet: that is the last step, the server wiring.
-- `structs/combatconfig.go` has the body types, damage types and weapon
-  types, with one weapon type built in, `fist`.
+- `structs/combatconfig.go` has the body types, damage types, weapon
+  types and combat rules, with one weapon type built in, `fist`.
 - `structs/kit.go` works out a fighter's attacks, parry, dodge and block
   from their body, what their parts hold and whom each part is aimed at, with the
   handicaps for multi wielding and multi targeting. An object can store its
@@ -2136,10 +2143,18 @@ opening and with it at 3 levels.
 | Two daggers against a sword | 41% | 39% | 16 s | 15 s |
 
 - Fights are shorter, by about a sixth between two swords and a fifth
-  with shields, and even fights stay even.
-- 35 of 219 scenarios move by 3 points or more. Nearly all have a spear
-  in them, and the spear loses about 7 points. It strikes while the
-  shorter weapon cannot reach, so it is the one parried most, and each
-  parried thrust leaves it open. It still wins four fights in five.
+  with shields, and even fights stay even. Slow weapons and careful
+  fighters change most, since the opening lasts until the next attack:
+  greatsword against sword takes 18 s where it took 26, and two in a
+  defensive stance 57 s where it took 129. The invariant tests check
+  that the opening shortens an even fight.
+- About 35 of 219 scenarios move by 3 points or more, and no matchup
+  changes winner. More than half have a spear in them, and the spear
+  loses about 7 points. It strikes while the shorter weapon cannot
+  reach, so it is the one parried most, and each parried thrust leaves
+  it open. It still wins four fights in five.
+- The greatsword gains 4 to 6 points against a sword, and the fighter
+  holding a line of 20 gets through 14% of the time where it was 20%.
+  Neither has been looked into.
 - The shield keeps its worth, since a parried sword does not lower it.
 - Not accepted yet.

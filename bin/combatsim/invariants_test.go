@@ -209,6 +209,7 @@ func TestOurOwnRules(t *testing.T) {
 		{"a second weapon that reaches helps", goal, "hands: two daggers against sword", "hands: one of two daggers against sword", 0.1, aWins},
 		{"training with two weapons pays", goal, "hands: two daggers, 10 better at it, against sword", "hands: two daggers against sword", 0.03, aWins},
 		{"skill can beat numbers", goal, "many: one, 5 better, against two", "many: one against two", 0.3, aWins},
+		{"an opening after a parry shortens the fight", goal, "parry and dodge, equal, a parry opens nobody", "parry and dodge, equal", 1.5, seconds},
 		{"footwork gets the short weapon in", goal, "A dagger, 5 better footwork, B sword", "A dagger, B sword", 0.2, aWins},
 	})
 }

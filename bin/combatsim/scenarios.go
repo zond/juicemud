@@ -298,6 +298,7 @@ func scenarios() []scenario {
 		return func(s *side) { s.Skills["sword"] += edge }
 	}
 	all := []scenario{
+		{Name: "parry and dodge, equal, a parry opens nobody", A: person("A", 10), B: person("B", 10), NoOpening: true},
 		both(scenario{Name: "dodge only, equal", A: person("A", 10), B: person("B", 10)}, noParry),
 		{Name: "parry and dodge, equal", A: person("A", 10), B: person("B", 10)},
 		both(scenario{Name: "all three, equal", A: person("A", 10), B: person("B", 10)}, shield),
@@ -338,10 +339,13 @@ func scenarios() []scenario {
 	} {
 		all = append(all, winded(sc))
 	}
-	for name, uses := range map[string]float64{"one fight": 12, "three fights": 36} {
+	for _, spent := range []struct {
+		name string
+		uses float64
+	}{{"one fight", 12}, {"three fights", 36}} {
 		sc := winded(duel)
-		sc.Name = "stamina: A fresh, B straight from " + name
-		sc.B = with(sc.B, after(uses))
+		sc.Name = "stamina: A fresh, B straight from " + spent.name
+		sc.B = with(sc.B, after(spent.uses))
 		all = append(all, sc)
 	}
 	for _, edge := range []float32{3, 5, 8} {

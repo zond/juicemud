@@ -204,6 +204,8 @@ type scenario struct {
 	// fight at once.
 	Line         int
 	SkillConfigs map[string]structs.SkillConfig
+	// NoOpening turns off CombatRules.Opening for the scenario.
+	NoOpening bool
 	// Effort is what fighting takes out of a person. See BodyConfig.Effort.
 	Effort structs.Requirement
 }
@@ -412,6 +414,9 @@ func fight(sc scenario, rng *rand.Rand, out io.Writer) outcome {
 	}
 	rules := structs.DefaultCombatRules()
 	rules.Opening = opening
+	if sc.NoOpening {
+		rules.Opening = 0
+	}
 	ctx.config.SetCombatRules(rules)
 	b := &battle{
 		sc: sc, ctx: ctx, rng: rng, out: out, start: start,

@@ -34,9 +34,39 @@ attack holds what a wizard writes next to what the kit overwrites for the
 fighter, and the comments that say which is which are incomplete. A stance
 or a handicap written on an attack survives the kit, unlike the rest.
 
+**A15. Recovery belongs to the skill, the opening to the item (review).**
+Both say whether a weapon is ready. Recovery reads when the parry skill
+was last used, so parrying with a sword also slows the dagger in the other
+hand. The opening after a parry marks the sword alone. The test shield
+bashes with the block skill, so a bash weakens the next block.
+Recommendation: decide whether recovery should be counted per item.
+
+**A16. Uneven edges of the opening (review).** Being open costs dodge
+but not footwork. A parried fist keeps its full parry, where a parried
+weapon does not. A fighter who changes target has their next attack timed
+afresh, so it can come while they are still open, and then it loses the
+levels too. The marks on items are never removed, only overwritten.
+
+**A17. Bad condition lowers attack, parry and block but not speed or
+aim (review).** Too few hands lowers all five. Decided so, with no reason
+written down.
+
+**A18. A weapon type that names no default attack cannot attack
+(review).** It still fills the hand, so the fighter cannot punch either.
+Recommendation: use the only attack when there is one, or refuse the
+config.
+
+**A19. A body without footwork still struggles when it attacks
+(review).** The docs say it does not contest the distance. As an attacker
+it rolls at level 0.
+
+**A20. Settings nothing uses (review).** The built-in way of backing out
+has no speed skills, and no scenario or test sets any. No body type sets
+a recovery time for its dodge.
+
 ## B. Results that look wrong
 
-**B2. Spear against sword, both in mail, is 98%.** Too one-sided.
+**B2. Spear against sword, both in mail, is 93%.** Too one-sided.
 
 **B3. Aiming at legs pays only for a trained aimer**, and only by a few
 points. An untrained one loses to the aim cost.
@@ -62,7 +92,7 @@ spear and shield most.
 Decided: the test gear gets two spears, a short one for one hand and a
 long one that wants two, instead of one spear that is both. Not built.
 
-**B9. It is easier to flee from a spear (93%) than from a dagger (82%).**
+**B9. It is easier to flee from a spear (93%) than from a dagger (79%).**
 Probably because the fight starts further apart. It looks backwards for a
 weapon with reach. No evidence was found either way.
 
@@ -81,7 +111,7 @@ part has its own timer, as if it were a second fighter, slowed only by
 the multi-wielding cost. One body has one rhythm: a second weapon should
 add some attacks, not twice as many. The results this produces are
 accepted as reasonable for now: with a dagger that parries worse than a
-sword, two daggers win 36% against a sword and one wins 12%. A dagger
+sword, two daggers win 39% against a sword and one wins 14%. A dagger
 fighter's free fist is still worth 15 points: 27% with it.
 
 **B13. How the main attack is chosen.** It is the one whose perfect blow
@@ -132,6 +162,9 @@ should aiming at a second target cost the leading attack too?
 - "More attackers help less after three or four" has evidence behind it
   but cannot be tested: nothing limits how many can reach one fighter.
 - There is no scenario for a fighter who starts wounded in the body.
+- Claims in the results of steps 19 to 21 that no test checks: reuse 0
+  makes being outnumbered worse, losing a hand costs the weapon, and a
+  parried fist opens only the body (review).
 - No fight-level test yet for protecting, multi targeting, a shield's
   load, or gear lasting a sensible number of fights (review).
 - Several scenarios are the same fight under two or three names, and the
