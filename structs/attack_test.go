@@ -57,8 +57,9 @@ var (
 	testDodge = Defences{Dodge: Defence{Skills: map[string]bool{"dodge": true}}}
 )
 
-// defended is the skill level at which a defence rolls up to 10.
-const defended = 10 + DefencePenalty
+// defended is the skill level at which a defence rolls up to 10, under the
+// default defence penalty of 3.
+const defended = 13
 
 func near(a, b float64) bool { return math.Abs(a-b) < 1e-4 }
 
@@ -177,7 +178,7 @@ func TestResolveTargetThatCannotDodgeUsesBonusAlone(t *testing.T) {
 	crate := fighter("crate", 100, nil)
 
 	// A bonus of 10 rolls up to 10, like a skill at level 10 would.
-	got := testSword.Resolve(ctx, attacker, crate, Defences{Dodge: Defence{Bonus: 10 + DefencePenalty}}, 0, fixedRng(t, 0.8, 0.2, 0))
+	got := testSword.Resolve(ctx, attacker, crate, Defences{Dodge: Defence{Bonus: 10 + DefaultCombatRules().DefencePenalty}}, 0, fixedRng(t, 0.8, 0.2, 0))
 
 	if !near(got.Force, 8) || !near(got.Removed[DodgePhase], 2) {
 		t.Errorf("got force %v, removed %v; want 8, dodge 2", got.Force, got.Removed)
@@ -344,7 +345,7 @@ func TestResolveDefenceRollsBelowItsSkillLevel(t *testing.T) {
 
 	got := testSword.Resolve(ctx, attacker, defender, testDodge, 0, fixedRng(t, 0.5, 0.5, 0))
 
-	if want := 0.5 * math.Pow(10, (20-DefencePenalty)/10.0); !near(got.Removed[DodgePhase], want) || got.StoppedBy != "" {
+	if want := 0.5 * math.Pow(10, (20-DefaultCombatRules().DefencePenalty)/10.0); !near(got.Removed[DodgePhase], want) || got.StoppedBy != "" {
 		t.Errorf("the same roll at the same level removed %v of %v; want %v, less than the attack", got.Removed[DodgePhase], got.Force, want)
 	}
 }
@@ -418,9 +419,9 @@ func TestApproachUncontestedReachesWantedDistance(t *testing.T) {
 
 func TestApproachBetterRollMovesTheDistanceItsWay(t *testing.T) {
 	// Rolls of 6 and 2 are a margin of a half, either way.
-	// Closing goes at ClosingPace, backing off at full pace.
-	if got, _, _ := approach(t, 0.5, 2.5, 1.5, 0.6, 0.2); !near(got, 1.5-0.5*ClosingPace) {
-		t.Errorf("attacker rolled better: got distance %v, want %v (half way from 1.5 to 0.5, at the closing pace)", got, 1.5-0.5*ClosingPace)
+	// Closing goes at DefaultCombatRules().ClosingPace, backing off at full pace.
+	if got, _, _ := approach(t, 0.5, 2.5, 1.5, 0.6, 0.2); !near(got, 1.5-0.5*DefaultCombatRules().ClosingPace) {
+		t.Errorf("attacker rolled better: got distance %v, want %v (half way from 1.5 to 0.5, at the closing pace)", got, 1.5-0.5*DefaultCombatRules().ClosingPace)
 	}
 	if got, _, _ := approach(t, 0.5, 2.5, 1.5, 0.2, 0.6); !near(got, 2) {
 		t.Errorf("defender rolled better: got distance %v, want 2 (half way from 1.5 to 2.5)", got)
@@ -1394,5 +1395,130 @@ func TestWornArmourProtectsLessAndBrokenArmourNotAtAll(t *testing.T) {
 	got, _ = armoured(t, testSword, map[string][]Armour{"torso": {broken}}, 0)
 	if got.Removed[ArmourPhase] != 0 || !near(got.Damage["slashing"], 20) {
 		t.Errorf("broken armour removed %v and %v landed, want 0 and 20", got.Removed[ArmourPhase], got.Damage)
+	}
+}
+
+func TestCombatRulesCanBeSet(t *testing.T) {
+	config := testConfig()
+	if got := config.GetCombatRules(); got != DefaultCombatRules() {
+		t.Fatalf("rules of a server that set none are %+v, want the defaults", got)
+	}
+	parried := func() float64 {
+		ctx := newTestContext(config, time.Unix(1000, 0))
+		attacker := fighter("a", 100, map[string]float32{"sword": 20})
+		defender := fighter("d", 100, map[string]float32{"parry": 10})
+		defences := Defences{Parry: Defence{Skills: map[string]bool{"parry": true}}}
+		return testSword.Resolve(ctx, attacker, defender, defences, 0, fixedRng(t, 0.9, 0.5, 0, 0)).Removed[ParryPhase]
+	}
+	// A parry at 10: the defaults take 3 levels off it.
+	if got, want := parried(), 0.5*math.Pow(10, 0.7); !near(got, want) {
+		t.Errorf("default rules: parry removed %v, want %v", got, want)
+	}
+
+	rules := DefaultCombatRules()
+	rules.DefencePenalty = 0
+	config.SetCombatRules(rules)
+	if got := parried(); !near(got, 5) {
+		t.Errorf("no defence penalty: parry removed %v, want 5", got)
+	}
+
+	// The rules are stored with the rest of the server's settings.
+	data, err := config.MarshalJSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	loaded := NewServerConfig()
+	if err := loaded.UnmarshalJSON(data); err != nil {
+		t.Fatal(err)
+	}
+	if got := loaded.GetCombatRules(); got != rules {
+		t.Errorf("loaded rules are %+v, want %+v", got, rules)
+	}
+
+	// A server that stored one number keeps the defaults for the rest.
+	partial := NewServerConfig()
+	if err := partial.UnmarshalJSON([]byte(`{"CombatRules":{"DefencePenalty":4}}`)); err != nil {
+		t.Fatal(err)
+	}
+	want := DefaultCombatRules()
+	want.DefencePenalty = 4
+	if got := partial.GetCombatRules(); got != want {
+		t.Errorf("partly stored rules are %+v, want %+v", got, want)
+	}
+}
+
+func TestDistancePenaltiesAndClosingPaceFollowTheRules(t *testing.T) {
+	config := testConfig()
+	config.SetCombatRules(CombatRules{TooFarPenalty: 20, TooClosePenalty: 2, ClosingPace: 0.5})
+	ctx := newTestContext(config, time.Unix(1000, 0))
+	swing := *testSword
+	swing.Distance = 1.2
+	force := func(distance float64) float64 {
+		attacker := fighter("a", 100, map[string]float32{"sword": 20})
+		return swing.Resolve(ctx, attacker, fighter("d", 100, nil), Defences{}, distance, fixedRng(t, 0.5, 0, 0)).Force
+	}
+	// The sword is best at 1.2 m. Half a metre off costs 10 levels
+	// too far and 1 level too close.
+	if got := force(1.7); !near(got, 5) {
+		t.Errorf("too far: force %v, want 5", got)
+	}
+	if got, want := force(0.7), 50/math.Pow(10, 0.1); !near(got, want) {
+		t.Errorf("too close: force %v, want %v", got, want)
+	}
+
+	// A won roll that would take a fighter half way closes a quarter.
+	attacker := fighter("a", 100, map[string]float32{"footwork": 10})
+	defender := fighter("d", 100, map[string]float32{"footwork": 10})
+	got := Approach(ctx, attacker, defender, Footing{Skills: testFootwork, Distance: 0.5}, Footing{Skills: testFootwork, Distance: 2.5}, 1.5, fixedRng(t, 0.6, 0.2))
+	if !near(got, 1.25) {
+		t.Errorf("closing at half pace ended at %v, want 1.25", got)
+	}
+}
+
+func TestApproachTakesEffort(t *testing.T) {
+	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
+	contest := func(mine Requirement, rolls ...float64) (float64, *Object) {
+		attacker := fighter("a", 100, map[string]float32{"footwork": 10, "stamina": 0})
+		defender := fighter("d", 100, map[string]float32{"footwork": 10})
+		got := Approach(ctx, attacker, defender,
+			Footing{Skills: testFootwork, Distance: 2.5, Effort: mine}, Footing{Skills: testFootwork, Distance: 0.5}, 1.5, fixedRng(t, rolls...))
+		return got, attacker
+	}
+
+	// Equal footwork rolls leave the distance where it is.
+	if got, _ := contest(Requirement{}, 0.5, 0.5); !near(got, 1.5) {
+		t.Errorf("without effort: distance %v, want 1.5", got)
+	}
+	// The worst effort roll costs 15 levels of footwork, so the other wins
+	// nearly outright and closes at the closing pace.
+	got, tired := contest(testEffort, 0, 0.5, 0.5, 0.5)
+	lead := (1 - math.Pow(10, -1.5)) / (1 + math.Pow(10, -1.5))
+	if want := 1.5 - lead*DefaultCombatRules().ClosingPace; !near(got, want) {
+		t.Errorf("worn out: distance %v, want %v", got, want)
+	}
+	if tired.Unsafe.Skills["stamina"].LastUsedAt == 0 {
+		t.Errorf("contesting the distance did not use stamina")
+	}
+
+	// The defender tires in the same way: worn out, they lose the ground.
+	weary := fighter("d", 100, map[string]float32{"footwork": 10, "stamina": 0})
+	pushed := Approach(ctx, fighter("a", 100, map[string]float32{"footwork": 10}), weary,
+		Footing{Skills: testFootwork, Distance: 2.5}, Footing{Skills: testFootwork, Distance: 0.5, Effort: testEffort}, 1.5, fixedRng(t, 0, 0.5, 0.5, 0.5))
+	if want := 1.5 + lead; !near(pushed, want) {
+		t.Errorf("worn out defender: distance %v, want %v", pushed, want)
+	}
+	// Moving is work even when nobody contests it.
+	walker := fighter("a", 100, map[string]float32{"stamina": 0})
+	Approach(ctx, walker, fighter("crate", 100, nil), Footing{Skills: testFootwork, Distance: 0.5, Effort: testEffort}, Footing{}, 3, fixedRng(t, 0.5, 0.5))
+	if walker.Unsafe.Skills["stamina"].LastUsedAt == 0 {
+		t.Errorf("walking up to a crate did not use stamina")
+	}
+
+	// Nobody tires when both already have the distance they want.
+	rested := fighter("a", 100, map[string]float32{"footwork": 10, "stamina": 0})
+	same := Footing{Skills: testFootwork, Distance: 1.5, Effort: testEffort}
+	Approach(ctx, rested, fighter("d", 100, nil), same, same, 1.5, fixedRng(t))
+	if rested.Unsafe.Skills["stamina"].LastUsedAt != 0 {
+		t.Errorf("keeping a distance both want used stamina")
 	}
 }

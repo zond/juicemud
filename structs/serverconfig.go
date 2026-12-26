@@ -20,6 +20,7 @@ type ServerConfig struct {
 	weaponConfigs      map[string]WeaponConfig     // Weapon type configs (fist, sword, etc.)
 	stances            map[string]Stance           // Stances a fighter can take
 	effects            map[string]EffectConfig     // Effect types for temporary effects
+	combatRules        *CombatRules                // nil means DefaultCombatRules
 }
 
 // NewServerConfig creates a new ServerConfig with initialized maps.
@@ -216,6 +217,24 @@ func (c *ServerConfig) SetEffect(name string, effect EffectConfig) {
 	c.effects[name] = effect
 }
 
+// GetCombatRules returns the combat rules, the built-in ones if none are set.
+func (c *ServerConfig) GetCombatRules() CombatRules {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	if c.combatRules == nil {
+		return DefaultCombatRules()
+	}
+	return *c.combatRules
+}
+
+// SetCombatRules replaces the combat rules, all of them: start from
+// GetCombatRules to change one.
+func (c *ServerConfig) SetCombatRules(rules CombatRules) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.combatRules = &rules
+}
+
 // serverConfigJSON is the JSON serialization format for ServerConfig.
 // Used for persistence to root object state.
 type serverConfigJSON struct {
@@ -229,6 +248,7 @@ type serverConfigJSON struct {
 	WeaponConfigs      map[string]WeaponConfig
 	Stances            map[string]Stance
 	Effects            map[string]EffectConfig
+	CombatRules        *CombatRules `json:",omitempty"`
 }
 
 // MarshalJSON implements json.Marshaler for ServerConfig.
@@ -244,6 +264,7 @@ func (c *ServerConfig) MarshalJSON() ([]byte, error) {
 		WeaponConfigs:      maps.Clone(c.weaponConfigs),
 		Stances:            maps.Clone(c.stances),
 		Effects:            maps.Clone(c.effects),
+		CombatRules:        c.combatRules,
 	}
 	j.Spawn.Container = c.spawn
 
@@ -261,6 +282,7 @@ func (c *ServerConfig) UnmarshalJSON(data []byte) error {
 	defer c.mu.Unlock()
 
 	c.spawn = j.Spawn.Container
+	c.combatRules = j.CombatRules
 	if j.SkillConfigs == nil {
 		c.skillConfigs = make(map[string]SkillConfig)
 	} else {

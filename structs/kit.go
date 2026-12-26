@@ -116,7 +116,7 @@ func (o *Object) weaponSources(ctx Context, cfg BodyConfig, held map[string]*Obj
 // attack the parts they aim at and the defences the parts they protect.
 //
 // defences has the best parry and the best block among everything held,
-// attacking or not, and the armour; dodge is for the caller to add.
+// attacking or not, the body type's dodge, and the armour.
 //
 // Every attack and the defences get the same effort requirement: the body's,
 // under the load of every weapon held and every item of armour worn, each
@@ -135,6 +135,7 @@ func (o *Object) Kit(ctx Context, held map[string]*Object, worn map[string][]Arm
 	if !ok {
 		return attacks, defences
 	}
+	defences.Dodge = cfg.Dodge
 	defences.Effort = cfg.EffortUnder(heldLoad(ctx, held) + armourLoad(worn))
 	better := func(candidate, best Defence) bool {
 		return len(candidate.Skills) > 0 &&

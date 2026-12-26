@@ -81,15 +81,14 @@ const stepBack = "step back"
 // distance: for the best distance of its main attack, or to get further
 // away if it flees.
 func (f *fighter) footing(ctx *simContext, distance float64) structs.Footing {
+	var footing structs.Footing
 	if f.fleeing {
-		away, _ := f.object.Retreating(ctx, distance)
-		return away
+		footing, _ = f.object.Retreating(ctx, distance)
+	} else if key, found := structs.MainAttack(f.attacks); found {
+		footing = f.object.Footing(ctx, f.attacks[key].Distance)
 	}
-	key, found := structs.MainAttack(f.attacks)
-	if !found {
-		return structs.Footing{}
-	}
-	return f.object.Footing(ctx, f.attacks[key].Distance)
+	footing.Effort = f.Defences.Effort
+	return footing
 }
 
 // contesting is the fighter's footing against one opponent. A fighter
@@ -852,8 +851,8 @@ func main() {
 	flag.Float64Var(&swordShare, "share", swordShare, "Share of its force a sword or spear blow must keep to be critical. The dagger needs a third less room above it.")
 	flag.Float64Var(&beyond, "reach", beyond, "Metres beyond its best distance a weapon can strike from.")
 	flag.Float64Var(&effortPenalty, "effort", effortPenalty, "Levels the worst effort roll costs an attack or defence.")
-	flag.Float64Var(&aimCost, "aimcost", aimCost, "Levels an even aim roll takes off the attack, per level of aim strength.")
-	flag.Float64Var(&protectCost, "protectcost", protectCost, "Levels an even protect roll takes off each defence, per level of protect strength.")
+	flag.Float64Var(&aimCost, "aimcost", aimCost, "Levels an even aim roll takes off the attack, per level of aim strength. 0 means nobody can aim.")
+	flag.Float64Var(&protectCost, "protectcost", protectCost, "Levels an even protect roll takes off each defence, per level of protect strength. 0 means nobody can protect parts.")
 	flag.Float64Var(&footLevels, "foot", footLevels, "Levels of footwork a person loses for each foot that does not work.")
 	only := flag.String("only", "", "Run only the scenarios with this in their name.")
 	flag.Parse()

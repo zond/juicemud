@@ -403,3 +403,31 @@ func TestKitPacesAttacksAndDefencesByTheWeapon(t *testing.T) {
 		t.Errorf("parry recovers in %v and block in %v, want the shield's 3", defences.Parry.Recovery, defences.Block.Recovery)
 	}
 }
+
+func TestKitDodgesAsTheBodyTypeDoes(t *testing.T) {
+	ctx := kitContext()
+	body, _ := ctx.ServerConfig().GetBodyConfig("humanoid")
+	body.Dodge = Defence{Skills: map[string]bool{"acrobatics": true}, Bonus: -2, Recovery: 1}
+	ctx.ServerConfig().SetBodyConfig("humanoid", body)
+
+	_, defences := human().Kit(ctx, nil, nil, nil)
+
+	if !defences.Dodge.Skills["acrobatics"] || defences.Dodge.Bonus != -2 || defences.Dodge.Recovery != 1 {
+		t.Errorf("dodge is %+v, want the body type's", defences.Dodge)
+	}
+}
+
+func TestBuiltInPersonCanDodgeAndAimAPunch(t *testing.T) {
+	attacks, defences := human().Kit(kitContext(), nil, nil, nil)
+	if !defences.Dodge.Skills["dodge"] {
+		t.Errorf("the built-in person dodges with %v, want the dodge skill", defences.Dodge.Skills)
+	}
+	for part, punch := range attacks {
+		if punch.Aim.Cost <= 0 {
+			t.Errorf("the punch of %s has no aim cost, so it cannot be aimed", part)
+		}
+	}
+	if defences.Protect.Cost <= 0 {
+		t.Errorf("the built-in person has no protect cost, so it cannot protect parts")
+	}
+}

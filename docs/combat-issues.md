@@ -29,25 +29,11 @@ skill.** Multi wielding trains from a fist that never strikes.
 
 Recommendation: decide whether a side roll should train the skill at all.
 
-**A8. Aiming and protecting can be free (review).** An attack with no aim
-cost, or a body with no protect cost, moves hits at no price. The built-in
-punch has neither challenge nor cost: aiming it at strength 30 puts 99% of
-hits on the head and loses no force. Give the punch both, and decide what
-a missing cost should mean.
-
 **A9. The simulated parry and block are not what a server gets (review).**
 All simulations but two set the reuse of the parry and block skills to 0.2: a
 defence used again at once keeps a fifth of its strength. The engine's
 default is 0, where it keeps nothing. Skill names are chosen by wizards,
 so the engine has no place to put a default for them yet.
-
-**A10. Effort covers attacks and defences only (review).** Footwork, steps
-back and the speed roll take none, so stepping back in plate costs no
-stamina.
-
-**A11. Dodge has no home (review).** The design gives the body type a
-dodge bonus. In the code the caller of the kit has to
-supply the dodge, and no body type has one.
 
 **A12. Set values and filled-in values share one struct (review).** An
 attack holds what a wizard writes next to what the kit overwrites for the
@@ -56,10 +42,6 @@ or a handicap written on an attack survives the kit, unlike the rest.
 
 **A13. A hit with an unknown damage type does damage (review).** The design
 says it is an error and applies nothing.
-
-**A14. Four numbers no wizard can change (review).** The defence penalty,
-the two distance penalties and the closing pace are fixed in the engine.
-Say so in the design or make them settings.
 
 ## B. Results that look wrong
 
@@ -159,6 +141,8 @@ should aiming at a second target cost the leading attack too?
 - There is no scenario for a fighter who starts wounded in the body.
 - No fight-level test yet for protecting, multi targeting, a shield's
   load, or gear lasting a sensible number of fights (review).
+- The simulator sets each fighter's dodge itself and ignores the one the
+  kit gives, so the body type's dodge is only covered by a unit test.
 - Most scenarios arm their fighters without the kit, through a second path
   in the simulator that adds up loads itself. Moving them to the kit would
   make the invariant tests guard the engine (review).
@@ -179,3 +163,6 @@ should aiming at a second target cost the leading attack too?
   storage once, so later improvements never reach an existing server.
   Both belong to server wiring.
 - `docs/architecture.md` still calls the combat design an early draft.
+- A server stores the built-in person on first start, so an existing
+  server's person has no dodge and no effort. Part of the same server
+  wiring problem.

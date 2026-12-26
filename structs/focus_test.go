@@ -100,7 +100,7 @@ func TestResolveProtectCostsTheDefenceRolls(t *testing.T) {
 
 	got := testSword.Resolve(ctx, attacker, defender, defences, 0, fixedRng(t, 0.9, 0.5, 0, 0, 0, 0))
 
-	if want := math.Pow(10, (15.0-DefencePenalty)/10) / 2; !near(got.Removed[DodgePhase]/want, 1) {
+	if want := math.Pow(10, (15.0-DefaultCombatRules().DefencePenalty)/10) / 2; !near(got.Removed[DodgePhase]/want, 1) {
 		t.Errorf("dodge took %v, want %v", got.Removed[DodgePhase], want)
 	}
 }
@@ -118,7 +118,7 @@ func TestResolveProtectIsNotRolledAgainstTheAttacksHandling(t *testing.T) {
 
 	got := awkward.Resolve(ctx, attacker, defender, defences, 0, fixedRng(t, 0.5, 0.5, 0.9, 0.5, 0, 0, 0, 0))
 
-	if want := math.Pow(10, (15.0-DefencePenalty)/10) / 2; !near(got.Removed[DodgePhase]/want, 1) {
+	if want := math.Pow(10, (15.0-DefaultCombatRules().DefencePenalty)/10) / 2; !near(got.Removed[DodgePhase]/want, 1) {
 		t.Errorf("dodge took %v, want %v", got.Removed[DodgePhase], want)
 	}
 }
@@ -127,8 +127,8 @@ func TestResolveAimAndProtectMoveWhereTheHitLands(t *testing.T) {
 	ctx := kitContext()
 	attacker := fighter("a", 100, map[string]float32{"sword": 40})
 	aimed := *testSword
-	aimed.Aim = Focus{Parts: head, Strength: 10}
-	protect := Defences{Protect: Focus{Parts: head, Strength: 10}}
+	aimed.Aim = Focus{Parts: head, Strength: 10, Cost: 0.01}
+	protect := Defences{Protect: Focus{Parts: head, Strength: 10, Cost: 0.01}}
 	hits := func(swing Attack, defences Defences) int {
 		rng, n := rand.New(rand.NewPCG(1, 2)), 0
 		for range 2000 {
@@ -145,6 +145,16 @@ func TestResolveAimAndProtectMoveWhereTheHitLands(t *testing.T) {
 	}
 	if got := hits(*testSword, protect); 3*got > plain {
 		t.Errorf("protecting let the head be hit %d times against %d without", got, plain)
+	}
+	// Without a cost neither can be done at all: nothing written must not
+	// mean aiming for free.
+	free := *testSword
+	free.Aim = Focus{Parts: head, Strength: 10}
+	if got := hits(free, Defences{Protect: Focus{Parts: head, Strength: 10}}); got != plain {
+		t.Errorf("aim and protection without a cost hit the head %d times against %d without", got, plain)
+	}
+	if got := hits(free, Defences{}); got != plain {
+		t.Errorf("aiming without a cost hit the head %d times against %d without", got, plain)
 	}
 	// Equal aim and protection cancel out.
 	if got := hits(aimed, protect); math.Abs(float64(got-plain)) > float64(plain)/3 {

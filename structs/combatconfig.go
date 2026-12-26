@@ -1,6 +1,10 @@
 package structs
 
-import "math"
+import (
+	"math"
+
+	goccy "github.com/goccy/go-json"
+)
 
 // BodyPartConfig defines the properties of a body part in a BodyConfig.
 type BodyPartConfig struct {
@@ -48,6 +52,11 @@ type BodyConfig struct {
 	// Parts maps body part ID to its configuration.
 	// Example: "head", "torso", "leftArm", "rightArm", "leftLeg", "rightLeg"
 	Parts map[string]BodyPartConfig
+
+	// Dodge is how the body gets out of the way of a blow: the skills, and
+	// a bonus for its size and shape. A body without dodge skills cannot
+	// dodge, but its bonus still makes it easier or harder to hit.
+	Dodge Defence
 
 	// Footwork is the skills rolled together to get to, or keep, a
 	// distance in a fight. If empty the body does not contest distance.
@@ -115,6 +124,49 @@ type DamageTypeConfig struct {
 	BleedingMult float64
 }
 
+// CombatRules are the numbers of the combat rules that belong to no body,
+// weapon or skill.
+type CombatRules struct {
+	// DefencePenalty is taken off the level of every defence roll.
+	// Stopping a blow is harder than striking one. Without it a defender
+	// with several defences is almost never hit: simulated even fights
+	// with parry, dodge and block lasted minutes, where real sword fights
+	// last well under one.
+	DefencePenalty float64
+
+	// TooFarPenalty and TooClosePenalty are what an attack loses, in levels
+	// per metre, when it is made from further away or closer than its best
+	// distance. Too far costs more: a dagger at full stretch has little
+	// behind it, while a sword half a metre too close is only clumsy. That
+	// gives the longer weapon its edge until the shorter gets in.
+	TooFarPenalty   float64
+	TooClosePenalty float64
+
+	// ClosingPace is how much of the way a won footwork roll takes a
+	// fighter who is moving closer, next to one moving away. Closing
+	// happens inside the reach of the opponent's weapon, backing off does
+	// not, so the longer weapon is easier to keep at its distance than to
+	// get inside of.
+	ClosingPace float64
+}
+
+// UnmarshalJSON reads the rules over the built-in ones, so that a server
+// which has stored only some of the numbers keeps the defaults for the rest.
+func (r *CombatRules) UnmarshalJSON(data []byte) error {
+	type plain CombatRules
+	rules := plain(DefaultCombatRules())
+	if err := goccy.Unmarshal(data, &rules); err != nil {
+		return err
+	}
+	*r = CombatRules(rules)
+	return nil
+}
+
+// DefaultCombatRules returns the combat rules of a server that has set none.
+func DefaultCombatRules() CombatRules {
+	return CombatRules{DefencePenalty: 3, TooFarPenalty: 10, TooClosePenalty: 4, ClosingPace: 0.8}
+}
+
 // DefaultBodyConfigs returns the built-in body configurations.
 func DefaultBodyConfigs() map[string]BodyConfig {
 	return map[string]BodyConfig{
@@ -130,6 +182,7 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 		// before it stops working, which has little to do with size: a
 		// head is small and gives way sooner than a leg.
 		"humanoid": {
+			Dodge:         Defence{Skills: map[string]bool{"dodge": true}},
 			Footwork:      map[string]bool{"footwork": true},
 			Retreat:       Retreat{Skills: map[string]bool{"footwork": true}, Stride: 2, Distance: 5, Pace: 1},
 			MultiWield:    Requirement{Challenge: Challenge{Skills: map[string]bool{"multi wielding": true}, Level: 15}, Penalty: 8},
@@ -301,6 +354,7 @@ func DefaultWeaponConfigs() map[string]WeaponConfig {
 					Reach:    1,
 					Speed:    map[string]bool{"speed": true},
 					Handling: 10,
+					Aim:      Focus{Challenge: Challenge{Skills: map[string]bool{"aim": true}}, Cost: 0.1},
 				},
 			},
 		},

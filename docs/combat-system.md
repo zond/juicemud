@@ -125,7 +125,7 @@ Rolls are made at the moment of the action they affect:
 | Attack | Once per attack |
 | Footwork | Once each per attack, unless both have the distance they want or the target does not contest it |
 | Parry, dodge, block | Once each per attack that reaches them |
-| Effort | Once per attack made, and once per attack defended against, if the body has an effort challenge. More often with a weapon in too few hands |
+| Effort | Once per attack made, once per attack defended against, and once per struggle over distance, if the body has an effort challenge. More often with a weapon in too few hands |
 | Speed | Once per attack, to time the next one |
 | Armour use | Once per layer, per hit that reaches it |
 | Multi wielding | Once per attack, except the main one, made while attacking with more than one part |
@@ -159,11 +159,14 @@ levels; a load of 9 is 10 levels. A suit that covers several parts counts
 once, and a broken item weighs what a whole one does. A natural attack
 has no load: the body's own level is for fighting bare. A shield is carried
 while attacking and mail while parrying, so the one challenge is used for
-every attack and every blow defended. Footwork, steps back and the speed
-roll take no effort.
+everything a fighter does in a fight.
 
-It is rolled once for every attack made, and once for every blow defended
-against, however many defences the blow gets through. Striking is at least
+It is rolled once for every attack made, once for every blow defended
+against, however many defences the blow gets through, and once by each of
+the two every time they [struggle over the distance](#distance). A step
+back out of a fight is such a struggle, and a fighter who moves with
+nobody in the way rolls it too. What it costs comes off the roll it
+belongs to. Timing the next attack is not an action and takes none. Striking is at least
 as much work as warding off, so a defender does not tire three times as
 fast as the one attacking them.
 
@@ -171,8 +174,8 @@ It is a [requirement](#rolls), with a written penalty: how many levels
 being worn out can cost at most.
 
 - An even roll or better changes nothing.
-- A worse one lowers the attack, or every defence against that blow, by
-  more the worse it is, up to the penalty.
+- A worse one lowers the attack, every defence against that blow, or the
+  footwork roll, by more the worse it is, up to the penalty.
 
 Stamina is an ordinary skill with a long recharge time. A rested fighter
 with trained stamina almost never rolls below even. Each use wears stamina
@@ -213,7 +216,9 @@ wants the best distance of their own attack.
   is easier to keep at its distance than to get inside of.
 
 The attack roll is then lowered for the distance that is still wrong: 10
-levels per metre too far away, 4 levels per metre too close. Too far costs
+levels per metre too far away, 4 levels per metre too close. These two,
+the closing pace and the defence penalty are the server's *combat rules*:
+a wizard can set them, and a server that sets none gets these values. Too far costs
 more because a dagger at full stretch has little behind it, while a sword
 half a metre too close is only clumsy.
 
@@ -425,7 +430,7 @@ A body type has parts, held in a map keyed by part ID. Each part has:
 | Natural attack | A weapon type for attacking with the bare part, if any. |
 | Impairs | Skills that change as the part is hurt, and by how many levels each when it gives [no use](#holding) at all. See [skill modifiers](skill-system.md#skill-modifiers). |
 
-The body type itself has a dodge bonus, an [effort](#effort) challenge and
+The body type itself has its dodge skills and dodge bonus, an [effort](#effort) challenge and
 penalty, a healing challenge, the numbers for
 [bleeding](#bleeding), and a challenge and penalty each for
 [multi wielding and multi targeting](#targets). It also names the skills
@@ -892,8 +897,10 @@ its level plus the strength, so a harder try is harder to pull off.
   twice (1 − quality), in levels. Aiming pays from the attack roll.
   Protecting pays from every defence roll against that attack.
 
-No parts or no strength means no roll and no cost. An unconscious fighter
-protects nothing.
+No parts or no strength means no roll and no cost. An attack with no aim
+cost written cannot be aimed, and a body with no protect cost cannot
+protect parts: nothing written must not mean doing it for free. An
+unconscious fighter protects nothing.
 
 ## Not designed yet
 
@@ -963,6 +970,7 @@ line on what its simulation showed and what changed because of it, under
 | 16 | Effort from the body and the load of all gear, one roll per blow defended | Is armour cheap in one fight and tiring over many? | accepted |
 | 17 | One pace per weapon type for attack timing and defence recovery | Do results stay the same with one number where there were three? | accepted |
 | 18 | One handling level per attack for speed, aim and wear, and wear from the attack roll | Does a weapon still last a sensible number of fights? | accepted |
+| 19 | Effort for the struggle over distance, no aiming without a cost, dodge on the body type, combat rules as settings | Does the lighter fighter gain where the two want different distances? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -979,8 +987,8 @@ line on what its simulation showed and what changed because of it, under
   yet: that is the last step, the server wiring.
 - `structs/combatconfig.go` has the body types, damage types and weapon
   types, with one weapon type built in, `fist`.
-- `structs/kit.go` works out a fighter's attacks, parry and block from their
-  body, what their parts hold and whom each part is aimed at, with the
+- `structs/kit.go` works out a fighter's attacks, parry, dodge and block
+  from their body, what their parts hold and whom each part is aimed at, with the
   handicaps for multi wielding and multi targeting. An object can store its
   weapon type and what each part holds, but nothing in the server sets them
   yet, and targets and attack times per part are not stored. The caller
@@ -2025,3 +2033,34 @@ column is the share of its condition A's weapon loses in a fight.
   The old wear roll ignored the weapon's condition. Leaving the condition
   out of the force was tried and gave 20%. It is kept in, as one rule
   with no exception.
+
+**Step 19: effort for the struggle over distance.** Both fighters now roll
+their effort each time they struggle over the distance, and a step back is
+such a struggle. Fights where both want the same distance throughout do
+not change, since they never struggle. All rows are with effort.
+
+| Scenario | Before | Now |
+|---|---|---|
+| Sword against sword | 50% | 50% |
+| Dagger against sword | 16% | 19% |
+| Dagger against sword and shield | 5% | 11% |
+| Dagger against spear and shield | 4% | 10% |
+| Sword against spear | 10% | 14% |
+| Spear against sword and shield | 77% | 82% |
+| Spear against sword with 5 better footwork | 23% | 28% |
+| 8 better with a two-handed grip, beaten of a line of 20 | 12.1 | 11.1 |
+
+- Where the two want different distances, fights are a little less
+  one-sided: the struggle now tires both, and the side that was losing
+  gains a few points in most rows. The line fighter loses one opponent in
+  twenty. Their weapons want the same distance, so this was not expected.
+  A guess: a fighter who loses the use of a hand punches, from closer.
+- Fleeing now depends on stamina. A fresh fighter gets away from a sword
+  87% of the time, one straight from three fights 17%. In mail, straight
+  from three fights, 45%, and 69% if the mail weighed nothing. The
+  invariant tests check both.
+- The same step also made three things that change no result here: an
+  attack with no aim cost cannot be aimed, the body type has the dodge,
+  and the defence penalty, distance penalties and closing pace are
+  settings.
+- Not accepted yet.

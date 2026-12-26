@@ -248,6 +248,13 @@ var (
 	}
 )
 
+// weightlessMail shows what the load of mail alone costs.
+var weightlessMail = func() structs.Armour {
+	light := mail
+	light.Load = 0
+	return light
+}()
+
 func shield(s *side) {
 	s.Defences.Block = structs.Defence{Skills: map[string]bool{"block": true}, Recovery: weaponTypes()["shield"].Pace}
 }
@@ -512,6 +519,10 @@ func scenarios() []scenario {
 	}
 	all = append(all,
 		scenario{Name: "flee: from a sword", A: p("A", 10, fleeAt(1)), B: p("B", 10)},
+		winded(scenario{Name: "flee: from a sword", A: p("A", 10, fleeAt(1)), B: p("B", 10)}),
+		winded(scenario{Name: "flee: from a sword, straight from three fights", A: p("A", 10, after(36), fleeAt(1)), B: p("B", 10)}),
+		winded(scenario{Name: "flee: in mail from a sword, straight from three fights", A: p("A", 10, suit(mail, 200), after(36), fleeAt(1)), B: p("B", 10)}),
+		winded(scenario{Name: "flee: in weightless mail from a sword, straight from three fights", A: p("A", 10, suit(weightlessMail, 200), after(36), fleeAt(1)), B: p("B", 10)}),
 		scenario{Name: "flee: from a sword, 5 better footwork", A: p("A", 10, fleeAt(1), footwork(5)), B: p("B", 10)},
 		scenario{Name: "flee: from a sword, 5 worse footwork", A: p("A", 10, fleeAt(1), footwork(-5)), B: p("B", 10)},
 		scenario{Name: "flee: from a dagger", A: p("A", 10, fleeAt(1)), B: p("B", 10, daggerFighter(daggerParry))},

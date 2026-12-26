@@ -155,6 +155,8 @@ func TestFightsMatchWhatIsKnown(t *testing.T) {
 		{"numbers win", johnson, even, "many: one against two", 0.3, aWins},
 		{"numbers win", johnson, "many: one, 5 better, against two", "many: one, 5 better, against three", 0.05, aWins},
 		{"numbers win", johnson, "many: three against two", even, 0.2, aWins},
+		{"it is harder to flee when tired", fatigue, "stamina: flee: from a sword", "stamina: flee: from a sword, straight from three fights", 0.3, escapes},
+		{"it is harder to flee under a load", askew, "stamina: flee: in weightless mail from a sword, straight from three fights", "stamina: flee: in mail from a sword, straight from three fights", 0.1, escapes},
 		{"it is harder to flee from more", plain, "flee: from a sword", "flee: from two swords", 0.2, escapes},
 
 		{"the fresh beat the tired", fatigue, "stamina: A fresh, B straight from one fight", "stamina: parry and dodge, equal", 0.03, aWins},

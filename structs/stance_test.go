@@ -38,7 +38,7 @@ func TestResolveStanceScalesTheDefenceModifier(t *testing.T) {
 	// bonus is 15: dodge 10, plus 15, less the defence penalty.
 	got := testSword.Resolve(ctx, attacker, defender, defences, 0, fixedRng(t, 0.75, 0.25, 0.9, 0.5, 0, 0, 0, 0))
 
-	if want := math.Pow(10, (25.0-DefencePenalty)/10) / 2; !near(got.Removed[DodgePhase]/want, 1) {
+	if want := math.Pow(10, (25.0-DefaultCombatRules().DefencePenalty)/10) / 2; !near(got.Removed[DodgePhase]/want, 1) {
 		t.Errorf("dodge took %v, want %v", got.Removed[DodgePhase], want)
 	}
 }

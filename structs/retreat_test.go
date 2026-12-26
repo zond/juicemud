@@ -48,8 +48,8 @@ func TestRetreatMovesTheDistanceByTheContest(t *testing.T) {
 	}
 	// The chaser can win, and closes half the way back to 1 metre, at the
 	// closing pace.
-	if got := step(3, 0.25, 0.75); !near(got, 3-ClosingPace) {
-		t.Errorf("a lost step back ends at %v m, want %v", got, 3-ClosingPace)
+	if got := step(3, 0.25, 0.75); !near(got, 3-DefaultCombatRules().ClosingPace) {
+		t.Errorf("a lost step back ends at %v m, want %v", got, 3-DefaultCombatRules().ClosingPace)
 	}
 	// Nobody contests: a full stride.
 	away, _ := runner.Retreating(ctx, 1)
