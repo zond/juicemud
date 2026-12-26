@@ -54,8 +54,8 @@ type BodyConfig struct {
 	// Retreat is how the body backs out of a fight.
 	Retreat Retreat
 
-	// MultiWield is rolled with every attack of a fighter who attacks with
-	// more than one part: their skill against how hard this body finds
+	// MultiWield is rolled with every attack but the main one of a fighter
+	// who attacks with more than one part: their skill against how hard this body finds
 	// it. Easy for an octopus, hard for a person. Its penalty is for each
 	// attacking part beyond the first.
 	MultiWield Requirement
@@ -266,6 +266,7 @@ func DefaultWeaponConfigs() map[string]WeaponConfig {
 					Skills:      map[string]bool{"unarmed": true},
 					Damage:      map[string]float64{"bludgeoning": 2},
 					Distance:    0.5,
+					Reach:       1,
 					Speed:       Challenge{Skills: map[string]bool{"speed": true}, Level: 10},
 					MinInterval: 1,
 					MaxInterval: 2,

@@ -121,8 +121,8 @@ Rolls are made at the moment of the action they affect:
 | Speed | Once per attack, to time the next one |
 | Armour use | Once per layer, per hit that reaches it |
 | Weapon wear | Once per attack that lands |
-| Multi wielding | Once per attack made while attacking with more than one part |
-| Multi targeting | Once per attack made while aiming at more than one target |
+| Multi wielding | Once per attack, except the main one, made while attacking with more than one part |
+| Multi targeting | Once per attack, except the main one, made while aiming at more than one target |
 | Healing | Once per hit taken |
 | Stance | Once per attack made or received, and once when the stance is taken |
 | Aim | Once per attack made while aiming at parts |
@@ -191,8 +191,17 @@ wants the best distance of their own attack.
 
 The attack roll is then lowered for the distance that is still wrong: 10
 levels per metre too far away, 4 levels per metre too close. Too far costs
-more because a dagger half a metre short cannot reach, while a sword half a
-metre too close is only clumsy.
+more because a dagger at full stretch has little behind it, while a sword
+half a metre too close is only clumsy.
+
+An attack can also have a *reach*: the furthest away it can be made from. A
+weapon cannot hit what it cannot touch. If the distance after the struggle
+is beyond the reach, no blow is struck, and the defender does not have to
+parry, dodge or block. The attacker rolls only the attack's
+[handicaps](#targets) and the time to the next attack. Without a reach a
+hopeless stab from out of range still used up the defender's parry. An
+attack with no reach written can be made from anywhere, so a wizard who
+makes a hand weapon should write one. The built-in fist reaches 1 metre.
 
 A fighter contests the distance with one opponent only, their target.
 Anyone else attacking them gets their own best distance.
@@ -204,9 +213,10 @@ roll, so one useless foot is half the footwork and two are a quarter.
 
 A fighter with several attacks wants one distance, that of their main
 attack, and contests it with the target of that attack. A swordsman does
-not step in to punch: the punch is made from sword distance, at the penalty
-for being too far away. The simulation takes the attack that can do the
-most damage as the main one. How it is chosen in the game is not designed. A spear and a
+not step in to punch: the fist waits until the fight is within its reach.
+The main attack is the one whose perfect blow does the most damage, and of
+equals the one whose part comes first in sorted order. Letting a fighter choose is
+not designed. A spear and a
 dagger against one fighter always have one of the two at the right distance.
 
 ### Phases
@@ -349,7 +359,8 @@ share, so armour protects against critical hits on the parts it covers.
 
 Each attack has a speed challenge, and a shortest and longest time between
 uses. After each attack the speed challenge is rolled, and its quality picks
-the time to the next attack within that range.
+the time to the next attack within that range. What the attack's
+[handicaps](#targets) cost comes off the roll first.
 
 ## Bodies
 
@@ -514,7 +525,7 @@ An object is a weapon if it names a weapon type. A weapon type has a map of
 has `stab` and `throw`; a rifle has `shoot` and `butt`.
 
 Each attack has its own verb, written damage and penetration per damage type,
-attack skills, speed challenge and timing, wear factor and wear
+attack skills, best distance and reach, speed challenge and timing, wear factor and wear
 challenge, and the challenge and cost for
 [aiming](#aiming-and-protecting).
 
@@ -619,16 +630,22 @@ Doing several things at once is two skills, each with a challenge and a
 penalty on the body type:
 
 - **Multi wielding.** While a fighter attacks with more than one part, every
-  attack they make rolls the multi-wielding [requirement](#rolls), whose
-  penalty counts once for each attacking part beyond the first.
-  A sword and a free fist is two parts. A shield does not count: blocking
-  is not attacking.
+  attack but the [main one](#distance) rolls the multi-wielding
+  [requirement](#rolls), whose penalty counts once for each attacking part
+  beyond the first. A sword and a free fist is two parts. A shield does not
+  count: blocking is not attacking.
 - **Multi targeting.** While their parts are aimed at more than one target,
-  every attack rolls the multi-targeting challenge in the same way, for each
-  extra target.
+  every attack but the main one rolls the multi-targeting requirement in
+  the same way, for each extra target.
 
-Both are easy and small for an octopus, hard and large for a person. A
-fighter who does both rolls both.
+What these cost comes off the attack roll and off the
+[speed roll](#timing): a clumsy off hand strikes weaker and less often. The
+main attack pays no handicap: a fighter leads with one weapon and fits
+the others in around it. Whether aiming at a second target should cost
+the leading attack too is an open question.
+
+Both are easy and small for an octopus, hard and large for a person. An
+attack that is under both rolls both.
 
 The engine does not pick targets and does not make anyone hit back. Scripts
 decide.
@@ -662,7 +679,8 @@ for the next one and queues it.
 Stopping is a change of state, not a cancellation. An event that comes due
 and does not match the stored next-attack time is thrown away.
 
-When a part's target is dead, gone or out of reach, that part stops. This is
+When a part's target is dead or gone, that part stops. A target that is
+only beyond the attack's [reach](#distance) is tried again. This is
 checked when its attack comes due, so nobody has to search for a dead
 fighter's attackers.
 
@@ -721,7 +739,7 @@ These are sent through the normal queue after the locks are released.
 | `attacked` | The target | An attack was made on it. Names the attacker, if perceived. |
 | `attackMade` | The attacker | One of its attacks was worked out. |
 | `hit` | Whoever took damage | Damage was applied. Items get it too. |
-| `targetLost` | The attacker | Parts stopped because their target is dead, gone or out of reach. |
+| `targetLost` | The attacker | Parts stopped because their target is dead or gone. |
 | `unconscious`, `woke` | The fighter | Once each, when the state changes. |
 | `severed` | The fighter | Names the part that was cut and the parts that went with it. |
 | `bleedingStarted` | The fighter | A wound opened. |
@@ -888,6 +906,7 @@ line on what its simulation showed and what changed because of it, under
 | 12 | Fleeing | Can a fighter get away, and from whom? | accepted |
 | 13 | Aiming at parts and protecting parts | Are they real choices, and for whom? | accepted |
 | 14 | Skill modifiers from hurt parts and temporary effects, hurt legs and hands, more effort with fewer hands, slower closing | Does a lame fighter lose the distance and fail to get away? Is a weapon in too few hands tiring? | simulated |
+| 15 | Reach, and a main attack that pays nothing for the parts beside it | Is a second weapon never worse than none? Does reach help the long weapon? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -1753,8 +1772,6 @@ and a sword that wants two hands at no other penalty:
   won 97% against sword and dagger alike; 80% was kept. A steeper penalty
   for being too far away was tried too and hurt the dagger more for the
   same gain.
-- The spear still does better against the sword than against the dagger.
-  Not explained yet.
 - Spear against sword in mail, 98%, is too one-sided.
 - Fewer hands first raised the effort challenge, which cost seven points
   in a single fight. Extra rolls cost four, and show in a long fight
@@ -1788,6 +1805,53 @@ roll or better, rising to a written penalty at the worst.
 
 - Armour without a use requirement counted as a perfect use roll and
   deflected its whole share. It now counts as an even one.
+- Not accepted yet.
+
+**Step 15.** An attack has a reach, and from beyond it no blow is struck.
+The main attack pays nothing for the parts attacking beside it; the others
+pay the multi-wielding cost on their attack roll and their speed roll. The
+test weapons reach half a metre beyond their best distance. 2,000 fights
+per scenario, all skills at 10, parry and dodge, unarmoured.
+
+| Scenario | A wins | Before this step |
+|---|---|---|
+| Sword against sword | 52% | 52% |
+| Sword and fist against sword | 51% | 41% |
+| Sword and fist, ten better at multi wielding, against sword | 51% | 68% |
+| One dagger against sword | 32% | 35% |
+| Two daggers against sword | 60% | 50% |
+| Two daggers, ten better at multi wielding, against sword | 68% | 79% |
+| Both fists against one fist | 79% | 49% |
+| Both fists, ten better at multi wielding, against one fist | 90% | 89% |
+| Spear against sword | 89% | 88% |
+| Spear against dagger | 83% | 79% |
+| Dagger against sword | 28% | 33% |
+| Fist, five better at unarmed, against sword | 27% | 44% |
+| Sword and shield against sword and fist | 79% | 87% |
+
+| A flees | Gets away | Before this step |
+|---|---|---|
+| From a sword | 87% | 85% |
+| From two swords | 52% | 40% |
+| From three swords | 16% | 7% |
+
+- Before this step a sword and a free fist did worse than the sword
+  alone, because every attack paid for the second part. Now the fist
+  never gets to punch at sword distance, so it adds nothing and costs
+  nothing.
+- When the main attack was made free without a reach, sword and fist won
+  71%, trained or not. The fist was not hitting: thrown from 0.7 m too
+  far, each punch still made the defender parry, and the sword got
+  through while the parry recovered. Reach is what stops that.
+- A second dagger reaches, and is worth 28 points. Training is worth 8
+  more.
+- Reach helps the long weapon: a dagger held off by a spear no longer
+  wears down the spearman's parry.
+- A fist fighter five levels better used to win 44% against a sword, and
+  now wins 27%.
+- Both fists against one fist is 79%. That looks too high.
+- Fleeing from several got easier again: pursuers out of reach strike no
+  blows, where their wild ones used to land now and then.
 - Not accepted yet.
 
 Known risks to watch for:

@@ -195,15 +195,46 @@ func TestKitAttacksOnlyWithThePartsNamed(t *testing.T) {
 	}
 }
 
-func TestKitHandicapsEveryAttackForEachExtraAttackingPart(t *testing.T) {
+func TestKitHandicapsEveryAttackButTheMainOne(t *testing.T) {
 	ctx := kitContext()
 
-	// The humanoid loses up to 8 levels per extra attacking part.
+	// The humanoid loses up to 8 levels per extra attacking part. The
+	// sword does more damage than the fist, so it leads.
 	two, _ := human().Kit(ctx, map[string]*Object{"rightHand": weapon("sword", 10)}, nil)
-	for part, attack := range two {
-		if len(attack.Handicaps) != 1 || attack.Handicaps[0].Penalty != 8 {
-			t.Errorf("%s with two attacking parts: handicaps %+v, want one of 8", part, attack.Handicaps)
+	if got := two["rightHand"].Handicaps; len(got) != 0 {
+		t.Errorf("the main attack is handicapped: %+v", got)
+	}
+	if got := two["leftHand"].Handicaps; len(got) != 1 || got[0].Penalty != 8 {
+		t.Errorf("the fist beside the sword: handicaps %+v, want one of 8", got)
+	}
+}
+
+func TestMainAttackIsTheOneThatCanDoTheMostDamage(t *testing.T) {
+	light := Attack{Damage: map[string]float64{"slashing": 2, "fire": 1}}
+	heavy := Attack{Damage: map[string]float64{"slashing": 4}}
+
+	if got, _ := MainAttack(map[string]Attack{"a": light, "b": heavy}); got != "b" {
+		t.Errorf("got %q, want the heavier b", got)
+	}
+	// What a critical hit adds counts: it is part of a perfect blow.
+	deadly := Attack{Damage: map[string]float64{"piercing": 3}, CriticalDamage: map[string]float64{"piercing": 9}}
+	if got, _ := MainAttack(map[string]Attack{"a": deadly, "b": heavy}); got != "a" {
+		t.Errorf("got %q, want a, whose perfect blow does 12", got)
+	}
+	// Equal weapons stay in the same order, whatever order their damage
+	// types are added up in.
+	mixed := Attack{Damage: map[string]float64{"slashing": 0.1, "fire": 0.2, "cold": 0.3}}
+	for range 200 {
+		if got, _ := MainAttack(map[string]Attack{"l": mixed, "r": mixed}); got != "l" {
+			t.Fatalf("got %q for equal weapons, want l every time", got)
 		}
+	}
+	// Of equals, the first in sorted order, so the answer never changes.
+	if got, _ := MainAttack(map[string]Attack{"z": heavy, "b": heavy, "m": light}); got != "b" {
+		t.Errorf("got %q, want b", got)
+	}
+	if _, found := MainAttack(nil); found {
+		t.Errorf("found a main attack among none")
 	}
 }
 
@@ -225,9 +256,12 @@ func TestKitHandicapPenaltyCountsOnceForEachExtraPart(t *testing.T) {
 	if len(attacks) != 3 {
 		t.Fatalf("%d attacks, want 3", len(attacks))
 	}
-	for part, attack := range attacks {
-		if len(attack.Handicaps) != 1 || attack.Handicaps[0].Penalty != 16 {
-			t.Errorf("%s with three attacking parts: handicaps %+v, want one of 16", part, attack.Handicaps)
+	if got := attacks["a"].Handicaps; len(got) != 0 {
+		t.Errorf("the main attack is handicapped: %+v", got)
+	}
+	for _, part := range []string{"b", "c"} {
+		if got := attacks[part].Handicaps; len(got) != 1 || got[0].Penalty != 16 {
+			t.Errorf("%s with three attacking parts: handicaps %+v, want one of 16", part, got)
 		}
 	}
 }
@@ -235,24 +269,33 @@ func TestKitHandicapPenaltyCountsOnceForEachExtraPart(t *testing.T) {
 func TestResolveHandicapLowersTheAttackByHowBadlyItIsRolled(t *testing.T) {
 	ctx := kitContext()
 	juggling := &Attack{
-		Skills: testSword.Skills, Damage: testSword.Damage,
+		Skills: testSword.Skills, Damage: testSword.Damage, MinInterval: 2, MaxInterval: 4,
 		Handicaps: []Requirement{{Challenge: Challenge{Skills: map[string]bool{"multi wielding": true}}, Penalty: 20}},
 	}
 
-	for _, roll := range []struct{ mine, theirs, level float64 }{
-		{0.5, 0.5, 20},   // An even roll loses nothing.
-		{0.75, 0.25, 20}, // Nor does a better one.
-		{0.25, 0.75, 10}, // Half way from even to the worst loses half the penalty.
+	// The attack has no speed challenge, so its next use is 3 s away at no
+	// cost, and at 10 levels, a quality of 1/11, nearly the full 4 s.
+	slowed := 4*time.Second - 2*time.Second/11
+	for _, roll := range []struct {
+		mine, theirs, level float64
+		next                time.Duration
+	}{
+		{0.5, 0.5, 20, 3 * time.Second},   // An even roll loses nothing.
+		{0.75, 0.25, 20, 3 * time.Second}, // Nor does a better one.
+		{0.25, 0.75, 10, slowed},          // Half way from even to the worst loses half the penalty.
 	} {
 		attacker := fighter("a", 100, map[string]float32{"sword": 20})
 		got := juggling.Resolve(ctx, attacker, fighter("d", 100, nil), Defences{}, 0, fixedRng(t, roll.mine, roll.theirs, 0.5, 0, 0))
 		if want := math.Pow(10, roll.level/10) / 2; !near(got.Force, want) {
 			t.Errorf("handicap roll %v against %v: force %v, want %v", roll.mine, roll.theirs, got.Force, want)
 		}
+		if (got.Next - roll.next).Abs() > time.Millisecond {
+			t.Errorf("handicap roll %v against %v: next attack in %v, want %v", roll.mine, roll.theirs, got.Next, roll.next)
+		}
 	}
 }
 
-func TestKitHandicapsEveryAttackForEachExtraTarget(t *testing.T) {
+func TestKitHandicapsForEachExtraTarget(t *testing.T) {
 	ctx := kitContext()
 	held := map[string]*Object{"rightHand": weapon("sword", 10)}
 
@@ -260,14 +303,15 @@ func TestKitHandicapsEveryAttackForEachExtraTarget(t *testing.T) {
 	apart, _ := human().Kit(ctx, held, map[string]string{"leftHand": "one", "rightHand": "other"})
 
 	// Two parts at one target is multi wielding only. At two targets it is
-	// multi targeting as well.
-	for part := range same {
-		if len(same[part].Handicaps) != 1 || len(apart[part].Handicaps) != 2 {
-			t.Errorf("%s: %d handicaps at one target and %d at two, want 1 and 2",
-				part, len(same[part].Handicaps), len(apart[part].Handicaps))
-		}
+	// multi targeting as well. The sword leads and pays for neither.
+	if len(same["leftHand"].Handicaps) != 1 || len(apart["leftHand"].Handicaps) != 2 {
+		t.Fatalf("the fist: %d handicaps at one target and %d at two, want 1 and 2",
+			len(same["leftHand"].Handicaps), len(apart["leftHand"].Handicaps))
 	}
-	if got := apart["rightHand"].Handicaps[1]; !got.Challenge.Skills["multi targeting"] || got.Penalty != 8 {
+	if len(same["rightHand"].Handicaps) != 0 || len(apart["rightHand"].Handicaps) != 0 {
+		t.Errorf("the main attack is handicapped: %+v, %+v", same["rightHand"].Handicaps, apart["rightHand"].Handicaps)
+	}
+	if got := apart["leftHand"].Handicaps[1]; !got.Challenge.Skills["multi targeting"] || got.Penalty != 8 {
 		t.Errorf("the second handicap is %+v, want multi targeting at 8", got)
 	}
 }

@@ -15,6 +15,10 @@ import (
 // run can try other values.
 var swordDamage, swordCritical, swordShare = 6.0, 6.0, 0.9
 
+// beyond is how much further than its best distance a test weapon reaches,
+// in metres.
+var beyond = 0.5
+
 func sword() *structs.Attack {
 	return &structs.Attack{
 		Skills:         map[string]bool{"sword": true},
@@ -22,6 +26,7 @@ func sword() *structs.Attack {
 		CriticalShare:  swordShare,
 		CriticalDamage: map[string]float64{"slashing": swordCritical},
 		Distance:       1.2,
+		Reach:          1.2 + beyond,
 		Speed:          structs.Challenge{Skills: map[string]bool{"speed": true}, Level: 10},
 		MinInterval:    2,
 		MaxInterval:    4,
@@ -35,7 +40,7 @@ func dagger() *structs.Attack {
 	d.Damage = map[string]float64{"piercing": swordDamage / 2}
 	d.CriticalShare = 1 - (1-swordShare)*2/3
 	d.CriticalDamage = map[string]float64{"piercing": swordCritical / 2}
-	d.Distance = 0.6
+	d.Distance, d.Reach = 0.6, 0.6+beyond
 	d.MinInterval, d.MaxInterval = 1, 2
 	return d
 }
@@ -100,7 +105,7 @@ func weaponTypes() map[string]structs.WeaponConfig {
 	great := sword()
 	great.Damage = map[string]float64{"slashing": swordDamage * 1.5}
 	great.CriticalDamage = map[string]float64{"slashing": swordCritical * 1.5}
-	great.Distance = 1.6
+	great.Distance, great.Reach = 1.6, 1.6+beyond
 	great.MinInterval, great.MaxInterval = 3, 5
 	return map[string]structs.WeaponConfig{
 		"sword":      {Default: "attack", Attacks: worn(sword()), Parry: parry(2), ConditionPenalty: 10},
@@ -148,7 +153,7 @@ func spear() *structs.Attack {
 	s := sword()
 	s.Damage = map[string]float64{"piercing": swordDamage}
 	s.CriticalDamage = map[string]float64{"piercing": swordCritical}
-	s.Distance = 2.5
+	s.Distance, s.Reach = 2.5, 2.5+beyond
 	return s
 }
 

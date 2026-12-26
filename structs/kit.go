@@ -108,9 +108,10 @@ func (o *Object) weaponSources(ctx Context, cfg BodyConfig, held map[string]*Obj
 //
 // attacks has the default attack of each weapon in use, keyed by the first
 // part that holds it. A fighter attacking with more than one part gets the
-// body type's multi-wield handicap on each attack, with its penalty counted
-// once per extra part, and one aiming at more than one target its
-// multi-target handicap, counted once per extra target. Every attack and the defences carry the fighter's stance,
+// body type's multi-wield handicap on every attack but the main one, with
+// its penalty counted once per extra part, and one aiming at more than one
+// target its multi-target handicap in the same way, counted once per extra
+// target. Every attack and the defences carry the fighter's stance,
 // every attack the parts they aim at and the defences the parts they
 // protect.
 // defences has the best
@@ -172,14 +173,44 @@ func (o *Object) Kit(ctx Context, held map[string]*Object, aims map[string]strin
 	return attacks, defences
 }
 
-// handicap adds a handicap to every attack, with its penalty counted once
-// for each thing the fighter does beyond the first.
+// MainAttack is the part whose attack a fighter leads with: the one whose
+// perfect blow does the most damage, and of equals the first in sorted
+// order. The fighter picks their distance by it, and it pays no handicap
+// for the other parts attacking beside it.
+func MainAttack(attacks map[string]Attack) (part string, found bool) {
+	most := -1.0
+	for _, candidate := range slices.Sorted(maps.Keys(attacks)) {
+		attack := attacks[candidate]
+		if total := sum(attack.Damage) + sum(attack.CriticalDamage); total > most {
+			part, most, found = candidate, total, true
+		}
+	}
+	return part, found
+}
+
+// sum adds up damage amounts. It walks the types in sorted order, because
+// the order of adding floats can change the last bit of the result, and
+// that would let equal weapons swap places between calls.
+func sum(damage map[string]float64) float64 {
+	total := 0.0
+	for _, damageType := range slices.Sorted(maps.Keys(damage)) {
+		total += damage[damageType]
+	}
+	return total
+}
+
+// handicap adds a handicap to every attack but the main one, with its
+// penalty counted once for each thing the fighter does beyond the first.
 func handicap(attacks map[string]Attack, each Requirement, extra int) {
 	if extra <= 0 || !each.Challenge.HasChallenge() {
 		return
 	}
 	each.Penalty *= float64(extra)
+	main, _ := MainAttack(attacks)
 	for part, attack := range attacks {
+		if part == main {
+			continue
+		}
 		attack.Handicaps = append(slices.Clone(attack.Handicaps), each)
 		attacks[part] = attack
 	}

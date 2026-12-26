@@ -193,6 +193,11 @@ func TestOurOwnRules(t *testing.T) {
 		{"holding a stance badly costs", goal, "stance: aggressive against none", "stance: aggressive, 10 worse at it, against none", 0.1, aWins},
 		{"a trained aim beats an untrained", goal, "aim: head 5, aim 10 better", "aim: head 5, aim 10 worse", 0.1, aWins},
 		{"skill at everything beats skill at one thing", goal, "A 2 better at everything", "A 2 better at sword only", 0.05, aWins},
+		// A margin below zero says "not worse by more than this".
+		{"a second weapon does not make the first worse", goal, "hands: sword and fist against sword", "hands: sword against sword", -0.08, aWins},
+		{"a fist that cannot reach adds nothing", goal, "hands: sword against sword", "hands: sword and fist against sword", -0.08, aWins},
+		{"a second weapon that reaches helps", goal, "hands: two daggers against sword", "hands: one of two daggers against sword", 0.1, aWins},
+		{"training with two weapons pays", goal, "hands: two daggers, 10 better at it, against sword", "hands: two daggers against sword", 0.03, aWins},
 		{"skill can beat numbers", goal, "many: one, 5 better, against two", "many: one against two", 0.3, aWins},
 		{"footwork gets the short weapon in", goal, "A dagger, 5 better footwork, B sword", "A dagger, B sword", 0.2, aWins},
 	})

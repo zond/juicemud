@@ -46,14 +46,10 @@ recovery time was tried: the dagger against the sword fell from 40% to 22%.
 **A7. The wear roll trains the weapon skill a second time per blow.**
 
 Recommendation: decide whether a side roll should train the skill at all.
+The same goes for a handicap rolled for an attack that is out of reach:
+multi wielding trains from a fist that never strikes.
 
 ## B. Results that look wrong
-
-**B1. The spear does better against the sword than against the dagger**
-(88% and 79%). A longer reach difference should give a larger edge: that
-is common sense and what fencers say, not something measured. Possible
-cause, not tested: the dagger's parry recovers four times as fast as the
-sword's, at the same level, and a real dagger parries a spear badly.
 
 **B2. Spear against sword, both in mail, is 98%.** Too one-sided.
 
@@ -64,8 +60,9 @@ points. An untrained one loses to the aim cost.
 do**, because many light wounds now each slow the opponent. Not verified:
 it is the best explanation of the numbers.
 
-**B5. Fleeing from several got easier** when closing was slowed: 40% get
-away from two swords, up from 30%.
+**B5. Fleeing from several keeps getting easier.** 52% get away from two
+swords, where it was 30% before closing was slowed and 40% before reach.
+Pursuers out of reach strike no blows.
 
 **B6. A dagger beats a sword 60% of the time when both wear mail.** An
 earlier item, still open. Mail does stop cuts better than thrusts, so the
@@ -92,10 +89,28 @@ with blades, in forensic studies from Quebec and Istanbul. The two numbers do no
 be low. Part of the real number comes from warding off blows with the
 arms, which we do not model.
 
+**B11. Both fists beat one fist 79% of the time.** The second fist pays
+the multi-wielding cost, but against one fist to parry with that is not
+enough.
+
+**B12. A second weapon that reaches still adds its attacks in full.** Each
+part has its own timer, as if it were a second fighter, slowed only by
+the multi-wielding cost. One body has one rhythm: a second weapon should
+add some attacks, not twice as many. Two daggers beat a sword 60%. A
+dagger fighter's free fist is worth 19 points against a sword: 47% with
+it, 28% without.
+
+**B13. How the main attack is chosen.** It is the one whose perfect blow
+does the most damage. A fighter cannot choose to lead with another. With
+two equal weapons the left hand leads, because its name sorts first. And
+should aiming at a second target cost the leading attack too?
+
 ## C. Numbers to look at again
 
 - The built-in person's multi-wielding and multi-targeting: level 15,
   penalty 8. Set to stay near earlier results, not from any source.
+- Reach: half a metre beyond the best distance for the test weapons and
+  the built-in fist. No source.
 - The effort penalty, 10 levels in the simulations. No weapon type has one
   built in.
 - How well plate protects.
@@ -112,8 +127,8 @@ arms, which we do not model.
 
 ## E. Tests
 
-- B1 and B7 are orderings that fail today: B1 rests on common sense, B7
-  on grave finds. They become tests when they are fixed.
+- B7 is an ordering that fails today. It rests on grave finds, and
+  becomes a test when it is fixed.
 - "More attackers help less after three or four" has evidence behind it
   but cannot be tested: nothing limits how many can reach one fighter.
 - There is no scenario for a fighter who starts wounded in the body.

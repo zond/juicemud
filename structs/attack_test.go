@@ -197,6 +197,55 @@ func TestIntervalWithoutSpeedChallengeIsMidRange(t *testing.T) {
 	}
 }
 
+func TestIntervalIsLongerForAHandicappedAttack(t *testing.T) {
+	clumsy := *testSword
+	clumsy.Handicaps = []Requirement{{Challenge: Challenge{Skills: map[string]bool{"multi wielding": true}}, Penalty: 20}}
+	interval := func(mine, theirs float64) time.Duration {
+		ctx := newTestContext(testConfig(), time.Unix(1000, 0))
+		return clumsy.Interval(ctx, fighter("a", 100, nil), "d", fixedRng(t, mine, theirs))
+	}
+
+	if got := interval(0.5, 0.5); got != 3*time.Second {
+		t.Errorf("an even handicap roll: got %v, want 3s, as without it", got)
+	}
+	// Half way to the worst roll costs 10 levels: a quality of 1/11.
+	span := float64(2 * time.Second)
+	want := 4*time.Second - time.Duration(span/11)
+	if got := interval(0.25, 0.75); (got - want).Abs() > time.Millisecond {
+		t.Errorf("a bad handicap roll: got %v, want %v", got, want)
+	}
+}
+
+func TestResolveOutOfReachStrikesNoBlow(t *testing.T) {
+	short := *testSword
+	short.Reach = 1.5
+	swing := func(distance float64) (AttackResult, *Object) {
+		ctx := newTestContext(testConfig(), time.Unix(1000, 0))
+		attacker := fighter("a", 100, map[string]float32{"sword": 20})
+		defender := fighter("d", 100, map[string]float32{"parry": defended})
+		defences := Defences{Parry: Defence{Skills: map[string]bool{"parry": true}}}
+		return short.Resolve(ctx, attacker, defender, defences, distance, fixedRng(t, 0.5, 0.5, 0, 0)), defender
+	}
+
+	got, defender := swing(1.6)
+	if !got.OutOfReach || got.Force != 0 || got.Next != 3*time.Second {
+		t.Errorf("from 1.6 m: %+v, want out of reach, no force and the next attack in 3s", got)
+	}
+	if defender.Unsafe.Skills["parry"].LastUsedAt != 0 || defender.Unsafe.Health != 100 {
+		t.Errorf("the defender parried or was hurt by a blow that was not struck")
+	}
+	if got, defender := swing(1.5); got.OutOfReach || defender.Unsafe.Skills["parry"].LastUsedAt == 0 {
+		t.Errorf("from 1.5 m, at the end of its reach: %+v, want a blow that is parried", got)
+	}
+
+	// Without a reach the attack is made from anywhere.
+	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
+	far := testSword.Resolve(ctx, fighter("a", 100, map[string]float32{"sword": 20}), fighter("d", 100, nil), Defences{}, 50, fixedRng(t, 0.5, 0, 0))
+	if far.OutOfReach {
+		t.Errorf("an attack with no reach was out of reach")
+	}
+}
+
 func TestIntervalFollowsSpeedRoll(t *testing.T) {
 	quick := &Attack{
 		Speed:       Challenge{Skills: map[string]bool{"speed": true}, Level: 10},

@@ -82,7 +82,7 @@ func (f *fighter) footing(ctx *simContext, distance float64) structs.Footing {
 		away, _ := f.object.Retreating(ctx, distance)
 		return away
 	}
-	key, found := mainKey(f.attacks)
+	key, found := structs.MainAttack(f.attacks)
 	if !found {
 		return structs.Footing{}
 	}
@@ -102,25 +102,8 @@ func (f *fighter) contesting(ctx *simContext, opponent *fighter, distance float6
 // contests is the one opponent the fighter contests distance with: the
 // target of its main attack.
 func (f *fighter) contests() *fighter {
-	key, _ := mainKey(f.attacks)
+	key, _ := structs.MainAttack(f.attacks)
 	return f.targets[key]
-}
-
-// mainKey is the key of the attack that can do the most damage. A fighter
-// wants one distance, and it is this attack's: a swordsman does not step in
-// to punch.
-func mainKey(attacks map[string]structs.Attack) (main string, found bool) {
-	most := -1.0
-	for _, key := range slices.Sorted(maps.Keys(attacks)) {
-		total := 0.0
-		for _, amount := range attacks[key].Damage {
-			total += amount
-		}
-		if total > most {
-			main, most, found = key, total, true
-		}
-	}
-	return main, found
 }
 
 // ready works out whom the fighter attacks and with what right now, and
@@ -181,7 +164,7 @@ func worthAttacking(ctx *simContext, enemies []*fighter) []*fighter {
 func (f *fighter) kit(ctx *simContext, candidates []*fighter) map[string]structs.Attack {
 	every, _ := f.object.Kit(ctx, f.held, nil)
 	keys := slices.Sorted(maps.Keys(every))
-	if main, found := mainKey(every); found && !f.EveryPart {
+	if main, found := structs.MainAttack(every); found && !f.EveryPart {
 		keys = []string{main}
 	}
 	aims := map[string]string{}
@@ -590,7 +573,7 @@ func (b *battle) distance(x, y *fighter) float64 {
 }
 
 func (f *fighter) weaponDistance() float64 {
-	key, _ := mainKey(f.attacks)
+	key, _ := structs.MainAttack(f.attacks)
 	return f.attacks[key].Distance
 }
 
@@ -630,7 +613,6 @@ func pair(x, y *fighter) [2]*fighter {
 // strike makes one attack and writes what came of it.
 func (b *battle) strike(attacker *fighter, key string) {
 	defender := attacker.targets[key]
-	b.result.Attacks++
 
 	wasOut := defender.object.Unconscious(b.ctx)
 	distance := b.distance(attacker, defender)
@@ -639,6 +621,11 @@ func (b *battle) strike(attacker *fighter, key string) {
 	attack := attacker.attacks[key]
 	r := attack.Resolve(b.ctx, attacker.object, defender.object, defender.Defences, distance, b.rng)
 	attacker.nexts[key] = b.ctx.now.Add(r.Next)
+	if r.OutOfReach {
+		fmt.Fprintf(b.out, "%7.1fs  %s cannot reach %s at %.2f m\n", b.result.Duration.Seconds(), attacker.Name, defender.Name, distance)
+		return
+	}
+	b.result.Attacks++
 
 	who := attacker.Name
 	if key != "" {
@@ -833,6 +820,7 @@ func main() {
 	flag.Float64Var(&swordDamage, "damage", swordDamage, "Damage of a perfect sword or spear blow. The dagger does half.")
 	flag.Float64Var(&swordCritical, "critical", swordCritical, "Damage the most severe critical hit adds for a sword or spear. The dagger adds half.")
 	flag.Float64Var(&swordShare, "share", swordShare, "Share of its force a sword or spear blow must keep to be critical. The dagger needs a third less room above it.")
+	flag.Float64Var(&beyond, "reach", beyond, "Metres beyond its best distance a weapon can strike from.")
 	flag.Float64Var(&effortPenalty, "effort", effortPenalty, "Levels the worst effort roll costs an attack or defence.")
 	flag.Float64Var(&aimCost, "aimcost", aimCost, "Levels an even aim roll takes off the attack, per level of aim strength.")
 	flag.Float64Var(&protectCost, "protectcost", protectCost, "Levels an even protect roll takes off each defence, per level of protect strength.")

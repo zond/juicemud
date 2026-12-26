@@ -46,7 +46,8 @@ type Attack struct {
 	// gives its Challenge and Cost, the attacker its Parts and Strength.
 	Aim Focus
 	// Handicaps are rolled with every use of the attack, for things that
-	// make it harder, such as attacking with several parts at once.
+	// make it harder, such as being one of several parts attacking at
+	// once. What they cost comes off the attack roll and the speed roll.
 	Handicaps []Requirement
 	// Effort is rolled with every use of the attack, normally the attacker's
 	// stamina against how heavy the weapon is. No challenge means the
@@ -58,6 +59,9 @@ type Attack struct {
 	Overwork float64
 	// Distance is how far away, in metres, the attack works best.
 	Distance float64
+	// Reach is the furthest away, in metres, the attack can be made from.
+	// From further off no blow is struck. 0 means it has no limit.
+	Reach float64
 	// Speed is rolled after each attack to pick the time to the next one,
 	// between MaxInterval (worst) and MinInterval (best).
 	Speed       Challenge
@@ -344,9 +348,9 @@ func mastery(quality float64) float64 {
 const DefencePenalty = 3
 
 // What an attack loses, in levels per metre, when it is made from further
-// away or closer than its best distance. Too far costs more: a dagger half
-// a metre short cannot reach, while a sword half a metre too close is only
-// clumsy. That gives the longer weapon its edge until the shorter gets in.
+// away or closer than its best distance. Too far costs more: a dagger at
+// full stretch has little behind it, while a sword half a metre too close
+// is only clumsy. That gives the longer weapon its edge until the shorter gets in.
 const (
 	TooFarPenalty   = 10
 	TooClosePenalty = 4
@@ -392,6 +396,9 @@ type AttackResult struct {
 	// Bleeding is the health per second the wound it opened drains at
 	// first. 0 if it opened none.
 	Bleeding float64
+	// OutOfReach is whether the attacker was too far away to strike. Then
+	// nothing but Next is set.
+	OutOfReach bool
 	// Next is the time until the attacker's next attack.
 	Next time.Duration
 }
@@ -404,22 +411,29 @@ func Quality(score float64) float64 {
 	return 1 / (1 + math.Pow(10, -score/10))
 }
 
-// Interval rolls the attack's speed challenge and returns the time until the
-// attacker's next attack. An attack without a speed challenge is not rolled
-// and gets the middle of its range.
+// Interval rolls the attack's handicaps and speed challenge and returns the
+// time until the attacker's next attack. What the handicaps cost makes it
+// longer. An attack without a speed challenge and with no such cost gets
+// the middle of its range.
 // Caller must hold write access to the attacker. rng must not be nil.
 func (a *Attack) Interval(ctx Context, attacker *Object, targetID string, rng *rand.Rand) time.Duration {
-	return interval(ctx, attacker, targetID, a.Speed, a.MinInterval, a.MaxInterval, rng)
+	return a.interval(ctx, attacker, targetID, a.handicap(ctx, attacker, targetID, rng), rng)
 }
 
-// interval rolls a speed challenge and returns a time between the slowest,
-// for the worst roll, and the fastest. Without a challenge nothing is rolled
-// and it is the middle.
-func interval(ctx Context, who *Object, targetID string, speed Challenge, fastest, slowest SkillDuration, rng *rand.Rand) time.Duration {
-	quality := 0.5
+// interval is Interval for handicaps already rolled, at a cost in levels.
+func (a *Attack) interval(ctx Context, attacker *Object, targetID string, cost float64, rng *rand.Rand) time.Duration {
+	return interval(ctx, attacker, targetID, a.Speed, a.MinInterval, a.MaxInterval, cost, rng)
+}
+
+// interval rolls a speed challenge, lowered by a cost in levels, and
+// returns a time between the slowest, for the worst roll, and the fastest.
+// Without a challenge nothing is rolled and the roll counts as even.
+func interval(ctx Context, who *Object, targetID string, speed Challenge, fastest, slowest SkillDuration, cost float64, rng *rand.Rand) time.Duration {
+	score := 0.0
 	if speed.HasChallenge() {
-		quality = Quality(speed.Check(ctx, who, targetID, rng))
+		score = speed.Check(ctx, who, targetID, rng)
 	}
+	quality := Quality(score - cost)
 	return slowest.Duration() - time.Duration(quality*float64(slowest.Duration()-fastest.Duration()))
 }
 
@@ -444,7 +458,7 @@ type Retreat struct {
 // Interval rolls the time until the next step back.
 // Caller must hold write access to who. rng must not be nil.
 func (r Retreat) Interval(ctx Context, who *Object, rng *rand.Rand) time.Duration {
-	return interval(ctx, who, who.Unsafe.ID, r.Speed, r.MinInterval, r.MaxInterval, rng)
+	return interval(ctx, who, who.Unsafe.ID, r.Speed, r.MinInterval, r.MaxInterval, 0, rng)
 }
 
 // Footing is how the object contests distance when it wants an opponent at
@@ -606,11 +620,16 @@ func (a *Attack) severity(share float64) float64 {
 // defender has only its dodge bonus and its armour, worn badly. Items named
 // as Gear lose condition, and a broken one does nothing.
 // distance is how far apart the two are, see Approach; away from the
-// attack's best distance the attack is weaker.
+// attack's best distance the attack is weaker, and beyond its reach it is
+// not made: nothing is rolled but its handicaps and the time to the next
+// attack, so a blow that cannot land costs the defender nothing.
 // It knows nothing about queues or clocks beyond ctx.Now(), so a server and
 // a simulation can both call it.
 // Caller must hold write access to both objects. rng must not be nil.
 func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defences, distance float64, rng *rand.Rand) AttackResult {
+	if a.Reach > 0 && distance > a.Reach {
+		return AttackResult{OutOfReach: true, Next: a.Interval(ctx, attacker, defender.Unsafe.ID, rng)}
+	}
 	defender.SettleBody(ctx)
 	awake := !defender.Unconscious(ctx)
 	if !awake {
@@ -641,7 +660,8 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 	// clock. That is why later phases are levelled only when reached. The
 	// first phase is always reached, and its level is what the attacker
 	// learns against.
-	attackLevel := attacker.EffectiveSkills(ctx, a.Skills) - a.distancePenalty(distance) - a.Penalty - a.Weapon.penalty() - a.handicap(ctx, attacker, defender.Unsafe.ID, rng) - strain(ctx, a.Effort, a.Overwork, attacker, defender.Unsafe.ID, rng) +
+	handicapped := a.handicap(ctx, attacker, defender.Unsafe.ID, rng)
+	attackLevel := attacker.EffectiveSkills(ctx, a.Skills) - a.distancePenalty(distance) - a.Penalty - a.Weapon.penalty() - handicapped - strain(ctx, a.Effort, a.Overwork, attacker, defender.Unsafe.ID, rng) +
 		modifier(a.Stance.Attack, a.Stance.hold(ctx, attacker, defender.Unsafe.ID, rng))
 	aimed, aimCost := a.Aim.roll(ctx, attacker, defender.Unsafe.ID, rng)
 	attackLevel -= aimCost
@@ -681,6 +701,6 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 		}
 	}
 
-	result.Next = a.Interval(ctx, attacker, defender.Unsafe.ID, rng)
+	result.Next = a.interval(ctx, attacker, defender.Unsafe.ID, handicapped, rng)
 	return result
 }
