@@ -210,6 +210,10 @@ func TestKitHandicapsEveryAttackButTheMainOne(t *testing.T) {
 }
 
 func TestMainAttackIsTheOneThatCanDoTheMostDamage(t *testing.T) {
+	unskilled := fighter("a", 100, nil)
+	MainAttack := func(attacks map[string]Attack) (string, bool) {
+		return unskilled.MainAttack(kitContext(), attacks)
+	}
 	light := Attack{Damage: map[string]float64{"slashing": 2, "fire": 1}}
 	heavy := Attack{Damage: map[string]float64{"slashing": 4}}
 
@@ -429,5 +433,49 @@ func TestBuiltInPersonCanDodgeAndAimAPunch(t *testing.T) {
 	}
 	if defences.Protect.Cost <= 0 {
 		t.Errorf("the built-in person has no protect cost, so it cannot protect parts")
+	}
+}
+
+func TestMainAttackIsTheOneTheFighterCanExpectMostFrom(t *testing.T) {
+	sword := Attack{Skills: map[string]bool{"sword": true}, Damage: map[string]float64{"slashing": 10}}
+	dagger := Attack{Skills: map[string]bool{"dagger": true}, Damage: map[string]float64{"piercing": 5}}
+	attacks := map[string]Attack{"left": dagger, "right": sword}
+	lead := func(who *Object, attacks map[string]Attack) string {
+		part, _ := who.MainAttack(kitContext(), attacks)
+		return part
+	}
+
+	// Half the damage is 3 levels. Four levels better with the dagger
+	// makes up for it, two do not.
+	if got := lead(fighter("a", 100, map[string]float32{"sword": 10, "dagger": 14}), attacks); got != "left" {
+		t.Errorf("4 better with the dagger leads with %q, want the dagger", got)
+	}
+	if got := lead(fighter("a", 100, map[string]float32{"sword": 10, "dagger": 12}), attacks); got != "right" {
+		t.Errorf("2 better with the dagger leads with %q, want the sword", got)
+	}
+
+	// A bad grip counts against the weapon. A worn blade does not, or
+	// two daggers wearing unevenly would keep swapping the lead.
+	even := fighter("a", 100, map[string]float32{"sword": 10, "dagger": 10})
+	clumsy := sword
+	clumsy.Penalty = 4
+	if got := lead(even, map[string]Attack{"left": dagger, "right": clumsy}); got != "left" {
+		t.Errorf("with the sword in a bad grip the lead is %q, want the dagger", got)
+	}
+	worn := sword
+	worn.Weapon = Gear{Item: &Object{Unsafe: &ObjectDO{ID: "blade", Health: 5, MaxHealth: 10}}, ConditionPenalty: 10}
+	if got := lead(even, map[string]Attack{"left": dagger, "right": worn}); got != "right" {
+		t.Errorf("with a half worn sword the lead is %q, want it kept on the sword", got)
+	}
+
+	// Choosing rolls nothing, and a parried weapon keeps the lead.
+	if used := even.Unsafe.Skills["sword"].LastUsedAt; used != 0 {
+		t.Errorf("choosing the lead used the sword skill")
+	}
+	whole := sword
+	whole.Weapon = Gear{Item: &Object{Unsafe: &ObjectDO{ID: "blade", Health: 10, MaxHealth: 10}}}
+	whole.Weapon.Item.open(math.MaxUint64)
+	if got := lead(even, map[string]Attack{"left": dagger, "right": whole}); got != "right" {
+		t.Errorf("with the sword just parried the lead is %q, want it kept on the sword", got)
 	}
 }

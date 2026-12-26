@@ -68,9 +68,6 @@ a recovery time for its dodge.
 
 **B2. Spear against sword, both in mail, is 93%.** Too one-sided.
 
-**B3. Aiming at legs pays only for a trained aimer**, and only by a few
-points. An untrained one loses to the aim cost.
-
 **B4. The dagger gains more from gradual impairment than heavy weapons
 do**, because many light wounds now each slow the opponent. Not verified:
 it is the best explanation of the numbers.
@@ -79,12 +76,12 @@ it is the best explanation of the numbers.
 swords, where it was 30% before closing was slowed and 40% before reach.
 Pursuers out of reach strike no blows.
 
-**B7. Aiming at what armour leaves bare does not pay.** Against a mail
-shirt a swordsman wins less when aiming at head and legs than when not
-aiming; the numbers are under step 13 of
-[what the simulations showed](combat-system.md#what-the-simulations-showed).
-In the mass graves of Visby (1361) and Towton (1461) the wounds are on
-heads and limbs where the torso was armoured, so it should pay.
+**B7. Aiming at what armour leaves bare pays only for a trained aimer.**
+Against a mail shirt, where not aiming wins 36%, aiming at the head wins
+44% for an aimer 5 better and 35% for one of equal skill. Aiming at head
+and legs together loses. In the mass graves of Visby (1361) and Towton
+(1461) the wounds are on heads and limbs where the torso was armoured.
+Looked at in step 22 and left: it is a trade that takes training.
 
 **B8. The spear costs nothing in one hand.** The accounts of spear against
 sword describe a spear in two hands. Ours is as good in one, which favours
@@ -92,32 +89,16 @@ spear and shield most.
 Decided: the test gear gets two spears, a short one for one hand and a
 long one that wants two, instead of one spear that is both. Not built.
 
-**B9. It is easier to flee from a spear (93%) than from a dagger (79%).**
-Probably because the fight starts further apart. It looks backwards for a
-weapon with reach. No evidence was found either way.
-
 **B10. Arms and hands are hit in 18% of blows that land.** Defence wounds,
 mostly on hands and forearms, are found on 38% to 61% of people killed
 with blades, in forensic studies from Quebec and Istanbul. The two numbers do not measure the same thing, but ours may
 be low. Part of the real number comes from warding off blows with the
 arms, which we do not model.
 
-**B11. Both fists beat one fist 79% of the time.** The second fist pays
-the multi-wielding cost, but against one fist to parry with that is not
-enough.
-
-**B12. A second weapon that reaches still adds its attacks in full.** Each
-part has its own timer, as if it were a second fighter, slowed only by
-the multi-wielding cost. One body has one rhythm: a second weapon should
-add some attacks, not twice as many. The results this produces are
-accepted as reasonable for now: with a dagger that parries worse than a
-sword, two daggers win 39% against a sword and one wins 14%. A dagger
-fighter's free fist is still worth 15 points: 27% with it.
-
-**B13. How the main attack is chosen.** It is the one whose perfect blow
-does the most damage. A fighter cannot choose to lead with another. With
-two equal weapons the left hand leads, because its name sorts first. And
-should aiming at a second target cost the leading attack too?
+**B13. A fighter cannot choose their main attack.** It is the one they
+can expect the most damage from. With two equal weapons the left hand
+leads, because its name sorts first. And should aiming at a second target
+cost the leading attack too?
 
 ## C. Numbers to look at again
 
@@ -157,8 +138,6 @@ should aiming at a second target cost the leading attack too?
 
 ## E. Tests
 
-- B7 is an ordering that fails today. It rests on grave finds, and
-  becomes a test when it is fixed.
 - "More attackers help less after three or four" has evidence behind it
   but cannot be tested: nothing limits how many can reach one fighter.
 - There is no scenario for a fighter who starts wounded in the body.

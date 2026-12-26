@@ -249,9 +249,13 @@ roll, so one useless foot is half the footwork and two are a quarter.
 A fighter with several attacks wants one distance, that of their main
 attack, and contests it with the target of that attack. A swordsman does
 not step in to punch: the fist waits until the fight is within its reach.
-The main attack is the one whose perfect blow does the most damage, and of
-equals the one whose part comes first in sorted order. Letting a fighter choose is
-not designed. A spear and a
+The main attack is the one the fighter can expect the most damage from:
+the damage of its perfect blow at the level they have learnt its skills
+to, less what a bad grip and a worn weapon cost. A dagger master leads
+with the dagger though a sword hits harder. Of equals it is the one whose
+part comes first in sorted order. Nothing is rolled for the choice, and
+tiredness and a parried weapon do not change it, so the lead does not
+move from blow to blow. Letting a fighter choose is not designed. A spear and a
 dagger against one fighter always have one of the two at the right distance.
 
 ### Phases
@@ -915,6 +919,14 @@ the attack against its [handling level](#weapons), and protect by the
 defender, with a challenge named by the body type. Either is rolled at
 its level plus the strength, so a harder try is harder to pull off. A
 weapon in [too few hands](#holding) adds its penalty to the aim's level.
+An attack can write an aim level of its own on top, for a weapon that is
+harder to place than to swing.
+
+So aiming has a price and a difficulty, and each attack sets its own: a
+weapon can be cheap or dear to aim, and easy or hard. The price, the cost
+below, is paid by everyone who aims. The difficulty decides who gets the
+gain. The built-in punch costs 0.1 levels per level of strength on an
+even roll and has no extra difficulty.
 
 - The weights move by the strength times twice the quality of the roll.
 - The fighter pays the strength, times a cost from the same config, times
@@ -994,9 +1006,10 @@ line on what its simulation showed and what changed because of it, under
 | 16 | Effort from the body and the load of all gear, one roll per blow defended | Is armour cheap in one fight and tiring over many? | accepted |
 | 17 | One pace per weapon type for attack timing and defence recovery | Do results stay the same with one number where there were three? | accepted |
 | 18 | One handling level per attack for speed, aim and wear, and wear from the attack roll | Does a weapon still last a sensible number of fights? | accepted |
-| 19 | Effort for the struggle over distance, no aiming without a cost, dodge on the body type, combat rules as settings | Does the lighter fighter gain where the two want different distances? | simulated |
-| 20 | Every simulated fighter armed by the kit, parry and block useless when used again at once, missing hands slow and unsteady the aim, a shield that parries and bashes | Do results hold when the simulator uses only what a server uses? | simulated |
-| 21 | A parried blow leaves the attacker open until their next attack | Does it shorten fights without changing which weapon wins? | simulated |
+| 19 | Effort for the struggle over distance, no aiming without a cost, dodge on the body type, combat rules as settings | Does the lighter fighter gain where the two want different distances? | accepted |
+| 20 | Every simulated fighter armed by the kit, parry and block useless when used again at once, missing hands slow and unsteady the aim, a shield that parries and bashes | Do results hold when the simulator uses only what a server uses? | accepted |
+| 21 | A parried blow leaves the attacker open until their next attack | Does it shorten fights without changing which weapon wins? | accepted |
+| 22 | A main attack chosen by what the fighter can expect from it, and tests that aiming is a trade | Does aiming pay where there is a reason and for the trained, and cost otherwise? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -2091,7 +2104,6 @@ not change, since they never struggle. All rows are with effort.
   attack with no aim cost cannot be aimed, the body type has the dodge,
   and the defence penalty, distance penalties and closing pace are
   settings.
-- Not accepted yet.
 
 **Step 20: the simulator uses what a server uses.** Four changes, 2,000
 fights each.
@@ -2128,7 +2140,6 @@ fights each.
 - The shield's parry and bash change nothing measurable: a sword
   parries better, and the bash is not the main attack. They matter to a
   fighter with a dagger and a shield, or one whose sword breaks.
-- Not accepted yet.
 
 **Step 21: the opening after a parry.** 2,000 fights each, without the
 opening and with it at 3 levels.
@@ -2157,4 +2168,30 @@ opening and with it at 3 levels.
   holding a line of 20 gets through 14% of the time where it was 20%.
   Neither has been looked into.
 - The shield keeps its worth, since a parried sword does not lower it.
+
+**Step 22: the main attack by expected damage, and aiming checked.**
+The main attack is now chosen by expected damage. No scenario has a
+fighter better with their lighter weapon, so it changes no result here.
+Unit tests cover it.
+
+Aiming was looked at again and left as it was. 3,000 fights each, sword
+against sword, aiming at the head at strength 5. Not aiming wins 50%.
+
+| Aim skill | As built | Cheaper and 3 harder | No aim skill | Skill sets the price only |
+|---|---|---|---|---|
+| 10 worse | 37% | 47% | 53% | 45% |
+| Equal | 43% | 47% | 53% | 46% |
+| 10 better | 57% | 57% | 53% | 53% |
+
+- As built, aiming takes training: it costs the untrained 13 points and
+  gains the trained 7. Against a mail shirt, where not aiming wins 36%,
+  an aimer 5 better wins 44% by going for the bare head, one of equal
+  skill 35%, and aiming at the mail 21%.
+- A cheaper and harder aim only made bad aiming cheaper.
+- With no aim skill, where the gain follows how cleanly the blow gets
+  through, aiming at the head pays for everyone at every price tried, so
+  it stops being a choice.
+- Letting the skill set only the price makes training worth 8 points.
+- The invariant tests now check six orderings of aiming, with 3,000
+  fights each since some of the effects are small.
 - Not accepted yet.

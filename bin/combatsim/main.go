@@ -79,8 +79,8 @@ func (f *fighter) footing(ctx *simContext, distance float64) structs.Footing {
 	var footing structs.Footing
 	if f.fleeing {
 		footing, _ = f.object.Retreating(ctx, distance)
-	} else if key, found := structs.MainAttack(f.attacks); found {
-		footing = f.object.Footing(ctx, f.attacks[key].Distance)
+	} else if attack, found := f.attacks[f.main]; found {
+		footing = f.object.Footing(ctx, attack.Distance)
 	}
 	footing.Effort = f.defences.Effort
 	return footing
@@ -99,8 +99,7 @@ func (f *fighter) contesting(ctx *simContext, opponent *fighter, distance float6
 // contests is the one opponent the fighter contests distance with: the
 // target of its main attack.
 func (f *fighter) contests() *fighter {
-	key, _ := structs.MainAttack(f.attacks)
-	return f.targets[key]
+	return f.targets[f.main]
 }
 
 // ready works out whom the fighter attacks and with what right now, and
@@ -116,6 +115,7 @@ func (f *fighter) ready(ctx *simContext, enemies []*fighter, rng *rand.Rand) {
 	case awake && len(candidates) > 0:
 		f.attacks = f.kit(ctx, candidates)
 	}
+	f.main, _ = f.object.MainAttack(ctx, f.attacks)
 	maps.DeleteFunc(f.nexts, func(key string, _ time.Time) bool {
 		_, found := f.attacks[key]
 		return !found && !(key == stepBack && f.fleeing)
@@ -155,7 +155,7 @@ func worthAttacking(ctx *simContext, enemies []*fighter) []*fighter {
 func (f *fighter) kit(ctx *simContext, candidates []*fighter) map[string]structs.Attack {
 	every, _ := f.object.Kit(ctx, f.held, f.worn, nil)
 	keys := slices.Sorted(maps.Keys(every))
-	if main, found := structs.MainAttack(every); found && !f.EveryPart {
+	if main, found := f.object.MainAttack(ctx, every); found && !f.EveryPart {
 		keys = []string{main}
 	}
 	aims := map[string]string{}
@@ -225,6 +225,8 @@ type fighter struct {
 	// each is next due, by the body part that attacks.
 	attacks map[string]structs.Attack
 	nexts   map[string]time.Time
+	// main is the part the fighter leads with, if they have an attack.
+	main string
 	// targets is whom each attack is aimed at.
 	targets map[string]*fighter
 	// team is 0 for A and 1 for B, and slot the fighter's number in it.
@@ -569,8 +571,7 @@ func (b *battle) distance(x, y *fighter) float64 {
 }
 
 func (f *fighter) weaponDistance() float64 {
-	key, _ := structs.MainAttack(f.attacks)
-	return f.attacks[key].Distance
+	return f.attacks[f.main].Distance
 }
 
 // stepBack is one step of a fleeing fighter away from everyone awake who

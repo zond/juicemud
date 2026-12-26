@@ -2,6 +2,7 @@ package structs
 
 import (
 	"maps"
+	"math"
 	"slices"
 )
 
@@ -178,8 +179,8 @@ func (o *Object) Kit(ctx Context, held map[string]*Object, worn map[string][]Arm
 			attacks[part] = attack
 		}
 	}
-	handicap(attacks, cfg.MultiWield, len(attacks)-1)
-	handicap(attacks, cfg.MultiTarget, len(targets)-1)
+	o.handicap(ctx, attacks, cfg.MultiWield, len(attacks)-1)
+	o.handicap(ctx, attacks, cfg.MultiTarget, len(targets)-1)
 	return attacks, defences
 }
 
@@ -218,19 +219,44 @@ func armourLoad(worn map[string][]Armour) float64 {
 	return load
 }
 
-// MainAttack is the part whose attack a fighter leads with: the one whose
-// perfect blow does the most damage, and of equals the first in sorted
+// MainAttack is the part whose attack the fighter leads with: the one they
+// can expect to do the most damage with, and of equals the first in sorted
 // order. The fighter picks their distance by it, and it pays no handicap
 // for the other parts attacking beside it.
-func MainAttack(attacks map[string]Attack) (part string, found bool) {
+//
+// What to expect is the damage of a perfect blow at the level the fighter
+// knows the attack's skills to, less what the grip costs. A dagger master
+// leads with the dagger, though a sword hits harder. Nothing is rolled.
+// Whatever comes and goes during a fight is left out, so that the lead
+// does not change from blow to blow: tiredness, hurt parts, effects, and
+// the weapon's condition and whether it was just parried. Two equal
+// daggers that wear unevenly would otherwise swap the lead every few
+// blows.
+func (o *Object) MainAttack(ctx Context, attacks map[string]Attack) (part string, found bool) {
 	most := -1.0
 	for _, candidate := range slices.Sorted(maps.Keys(attacks)) {
 		attack := attacks[candidate]
-		if total := sum(attack.Damage) + sum(attack.CriticalDamage); total > most {
-			part, most, found = candidate, total, true
+		level := o.known(ctx, attack.Skills) - attack.Penalty
+		if expected := (sum(attack.Damage) + sum(attack.CriticalDamage)) * math.Pow(10, level/10); expected > most {
+			part, most, found = candidate, expected, true
 		}
 	}
 	return part, found
+}
+
+// known is the mean level the object knows the skills to right now, with
+// what it has forgotten taken off. It is not a roll: it neither trains nor
+// tires them and stores nothing, and must not decide an outcome.
+func (o *Object) known(ctx Context, skills map[string]bool) float64 {
+	if len(skills) == 0 {
+		return 0
+	}
+	total := 0.0
+	for _, name := range slices.Sorted(maps.Keys(skills)) {
+		skill := o.Unsafe.Skills[name]
+		total += skill.practicalPostForget(ctx)
+	}
+	return total / float64(len(skills))
 }
 
 // sum adds up damage amounts. It walks the types in sorted order, because
@@ -246,12 +272,12 @@ func sum(damage map[string]float64) float64 {
 
 // handicap adds a handicap to every attack but the main one, with its
 // penalty counted once for each thing the fighter does beyond the first.
-func handicap(attacks map[string]Attack, each Requirement, extra int) {
+func (o *Object) handicap(ctx Context, attacks map[string]Attack, each Requirement, extra int) {
 	if extra <= 0 || !each.Challenge.HasChallenge() {
 		return
 	}
 	each.Penalty *= float64(extra)
-	main, _ := MainAttack(attacks)
+	main, _ := o.MainAttack(ctx, attacks)
 	for part, attack := range attacks {
 		if part == main {
 			continue

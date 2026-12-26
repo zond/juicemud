@@ -17,23 +17,24 @@ const invariantFights = 400
 
 type measure func(*summary) float64
 
-func aWins(s *summary) float64   { return float64(s.wins["A"]) / invariantFights }
-func escapes(s *summary) float64 { return float64(s.escaped) / invariantFights }
-func beaten(s *summary) float64  { return float64(s.beaten) / invariantFights }
+func aWins(s *summary) float64   { return float64(s.wins["A"]) / float64(len(s.durations)) }
+func escapes(s *summary) float64 { return float64(s.escaped) / float64(len(s.durations)) }
+func beaten(s *summary) float64  { return float64(s.beaten) / float64(len(s.durations)) }
 func seconds(s *summary) float64 { return s.percentile(0.5).Seconds() }
 func winnerDies(s *summary) float64 {
-	return float64(s.winnerDies) / invariantFights
+	return float64(s.winnerDies) / float64(len(s.durations))
 }
 
 // results runs scenarios by name, each once however often it is asked for.
 type results struct {
 	t      *testing.T
+	fights int
 	byName map[string]scenario
 	done   map[string]*summary
 }
 
 func newResults(t *testing.T) *results {
-	r := &results{t: t, byName: map[string]scenario{}, done: map[string]*summary{}}
+	r := &results{t: t, fights: invariantFights, byName: map[string]scenario{}, done: map[string]*summary{}}
 	for _, sc := range scenarios() {
 		r.byName[sc.Name] = sc
 	}
@@ -47,7 +48,7 @@ func (r *results) of(name string, m measure) float64 {
 		r.t.Fatalf("no scenario named %q", name)
 	}
 	if r.done[name] == nil {
-		r.done[name] = simulate(sc, invariantFights, 1, io.Discard, 0)
+		r.done[name] = simulate(sc, r.fights, 1, io.Discard, 0)
 	}
 	return m(r.done[name])
 }
@@ -211,5 +212,23 @@ func TestOurOwnRules(t *testing.T) {
 		{"skill can beat numbers", goal, "many: one, 5 better, against two", "many: one against two", 0.3, aWins},
 		{"an opening after a parry shortens the fight", goal, "parry and dodge, equal, a parry opens nobody", "parry and dodge, equal", 1.5, seconds},
 		{"footwork gets the short weapon in", goal, "A dagger, 5 better footwork, B sword", "A dagger, B sword", 0.2, aWins},
+	})
+}
+
+// TestAimingIsATrade checks that aiming at body parts pays where there is
+// a reason for it and for those trained in it, and costs otherwise (design
+// goal 6 of docs/combat-system.md). The effects are a few points each, so
+// these fights are run more often than the others.
+func TestAimingIsATrade(t *testing.T) {
+	const goal = "the design"
+	r := newResults(t)
+	r.fights = 3000
+	r.check([]ordering{
+		{"a trained aimer gains by aiming", goal, "aim: head 5, aim 10 better", "aim: none against none", 0.03, aWins},
+		{"an untrained aimer loses by aiming", goal, "aim: none against none", "aim: head 5, aim 10 worse", 0.05, aWins},
+		{"aiming hard without the training for it costs", goal, "aim: none against none", "aim: head 10", 0.08, aWins},
+		{"a bare part is a better aim than an armoured one", goal, "aim: head 5 against a mail shirt", "aim: torso 5 against a mail shirt", 0.05, aWins},
+		{"aiming at a bare part pays against armour", goal, "aim: head 5 against a mail shirt, aim 5 better", "aim: none against a mail shirt", 0.03, aWins},
+		{"aiming at armour does not pay", goal, "aim: none against a mail shirt", "aim: torso 5 against a mail shirt", 0.05, aWins},
 	})
 }
