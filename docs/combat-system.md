@@ -95,7 +95,7 @@ Rolls are made at the moment of the action they affect:
 | Attack | Once per attack |
 | Footwork | Once each per attack, unless both have the distance they want or the target does not contest it |
 | Parry, dodge, block | Once each per attack that reaches them |
-| Effort | Once per attack, and once per defence used, if it has an effort challenge |
+| Effort | Once per attack, and once per defence used, if it has an effort challenge. More often with a weapon in too few hands |
 | Speed | Once per attack, to time the next one |
 | Armour use | Once per layer, per hit that reaches it |
 | Weapon wear | Once per attack that lands |
@@ -132,9 +132,11 @@ down a little, and when it has sunk to the level of the challenge half the
 rolls are lost. So tiring does nothing for a while and then stifles
 everything, and a higher stamina level lasts longer.
 
-A weapon held in fewer parts than it wants takes more effort, in
-proportion: one hand doing the work of two faces twice the challenge, which
-is 3 levels more.
+A weapon held in fewer parts than it wants is more work: its effort is
+rolled one extra time for each [missing part](#holding), before the roll
+that counts. The extra rolls change nothing now, but each wears stamina
+down, so the fighter tires sooner. Half a missing part is an even chance of
+one extra roll.
 
 Stamina is kept out of the skill lists of the attack and the defences.
 Skills rolled together are averaged, which would make stamina count as
@@ -158,6 +160,9 @@ wants the best distance of their own attack.
   distance towards what that fighter wants: not at all on an even result,
   nearly all the way on a much better one. The defender can win, so a spear
   fighter can back away from each attack of a knife fighter.
+- Moving closer goes at 80% of the pace of moving away. A fighter who
+  closes does it inside the reach of the other's weapon, so a long weapon
+  is easier to keep at its distance than to get inside of.
 
 The attack roll is then lowered for the distance that is still wrong: 10
 levels per metre too far away, 4 levels per metre too close. Too far costs
@@ -168,9 +173,9 @@ A fighter contests the distance with one opponent only, their target.
 Anyone else attacking them gets their own best distance.
 
 Hurt legs count through [skill modifiers](skill-system.md#skill-modifiers):
-a person loses 3 levels of footwork for each foot that does not
-[work](#holding). Three levels halve a roll, so one foot is half the
-footwork and none is a quarter.
+a person loses up to 3 levels of footwork for each foot, by
+[how hurt](#holding) the foot or the leg above it is. Three levels halve a
+roll, so one useless foot is half the footwork and two are a quarter.
 
 A fighter with several attacks wants one distance, that of their main
 attack, and contests it with the target of that attack. A swordsman does
@@ -341,7 +346,7 @@ A body type has parts, held in a map keyed by part ID. Each part has:
 | Bleed multiplier | 0 means it does not bleed. |
 | Can hold | Whether it can hold things. |
 | Natural attack | A weapon type for attacking with the bare part, if any. |
-| Impairs | Skills that change while the part does not work, and by how many levels each. See [skill modifiers](skill-system.md#skill-modifiers). |
+| Impairs | Skills that change as the part is hurt, and by how many levels each when it gives [no use](#holding) at all. See [skill modifiers](skill-system.md#skill-modifiers). |
 
 The body type itself has a dodge bonus, a healing challenge, the numbers for
 [bleeding](#bleeding), and a challenge and penalty each for
@@ -501,9 +506,15 @@ A fighter stores a map from body part to the object that part holds. A part
 holds one thing. A two-handed sword appears under both hands.
 
 A weapon can be held with fewer parts than it wants. Every roll made with it
-is then lowered by its penalty for each missing hand. This is one rule for
-losing a hand in a fight and for choosing to swing a greatsword one-handed
-with a shield in the other.
+is then lowered by its penalty for each missing hand, and it takes
+[more effort](#effort). This is one rule for losing a hand in a fight and
+for choosing to swing a greatsword one-handed with a shield in the other.
+
+A wounded part counts as part of one. How much use a part gives is the
+share of health left in the worst hurt part from it up to, but not
+counting, the root: a hand with half its health, or on an arm with half its
+health, is half a hand. A sword held in it is missing half a hand. Wounds
+to the root do not count here; they are what makes the body pass out.
 
 Holding something that is not a weapon is allowed. That part is busy and has
 no attack.
@@ -834,7 +845,7 @@ line on what its simulation showed and what changed because of it, under
 | 11 | Stances | Do stances give real choices? | accepted |
 | 12 | Fleeing | Can a fighter get away, and from whom? | accepted |
 | 13 | Aiming at parts and protecting parts | Are they real choices, and for whom? | accepted |
-| 14 | Skill modifiers from broken parts and temporary effects, hurt legs, more effort with fewer hands | Does a lame fighter lose the distance and fail to get away? Is a weapon in too few hands tiring? | simulated |
+| 14 | Skill modifiers from hurt parts and temporary effects, hurt legs and hands, more effort with fewer hands, slower closing | Does a lame fighter lose the distance and fail to get away? Is a weapon in too few hands tiring? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -879,6 +890,10 @@ line on what its simulation showed and what changed because of it, under
   It prints one line per scenario and, with `-logs`, writes the first few
   fights of each to a file, blow by blow. The same `-seed` gives the same
   fights. `-only` runs the scenarios with the given text in their name.
+  `bin/combatsim/invariants_test.go` checks orderings that must hold
+  whatever the tuning: a longer weapon wins, more skill wins more, fewer
+  working limbs is worse, armour and numbers help. It runs with the other
+  tests.
 
 Quality is the winning side's share of the two rolls: 0.5 for an even
 result, about 0.91 at ten levels better.
@@ -1615,41 +1630,61 @@ says so. Without either, A wins 50% and 6% of fights end with a head off.
 
 Accepted.
 
-**Step 14.** Skills can be changed by body parts that do not work and by
-temporary effects. A person loses 3 levels of footwork for each foot that
-does not work. A weapon in fewer hands than it wants takes more effort.
-2,000 to 3,000 fights per scenario, all skills at 10, parry and dodge,
-unarmoured.
+**Step 14.** Skills can be changed by hurt body parts and by temporary
+effects. A person loses up to 3 levels of footwork for each foot, by how
+hurt the foot or its leg is. A wounded hand counts as part of a hand. A
+weapon in fewer hands than it wants takes extra effort rolls. Moving closer
+goes at 80% of the pace of moving away. 2,000 fights per scenario, all
+skills at 10, parry and dodge, unarmoured.
+
+| Scenario | A wins | Before this step |
+|---|---|---|
+| Spear against sword | 88% | 77% |
+| Spear against dagger | 79% | 68% |
+| Dagger against sword | 33% | 40% |
+| Two daggers against sword | 46% | 53% |
+| Greatsword against sword | 61% | 62% |
+| Spear against sword, both in mail | 98% | 93% |
+| Dagger against sword, both in mail | 60% | 73% |
+
+A "hurt" foot below is one that does not work at all.
 
 | Scenario | A wins |
 |---|---|
 | Sword against sword, A on one foot or none | 51% |
-| Spear against sword | 78% |
-| Spear on one foot against sword | 30% |
-| Spear on no feet against sword | 10% |
-| Spear against sword on one foot | 97% |
-| Dagger against sword | 39% |
-| Dagger on one foot against sword | 12% |
-| Dagger against sword on one foot | 71% |
-| Sword on one foot, footwork in the attack and dodge skills, against the same whole | 21% |
-| The same on no feet | 7% |
+| Spear on one foot against sword | 45% |
+| Spear on no feet against sword | 15% |
+| Spear against sword on one foot | 98% |
+| Dagger on one foot against sword | 10% |
+| Dagger against sword on one foot | 64% |
+| Sword on one foot, footwork in the attack and dodge skills, against the same whole | 22% |
+| The same on no feet | 8% |
 
-| A flees from a sword | Gets away |
-|---|---|
-| Whole | 84% |
-| On one foot | 9% |
-| On one foot, footwork five better | 99% |
-| On no feet | 1% |
-| Whole, the pursuer on one foot | 100% |
+| A flees | Gets away | Before this step |
+|---|---|---|
+| From a sword | 85% | 91% |
+| From a sword, on one foot | 13% | |
+| From a sword, on one foot, footwork five better | 99% | |
+| From a sword, on no feet | 1% | |
+| From a sword on one foot | 100% | |
+| From two swords | 40% | 30% |
+| From three swords | 7% | 3% |
 
-With an effort roll on every attack and parry, stamina 10 against level 0:
+A spearman aiming at legs, strength 5:
 
-| Scenario | A wins |
-|---|---|
-| A sword that wants two hands, in two, against the same | 49% |
-| The same in one hand, at no other penalty, against it in two | 42% |
-| Greatsword against sword | 61% |
-| Greatsword in one hand against sword | 4% |
+| Against | No aim | Aim, even skill | Aim ten better |
+|---|---|---|---|
+| Sword | 86% | 83% | 90% |
+| Dagger | 77% | 72% | 84% |
+
+With an effort roll on every attack and parry, stamina 10 against level 0,
+and a sword that wants two hands at no other penalty:
+
+| Scenario | In two hands | In one hand |
+|---|---|---|
+| Wins a single fight against the same sword in two hands | 48% | 44% |
+| 5 better, beaten of a line of 20 | 7.7 | 4.7 |
+| 8 better, beaten of a line of 20 | 13.6 | 7.9 |
 
 - Feet matter exactly when distance does. Two swordsmen want the same
   distance, so a lame one loses nothing, unless a wizard puts footwork
@@ -1662,17 +1697,27 @@ With an effort roll on every attack and parry, stamina 10 against level 0:
 - The first version was a special rule: a fighter moved less by the share
   of feet lost. Skill modifiers replaced it, so that one mechanism covers
   legs, hands on a ladder and a curse, and the wizard sets the numbers.
-- Fewer hands cost seven points through effort alone. For the greatsword
-  it hardly shows, because its penalty of five levels on the roll has
-  already lost the fight.
-- Feet are also hurt during fights, which moved earlier results by three
-  to five points where distance matters. Fleeing whole from a sword
-  succeeds 84% of the time, down from 91%, and from two swords 23%, down
-  from 30%. Fleeing at half health gets away 23% of the time, down from
-  33%. The dagger against the sword wins 37%, down from 40%, and two
-  daggers against a sword 49%, down from 53%.
-- Aiming at legs still does not pay: a swordsman ten levels better at
-  aiming wins 23% against a spearman, the same as without.
+- The modifiers first applied only once a part stopped working. Aiming at
+  legs then never paid, because a leg needs 3 damage before anything
+  happens and most fights end sooner. With gradual impairment every leg
+  wound slows the fighter, and a trained spearman gains from aiming low.
+  An untrained one still loses more to the aim cost than he gains.
+- Gradual impairment favours many light blows over few heavy ones. On its
+  own it moved the spear against the dagger from 67% to 60%, because the
+  dagger's small leg wounds now count.
+- Slower closing is what gives the long weapon its edge. At 50% the spear
+  won 97% against sword and dagger alike; 80% was kept. A steeper penalty
+  for being too far away was tried too and hurt the dagger more for the
+  same gain.
+- The spear still does better against the sword than against the dagger.
+  Not explained yet.
+- Spear against sword in mail, 98%, is too one-sided.
+- Fewer hands first raised the effort challenge, which cost seven points
+  in a single fight. Extra rolls cost four, and show in a long fight
+  instead: a third fewer opponents beaten.
+- Fleeing from several got easier, because the pursuers close slower.
+- Orderings like these are now checked by tests next to the simulation
+  program (`bin/combatsim/invariants_test.go`).
 - Not accepted yet.
 
 Known risks to watch for:

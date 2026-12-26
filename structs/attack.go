@@ -53,6 +53,10 @@ type Attack struct {
 	// by the levels it was lost by; a won roll changes nothing. No
 	// challenge means the attack takes no effort.
 	Effort Challenge
+	// Overwork is how many extra times the effort is rolled, for a weapon
+	// held in fewer parts than it wants. A fraction is the chance of one
+	// more.
+	Overwork float64
 	// Distance is how far away, in metres, the attack works best.
 	Distance float64
 	// Speed is rolled after each attack to pick the time to the next one,
@@ -77,6 +81,8 @@ type Defence struct {
 	Recovery SkillDuration
 	// Effort is rolled with every use of the defence, like Attack.Effort.
 	Effort Challenge
+	// Overwork is like Attack.Overwork.
+	Overwork float64
 	// Gear is the item the defence is made with. A block wears it by the
 	// damage it stopped. A parry costs it nothing.
 	Gear
@@ -84,7 +90,14 @@ type Defence struct {
 
 // strain rolls an effort challenge and returns the levels, zero or less,
 // that it costs the roll it belongs to.
-func strain(ctx Context, effort Challenge, who *Object, targetID string, rng *rand.Rand) float64 {
+//
+// overwork is how many extra times the effort is rolled first, with the
+// results thrown away: the work tires the fighter sooner without making this
+// roll any harder. A fraction is the chance of one more.
+func strain(ctx Context, effort Challenge, overwork float64, who *Object, targetID string, rng *rand.Rand) float64 {
+	for ; effort.HasChallenge() && overwork > 0 && overwork > rng.Float64(); overwork-- {
+		effort.Check(ctx, who, targetID, rng)
+	}
 	return math.Min(0, effort.Check(ctx, who, targetID, rng))
 }
 
@@ -321,6 +334,12 @@ const (
 	TooClosePenalty = 4
 )
 
+// ClosingPace is how much of the way a won footwork roll takes a fighter
+// who is moving closer, next to one moving away. Closing happens inside the
+// reach of the opponent's weapon, backing off does not, so the longer
+// weapon is easier to keep at its distance than to get inside of.
+const ClosingPace = 0.8
+
 // The phases that wear down an attack, in the order they are tried.
 const (
 	ParryPhase = "parry"
@@ -442,7 +461,7 @@ type Footing struct {
 // defender does not contest, the attacker gets the distance they want.
 // Otherwise both roll, and the better roll moves the distance towards what
 // that fighter wants: not at all on an even result, all the way on a far
-// better one. The defender can win, so attacking more often does not give
+// better one. Moving closer goes slower, by ClosingPace. The defender can win, so attacking more often does not give
 // control of the distance.
 // Caller must hold write access to both objects. rng must not be nil.
 func Approach(ctx Context, attacker, defender *Object, mine, theirs Footing, distance float64, rng *rand.Rand) float64 {
@@ -456,10 +475,14 @@ func Approach(ctx Context, attacker, defender *Object, mine, theirs Footing, dis
 	myRoll := attacker.Roll(ctx, mine.Skills, defender.Unsafe.ID, myLevel, theirLevel, rng)
 	theirRoll := defender.Roll(ctx, theirs.Skills, attacker.Unsafe.ID, theirLevel, myLevel, rng)
 	margin := (myRoll - theirRoll) / (myRoll + theirRoll)
+	wanted := mine.Distance
 	if margin < 0 {
-		return distance + (theirs.Distance-distance)*-margin
+		wanted, margin = theirs.Distance, -margin
 	}
-	return distance + (mine.Distance-distance)*margin
+	if wanted < distance {
+		margin *= ClosingPace
+	}
+	return distance + (wanted-distance)*margin
 }
 
 // distancePenalty is the levels an attack loses when made from distance.
@@ -592,7 +615,7 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 		phases = append(phases, phase{BlockPhase, defences.Block})
 	}
 	level := func(p phase) float64 {
-		return p.Bonus + modifier(defences.Stance.defence(p.name), guard) - protectCost - DefencePenalty - p.penalty() + strain(ctx, p.Effort, defender, attacker.Unsafe.ID, rng) + defender.effectiveSkills(ctx, p.Skills, p.Recovery)
+		return p.Bonus + modifier(defences.Stance.defence(p.name), guard) - protectCost - DefencePenalty - p.penalty() + strain(ctx, p.Effort, p.Overwork, defender, attacker.Unsafe.ID, rng) + defender.effectiveSkills(ctx, p.Skills, p.Recovery)
 	}
 
 	// EffectiveSkills applies forgetting each time it is called, so every
@@ -600,7 +623,7 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 	// clock. That is why later phases are levelled only when reached. The
 	// first phase is always reached, and its level is what the attacker
 	// learns against.
-	attackLevel := attacker.EffectiveSkills(ctx, a.Skills) - a.distancePenalty(distance) - a.Penalty - a.Weapon.penalty() - a.handicap(ctx, attacker, defender.Unsafe.ID, rng) + strain(ctx, a.Effort, attacker, defender.Unsafe.ID, rng) +
+	attackLevel := attacker.EffectiveSkills(ctx, a.Skills) - a.distancePenalty(distance) - a.Penalty - a.Weapon.penalty() - a.handicap(ctx, attacker, defender.Unsafe.ID, rng) + strain(ctx, a.Effort, a.Overwork, attacker, defender.Unsafe.ID, rng) +
 		modifier(a.Stance.Attack, a.Stance.hold(ctx, attacker, defender.Unsafe.ID, rng))
 	aimed, aimCost := a.Aim.roll(ctx, attacker, defender.Unsafe.ID, rng)
 	attackLevel -= aimCost

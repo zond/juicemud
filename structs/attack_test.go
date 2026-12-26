@@ -370,8 +370,9 @@ func TestApproachUncontestedReachesWantedDistance(t *testing.T) {
 
 func TestApproachBetterRollMovesTheDistanceItsWay(t *testing.T) {
 	// Rolls of 6 and 2 are a margin of a half, either way.
-	if got, _, _ := approach(t, 0.5, 2.5, 1.5, 0.6, 0.2); !near(got, 1) {
-		t.Errorf("attacker rolled better: got distance %v, want 1 (half way from 1.5 to 0.5)", got)
+	// Closing goes at ClosingPace, backing off at full pace.
+	if got, _, _ := approach(t, 0.5, 2.5, 1.5, 0.6, 0.2); !near(got, 1.5-0.5*ClosingPace) {
+		t.Errorf("attacker rolled better: got distance %v, want %v (half way from 1.5 to 0.5, at the closing pace)", got, 1.5-0.5*ClosingPace)
 	}
 	if got, _, _ := approach(t, 0.5, 2.5, 1.5, 0.2, 0.6); !near(got, 2) {
 		t.Errorf("defender rolled better: got distance %v, want 2 (half way from 1.5 to 2.5)", got)

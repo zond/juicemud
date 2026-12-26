@@ -28,9 +28,9 @@ type BodyPartConfig struct {
 	// part does not bleed.
 	BleedMult float64
 
-	// Impairs is how many levels each named skill changes by while the
-	// part does not work: disabled, severed, or below a part that is.
-	// Several such parts add up.
+	// Impairs is how many levels each named skill changes by when the
+	// part gives no use at all: disabled, severed, or below a part that
+	// is. A wounded part gives a share of it. Several such parts add up.
 	Impairs map[string]float64
 
 	// CanHold is whether the part can hold things.

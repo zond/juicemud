@@ -450,10 +450,12 @@ func (o *Object) skillModifiers(ctx Context) map[string]float64 {
 	modifiers := map[string]float64{}
 	if cfg, ok := o.bodyConfig(ctx); ok {
 		for partID, part := range cfg.Parts {
-			if len(part.Impairs) > 0 && !o.usable(cfg, partID) {
-				for skill, levels := range part.Impairs {
-					modifiers[skill] += levels
-				}
+			if len(part.Impairs) == 0 {
+				continue
+			}
+			lost := 1 - o.working(cfg, partID)
+			for skill, levels := range part.Impairs {
+				modifiers[skill] += levels * lost
 			}
 		}
 	}

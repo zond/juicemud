@@ -2,7 +2,6 @@ package structs
 
 import (
 	"maps"
-	"math"
 	"slices"
 )
 
@@ -14,9 +13,9 @@ type weaponSource struct {
 	gear   Gear
 	// penalty is in levels, for holding parts the weapon wants and lacks.
 	penalty float64
-	// heavier is how many levels harder every effort roll with it is, for
-	// the same reason: the work of all the hands falls on those left.
-	heavier float32
+	// missing is how many holding parts the weapon wants and lacks. A
+	// wounded part counts as part of one.
+	missing float64
 	// attacks is whether the fighter attacks with it, not only defends.
 	attacks bool
 }
@@ -35,6 +34,24 @@ func (o *Object) usable(cfg BodyConfig, partID string) bool {
 	return part.Parent == "" || o.usable(cfg, part.Parent)
 }
 
+// working is how much of its full use a part gives, from 0 to 1: the share
+// of health left in the worst hurt part from it up to, but not counting, the
+// root. Wounds to the root count through the body's health instead.
+func (o *Object) working(cfg BodyConfig, partID string) float64 {
+	part, found := cfg.Parts[partID]
+	if !found || o.severed(cfg, partID) {
+		return 0
+	}
+	if part.Parent == "" {
+		return 1
+	}
+	left, full := o.partHealth(partID, part)
+	if left <= 0 || full <= 0 {
+		return 0
+	}
+	return min(left/full, o.working(cfg, part.Parent))
+}
+
 // weaponSources lists what the fighter can fight with: each weapon held in
 // at least one working part, and the natural attack of each working part
 // that holds nothing. A part holding something that is not a weapon is busy.
@@ -44,7 +61,7 @@ func (o *Object) weaponSources(ctx Context, cfg BodyConfig, held map[string]*Obj
 		_, aimed := aims[partID]
 		return aims == nil || aimed
 	}
-	holders, attacks := map[*Object]int{}, map[*Object]bool{}
+	holders, attacks := map[*Object]float64{}, map[*Object]bool{}
 	first := map[*Object]string{}
 	var items []*Object
 	for _, partID := range slices.Sorted(maps.Keys(cfg.Parts)) {
@@ -56,10 +73,11 @@ func (o *Object) weaponSources(ctx Context, cfg BodyConfig, held map[string]*Obj
 		switch {
 		case item != nil && part.CanHold:
 			attacks[item] = attacks[item] || on(partID)
-			if holders[item]++; holders[item] == 1 {
+			if _, known := first[item]; !known {
 				first[item] = partID
 				items = append(items, item)
 			}
+			holders[item] += o.working(cfg, partID)
 		case item == nil && part.NaturalAttack != "":
 			if weapon, found := ctx.ServerConfig().GetWeaponConfig(part.NaturalAttack); found {
 				sources = append(sources, weaponSource{part: partID, weapon: weapon, attacks: on(partID)})
@@ -72,12 +90,10 @@ func (o *Object) weaponSources(ctx Context, cfg BodyConfig, held map[string]*Obj
 		if !found || gear.Broken() {
 			continue
 		}
-		wanted := max(1, weapon.Hands)
-		missing := max(0, wanted-holders[item])
+		missing := max(0, float64(max(1, weapon.Hands))-holders[item])
 		sources = append(sources, weaponSource{
 			part: first[item], weapon: weapon, gear: gear,
-			penalty: weapon.HandPenalty * float64(missing),
-			heavier: float32(10 * math.Log10(float64(wanted)/float64(wanted-missing))),
+			penalty: weapon.HandPenalty * missing, missing: missing,
 			attacks: attacks[item],
 		})
 	}
@@ -101,9 +117,9 @@ func (o *Object) weaponSources(ctx Context, cfg BodyConfig, held map[string]*Obj
 // parry and the best block among everything held, attacking or not; dodge
 // and armour are for the caller to add.
 //
-// A weapon held in fewer parts than it wants works at a penalty, and its
-// effort challenges are harder in proportion: one hand doing the work of two
-// faces twice the challenge. A disabled
+// A weapon held in fewer parts than it wants works at a penalty, and takes
+// one more effort roll for each part it lacks. A wounded part counts as
+// part of one, by the share of health it has left. A disabled
 // or severed part holds and attacks with nothing, so a fighter who loses a
 // hand keeps a two-handed sword in the other, at that penalty.
 func (o *Object) Kit(ctx Context, held map[string]*Object, aims map[string]string) (attacks map[string]Attack, defences Defences) {
@@ -119,15 +135,14 @@ func (o *Object) Kit(ctx Context, held map[string]*Object, aims map[string]strin
 	for _, source := range o.weaponSources(ctx, cfg, held, aims) {
 		if attack, found := source.weapon.Attacks[source.weapon.Default]; found && source.attacks {
 			attack.Weapon, attack.Penalty = source.gear, source.penalty
-			attack.Effort.Level += source.heavier
+			attack.Overwork = source.missing
 			attacks[source.part] = attack
 		}
 		parry, block := source.weapon.Parry, source.weapon.Block
 		parry.Gear, block.Gear = source.gear, source.gear
 		parry.Bonus -= source.penalty
 		block.Bonus -= source.penalty
-		parry.Effort.Level += source.heavier
-		block.Effort.Level += source.heavier
+		parry.Overwork, block.Overwork = source.missing, source.missing
 		if better(parry, defences.Parry) {
 			defences.Parry = parry
 		}

@@ -562,6 +562,14 @@ func scenarios() []scenario {
 		scenario{Name: "legs: sword aims at legs 5 against spear", A: p("A", 10, swordsman, aiming(5, legs...)), B: p("B", 10, holding("", "spear"))},
 		scenario{Name: "legs: sword aims at legs 5, aim 10 better, against one who flees", A: p("A", 10, swordsman, aiming(5, legs...), skilled("aim", 10)), B: p("B", 10, swordsman, fleeAt(1))},
 		scenario{Name: "legs: sword against one who flees", A: p("A", 10, swordsman), B: p("B", 10, swordsman, fleeAt(1))},
+		scenario{Name: "legs: spear aims at legs 5 against sword", A: p("A", 10, holding("", "spear"), aiming(5, legs...)), B: p("B", 10, swordsman)},
+		scenario{Name: "legs: spear held against dagger", A: p("A", 10, holding("", "spear")), B: p("B", 10, holding("", "dagger"))},
+		scenario{Name: "legs: spear aims at legs 5 against dagger", A: p("A", 10, holding("", "spear"), aiming(5, legs...)), B: p("B", 10, holding("", "dagger"))},
+		scenario{Name: "legs: spear aims at legs 5, aim 10 better, against dagger", A: p("A", 10, holding("", "spear"), aiming(5, legs...), skilled("aim", 10)), B: p("B", 10, holding("", "dagger"))},
+		winded(scenario{Name: "effort only: two hands, 5 better, against a line of 20", A: p("A", 15, holding("bastard", "bastard")), B: p("B", 10, swordsman), Line: 20}),
+		winded(scenario{Name: "effort only: one hand, 5 better, against a line of 20", A: p("A", 15, holding("", "bastard")), B: p("B", 10, swordsman), Line: 20}),
+		winded(scenario{Name: "effort only: two hands, 8 better, against a line of 20", A: p("A", 18, holding("bastard", "bastard")), B: p("B", 10, swordsman), Line: 20}),
+		winded(scenario{Name: "effort only: one hand, 8 better, against a line of 20", A: p("A", 18, holding("", "bastard")), B: p("B", 10, swordsman), Line: 20}),
 		scenario{Name: "legs: spear held against sword", A: p("A", 10, holding("", "spear")), B: p("B", 10, swordsman)},
 	)
 	for i := range all {

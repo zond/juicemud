@@ -2,13 +2,14 @@ package structs
 
 import (
 	"math"
+	"math/rand/v2"
 	"testing"
 	"time"
 )
 
 var feet = map[string]bool{"footwork": true}
 
-func TestEffectiveSkillsAreLoweredByPartsThatDoNotWork(t *testing.T) {
+func TestEffectiveSkillsAreLoweredByHurtParts(t *testing.T) {
 	ctx := kitContext()
 	for _, c := range []struct {
 		name  string
@@ -21,6 +22,12 @@ func TestEffectiveSkillsAreLoweredByPartsThatDoNotWork(t *testing.T) {
 		{"a disabled leg", map[string]BodyPartState{"leftLeg": {Damage: 30}}, 17},
 		{"a lost leg and a disabled foot", map[string]BodyPartState{"leftLeg": {Severed: true}, "rightFoot": {Damage: 10}}, 14},
 		{"a disabled arm", map[string]BodyPartState{"leftArm": {Damage: 20}}, 20},
+		{"a foot at half health", map[string]BodyPartState{"leftFoot": {Damage: 5}}, 18.5},
+		{"a leg at half health", map[string]BodyPartState{"leftLeg": {Damage: 15}}, 18.5},
+		// The worst hurt part on the way up counts, not the sum.
+		{"a leg at half health and its foot less hurt", map[string]BodyPartState{"leftLeg": {Damage: 15}, "leftFoot": {Damage: 2}}, 18.5},
+		// Wounds to the root do not lame anybody.
+		{"a hurt torso", map[string]BodyPartState{"torso": {Damage: 25}}, 20},
 	} {
 		who := human()
 		who.Unsafe.Skills["footwork"] = Skill{Name: "footwork", Practical: 20, Theoretical: 20}
@@ -80,30 +87,71 @@ func TestEffectiveSkillsAreChangedByEffectsUntilTheyRunOut(t *testing.T) {
 	}
 }
 
-func TestKitWeaponInFewerHandsTakesMoreEffort(t *testing.T) {
+func TestKitWeaponInFewerHandsIsMoreWork(t *testing.T) {
 	ctx := kitContext()
 	heavy, _ := ctx.ServerConfig().GetWeaponConfig("greatsword")
-	effort := Challenge{Skills: map[string]bool{"stamina": true}, Level: 10}
-	cut := heavy.Attacks["cut"]
-	cut.Effort = effort
-	heavy.Attacks = map[string]Attack{"cut": cut}
 	// The bonus keeps it a better parry than the free fist, even one-handed.
-	heavy.Parry.Effort, heavy.Parry.Bonus = effort, 5
+	heavy.Parry.Bonus = 5
 	ctx.ServerConfig().SetWeaponConfig("greatsword", heavy)
 	great := weapon("greatsword", 10)
+	both := map[string]*Object{"leftHand": great, "rightHand": great}
 
-	both, defences := human().Kit(ctx, map[string]*Object{"leftHand": great, "rightHand": great}, nil)
-	if both["leftHand"].Effort.Level != 10 || defences.Parry.Effort.Level != 10 {
-		t.Errorf("in both hands: effort %v and %v, want 10", both["leftHand"].Effort.Level, defences.Parry.Effort.Level)
+	for _, c := range []struct {
+		name    string
+		parts   map[string]BodyPartState
+		held    map[string]*Object
+		missing float64
+	}{
+		{"in both hands", nil, both, 0},
+		{"in one hand", nil, map[string]*Object{"rightHand": great}, 1},
+		{"with one hand at half health", map[string]BodyPartState{"leftHand": {Damage: 5}}, both, 0.5},
+		{"with one arm at a quarter health", map[string]BodyPartState{"leftArm": {Damage: 15}}, both, 0.75},
+	} {
+		who := human()
+		who.Unsafe.BodyParts = c.parts
+		attacks, defences := who.Kit(ctx, c.held, map[string]string{"rightHand": "d", "leftHand": "d"})
+		for _, attack := range attacks {
+			// The free fist of a one-handed grip attacks too.
+			if attack.Weapon.Item != great {
+				continue
+			}
+			if !near(attack.Overwork, c.missing) || !near(attack.Penalty, 5*c.missing) {
+				t.Errorf("%s: attack overwork %v and penalty %v, want %v and %v", c.name, attack.Overwork, attack.Penalty, c.missing, 5*c.missing)
+			}
+		}
+		if !near(defences.Parry.Overwork, c.missing) {
+			t.Errorf("%s: parry overwork %v, want %v", c.name, defences.Parry.Overwork, c.missing)
+		}
+	}
+}
+
+func TestOverworkSpendsEffortWithoutMakingTheRollHarder(t *testing.T) {
+	config := testConfig()
+	config.SetSkillConfig("stamina", SkillConfig{Recharge: 600, Reuse: 0.5})
+	effort := Challenge{Skills: map[string]bool{"stamina": true}, Level: 10}
+	spent := func(overwork float64) (float64, float32) {
+		ctx := newTestContext(config, time.Unix(1000, 0))
+		who := fighter("a", 100, map[string]float32{"stamina": 30})
+		cost := strain(ctx, effort, overwork, who, "d", rand.New(rand.NewPCG(1, 2)))
+		return cost, who.Unsafe.Skills["stamina"].LastBase
 	}
 
-	// One hand does the work of two: twice the challenge is three levels.
-	one, defences := human().Kit(ctx, map[string]*Object{"rightHand": great}, map[string]string{"rightHand": "d"})
-	want := 10 + 10*math.Log10(2)
-	if got := float64(one["rightHand"].Effort.Level); !near(got, want) {
-		t.Errorf("in one hand: attack effort %v, want %v", got, want)
+	// A fresh fighter 20 levels above the challenge does not lose the
+	// roll, however many times it is rolled first.
+	for overwork, want := range map[float64]float32{0: 1, 1: 0.5, 2: 0.25} {
+		cost, base := spent(overwork)
+		if cost != 0 {
+			t.Errorf("overwork %v: the roll cost %v levels, want 0", overwork, cost)
+		}
+		if base != want {
+			t.Errorf("overwork %v: stamina left at %v, want %v", overwork, base, want)
+		}
 	}
-	if got := float64(defences.Parry.Effort.Level); !near(got, want) {
-		t.Errorf("in one hand: parry effort %v, want %v", got, want)
+
+	// Nothing to roll means nothing extra to roll either.
+	ctx := newTestContext(config, time.Unix(1000, 0))
+	who := fighter("a", 100, map[string]float32{"stamina": 30})
+	if cost := strain(ctx, Challenge{}, 3, who, "d", fixedRng(t)); cost != 0 || who.Unsafe.Skills["stamina"].LastUsedAt != 0 {
+		t.Errorf("overwork without an effort challenge cost %v or used stamina", cost)
 	}
 }

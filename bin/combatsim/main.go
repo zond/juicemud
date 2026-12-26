@@ -776,6 +776,21 @@ func (s *summary) percentile(p float64) time.Duration {
 	return s.durations[int(p*float64(len(s.durations)-1))].Round(time.Second)
 }
 
+// simulate fights a scenario the given number of times and adds up what
+// happened. The first logged fights are written to out.
+func simulate(sc scenario, fights int, seed uint64, out io.Writer, logged int) *summary {
+	sum := &summary{wins: map[string]int{}, stoppedBy: map[string]int{}, parts: map[string]int{}, severed: map[string]int{}, wear: map[string]float64{}}
+	for n := range fights {
+		if n == logged {
+			out = io.Discard
+		}
+		fmt.Fprintf(out, "--- %s, fight %d ---\n", sc.Name, n+1)
+		// One stream per fight, so a fight can be rerun alone from its numbers.
+		sum.add(fight(sc, rand.New(rand.NewPCG(seed, uint64(n))), out))
+	}
+	return sum
+}
+
 func run(scenarios []scenario, only string, fights int, seed uint64, logDir string, loggedFights int) error {
 	table := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(table, "scenario\tA wins\tB wins\tno result\tB beaten\tkilled helpless\tbeheaded\tlimbs lost\tcriticals\twounds\tbled out\twinner dies\tescaped\tmedian time\t10%-90% time\tattacks/fight\tparried\tdodged\tblocked\tarmour\tlanded\tweapon wear\tshield wear\tarmour wear")
@@ -792,15 +807,7 @@ func run(scenarios []scenario, only string, fights int, seed uint64, logDir stri
 			defer f.Close()
 			out = f
 		}
-		sum := &summary{wins: map[string]int{}, stoppedBy: map[string]int{}, parts: map[string]int{}, severed: map[string]int{}, wear: map[string]float64{}}
-		for n := range fights {
-			if n == loggedFights {
-				out = io.Discard
-			}
-			fmt.Fprintf(out, "--- %s, fight %d ---\n", sc.Name, n+1)
-			// One stream per fight, so a fight can be rerun alone from its numbers.
-			sum.add(fight(sc, rand.New(rand.NewPCG(seed+uint64(i), uint64(n))), out))
-		}
+		sum := simulate(sc, fights, seed+uint64(i), out, loggedFights)
 		pct := func(n int) string { return fmt.Sprintf("%.1f%%", 100*float64(n)/float64(fights)) }
 		of := func(n int) string { return fmt.Sprintf("%.0f%%", 100*float64(n)/float64(sum.attacks)) }
 		fmt.Fprintf(table, "%s\t%s\t%s\t%s\t%.1f\t%s\t%s\t%.2f\t%.2f\t%.1f\t%s\t%s\t%s\t%v\t%v-%v\t%.1f\t%s\t%s\t%s\t%s\t%s\t%.1f%%\t%.1f%%\t%.1f%%\n",
