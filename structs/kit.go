@@ -17,14 +17,18 @@ type weaponSource struct {
 	attacks bool
 }
 
-// usable reports whether a part is on the body and working.
+// usable reports whether a part is on the body and working. A part works
+// only if every part between it and the root does: a hand on a disabled arm
+// holds nothing.
 func (o *Object) usable(cfg BodyConfig, partID string) bool {
 	part, found := cfg.Parts[partID]
 	if !found || o.severed(cfg, partID) {
 		return false
 	}
-	left, _ := o.partHealth(partID, part)
-	return left > 0
+	if left, _ := o.partHealth(partID, part); left <= 0 {
+		return false
+	}
+	return part.Parent == "" || o.usable(cfg, part.Parent)
 }
 
 // weaponSources lists what the fighter can fight with: each weapon held in

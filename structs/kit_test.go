@@ -104,6 +104,14 @@ func TestKitWithoutAWorkingHand(t *testing.T) {
 		t.Errorf("with a disabled hand: %v, want one attack at a penalty of 5", attacks)
 	}
 
+	// A hand on a disabled arm is no use, though the hand itself is whole.
+	limp := human()
+	limp.Unsafe.BodyParts = map[string]BodyPartState{"rightArm": {Damage: 20}}
+	attacks, _ = limp.Kit(ctx, held, nil)
+	if len(attacks) != 1 || attacks["leftHand"].Penalty != 5 {
+		t.Errorf("with a disabled arm: %v, want one attack at a penalty of 5", attacks)
+	}
+
 	// The hand goes with the arm.
 	severed := human()
 	severed.Unsafe.BodyParts = map[string]BodyPartState{"rightArm": {Severed: true}}

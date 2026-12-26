@@ -498,6 +498,10 @@ with a shield in the other.
 Holding something that is not a weapon is allowed. That part is busy and has
 no attack.
 
+A part holds and attacks only while it works, and it works only if every
+part between it and the root works too. A hand on a disabled arm is as
+useless as a disabled hand.
+
 ### Wearing
 
 An object is armour if it names an armour type. The armour type lists the
@@ -1553,13 +1557,15 @@ says so. Without either, A wins 50% and 6% of fights end with a head off.
 | Head, strength 5 | 44% | 9% |
 | Head, strength 10 | 30% | 9% |
 | Head, strength 5, aim five better | 51% | 15% |
-| Head, strength 5, aim ten better | 59% | 23% |
-| Head, strength 10, aim ten better | 60% | 38% |
+| Head, strength 5, aim ten better | 57% | 22% |
+| Head, strength 10, aim ten better | 59% | 36% |
 | Head, strength 5, aim ten worse | 35% | 6% |
 | Torso, strength 5 | 43% | 4% |
-| Both arms, strength 5 | 37% | 5% |
+| Both arms, strength 5 | 40% | 5% |
 | Both legs, strength 5 | 33% | 4% |
-| Sword arm and hand, strength 5, aim ten better | 46% | 5% |
+| Sword arm and hand, strength 5 | 42% | 4% |
+| Sword arm and hand, strength 5, aim ten better | 55% | 4% |
+| Sword arm and hand, strength 10, aim ten better | 48% | 3% |
 
 | A protects | Against | A wins |
 |---|---|---|
@@ -1582,11 +1588,16 @@ says so. Without either, A wins 50% and 6% of fights end with a head off.
   why the costs are so low.
 - Protecting must cost less than aiming, because its cost comes off up to
   three defence rolls. At 0.1 it never paid.
-- Aiming at limbs loses, even free. A disabled arm still lets its hand
-  hold a sword, and a lost leg does not slow a fighter. Only the hand
-  itself disarms, and it is a small target.
+- The sword arm is a second target for a trained aimer: 55% against 57%
+  for the head, and a disarmed opponent instead of a dead one. At first it
+  lost even when free, because a disabled arm still let its hand hold the
+  sword. Now a part works only if every part above it does.
+- That rule moved some step 9 results, for fighters who need both arms:
+  the greatsword against a sword wins 61%, down from 66%, and sword and
+  shield against a sword 79%, down from 82%.
+- Aiming at legs loses, even free. A lost leg does not slow a fighter.
 - Aiming around a mail shirt, at head and legs, gains nothing at even
-  skill (28% against 33%) and nothing at five better (33%).
+  skill (29% against 35%) and nothing at five better (32%).
 - Not accepted yet.
 
 Known risks to watch for:
