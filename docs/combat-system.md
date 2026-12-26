@@ -1,9 +1,8 @@
 # Combat system
 
-**This document is a plan.** It describes how combat is meant to work. Almost
-none of it is built yet. The [build list](#build-list) at the end says what
-exists, step by step, and each section here will be marked as built when its
-step is done.
+**This document is a plan.** It describes how combat is meant to work. The
+rules are built and simulated step by step; the [build list](#build-list)
+at the end says which, and what is still missing.
 
 What is built so far cannot be reached from the game: scripts have no
 functions for it and nothing in the server calls it. It runs in tests and in
@@ -158,8 +157,10 @@ everything the fighter wields and wears are added up, and the total raises
 the level of the challenge. A load of 1 doubles the work, which is 3
 levels; a load of 9 is 10 levels. A suit that covers several parts counts
 once, and a broken item weighs what a whole one does. A natural attack
-has no load: the body's own level is for fighting bare. A shield is carried while attacking and mail while parrying, so the
-one challenge is used for everything the fighter does.
+has no load: the body's own level is for fighting bare. A shield is carried
+while attacking and mail while parrying, so the one challenge is used for
+every attack and every blow defended. Footwork, steps back and the speed
+roll take no effort.
 
 It is rolled once for every attack made, and once for every blow defended
 against, however many defences the blow gets through. Striking is at least
@@ -177,7 +178,7 @@ Stamina is an ordinary skill with a long recharge time. A rested fighter
 with trained stamina almost never rolls below even. Each use wears stamina
 down a little, and when it has sunk to the level of the challenge half the
 rolls cost something. So tiring does nothing for a while and then weighs on
-everything, and a higher stamina level lasts longer.
+every attack and defence, and a higher stamina level lasts longer.
 
 A weapon held in fewer parts than it wants is more work: each attack, parry
 or block with it rolls the effort one extra time for each
@@ -350,7 +351,7 @@ is left. It goes to the part that was hit, as described under
 Skill levels keep their meaning through this. A defence far below the attack
 removes almost nothing, and one close to it removes most of it. Several
 defences add up, mildly: three defences equal to the attacker's skill are
-about as good as one defence five levels higher.
+about as good as one defence eight levels higher.
 
 ### Critical hits
 
@@ -374,7 +375,8 @@ The `hit` event says that the hit was critical and how severe, so scripts
 can add what the engine does not know about, such as blindness.
 
 Skill decides how often it happens. Between equal fighters with only dodge,
-the chance per attack is half of (1 − the critical share). A master leaves
+the chance per attack is about 1 − the critical share: one blow in ten at
+a share of 0.9. A master leaves
 most blows nearly untouched, so most of their hits on a novice are critical.
 Everything a defence or a layer of armour takes off the force lowers the
 share, so armour protects against critical hits on the parts it covers.
@@ -585,8 +587,8 @@ rules. A part that names nothing cannot attack bare.
 A fighter stores a map from body part to the object that part holds. A part
 holds one thing. A two-handed sword appears under both hands.
 
-A weapon can be held with fewer parts than it wants. Every roll made with it
-is then lowered by its penalty for each missing hand, and it takes
+A weapon can be held with fewer parts than it wants. Every attack, parry and
+block with it is then lowered by its penalty for each missing hand, and it takes
 [more effort](#effort). This is one rule for losing a hand in a fight and
 for choosing to swing a greatsword one-handed with a shield in the other.
 
@@ -657,8 +659,9 @@ Condition is lost through the normal damage rule:
 - A parry costs nothing: it turns the blow aside, where a block takes it on
   the item. Natural attacks are body parts and do not wear.
 
-Every roll made with an item is lowered by its condition penalty times the
-share of condition lost. At zero the item is broken: it cannot attack, parry,
+Every attack, parry and block made with an item, and the protection of
+armour, is lowered by its condition penalty times the share of condition
+lost. At zero the item is broken: it cannot attack, parry,
 block or protect. It stays held or worn.
 
 Items do not mend by themselves. Repair is a script adding health.
@@ -955,11 +958,11 @@ line on what its simulation showed and what changed because of it, under
 | 11 | Stances | Do stances give real choices? | accepted |
 | 12 | Fleeing | Can a fighter get away, and from whom? | accepted |
 | 13 | Aiming at parts and protecting parts | Are they real choices, and for whom? | accepted |
-| 14 | Skill modifiers from hurt parts and temporary effects, hurt legs and hands, more effort with fewer hands, slower closing | Does a lame fighter lose the distance and fail to get away? Is a weapon in too few hands tiring? | simulated |
-| 15 | Reach, and a main attack that pays nothing for the parts beside it | Is a second weapon never worse than none? Does reach help the long weapon? | simulated |
-| 16 | Effort from the body and the load of all gear, one roll per blow defended | Is armour cheap in one fight and tiring over many? | simulated |
-| 17 | One pace per weapon type for attack timing and defence recovery | Do results stay the same with one number where there were three? | simulated |
-| 18 | One handling level per attack for speed, aim and wear, and wear from the attack roll | Does a weapon still last a sensible number of fights? | simulated |
+| 14 | Skill modifiers from hurt parts and temporary effects, hurt legs and hands, more effort with fewer hands, slower closing | Does a lame fighter lose the distance and fail to get away? Is a weapon in too few hands tiring? | accepted |
+| 15 | Reach, and a main attack that pays nothing for the parts beside it | Is a second weapon never worse than none? Does reach help the long weapon? | accepted |
+| 16 | Effort from the body and the load of all gear, one roll per blow defended | Is armour cheap in one fight and tiring over many? | accepted |
+| 17 | One pace per weapon type for attack timing and defence recovery | Do results stay the same with one number where there were three? | accepted |
+| 18 | One handling level per attack for speed, aim and wear, and wear from the attack roll | Does a weapon still last a sensible number of fights? | accepted |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -1213,7 +1216,7 @@ rolls unless it says so.
 
 - Fights are a third shorter and less decided by skill. Six fights in ten
   are settled by one blow that knocks the loser out.
-- The risk below came true. The head has a tenth of the body's health, so
+- The head has a tenth of the body's health, so
   with 10 health any blow to it of 1 damage or more knocks a person out. A
   blow to the torso needs 3.
 - Most killing blows landed on a limb: of 650 logged deaths, 180 were by a
@@ -1858,7 +1861,6 @@ roll or better, rising to a written penalty at the worst.
 
 - Armour without a use requirement counted as a perfect use roll and
   deflected its whole share. It now counts as an even one.
-- Not accepted yet.
 
 **Step 15.** An attack has a reach, and from beyond it no blow is struck.
 The main attack pays nothing for the parts attacking beside it; the others
@@ -1974,7 +1976,6 @@ What armour costs. "Weightless" is the same armour with no load.
   greatsword's drop, and most of the drop for the fighter holding a line
   with a two-handed grip, who beats 12.0 of 20 where it was 15.2. The
   rest is load.
-- Not accepted yet.
 
 **Step 17: one pace per weapon type.** An attack used to have a shortest
 and a longest interval, and a parry or block its own recovery time. A
@@ -1998,7 +1999,6 @@ greatsword's longest interval from 5 to 6 seconds.
   levels better against two with daggers. They win 72% of the time, and
   55% if their parry recovers in the sword's 2 seconds. The invariant
   tests check this.
-- Not accepted yet.
 
 **Step 18: one handling level, and wear from the attack roll.** An attack
 had a speed challenge, an aim challenge and a wear challenge, each with
@@ -2025,12 +2025,3 @@ column is the share of its condition A's weapon loses in a fight.
   The old wear roll ignored the weapon's condition. Leaving the condition
   out of the force was tried and gave 20%. It is kept in, as one rule
   with no exception.
-- Not accepted yet.
-
-Known risks to watch for:
-
-- **Steps 4 to 6.** A knocked-out fighter takes several blows to kill.
-  Check that severing, bleeding and critical hits make a helpless target
-  quick to finish.
-- **Weapon numbers.** Damage, critical damage and critical share are set
-  for unarmoured fighters. Look at them again when armour is in.

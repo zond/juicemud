@@ -8,7 +8,11 @@ Every issue and every fix is held to the two tests in the
 [design goals](combat-system.md#design-goals): every rule serves a purpose,
 and simple and logical comes first.
 
-Each issue has a recommendation. None of them is decided.
+None of them is decided.
+
+The whole rule system was last reviewed on 2026-12-26, before steps 14 to
+18 were accepted. What it found and was not fixed at once is below, marked
+(review).
 
 ## A. How a roll becomes an effect
 
@@ -24,6 +28,38 @@ when there is none.
 skill.** Multi wielding trains from a fist that never strikes.
 
 Recommendation: decide whether a side roll should train the skill at all.
+
+**A8. Aiming and protecting can be free (review).** An attack with no aim
+cost, or a body with no protect cost, moves hits at no price. The built-in
+punch has neither challenge nor cost: aiming it at strength 30 puts 99% of
+hits on the head and loses no force. Give the punch both, and decide what
+a missing cost should mean.
+
+**A9. The simulated parry and block are not what a server gets (review).**
+All simulations but two set the reuse of the parry and block skills to 0.2: a
+defence used again at once keeps a fifth of its strength. The engine's
+default is 0, where it keeps nothing. Skill names are chosen by wizards,
+so the engine has no place to put a default for them yet.
+
+**A10. Effort covers attacks and defences only (review).** Footwork, steps
+back and the speed roll take none, so stepping back in plate costs no
+stamina.
+
+**A11. Dodge has no home (review).** The design gives the body type a
+dodge bonus. In the code the caller of the kit has to
+supply the dodge, and no body type has one.
+
+**A12. Set values and filled-in values share one struct (review).** An
+attack holds what a wizard writes next to what the kit overwrites for the
+fighter, and the comments that say which is which are incomplete. A stance
+or a handicap written on an attack survives the kit, unlike the rest.
+
+**A13. A hit with an unknown damage type does damage (review).** The design
+says it is an error and applies nothing.
+
+**A14. Four numbers no wizard can change (review).** The defence penalty,
+the two distance penalties and the closing pace are fixed in the engine.
+Say so in the design or make them settings.
 
 ## B. Results that look wrong
 
@@ -70,7 +106,7 @@ part has its own timer, as if it were a second fighter, slowed only by
 the multi-wielding cost. One body has one rhythm: a second weapon should
 add some attacks, not twice as many. The results this produces are
 accepted as reasonable for now: with a dagger that parries worse than a
-sword, two daggers win 39% against a sword and one wins 12%. A dagger
+sword, two daggers win 36% against a sword and one wins 12%. A dagger
 fighter's free fist is still worth 15 points: 27% with it.
 
 **B13. How the main attack is chosen.** It is the one whose perfect blow
@@ -102,6 +138,10 @@ should aiming at a second target cost the leading attack too?
   or refuse it, before the server is wired.
 - Damage, critical damage and critical share of weapons were set for
   unarmoured fighters.
+- Unset numbers a wizard may trip on (review): no handling level makes
+  speed and aim easy and spares the weapon; no reach is unlimited; no load
+  is free; an effort challenge whose skill has no recharge time costs
+  levels but never tires anyone.
 
 ## D. Not simulated
 
@@ -117,3 +157,25 @@ should aiming at a second target cost the leading attack too?
 - "More attackers help less after three or four" has evidence behind it
   but cannot be tested: nothing limits how many can reach one fighter.
 - There is no scenario for a fighter who starts wounded in the body.
+- No fight-level test yet for protecting, multi targeting, a shield's
+  load, or gear lasting a sensible number of fights (review).
+- Most scenarios arm their fighters without the kit, through a second path
+  in the simulator that adds up loads itself. Moving them to the kit would
+  make the invariant tests guard the engine (review).
+- Five pairs of scenarios are the same fight under two names, and the
+  `-protectcost` and `-foot` flags overwrite the built-in body with its own
+  values (review).
+
+## F. Outside combat, found by the review
+
+- The skill doc says challenges are only for the environment and not for
+  combat. Effort, speed, aim, stance, armour use and healing are all
+  challenges.
+- The skill doc says rolling a skill over and over does not train it, and
+  a code comment claims a six-minute floor. With the default recharge of 0
+  neither holds: 100 rolls in one instant raised a skill from 10 to 10.83.
+- The server stores body and damage types but no weapon types, so bare
+  hands have no attack there, and it copies the built-in types into
+  storage once, so later improvements never reach an existing server.
+  Both belong to server wiring.
+- `docs/architecture.md` still calls the combat design an early draft.
