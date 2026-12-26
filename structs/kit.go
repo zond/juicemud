@@ -136,7 +136,7 @@ func (o *Object) Kit(ctx Context, held map[string]*Object, worn map[string][]Arm
 		return attacks, defences
 	}
 	defences.Dodge = cfg.Dodge
-	defences.Effort = cfg.EffortUnder(heldLoad(ctx, held) + armourLoad(worn))
+	defences.Effort = cfg.effortUnder(heldLoad(ctx, held) + armourLoad(worn))
 	better := func(candidate, best Defence) bool {
 		return len(candidate.Skills) > 0 &&
 			(len(best.Skills) == 0 || candidate.Bonus-candidate.penalty() > best.Bonus-best.penalty())

@@ -67,7 +67,9 @@ type BodyConfig struct {
 
 	// Effort is what fighting takes out of the body: normally its stamina
 	// against a level for fighting with nothing wielded or worn. Gear
-	// raises the level. See EffortUnder. A body without it never tires.
+	// raises the level: the Load of everything wielded and worn is added
+	// up, and a load of 1, as much work again as moving the bare body, is
+	// 3 levels. A body without it never tires.
 	Effort Requirement
 
 	// MultiWield is rolled with every attack but the main one of a fighter
@@ -307,7 +309,7 @@ type WeaponConfig struct {
 	Pace SkillDuration
 
 	// Load is how much work the weapon is to fight with. See
-	// BodyConfig.EffortUnder.
+	// BodyConfig.Effort.
 	Load float64
 
 	// HandPenalty is how many levels every roll with the weapon loses for
@@ -325,11 +327,11 @@ type WeaponConfig struct {
 	ConditionPenalty float64
 }
 
-// EffortUnder is the effort requirement of a body fighting under a load: the
+// effortUnder is the effort requirement of a body fighting under a load: the
 // sum of the Load of everything it wields and wears. A load of 1 is as much
 // work again as moving the bare body, so it doubles the work and raises the
 // level by 3. A load below 0 counts as none.
-func (c BodyConfig) EffortUnder(load float64) Requirement {
+func (c BodyConfig) effortUnder(load float64) Requirement {
 	effort := c.Effort
 	if effort.Challenge.HasChallenge() {
 		effort.Challenge.Level += float32(10 * math.Log10(1+max(0, load)))

@@ -1507,11 +1507,11 @@ func TestApproachTakesEffort(t *testing.T) {
 	if want := 1.5 + lead; !near(pushed, want) {
 		t.Errorf("worn out defender: distance %v, want %v", pushed, want)
 	}
-	// Moving is work even when nobody contests it.
+	// Moving with nobody in the way takes no effort.
 	walker := fighter("a", 100, map[string]float32{"stamina": 0})
-	Approach(ctx, walker, fighter("crate", 100, nil), Footing{Skills: testFootwork, Distance: 0.5, Effort: testEffort}, Footing{}, 3, fixedRng(t, 0.5, 0.5))
-	if walker.Unsafe.Skills["stamina"].LastUsedAt == 0 {
-		t.Errorf("walking up to a crate did not use stamina")
+	Approach(ctx, walker, fighter("crate", 100, nil), Footing{Skills: testFootwork, Distance: 0.5, Effort: testEffort}, Footing{}, 3, fixedRng(t))
+	if walker.Unsafe.Skills["stamina"].LastUsedAt != 0 {
+		t.Errorf("walking up to a crate used stamina")
 	}
 
 	// Nobody tires when both already have the distance they want.
@@ -1520,5 +1520,32 @@ func TestApproachTakesEffort(t *testing.T) {
 	Approach(ctx, rested, fighter("d", 100, nil), same, same, 1.5, fixedRng(t))
 	if rested.Unsafe.Skills["stamina"].LastUsedAt != 0 {
 		t.Errorf("keeping a distance both want used stamina")
+	}
+}
+
+func TestWeaponInTooFewHandsIsSlowerAndHarderToAim(t *testing.T) {
+	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
+	swing := *testSword
+	swing.Speed, swing.Handling = map[string]bool{"speed": true}, 10
+	swing.Aim = Focus{Parts: map[string]bool{"head": true}, Strength: 5, Cost: 1, Challenge: Challenge{Skills: map[string]bool{"aim": true}}}
+	attacker := func() *Object {
+		return fighter("a", 100, map[string]float32{"sword": 20, "speed": 10, "aim": 15})
+	}
+	// Speed 10 against handling 10, and aim 15 against handling 10 plus
+	// strength 5: equal rolls are even in both hands.
+	if got := swing.Interval(ctx, attacker(), "d", fixedRng(t, 0.5, 0.5)); got != 3*time.Second {
+		t.Errorf("in both hands the next attack is in %v, want 3s", got)
+	}
+	even := swing.Resolve(ctx, attacker(), fighter("d", 100, nil), Defences{}, 0, fixedRng(t, 0.5, 0.5, 0.5, 0, 0, 0, 0, 0)).Force
+
+	// Ten levels lost to the grip: a speed quality of 1/11, and an aim
+	// roll that costs more, on top of the ten the attack itself loses.
+	swing.Penalty = 10
+	if got, want := swing.Interval(ctx, attacker(), "d", fixedRng(t, 0.5, 0.5)), 4*time.Second-2*time.Second/11; (got - want).Abs() > time.Millisecond {
+		t.Errorf("in one hand the next attack is in %v, want %v", got, want)
+	}
+	clumsy := swing.Resolve(ctx, attacker(), fighter("d", 100, nil), Defences{}, 0, fixedRng(t, 0.5, 0.5, 0.5, 0, 0, 0, 0, 0)).Force
+	if clumsy >= even/10 {
+		t.Errorf("in one hand the aimed blow has force %v, want less than a tenth of %v: the aim costs more too", clumsy, even)
 	}
 }

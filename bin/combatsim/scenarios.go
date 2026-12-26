@@ -52,12 +52,7 @@ func person(name string, level float32) side {
 		Name:   name,
 		Health: 10,
 		Skills: map[string]float32{"sword": level, "parry": level, "dodge": level, "block": level, "speed": level, "footwork": level, "unarmed": level, "multi wielding": level, "multi targeting": level, "aggressive stance": level, "defensive stance": level, "aim": level, "protect": level},
-		Attack: sword(),
-		Load:   loads["sword"],
-		Defences: structs.Defences{
-			Parry: structs.Defence{Skills: map[string]bool{"parry": true}, Recovery: sword().Pace},
-			Dodge: structs.Defence{Skills: map[string]bool{"dodge": true}},
-		},
+		Holds:  map[string]string{"rightHand": "sword"},
 	}
 }
 
@@ -79,8 +74,7 @@ var loads = map[string]float64{
 	"leather": 0.2, "mail": 0.7, "platemail": 1,
 }
 
-// weaponTypes are the weapon types of fighters who fight with what they
-// hold. The greatsword does half again the sword's damage from further off,
+// weaponTypes are the test weapon types. The greatsword does half again the sword's damage from further off,
 // more slowly, and wants two hands.
 func weaponTypes() map[string]structs.WeaponConfig {
 	worn := func(attack *structs.Attack) map[string]structs.Attack {
@@ -91,6 +85,19 @@ func weaponTypes() map[string]structs.WeaponConfig {
 	parry := structs.Defence{Skills: map[string]bool{"parry": true}}
 	short := parry
 	short.Bonus = daggerParry
+	clumsy := parry
+	clumsy.Bonus = -5
+	// footed puts footwork into the attack, as a wizard might for a sword.
+	footed := sword()
+	footed.Skills = map[string]bool{"sword": true, "footwork": true}
+	// A shield knocks a blow aside less neatly than a sword, and better
+	// than a dagger. Its bash is a heavy punch, made with the block skill.
+	wide := parry
+	wide.Bonus = -2
+	bash := sword()
+	bash.Skills = map[string]bool{"block": true}
+	bash.Damage, bash.CriticalDamage, bash.CriticalShare = map[string]float64{"bludgeoning": 3}, nil, 0
+	bash.Distance, bash.Reach = 0.5, 1
 	great := sword()
 	great.Damage = map[string]float64{"slashing": swordDamage * 1.5}
 	great.CriticalDamage = map[string]float64{"slashing": swordCritical * 1.5}
@@ -104,7 +111,32 @@ func weaponTypes() map[string]structs.WeaponConfig {
 		// bastard is a sword that wants two hands but loses nothing on the
 		// roll in one, so that only the extra effort tells them apart.
 		"bastard": {Load: loads["bastard"], Pace: sword().Pace, Default: "attack", Attacks: worn(sword()), Parry: parry, ConditionPenalty: 10, Hands: 2},
-		"shield":  {Load: loads["shield"], Pace: 2, Block: structs.Defence{Skills: map[string]bool{"block": true}}, ConditionPenalty: 10},
+		// The next four differ from the sword or dagger in one thing each.
+		"sword without parry": {Load: loads["sword"], Pace: sword().Pace, Default: "attack", Attacks: worn(sword()), ConditionPenalty: 10},
+		"nimble sword":        {Load: loads["sword"], Pace: sword().Pace, Default: "attack", Attacks: worn(footed), Parry: parry, ConditionPenalty: 10},
+		"clumsy dagger":       {Load: loads["dagger"], Pace: dagger().Pace, Default: "attack", Attacks: worn(dagger()), Parry: clumsy, ConditionPenalty: 10},
+		"slow dagger":         {Load: loads["dagger"], Pace: sword().Pace, Default: "attack", Attacks: worn(dagger()), Parry: short, ConditionPenalty: 10},
+		"shield":              {Load: loads["shield"], Pace: 2, Default: "attack", Attacks: worn(bash), Parry: wide, Block: structs.Defence{Skills: map[string]bool{"block": true}}, ConditionPenalty: 10},
+	}
+}
+
+// bodies are the test body types, each made from the person of the fight.
+func bodies() map[string]func(structs.BodyConfig) structs.BodyConfig {
+	return map[string]func(structs.BodyConfig) structs.BodyConfig{
+		// fistless cannot punch or parry with a bare hand.
+		"fistless": func(body structs.BodyConfig) structs.BodyConfig {
+			body.Parts = maps.Clone(body.Parts)
+			for partID, part := range body.Parts {
+				part.NaturalAttack = ""
+				body.Parts[partID] = part
+			}
+			return body
+		},
+		// nimble puts footwork into the dodge, as a wizard might.
+		"nimble": func(body structs.BodyConfig) structs.BodyConfig {
+			body.Dodge.Skills = map[string]bool{"dodge": true, "footwork": true}
+			return body
+		},
 	}
 }
 
@@ -125,8 +157,6 @@ func stances() map[string]structs.Stance {
 // that is free.
 func holding(left, right string) func(*side) {
 	return func(s *side) {
-		s.Attack = nil
-		s.Defences.Parry = structs.Defence{}
 		s.Holds = map[string]string{}
 		if left != "" {
 			s.Holds["leftHand"] = left
@@ -153,22 +183,6 @@ func footwork(edge float32) func(*side) {
 // daggerParry is the bonus a dagger parries at. A short blade with a small
 // guard and little leverage stops a blow worse than a sword does.
 const daggerParry = -3
-
-// daggerFighter swaps the sword for a dagger that parries at a bonus.
-func daggerFighter(parryBonus float64) func(*side) {
-	return func(s *side) {
-		s.Attack, s.Load = dagger(), loads["dagger"]
-		s.Defences.Parry.Bonus = parryBonus
-		s.Defences.Parry.Recovery = s.Attack.Pace
-	}
-}
-
-// hurried is what is left of a defence used again at once, before any
-// recovery. It is set on the defence skills.
-var hurried = map[string]structs.SkillConfig{
-	"parry": {Reuse: 0.2, Forget: structs.DefaultSkillConfig().Forget},
-	"block": {Reuse: 0.2, Forget: structs.DefaultSkillConfig().Forget},
-}
 
 // staminaReuse is what is left of stamina each time it is used, before any
 // rest. Fights are far shorter than its recharge time, so this alone sets
@@ -197,7 +211,11 @@ func after(uses float64) func(*side) {
 	return func(s *side) { s.Spent = map[string]float32{"stamina": float32(math.Pow(staminaReuse, uses))} }
 }
 
-func noParry(s *side) { s.Defences.Parry = structs.Defence{} }
+// noParry gives a side a sword that cannot parry and hands that cannot
+// either, so that only the dodge is left.
+func noParry(s *side) {
+	s.Holds, s.Body = map[string]string{"rightHand": "sword without parry"}, "fistless"
+}
 
 // suit returns a kit that covers every part of the humanoid with one layer.
 // The wearer gets the skill the armour is used with at their sword level.
@@ -208,9 +226,9 @@ func suit(armour structs.Armour, health float32) func(*side) {
 		for skill := range armour.Use.Challenge.Skills {
 			s.Skills[skill] = s.Skills["sword"]
 		}
-		s.Defences.Armour = map[string][]structs.Armour{}
+		s.Armour = map[string][]structs.Armour{}
 		for part := range structs.DefaultBodyConfigs()["humanoid"].Parts {
-			s.Defences.Armour[part] = []structs.Armour{armour}
+			s.Armour[part] = []structs.Armour{armour}
 		}
 	}
 }
@@ -219,7 +237,7 @@ func suit(armour structs.Armour, health float32) func(*side) {
 func shirt(armour structs.Armour, health float32) func(*side) {
 	return func(s *side) {
 		suit(armour, health)(s)
-		s.Defences.Armour = map[string][]structs.Armour{"torso": s.Defences.Armour["torso"]}
+		s.Armour = map[string][]structs.Armour{"torso": s.Armour["torso"]}
 	}
 }
 
@@ -256,7 +274,8 @@ var weightlessMail = func() structs.Armour {
 }()
 
 func shield(s *side) {
-	s.Defences.Block = structs.Defence{Skills: map[string]bool{"block": true}, Recovery: weaponTypes()["shield"].Pace}
+	s.Holds = maps.Clone(s.Holds)
+	s.Holds["leftHand"] = "shield"
 }
 
 func with(s side, change func(*side)) side {
@@ -289,20 +308,20 @@ func scenarios() []scenario {
 		{Name: "A has a shield, B has none", A: with(person("A", 10), shield), B: person("B", 10)},
 		{Name: "A 10 better at speed only", A: with(person("A", 10), func(s *side) { s.Skills["speed"] += 10 }), B: person("B", 10)},
 		{Name: "A cannot parry, B can", A: with(person("A", 10), noParry), B: person("B", 10)},
-		{Name: "A dagger, B sword", A: with(person("A", 10), daggerFighter(daggerParry)), B: person("B", 10)},
-		{Name: "A dagger that parries 5 worse, B sword", A: with(person("A", 10), daggerFighter(-5)), B: person("B", 10)},
-		{Name: "A dagger, 5 better footwork, B sword", A: with(with(person("A", 10), daggerFighter(daggerParry)), footwork(5)), B: person("B", 10)},
-		{Name: "A dagger, 10 better footwork, B sword", A: with(with(person("A", 10), daggerFighter(daggerParry)), footwork(10)), B: person("B", 10)},
-		{Name: "A dagger, B sword with 5 better footwork", A: with(person("A", 10), daggerFighter(daggerParry)), B: with(person("B", 10), footwork(5))},
-		{Name: "A dagger, B dagger", A: with(person("A", 10), daggerFighter(daggerParry)), B: with(person("B", 10), daggerFighter(daggerParry))},
-		{Name: "A spear, B sword", A: with(person("A", 10), func(s *side) { s.Attack, s.Load = spear(), loads["spear"] }), B: person("B", 10)},
-		{Name: "A spear, B sword with 5 better footwork", A: with(person("A", 10), func(s *side) { s.Attack, s.Load = spear(), loads["spear"] }), B: with(person("B", 10), footwork(5))},
-		{Name: "A spear, B dagger", A: with(person("A", 10), func(s *side) { s.Attack, s.Load = spear(), loads["spear"] }), B: with(person("B", 10), daggerFighter(daggerParry))},
+		{Name: "A dagger, B sword", A: with(person("A", 10), holding("", "dagger")), B: person("B", 10)},
+		{Name: "A dagger that parries 5 worse, B sword", A: with(person("A", 10), holding("", "clumsy dagger")), B: person("B", 10)},
+		{Name: "A dagger, 5 better footwork, B sword", A: with(with(person("A", 10), holding("", "dagger")), footwork(5)), B: person("B", 10)},
+		{Name: "A dagger, 10 better footwork, B sword", A: with(with(person("A", 10), holding("", "dagger")), footwork(10)), B: person("B", 10)},
+		{Name: "A dagger, B sword with 5 better footwork", A: with(person("A", 10), holding("", "dagger")), B: with(person("B", 10), footwork(5))},
+		{Name: "A dagger, B dagger", A: with(person("A", 10), holding("", "dagger")), B: with(person("B", 10), holding("", "dagger"))},
+		{Name: "A spear, B sword", A: with(person("A", 10), holding("", "spear")), B: person("B", 10)},
+		{Name: "A spear, B sword with 5 better footwork", A: with(person("A", 10), holding("", "spear")), B: with(person("B", 10), footwork(5))},
+		{Name: "A spear, B dagger", A: with(person("A", 10), holding("", "spear")), B: with(person("B", 10), holding("", "dagger"))},
 		{Name: "parry and dodge, skills tire", A: person("A", 10), B: person("B", 10), SkillConfigs: tire},
 		both(scenario{Name: "all three, skills tire", A: person("A", 10), B: person("B", 10), SkillConfigs: tire}, shield),
 		{Name: "A against a crate", A: person("A", 10), B: side{Name: "B", Health: 10, Body: "object"}},
 	}
-	spearman := func(s *side) { s.Attack, s.Load = spear(), loads["spear"] }
+	spearman := holding("", "spear")
 	duel := scenario{Name: "parry and dodge, equal", A: person("A", 10), B: person("B", 10)}
 	for _, sc := range []scenario{
 		duel,
@@ -310,7 +329,7 @@ func scenarios() []scenario {
 		{Name: "A 2 better at sword only", A: with(person("A", 10), swordOnly(2)), B: person("B", 10)},
 		{Name: "A has a shield, B has none", A: with(person("A", 10), shield), B: person("B", 10)},
 		{Name: "A cannot parry, B can", A: with(person("A", 10), noParry), B: person("B", 10)},
-		{Name: "A dagger, B sword", A: with(person("A", 10), daggerFighter(daggerParry)), B: person("B", 10)},
+		{Name: "A dagger, B sword", A: with(person("A", 10), holding("", "dagger")), B: person("B", 10)},
 		{Name: "A spear, B sword", A: with(person("A", 10), spearman), B: person("B", 10)},
 		{Name: "A spear, B sword with 5 better footwork", A: with(person("A", 10), spearman), B: with(person("B", 10), footwork(5))},
 	} {
@@ -333,7 +352,7 @@ func scenarios() []scenario {
 		name string
 		kit  func(*side)
 	}{
-		{"dagger", daggerFighter(daggerParry)},
+		{"dagger", holding("", "dagger")},
 		{"sword", func(*side) {}},
 		{"spear", spearman},
 		{"sword and shield", shield},
@@ -366,7 +385,7 @@ func scenarios() []scenario {
 		scenario{Name: "both mail, A 2 better at sword only", A: p("A", 10, suit(mail, 200), swordOnly(2)), B: p("B", 10, suit(mail, 200))},
 		scenario{Name: "A none and 5 better at everything, B mail", A: p("A", 15), B: p("B", 10, suit(mail, 200))},
 		scenario{Name: "A none and 5 better at everything, B plate", A: p("A", 15), B: p("B", 10, suit(platemail, 300))},
-		scenario{Name: "A dagger, B sword, both mail", A: p("A", 10, daggerFighter(daggerParry), suit(mail, 200)), B: p("B", 10, suit(mail, 200))},
+		scenario{Name: "A dagger, B sword, both mail", A: p("A", 10, holding("", "dagger"), suit(mail, 200)), B: p("B", 10, suit(mail, 200))},
 		scenario{Name: "A spear, B sword, both mail", A: p("A", 10, spearman, suit(mail, 200)), B: p("B", 10, suit(mail, 200))},
 		scenario{Name: "A spear, B sword, both plate", A: p("A", 10, spearman, suit(platemail, 300)), B: p("B", 10, suit(platemail, 300))},
 	)
@@ -427,13 +446,13 @@ func scenarios() []scenario {
 		scenario{Name: "many: two against two", A: p("A", 10), B: p("B", 10), Allies: 2, Abreast: 2},
 		scenario{Name: "many: three against three", A: p("A", 10), B: p("B", 10), Allies: 3, Abreast: 3},
 		scenario{Name: "many: three against two", A: p("A", 10), B: p("B", 10), Allies: 3, Abreast: 2},
-		scenario{Name: "many: two daggers against one sword", A: p("A", 10, daggerFighter(daggerParry)), B: p("B", 10), Allies: 2},
+		scenario{Name: "many: two daggers against one sword", A: p("A", 10, holding("", "dagger")), B: p("B", 10), Allies: 2},
 		// Blows from two daggers come faster than a sword's parry recovers,
 		// and about as fast as a dagger's. The slow twin differs only in
-		// how long its parry takes to recover. Three levels better makes
-		// the fight close enough for that to show.
-		scenario{Name: "many: one dagger, 3 better, against two daggers", A: p("A", 13, daggerFighter(daggerParry)), B: p("B", 10, daggerFighter(daggerParry)), Abreast: 2},
-		scenario{Name: "many: one dagger whose parry recovers like a sword's, 3 better, against two daggers", A: p("A", 13, daggerFighter(daggerParry), func(s *side) { s.Defences.Parry.Recovery = sword().Pace }), B: p("B", 10, daggerFighter(daggerParry)), Abreast: 2},
+		// its pace, the sword's, so it also strikes half as often. Three
+		// levels better makes the fight close enough to show it.
+		scenario{Name: "many: one dagger, 3 better, against two daggers", A: p("A", 13, holding("", "dagger")), B: p("B", 10, holding("", "dagger")), Abreast: 2},
+		scenario{Name: "many: one slow dagger, 3 better, against two daggers", A: p("A", 13, holding("", "slow dagger")), B: p("B", 10, holding("", "dagger")), Abreast: 2},
 		scenario{Name: "many: two spears against one sword", A: p("A", 10, spearman), B: p("B", 10), Allies: 2},
 		scenario{Name: "many: sword against two fists", A: p("A", 10, holding("", "sword")), B: p("B", 10, holding("", "")), Abreast: 2},
 		scenario{Name: "many: one dagger of two, 5 better, against two", A: p("A", 15, holding("dagger", "dagger")), B: p("B", 10, holding("", "sword")), Abreast: 2},
@@ -525,7 +544,7 @@ func scenarios() []scenario {
 		winded(scenario{Name: "flee: in weightless mail from a sword, straight from three fights", A: p("A", 10, suit(weightlessMail, 200), after(36), fleeAt(1)), B: p("B", 10)}),
 		scenario{Name: "flee: from a sword, 5 better footwork", A: p("A", 10, fleeAt(1), footwork(5)), B: p("B", 10)},
 		scenario{Name: "flee: from a sword, 5 worse footwork", A: p("A", 10, fleeAt(1), footwork(-5)), B: p("B", 10)},
-		scenario{Name: "flee: from a dagger", A: p("A", 10, fleeAt(1)), B: p("B", 10, daggerFighter(daggerParry))},
+		scenario{Name: "flee: from a dagger", A: p("A", 10, fleeAt(1)), B: p("B", 10, holding("", "dagger"))},
 		scenario{Name: "flee: from a spear", A: p("A", 10, fleeAt(1)), B: p("B", 10, spearman)},
 		scenario{Name: "flee: from two swords", A: p("A", 10, fleeAt(1)), B: p("B", 10), Abreast: 2},
 		scenario{Name: "flee: from three swords", A: p("A", 10, fleeAt(1)), B: p("B", 10), Abreast: 3},
@@ -544,14 +563,11 @@ func scenarios() []scenario {
 			}
 		}
 	}
-	dagger := daggerFighter(daggerParry)
+	dagger := holding("", "dagger")
 	// nimble puts footwork into the attack and the dodge, as a wizard might
 	// for a sword.
 	nimble := func(s *side) {
-		attack := *s.Attack
-		attack.Skills = map[string]bool{"sword": true, "footwork": true}
-		s.Attack = &attack
-		s.Defences.Dodge.Skills = map[string]bool{"dodge": true, "footwork": true}
+		s.Holds, s.Body = map[string]string{"rightHand": "nimble sword"}, "nimble"
 	}
 	all = append(all,
 		scenario{Name: "legs: nimble sword against nimble sword", A: p("A", 10, nimble), B: p("B", 10, nimble)},
@@ -596,10 +612,5 @@ func scenarios() []scenario {
 		winded(scenario{Name: "effort only: one hand, 8 better, against a line of 20", A: p("A", 18, holding("", "bastard")), B: p("B", 10, swordsman), Line: 20}),
 		scenario{Name: "legs: spear held against sword", A: p("A", 10, holding("", "spear")), B: p("B", 10, swordsman)},
 	)
-	for i := range all {
-		configs := maps.Clone(hurried)
-		maps.Copy(configs, all[i].SkillConfigs)
-		all[i].SkillConfigs = configs
-	}
 	return all
 }

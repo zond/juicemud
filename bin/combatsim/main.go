@@ -42,25 +42,20 @@ type side struct {
 	// ArmourHealth is the full condition of the suit of armour, if any.
 	ArmourHealth float32
 	Skills       map[string]float32
-	// Attack is nil for something that does not fight back.
-	Attack   *structs.Attack
-	Defences structs.Defences
-	// Load is how much work the weapon of a side with an Attack is to
-	// fight with.
-	Load float64
-	// Holds is the weapon type in each hand, by body part. If it is set,
-	// even to nothing, the fighter fights with what they hold and with
-	// their free hands, and Attack is not used. A two-handed type in two
-	// hands is one item held in both.
+	// Armour is the layers worn on each body part, all of one suit.
+	Armour map[string][]structs.Armour
+	// Holds is the weapon type in each hand, by body part. The fighter
+	// fights with what they hold and with their free hands. A two-handed
+	// type in two hands is one item held in both.
 	Holds map[string]string
-	// EveryPart makes a side with Holds attack with every part that can.
+	// EveryPart makes a side attack with every part that can.
 	// Otherwise they attack with their most damaging weapon only.
 	EveryPart bool
 	// Spread makes each attacking part aim at its own opponent.
 	Spread bool
-	// Stance is the stance a side with Holds fights in. Empty is none.
+	// Stance is the stance a side fights in. Empty is none.
 	Stance string
-	// Aim and Protect are the body parts a side with Holds aims at and
+	// Aim and Protect are the body parts a side aims at and
 	// protects, and how hard, in levels.
 	Aim, Protect                 []string
 	AimStrength, ProtectStrength float32
@@ -87,7 +82,7 @@ func (f *fighter) footing(ctx *simContext, distance float64) structs.Footing {
 	} else if key, found := structs.MainAttack(f.attacks); found {
 		footing = f.object.Footing(ctx, f.attacks[key].Distance)
 	}
-	footing.Effort = f.Defences.Effort
+	footing.Effort = f.defences.Effort
 	return footing
 }
 
@@ -116,15 +111,10 @@ func (f *fighter) ready(ctx *simContext, enemies []*fighter, rng *rand.Rand) {
 	awake := !f.object.Unconscious(ctx)
 	f.fleeing = awake && (f.fleeing || f.object.Unsafe.Health <= f.FleeAt*f.Health)
 	switch {
-	case f.fleeing && f.Holds != nil:
-		f.kit(ctx, candidates)
 	case f.fleeing:
-	case !awake || len(candidates) == 0:
-	case f.Holds != nil:
+		f.kit(ctx, candidates)
+	case awake && len(candidates) > 0:
 		f.attacks = f.kit(ctx, candidates)
-	case f.Attack != nil && !f.Attack.Weapon.Broken():
-		f.attacks[""] = *f.Attack
-		f.aim("", candidates, 0)
 	}
 	maps.DeleteFunc(f.nexts, func(key string, _ time.Time) bool {
 		_, found := f.attacks[key]
@@ -161,10 +151,9 @@ func worthAttacking(ctx *simContext, enemies []*fighter) []*fighter {
 	return standing
 }
 
-// kit works out the attacks of a fighter who fights with what they hold,
-// aims them, and sets their parry and block.
+// kit works out the fighter's attacks, aims them, and sets their defences.
 func (f *fighter) kit(ctx *simContext, candidates []*fighter) map[string]structs.Attack {
-	every, _ := f.object.Kit(ctx, f.held, f.Defences.Armour, nil)
+	every, _ := f.object.Kit(ctx, f.held, f.worn, nil)
 	keys := slices.Sorted(maps.Keys(every))
 	if main, found := structs.MainAttack(every); found && !f.EveryPart {
 		keys = []string{main}
@@ -173,8 +162,8 @@ func (f *fighter) kit(ctx *simContext, candidates []*fighter) map[string]structs
 	for n, key := range keys {
 		aims[key] = f.aim(key, candidates, n).Name
 	}
-	attacks, defences := f.object.Kit(ctx, f.held, f.Defences.Armour, aims)
-	f.Defences.Parry, f.Defences.Block, f.Defences.Stance, f.Defences.Protect, f.Defences.Effort = defences.Parry, defences.Block, defences.Stance, defences.Protect, defences.Effort
+	var attacks map[string]structs.Attack
+	attacks, f.defences = f.object.Kit(ctx, f.held, f.worn, aims)
 	return attacks
 }
 
@@ -225,10 +214,13 @@ type fighter struct {
 	object *structs.Object
 	// items are what the fighter fights with, by what it is used as.
 	items map[string]*structs.Object
-	// held is the item in each hand of a fighter whose side has Holds.
+	// held is the item in each hand, and worn the armour on each part.
 	held map[string]*structs.Object
+	worn map[string][]structs.Armour
+	// defences is what the fighter defends with right now.
+	defences structs.Defences
 	// attacks is what the fighter can attack with right now, and nexts when
-	// each is next due. A fighter with one Attack has it under "".
+	// each is next due, by the body part that attacks.
 	attacks map[string]structs.Attack
 	nexts   map[string]time.Time
 	// targets is whom each attack is aimed at.
@@ -315,50 +307,16 @@ func (f *fighter) equip() {
 		}
 		f.held[part] = f.items[name]
 	}
-	if f.Attack != nil && f.Holds == nil {
-		attack := *f.Attack
-		attack.Weapon, attack.WearFactor = item("weapon", weaponHealth), weaponWear
-		attack.Sparing = weaponSparing
-		f.Attack = &attack
-		f.Defences.Parry.Gear = attack.Weapon
-	}
-	if len(f.Defences.Block.Skills) > 0 && f.Holds == nil {
-		f.Defences.Block.Gear = item("shield", shieldHealth)
-	}
-	if len(f.Defences.Armour) == 0 {
+	if len(f.Armour) == 0 {
 		return
 	}
 	suit := item("armour", f.ArmourHealth)
-	worn := make(map[string][]structs.Armour, len(f.Defences.Armour))
-	for part, layers := range f.Defences.Armour {
+	f.worn = make(map[string][]structs.Armour, len(f.Armour))
+	for part, layers := range f.Armour {
 		for _, layer := range layers {
 			layer.Gear = suit
-			worn[part] = append(worn[part], layer)
+			f.worn[part] = append(f.worn[part], layer)
 		}
-	}
-	f.Defences.Armour = worn
-}
-
-// burden gives a fighter with one Attack the effort of fighting under what
-// they carry. One who fights with what they hold gets it from their kit.
-func (f *fighter) burden(body structs.BodyConfig) {
-	if f.Holds != nil {
-		return
-	}
-	load := f.Load
-	if len(f.Defences.Block.Skills) > 0 {
-		load += loads["shield"]
-	}
-	// A side wears one suit, so any layer has its load.
-	for _, layers := range f.Defences.Armour {
-		load += layers[0].Load
-		break
-	}
-	f.Defences.Effort = body.EffortUnder(load)
-	if f.Attack != nil {
-		attack := *f.Attack
-		attack.Effort = f.Defences.Effort
-		f.Attack = &attack
 	}
 }
 
@@ -437,6 +395,10 @@ func fight(sc scenario, rng *rand.Rand, out io.Writer) outcome {
 		}
 		ctx.config.SetBodyConfig(name, body)
 	}
+	person, _ := ctx.config.GetBodyConfig("humanoid")
+	for name, change := range bodies() {
+		ctx.config.SetBodyConfig(name, change(person))
+	}
 	for name, kind := range structs.DefaultDamageTypes() {
 		ctx.config.SetDamageType(name, kind)
 	}
@@ -471,9 +433,6 @@ func (b *battle) side(team int) side {
 // enlist adds a fresh fighter to a team.
 func (b *battle) enlist(team int) *fighter {
 	f := newFighter(b.side(team), team, b.enlisted[team])
-	if body, found := b.ctx.config.GetBodyConfig(f.Body); found {
-		f.burden(body)
-	}
 	b.enlisted[team]++
 	b.teams[team] = append(b.teams[team], f)
 	return f
@@ -648,7 +607,7 @@ func (b *battle) strike(attacker *fighter, key string) {
 	distance = structs.Approach(b.ctx, attacker.object, defender.object, attacker.footing(b.ctx, distance), defender.contesting(b.ctx, attacker, distance), distance, b.rng)
 	b.distances[pair(attacker, defender)] = distance
 	attack := attacker.attacks[key]
-	r := attack.Resolve(b.ctx, attacker.object, defender.object, defender.Defences, distance, b.rng)
+	r := attack.Resolve(b.ctx, attacker.object, defender.object, defender.defences, distance, b.rng)
 	attacker.nexts[key] = b.ctx.now.Add(r.Next)
 	if r.OutOfReach {
 		fmt.Fprintf(b.out, "%7.1fs  %s cannot reach %s at %.2f m\n", b.result.Duration.Seconds(), attacker.Name, defender.Name, distance)
@@ -656,10 +615,7 @@ func (b *battle) strike(attacker *fighter, key string) {
 	}
 	b.result.Attacks++
 
-	who := attacker.Name
-	if key != "" {
-		who += "'s " + key
-	}
+	who := attacker.Name + "'s " + key
 	fmt.Fprintf(b.out, "%7.1fs  %s attacks %s at %.2f m: force %.2f",
 		b.result.Duration.Seconds(), who, defender.Name, distance, r.Force)
 	for _, phase := range []string{structs.ParryPhase, structs.DodgePhase, structs.BlockPhase, structs.ArmourPhase} {

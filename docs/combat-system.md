@@ -164,11 +164,12 @@ everything a fighter does in a fight.
 It is rolled once for every attack made, once for every blow defended
 against, however many defences the blow gets through, and once by each of
 the two every time they [struggle over the distance](#distance). A step
-back out of a fight is such a struggle, and a fighter who moves with
-nobody in the way rolls it too. What it costs comes off the roll it
-belongs to. Timing the next attack is not an action and takes none. Striking is at least
-as much work as warding off, so a defender does not tire three times as
-fast as the one attacking them.
+back out of a fight is such a struggle. What it costs comes off the roll
+it belongs to. Moving with nobody in the way takes none: what moving
+costs outside a struggle is for the game's scripts to say. Timing the
+next attack is not an action and takes none. Striking is at least as much
+work as warding off, so a defender does not tire three times as fast as
+the one attacking them.
 
 It is a [requirement](#rolls), with a written penalty: how many levels
 being worn out can cost at most.
@@ -475,7 +476,10 @@ One hit is applied once, with all its damage types together.
 A disabled part stays a target. A hit on it is all overkill, so it is easy to
 sever. A severed part is no longer a target.
 
-A hit with an unknown damage type is an error, and applies nothing.
+A damage type the server does not know does plain damage: it cannot sever
+and does not bleed. Nothing written means nothing special. Saving a config
+that names an unknown damage type [is to be refused](#configs), to
+catch spelling mistakes.
 
 ### Unconscious and dead
 
@@ -592,8 +596,9 @@ rules. A part that names nothing cannot attack bare.
 A fighter stores a map from body part to the object that part holds. A part
 holds one thing. A two-handed sword appears under both hands.
 
-A weapon can be held with fewer parts than it wants. Every attack, parry and
-block with it is then lowered by its penalty for each missing hand, and it takes
+A weapon can be held with fewer parts than it wants. Every roll made with
+it, attack, parry, block, speed and aim, is then lowered by its penalty for
+each missing hand, and it takes
 [more effort](#effort). This is one rule for losing a hand in a fight and
 for choosing to swing a greatsword one-handed with a shield in the other.
 
@@ -971,6 +976,7 @@ line on what its simulation showed and what changed because of it, under
 | 17 | One pace per weapon type for attack timing and defence recovery | Do results stay the same with one number where there were three? | accepted |
 | 18 | One handling level per attack for speed, aim and wear, and wear from the attack roll | Does a weapon still last a sensible number of fights? | accepted |
 | 19 | Effort for the struggle over distance, no aiming without a cost, dodge on the body type, combat rules as settings | Does the lighter fighter gain where the two want different distances? | simulated |
+| 20 | Every simulated fighter armed by the kit, parry and block useless when used again at once, missing hands slow and unsteady the aim, a shield that parries and bashes | Do results hold when the simulator uses only what a server uses? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -2005,8 +2011,9 @@ greatsword's longest interval from 5 to 6 seconds.
   slower.
 - Two new scenarios have blows coming that fast: a dagger fighter three
   levels better against two with daggers. They win 72% of the time, and
-  55% if their parry recovers in the sword's 2 seconds. The invariant
-  tests check this.
+  55% if their parry recovers in the sword's 2 seconds. Since step 20
+  the slow twin has the sword's whole pace, so it also strikes half as
+  often. The invariant tests check that pair.
 
 **Step 18: one handling level, and wear from the attack roll.** An attack
 had a speed challenge, an aim challenge and a wear challenge, each with
@@ -2063,4 +2070,41 @@ not change, since they never struggle. All rows are with effort.
   attack with no aim cost cannot be aimed, the body type has the dodge,
   and the defence penalty, distance penalties and closing pace are
   settings.
+- Not accepted yet.
+
+**Step 20: the simulator uses what a server uses.** Four changes, 2,000
+fights each.
+
+- Every fighter is armed by the kit, from what they hold and wear. Before,
+  most had a fixed attack that a hurt hand could not take away.
+- The parry and block skills have the engine's own reuse value, 0: a
+  parry or block used again at once is worth nothing, since nobody stops
+  two blows at the same moment. The simulations used 0.2.
+- A weapon in too few hands is slower and harder to aim, by the same
+  penalty that lowers its attack. The weapon's condition does not do
+  this.
+- The test shield can parry, 2 levels worse than a sword, and bash.
+
+| Scenario, A wins | Before | Now |
+|---|---|---|
+| Sword against sword | 50% | 51% |
+| Dagger against sword | 12% | 13% |
+| Spear against sword | 88% | 88% |
+| Sword and shield against sword | 84% | 79% |
+| 5 better at sword only | 88% | 86% |
+| Mail shirt against none | 67% | 62% |
+| 5 better at everything, against a line of 20 | 11% | 20% |
+| One, 5 better, against three | 76% | 65% |
+| One with a shield against two | 13% | 10% |
+| Two daggers against a sword | 36% | 41% |
+
+- Losing the use of a hand now costs every fighter their weapon or
+  shield. This takes a few points from whoever was ahead, since a lucky
+  blow to the hand can turn a fight, and it helps the line fighter, whose
+  opponents drop out sooner.
+- Reuse 0 changes no fight between two. It makes being outnumbered
+  worse and helps quick weapons a little against slow ones.
+- The shield's parry and bash change nothing measurable: a sword
+  parries better, and the bash is not the main attack. They matter to a
+  fighter with a dagger and a shield, or one whose sword breaks.
 - Not accepted yet.

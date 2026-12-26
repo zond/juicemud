@@ -38,8 +38,9 @@ type Attack struct {
 	// the stronger it is. 0 means the weapon wears the same for everyone,
 	// as a rifle barrel does.
 	Sparing float64
-	// Penalty is how many levels the attack roll loses to how the weapon is
-	// held, such as a two-handed sword in one hand.
+	// Penalty is how many levels the attack roll, the speed roll and the
+	// aim roll lose to how the weapon is held, such as a two-handed sword
+	// in one hand.
 	Penalty float64
 	// Stance is the stance the attacker fights in.
 	Stance Stance
@@ -52,7 +53,7 @@ type Attack struct {
 	// once. What they cost comes off the attack roll and the speed roll.
 	Handicaps []Requirement
 	// Effort is filled in for whoever makes the attack, from their body and
-	// everything they wield and wear. See BodyConfig.EffortUnder. It is
+	// everything they wield and wear. See BodyConfig.Effort. It is
 	// rolled with every use of the attack, normally the attacker's
 	// stamina against how much work fighting is for them. No challenge
 	// means the attack takes no effort.
@@ -321,7 +322,7 @@ type Armour struct {
 	// deflects part of this, and only a perfect one all of it.
 	Deflection float64
 	// Load is how much work the armour is to fight in. See
-	// BodyConfig.EffortUnder. An item that covers several parts is counted
+	// BodyConfig.Effort. An item that covers several parts is counted
 	// once.
 	Load float64
 	// Gear is the worn item. It is worn by the damage it stopped and did
@@ -416,7 +417,7 @@ func (a *Attack) Interval(ctx Context, attacker *Object, targetID string, rng *r
 // interval is Interval for handicaps already rolled, at a cost in levels.
 func (a *Attack) interval(ctx Context, attacker *Object, targetID string, cost float64, rng *rand.Rand) time.Duration {
 	speed := Challenge{Skills: a.Speed, Level: float32(a.Handling)}
-	return interval(ctx, attacker, targetID, speed, a.Pace, cost, rng)
+	return interval(ctx, attacker, targetID, speed, a.Pace, cost+a.Penalty, rng)
 }
 
 // interval rolls a speed challenge, lowered by a cost in levels, and
@@ -496,19 +497,18 @@ type Footing struct {
 // defender can win, so attacking more often does not give control of the
 // distance.
 //
-// Everyone who moves or struggles rolls their effort first, and in a
-// struggle what it costs comes off their roll.
+// Both roll their effort before a struggle, and what it costs comes off
+// their roll. Moving with nobody in the way takes none: what moving costs
+// outside a struggle is for the game's scripts to say.
 // Caller must hold write access to both objects. rng must not be nil.
 func Approach(ctx Context, attacker, defender *Object, mine, theirs Footing, distance float64, rng *rand.Rand) float64 {
-	if distance == mine.Distance && (distance == theirs.Distance || len(theirs.Skills) == 0) {
-		return distance
-	}
-	// Moving is work even when nobody is in the way.
-	tired := mine.Effort.cost(ctx, attacker, defender.Unsafe.ID, rng)
 	if len(theirs.Skills) == 0 {
 		return mine.Distance
 	}
-	myLevel := attacker.EffectiveSkills(ctx, mine.Skills) - tired
+	if distance == mine.Distance && distance == theirs.Distance {
+		return distance
+	}
+	myLevel := attacker.EffectiveSkills(ctx, mine.Skills) - mine.Effort.cost(ctx, attacker, defender.Unsafe.ID, rng)
 	theirLevel := defender.EffectiveSkills(ctx, theirs.Skills) - theirs.Effort.cost(ctx, defender, attacker.Unsafe.ID, rng)
 	myRoll := attacker.Roll(ctx, mine.Skills, defender.Unsafe.ID, myLevel, theirLevel, rng)
 	theirRoll := defender.Roll(ctx, theirs.Skills, attacker.Unsafe.ID, theirLevel, myLevel, rng)
@@ -680,7 +680,7 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 	attackLevel := attacker.EffectiveSkills(ctx, a.Skills) - a.distancePenalty(rules, distance) - a.Penalty - a.Weapon.penalty() - handicapped - a.Effort.cost(ctx, attacker, defender.Unsafe.ID, rng) +
 		modifier(a.Stance.Attack, a.Stance.hold(ctx, attacker, defender.Unsafe.ID, rng))
 	overwork(ctx, a.Effort, a.Overwork, attacker, defender.Unsafe.ID, rng)
-	aimed, aimCost := a.Aim.roll(ctx, attacker, defender.Unsafe.ID, a.Handling, rng)
+	aimed, aimCost := a.Aim.roll(ctx, attacker, defender.Unsafe.ID, a.Handling+a.Penalty, rng)
 	attackLevel -= aimCost
 	guard = defences.Stance.hold(ctx, defender, attacker.Unsafe.ID, rng)
 	var protected float64

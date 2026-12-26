@@ -205,7 +205,7 @@ func TestOurOwnRules(t *testing.T) {
 		// A margin below zero says "not worse by more than this".
 		{"a second weapon does not make the first worse", goal, "hands: sword and fist against sword", "hands: sword against sword", -0.08, aWins},
 		{"a fist that cannot reach adds nothing", goal, "hands: sword against sword", "hands: sword and fist against sword", -0.08, aWins},
-		{"a parry that recovers sooner holds off two better", goal, "many: one dagger, 3 better, against two daggers", "many: one dagger whose parry recovers like a sword's, 3 better, against two daggers", 0.08, aWins},
+		{"a quicker weapon holds off two better", goal, "many: one dagger, 3 better, against two daggers", "many: one slow dagger, 3 better, against two daggers", 0.08, aWins},
 		{"a second weapon that reaches helps", goal, "hands: two daggers against sword", "hands: one of two daggers against sword", 0.1, aWins},
 		{"training with two weapons pays", goal, "hands: two daggers, 10 better at it, against sword", "hands: two daggers against sword", 0.03, aWins},
 		{"skill can beat numbers", goal, "many: one, 5 better, against two", "many: one against two", 0.3, aWins},

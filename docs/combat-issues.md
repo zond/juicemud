@@ -29,19 +29,10 @@ skill.** Multi wielding trains from a fist that never strikes.
 
 Recommendation: decide whether a side roll should train the skill at all.
 
-**A9. The simulated parry and block are not what a server gets (review).**
-All simulations but two set the reuse of the parry and block skills to 0.2: a
-defence used again at once keeps a fifth of its strength. The engine's
-default is 0, where it keeps nothing. Skill names are chosen by wizards,
-so the engine has no place to put a default for them yet.
-
 **A12. Set values and filled-in values share one struct (review).** An
 attack holds what a wizard writes next to what the kit overwrites for the
 fighter, and the comments that say which is which are incomplete. A stance
 or a handicap written on an attack survives the kit, unlike the rest.
-
-**A13. A hit with an unknown damage type does damage (review).** The design
-says it is an error and applies nothing.
 
 ## B. Results that look wrong
 
@@ -141,12 +132,7 @@ should aiming at a second target cost the leading attack too?
 - There is no scenario for a fighter who starts wounded in the body.
 - No fight-level test yet for protecting, multi targeting, a shield's
   load, or gear lasting a sensible number of fights (review).
-- The simulator sets each fighter's dodge itself and ignores the one the
-  kit gives, so the body type's dodge is only covered by a unit test.
-- Most scenarios arm their fighters without the kit, through a second path
-  in the simulator that adds up loads itself. Moving them to the kit would
-  make the invariant tests guard the engine (review).
-- Five pairs of scenarios are the same fight under two names, and the
+- Several scenarios are the same fight under two or three names, and the
   `-protectcost` and `-foot` flags overwrite the built-in body with its own
   values (review).
 
