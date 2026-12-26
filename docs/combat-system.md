@@ -44,6 +44,17 @@ Combat is built on the skill system. Read
     or waiting. This is how the rules are checked: run many fights and see
     that they end the way a reasonable person would expect.
 
+Two tests apply to every rule in the design.
+
+**Every rule serves a purpose.** Each rule must follow from a well-founded
+assumption about how fighting works. A rule that cannot name its assumption
+does not belong.
+
+**Simple and logical first.** A rule that is easy to state and follows from
+the others is less likely to break something nobody wrote down.
+
+Open questions are listed in [combat-issues.md](combat-issues.md).
+
 Three rules follow from the goals and apply to every part of the design.
 
 **No data means nothing special.** An object with no part records is whole
