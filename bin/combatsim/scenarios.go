@@ -80,6 +80,7 @@ func weaponTypes() map[string]structs.WeaponConfig {
 	return map[string]structs.WeaponConfig{
 		"sword":      {Default: "attack", Attacks: worn(sword()), Parry: parry(2), ConditionPenalty: 10},
 		"dagger":     {Default: "attack", Attacks: worn(dagger()), Parry: parry(0.5), ConditionPenalty: 10},
+		"spear":      {Default: "attack", Attacks: worn(spear()), Parry: parry(2), ConditionPenalty: 10},
 		"greatsword": {Default: "attack", Attacks: worn(great), Parry: parry(3), ConditionPenalty: 10, Hands: 2, HandPenalty: 5},
 		"shield":     {Block: structs.Defence{Skills: map[string]bool{"block": true}, Recovery: 2}, ConditionPenalty: 10},
 	}
@@ -484,6 +485,39 @@ func scenarios() []scenario {
 		scenario{Name: "flee: at half health from a sword, both do", A: p("A", 10, fleeAt(0.5)), B: p("B", 10, fleeAt(0.5))},
 		scenario{Name: "flee: at half health, 3 worse at everything", A: p("A", 7, fleeAt(0.5)), B: p("B", 10)},
 		scenario{Name: "flee: at half health from two swords", A: p("A", 10, fleeAt(0.5)), B: p("B", 10), Abreast: 2},
+	)
+	hurt := func(parts ...string) func(*side) {
+		return func(s *side) {
+			s.Hurt = map[string]float32{}
+			for _, part := range parts {
+				s.Hurt[part] = 2
+			}
+		}
+	}
+	dagger := daggerFighter(0)
+	all = append(all,
+		scenario{Name: "legs: sword on one foot against sword", A: p("A", 10, hurt("leftFoot")), B: p("B", 10)},
+		scenario{Name: "legs: sword on no feet against sword", A: p("A", 10, hurt("leftFoot", "rightFoot")), B: p("B", 10)},
+		scenario{Name: "legs: spear against sword", A: p("A", 10, spearman), B: p("B", 10)},
+		scenario{Name: "legs: spear on one foot against sword", A: p("A", 10, spearman, hurt("leftFoot")), B: p("B", 10)},
+		scenario{Name: "legs: spear on no feet against sword", A: p("A", 10, spearman, hurt("leftFoot", "rightFoot")), B: p("B", 10)},
+		scenario{Name: "legs: spear against sword on one foot", A: p("A", 10, spearman), B: p("B", 10, hurt("leftFoot"))},
+		scenario{Name: "legs: spear against sword on no feet", A: p("A", 10, spearman), B: p("B", 10, hurt("leftFoot", "rightFoot"))},
+		scenario{Name: "legs: dagger against sword", A: p("A", 10, dagger), B: p("B", 10)},
+		scenario{Name: "legs: dagger on one foot against sword", A: p("A", 10, dagger, hurt("leftFoot")), B: p("B", 10)},
+		scenario{Name: "legs: dagger against sword on one foot", A: p("A", 10, dagger), B: p("B", 10, hurt("leftFoot"))},
+		scenario{Name: "legs: flee on one foot from a sword", A: p("A", 10, fleeAt(1), hurt("leftFoot")), B: p("B", 10)},
+		scenario{Name: "legs: flee on one foot, 5 better footwork, from a sword", A: p("A", 10, fleeAt(1), hurt("leftFoot"), footwork(5)), B: p("B", 10)},
+		scenario{Name: "legs: flee on no feet from a sword", A: p("A", 10, fleeAt(1), hurt("leftFoot", "rightFoot")), B: p("B", 10)},
+		scenario{Name: "legs: flee from a sword on one foot", A: p("A", 10, fleeAt(1)), B: p("B", 10, hurt("leftFoot"))},
+		scenario{Name: "legs: flee from a sword on no feet", A: p("A", 10, fleeAt(1)), B: p("B", 10, hurt("leftFoot", "rightFoot"))},
+		scenario{Name: "legs: flee at half health from a sword", A: p("A", 10, fleeAt(0.5)), B: p("B", 10)},
+		scenario{Name: "legs: spear aims at legs 5, aim 10 better, against sword", A: p("A", 10, holding("", "spear"), aiming(5, legs...), skilled("aim", 10)), B: p("B", 10, swordsman)},
+		scenario{Name: "legs: sword aims at legs 5, aim 10 better, against spear", A: p("A", 10, swordsman, aiming(5, legs...), skilled("aim", 10)), B: p("B", 10, holding("", "spear"))},
+		scenario{Name: "legs: sword aims at legs 5 against spear", A: p("A", 10, swordsman, aiming(5, legs...)), B: p("B", 10, holding("", "spear"))},
+		scenario{Name: "legs: sword aims at legs 5, aim 10 better, against one who flees", A: p("A", 10, swordsman, aiming(5, legs...), skilled("aim", 10)), B: p("B", 10, swordsman, fleeAt(1))},
+		scenario{Name: "legs: sword against one who flees", A: p("A", 10, swordsman), B: p("B", 10, swordsman, fleeAt(1))},
+		scenario{Name: "legs: spear held against sword", A: p("A", 10, holding("", "spear")), B: p("B", 10, swordsman)},
 	)
 	for i := range all {
 		configs := maps.Clone(hurried)

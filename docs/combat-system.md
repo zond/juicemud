@@ -163,6 +163,13 @@ metre too close is only clumsy.
 A fighter contests the distance with one opponent only, their target.
 Anyone else attacking them gets their own best distance.
 
+A fighter moves less when the parts their body stands on do not
+[work](#holding): by the share of them that is gone. A person with one
+working foot moves half as far as their roll would take them. With none,
+they do not move and do not contest the distance at all, so everyone gets
+the distance they want to them. This is all that movement in a fight
+is; crawling away outside a fight is up to the wizard.
+
 A fighter with several attacks wants one distance, that of their main
 attack, and contests it with the target of that attack. A swordsman does
 not step in to punch: the punch is made from sword distance, at the penalty
@@ -332,6 +339,7 @@ A body type has parts, held in a map keyed by part ID. Each part has:
 | Bleed multiplier | 0 means it does not bleed. |
 | Can hold | Whether it can hold things. |
 | Natural attack | A weapon type for attacking with the bare part, if any. |
+| Stands | Whether the body stands on the part. For a person, the feet. |
 
 The body type itself has a dodge bonus, a healing challenge, the numbers for
 [bleeding](#bleeding), and a challenge and penalty each for
@@ -824,6 +832,7 @@ line on what its simulation showed and what changed because of it, under
 | 11 | Stances | Do stances give real choices? | accepted |
 | 12 | Fleeing | Can a fighter get away, and from whom? | accepted |
 | 13 | Aiming at parts and protecting parts | Are they real choices, and for whom? | accepted |
+| 14 | Hurt legs: moving less on fewer working feet | Does a lame fighter lose the distance and fail to get away? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -1541,8 +1550,7 @@ A fighter who fights, and flees once at half health or less:
   and each won struggle moved them a share of the way there, so they came
   near and never arrived: equals never got away, and five levels better
   took a median of 13 minutes. Wanting one stride more each step fixed it.
-- A lost foot or leg does not slow a fighter down. Nothing in the rules
-  ties footwork to legs yet.
+- A lost foot or leg does not slow a fighter down. Step 14 added that.
 
 Accepted.
 
@@ -1595,11 +1603,50 @@ says so. Without either, A wins 50% and 6% of fights end with a head off.
 - That rule moved some step 9 results, for fighters who need both arms:
   the greatsword against a sword wins 61%, down from 66%, and sword and
   shield against a sword 79%, down from 82%.
-- Aiming at legs loses, even free. A lost leg does not slow a fighter.
+- Aiming at legs loses, even free. A lost leg did not slow a fighter
+  until step 14.
 - Aiming around a mail shirt, at head and legs, gains nothing at even
   skill (29% against 35%) and nothing at five better (32%).
 
 Accepted.
+
+**Step 14.** A fighter moves less by the share of their feet that do not
+work, and with none does not contest the distance. 3,000 fights per
+scenario, all skills at 10, parry and dodge, unarmoured.
+
+| Scenario | A wins |
+|---|---|
+| Sword against sword, A on one foot or none | 50% |
+| Spear against sword | 78% |
+| Spear on one foot against sword | 56% |
+| Spear on no feet against sword | 5% |
+| Spear against sword on one foot | 97% |
+| Dagger against sword | 38% |
+| Dagger on one foot against sword | 15% |
+| Dagger against sword on one foot | 56% |
+
+| A flees from a sword | Gets away |
+|---|---|
+| Whole | 85% |
+| On one foot | 29% |
+| On one foot, footwork five better | 99% |
+| On no feet | 0% |
+| Whole, the pursuer on one foot | 98% |
+
+- Feet matter exactly when distance does. Two swordsmen want the same
+  distance, so a lame one loses nothing. A lame spearman cannot keep a
+  sword off, and a lame swordsman cannot get inside a spear.
+- A lame fighter rarely gets away, unless their footwork is much better.
+- Feet are also hurt during fights, which moved earlier results. Fleeing
+  whole from a sword now succeeds 85% of the time, down from 91%, and from
+  two swords 23%, down from 30%. Fleeing at half health gets away 23% of
+  the time, down from 33%. The dagger against the sword wins 37%, down
+  from 40%, because the dagger has to close in.
+- Aiming at legs still does not pay. A sword aiming at a spearman's legs,
+  ten levels better at aiming, wins 19% against 22% without. A leg is a
+  large target but takes three points to disable, and one leg only halves
+  the movement.
+- Not accepted yet.
 
 Known risks to watch for:
 

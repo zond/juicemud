@@ -61,6 +61,8 @@ type side struct {
 	// protects, and how hard, in levels.
 	Aim, Protect                 []string
 	AimStrength, ProtectStrength float32
+	// Hurt is the damage each body part has taken before the fight.
+	Hurt map[string]float32
 	// FleeAt makes the side back out of the fight once their health is at
 	// or below this share of full. 1 is from the start, 0 never.
 	FleeAt float32
@@ -276,6 +278,12 @@ func newFighter(s side, team, slot int) *fighter {
 		ProtectedParts: set(s.Protect), ProtectStrength: s.ProtectStrength,
 		Skills: map[string]structs.Skill{},
 	}}
+	for part, damage := range s.Hurt {
+		if o.Unsafe.BodyParts == nil {
+			o.Unsafe.BodyParts = map[string]structs.BodyPartState{}
+		}
+		o.Unsafe.BodyParts[part] = structs.BodyPartState{Damage: damage}
+	}
 	for name, level := range s.Skills {
 		o.Unsafe.Skills[name] = structs.Skill{Name: name, Practical: level, Theoretical: level}
 	}

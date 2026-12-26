@@ -343,7 +343,7 @@ func approach(t *testing.T, mine, theirs, distance float64, rolls ...float64) (f
 	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
 	attacker := fighter("a", 100, map[string]float32{"footwork": 10})
 	defender := fighter("d", 100, map[string]float32{"footwork": 10})
-	got := Approach(ctx, attacker, defender, Footing{testFootwork, mine}, Footing{testFootwork, theirs}, distance, fixedRng(t, rolls...))
+	got := Approach(ctx, attacker, defender, Footing{Skills: testFootwork, Distance: mine}, Footing{Skills: testFootwork, Distance: theirs}, distance, fixedRng(t, rolls...))
 	return got, attacker, defender
 }
 
@@ -361,7 +361,7 @@ func TestApproachRollsNothingWhenBothHaveTheirDistance(t *testing.T) {
 func TestApproachUncontestedReachesWantedDistance(t *testing.T) {
 	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
 
-	got := Approach(ctx, fighter("a", 100, nil), fighter("crate", 100, nil), Footing{testFootwork, 0.5}, Footing{}, 3, fixedRng(t))
+	got := Approach(ctx, fighter("a", 100, nil), fighter("crate", 100, nil), Footing{Skills: testFootwork, Distance: 0.5}, Footing{}, 3, fixedRng(t))
 
 	if got != 0.5 {
 		t.Errorf("got distance %v, want 0.5", got)

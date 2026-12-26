@@ -28,6 +28,10 @@ type BodyPartConfig struct {
 	// part does not bleed.
 	BleedMult float64
 
+	// Stands is whether the body stands on the part. A body moves less in
+	// a fight by the share of these that do not work.
+	Stands bool
+
 	// CanHold is whether the part can hold things.
 	CanHold bool
 
@@ -193,6 +197,7 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 					HitWeight:      0.04,
 					Vital:          false,
 					BleedMult:      1,
+					Stands:         true,
 				},
 				"rightFoot": {
 					Parent:         "rightLeg",
@@ -200,6 +205,7 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 					HitWeight:      0.04,
 					Vital:          false,
 					BleedMult:      1,
+					Stands:         true,
 				},
 			},
 		},

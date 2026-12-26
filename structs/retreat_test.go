@@ -69,3 +69,61 @@ func TestRetreatIntervalFollowsTheSpeedRoll(t *testing.T) {
 		t.Errorf("a good speed roll gives %v, want 1.5s", got)
 	}
 }
+
+func TestFootingIsLameByTheShareOfStandingPartsLost(t *testing.T) {
+	ctx := kitContext()
+	for _, c := range []struct {
+		name  string
+		parts map[string]BodyPartState
+		want  float64
+	}{
+		{"whole", nil, 0},
+		{"a disabled foot", map[string]BodyPartState{"leftFoot": {Damage: 10}}, 0.5},
+		// The foot is whole, but the leg above it does not work.
+		{"a disabled leg", map[string]BodyPartState{"leftLeg": {Damage: 30}}, 0.5},
+		{"a lost leg and a disabled foot", map[string]BodyPartState{"leftLeg": {Severed: true}, "rightFoot": {Damage: 10}}, 1},
+		{"a disabled arm", map[string]BodyPartState{"leftArm": {Damage: 20}}, 0},
+	} {
+		who := human()
+		who.Unsafe.BodyParts = c.parts
+		if got := who.Footing(ctx, 1).Lame; got != c.want {
+			t.Errorf("%s: lame %v, want %v", c.name, got, c.want)
+		}
+		if got, _ := who.Retreating(ctx, 1); got.Lame != c.want {
+			t.Errorf("%s: retreating lame %v, want %v", c.name, got.Lame, c.want)
+		}
+	}
+	// A body that stands on nothing in particular is never lame.
+	if got := fighter("crate", 10, nil).Footing(ctx, 1).Lame; got != 0 {
+		t.Errorf("a crate is lame by %v", got)
+	}
+}
+
+func TestApproachLameFighterMovesLess(t *testing.T) {
+	ctx := kitContext()
+	a, d := human(), human()
+	d.Unsafe.ID = "d"
+	feet := map[string]bool{"footwork": true}
+	move := func(mine, theirs float64, rolls ...float64) float64 {
+		return Approach(ctx, a, d, Footing{Skills: feet, Distance: 0.5, Lame: mine}, Footing{Skills: feet, Distance: 2.5, Lame: theirs}, 1.5, fixedRng(t, rolls...))
+	}
+
+	// A margin of a half would go half way, and half lame goes half of that.
+	if got := move(0.5, 0, 0.75, 0.25); !near(got, 1.25) {
+		t.Errorf("a half lame attacker who won ends at %v m, want 1.25", got)
+	}
+	if got := move(0, 0.5, 0.25, 0.75); !near(got, 1.75) {
+		t.Errorf("a half lame defender who won ends at %v m, want 1.75", got)
+	}
+	if got := move(1, 0, 0.75, 0.25); !near(got, 1.5) {
+		t.Errorf("an attacker who cannot move ends at %v m, want 1.5", got)
+	}
+	// A defender who cannot move does not contest: nothing is rolled.
+	if got := move(0, 1); got != 0.5 {
+		t.Errorf("against a defender who cannot move the attacker ends at %v m, want 0.5", got)
+	}
+	// Uncontested, a half lame attacker gets half way.
+	if got := Approach(ctx, a, d, Footing{Skills: feet, Distance: 0.5, Lame: 0.5}, Footing{}, 1.5, fixedRng(t)); !near(got, 1) {
+		t.Errorf("an uncontested half lame attacker ends at %v m, want 1", got)
+	}
+}
