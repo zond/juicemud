@@ -823,7 +823,7 @@ line on what its simulation showed and what changed because of it, under
 | 10 | Several fighters, multi targeting | Do three against one and one against three come out right? | accepted |
 | 11 | Stances | Do stances give real choices? | accepted |
 | 12 | Fleeing | Can a fighter get away, and from whom? | accepted |
-| 13 | Aiming at parts and protecting parts | Are they real choices, and for whom? | simulated |
+| 13 | Aiming at parts and protecting parts | Are they real choices, and for whom? | accepted |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -1598,7 +1598,8 @@ says so. Without either, A wins 50% and 6% of fights end with a head off.
 - Aiming at legs loses, even free. A lost leg does not slow a fighter.
 - Aiming around a mail shirt, at head and legs, gains nothing at even
   skill (29% against 35%) and nothing at five better (32%).
-- Not accepted yet.
+
+Accepted.
 
 Known risks to watch for:
 
