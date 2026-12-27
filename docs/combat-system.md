@@ -321,7 +321,8 @@ distance and a long reach. Three things on the attack set it apart, and
 each can be used alone:
 
 - **It is a missile.** It presses nobody, so an opponent simply runs at
-  it, see [Distance](#distance).
+  it, see [Distance](#distance), or runs from it: an archer holds
+  nobody in a fight, and can only shoot at their back.
 - **It is worse on the move.** The attack loses a number of levels for
   each metre the attacker has moved since their last attack. So an archer
   does best standing still, and lets the opponent choose the distance.

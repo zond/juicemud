@@ -248,11 +248,6 @@ with blades, in forensic studies from Quebec and Istanbul. The two numbers do no
 be low. Part of the real number comes from warding off blows with the
 arms, which we do not model.
 
-**B28. Nobody can be held by an archer (review).** Getting away means
-20 m, the bow reaches 60, and an archer who stands to shoot does not
-follow. Fleeing from a bow at equal skill works 98% of the time from
-2 m. From a sword it is 28%. No scenario covers it.
-
 **B30. A defensive stance is free for one who flees (review).** Its
 price is on the attack, which they do not make. Getting away rises from
 28% to 55%.
