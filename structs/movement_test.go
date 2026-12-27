@@ -41,13 +41,30 @@ func TestPressedIsInsideTheReach(t *testing.T) {
 		theirs := Footing{Skills: testFootwork, Distance: 2.5, Time: ample}
 		return Approach(ctx, a, d, mine, theirs, from, fixedRng(t, rolls...)).Distance
 	}
-	if got := settle(3, 0.5, 0.5); got != 3 {
-		t.Errorf("at the edge of reach, even footwork ended at %v m, want 3", got)
+	if got := settle(2.5, 0.5, 0.5); got != 2.5 {
+		t.Errorf("inside the reach, even footwork ended at %v m, want 2.5", got)
 	}
-	// From outside, a run gets to the edge of the reach and no further,
-	// however much time there is.
-	if got := settle(10); got != 3 {
-		t.Errorf("a run at a weapon ended at %v m, want its reach of 3", got)
+	// From further off both want to be nearer, so nothing is in the way
+	// until the weapon's holder is where they want to be. There the two
+	// stop, inside the reach, however much time there is.
+	for _, from := range []float64{3, 10} {
+		if got := settle(from); got != 2.5 {
+			t.Errorf("a run at a weapon from %v m ended at %v m, want the 2.5 its holder wants", from, got)
+		}
+	}
+}
+
+func TestRunningStopsAtTheReachOfOneWhoBacksAway(t *testing.T) {
+	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
+	a := fighter("a", 100, nil)
+	d := fighter("d", 100, nil)
+	// The one with the weapon wants to stay at 10 m and backs off at the
+	// backing pace. The quicker closer gains, and stops at the edge of
+	// the reach.
+	mine := Footing{Skills: testFootwork, Distance: 0.5, Time: ample, Reach: 3}
+	theirs := Footing{Skills: testFootwork, Distance: 10, Time: ample}
+	if got := Approach(ctx, a, d, mine, theirs, 8, fixedRng(t)).Distance; got != 3 {
+		t.Errorf("a run at one who backs away ended at %v m, want the reach of 3", got)
 	}
 }
 

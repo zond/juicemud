@@ -1601,7 +1601,7 @@ func TestWeaponInTooFewHandsIsSlowerAndHarderToAim(t *testing.T) {
 	if got := swing.Interval(ctx, attacker(), "d", fixedRng(t, 0.5, 0.5)); got != 2*time.Second {
 		t.Errorf("in both hands the next attack is in %v, want 2s", got)
 	}
-	even := swing.Resolve(ctx, attacker(), fighter("d", 100, nil), Defences{}, 0, fixedRng(t, 0.5, 0.5, 0.5, 0, 0, 0, 0, 0)).Force
+	even := swing.Resolve(ctx, attacker(), headed("d", nil), Defences{}, 0, fixedRng(t, 0.5, 0.5, 0.5, 0, 0, 0, 0, 0, 0, 0, 0, 0)).Force
 
 	// Ten levels lost to the grip: a tenth of the stretch slower, and an aim
 	// roll that costs more, on top of the ten the attack itself loses.
@@ -1609,7 +1609,7 @@ func TestWeaponInTooFewHandsIsSlowerAndHarderToAim(t *testing.T) {
 	if got, want := swing.Interval(ctx, attacker(), "d", fixedRng(t, 0.5, 0.5)), time.Duration(float64(2*time.Second)*math.Pow(10, 0.1)); (got - want).Abs() > time.Millisecond {
 		t.Errorf("in one hand the next attack is in %v, want %v", got, want)
 	}
-	clumsy := swing.Resolve(ctx, attacker(), fighter("d", 100, nil), Defences{}, 0, fixedRng(t, 0.5, 0.5, 0.5, 0, 0, 0, 0, 0)).Force
+	clumsy := swing.Resolve(ctx, attacker(), headed("d", nil), Defences{}, 0, fixedRng(t, 0.5, 0.5, 0.5, 0, 0, 0, 0, 0, 0, 0, 0, 0)).Force
 	if clumsy >= even/10 {
 		t.Errorf("in one hand the aimed blow has force %v, want less than a tenth of %v: the aim costs more too", clumsy, even)
 	}

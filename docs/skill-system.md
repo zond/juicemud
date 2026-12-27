@@ -83,7 +83,7 @@ Generates a uniform roll and handles side effects. Returns a value for compariso
 
 1. **RNG**: Use provided RNG or seed deterministically on user, target, time, and comma-sorted skill names
 2. **Result**: Generate from `Uniform(0, 10^(precomputedEffective / 10))`, floored to `MinValue` (1e-9)
-3. **Learn**: If `object.Learning` is enabled, apply recovery and growth (see Learning section)
+3. **Learn**: Apply recovery, and if `object.Learning` is enabled also growth (see Learning section)
 4. **Update state**: Set `LastBase = rechargeCoeff`, `LastUsedAt = now`
 
 **Important**: `EffectiveSkills` and `Roll` must be called in tight sequence because:
@@ -481,7 +481,7 @@ This enables:
 
 **Never-used skill** (`LastUsedAt = 0`): No forgetting or recharge penalties apply. Skill starts fresh.
 
-**`Theoretical < Practical`**: Can only happen briefly during learning. The next use will have `gap < 0`, so `recoveryGain = 0` and `upToSpeedCoeff > 1` (capped implicitly by other factors). Not a problem in practice.
+**`Theoretical < Practical`**: Can happen briefly during learning, or when a wizard sets the levels so. The gap then counts as 0: no recovery, and growth as for a skill that is fully up to speed.
 
 **Skill level 0**: Produces rolls in `Uniform(0, 10^0) = Uniform(0, 1)`. Still functional, just very weak.
 

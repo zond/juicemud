@@ -340,7 +340,8 @@ func DefaultDamageTypes() map[string]DamageTypeConfig {
 // with a bare body part.
 type WeaponConfig struct {
 	// Attacks are the ways to attack with it, by name. Their Weapon,
-	// Penalty, Pace and Effort are overwritten for whoever uses the weapon.
+	// Penalty, Pace, Overwork, Effort, Stance and the parts and strength
+	// of their Aim are overwritten for whoever uses the weapon.
 	Attacks map[string]Attack
 
 	// Default names the attack used when none is asked for.

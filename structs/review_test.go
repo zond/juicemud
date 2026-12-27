@@ -1,0 +1,116 @@
+package structs
+
+import (
+	"math"
+	"testing"
+	"time"
+)
+
+func TestAParriedMissileDoesNotOpenTheAttacker(t *testing.T) {
+	parry := Defences{Parry: Defence{Skills: map[string]bool{"parry": true}}, Dodge: testDodge.Dodge}
+	opened := func(missile bool) bool {
+		ctx := newTestContext(testConfig(), time.Unix(1000, 0))
+		attacker := fighter("a", 100, map[string]float32{"sword": 10})
+		defender := fighter("d", 100, map[string]float32{"parry": 30})
+		shot := *testSword
+		shot.Missile = missile
+		if got := shot.Resolve(ctx, attacker, defender, parry, 0, fixedRng(t, 0.5, 0.9)); got.StoppedBy != ParryPhase {
+			t.Fatalf("stopped by %q, want the parry", got.StoppedBy)
+		}
+		return attacker.opening(ctx) > 0
+	}
+	if !opened(false) {
+		t.Errorf("a parried blow did not open the attacker")
+	}
+	if opened(true) {
+		t.Errorf("a parried missile opened the attacker, who holds nothing that was knocked aside")
+	}
+}
+
+func TestAimingAtAPartTheBodyLacksCostsNothing(t *testing.T) {
+	ctx := kitContext()
+	swing := *testSword
+	swing.Aim = Focus{Parts: head, Strength: 5, Cost: 1}
+	attacker := fighter("a", 100, map[string]float32{"sword": 20})
+
+	// A crate has no head.
+	if got := swing.Resolve(ctx, attacker, fighter("d", 100, nil), Defences{}, 0, fixedRng(t, 0.5, 0, 0)).Force; !near(got, 50) {
+		t.Errorf("aimed at the head of a thing without one the blow has force %v, want the whole 50", got)
+	}
+	// Nor has someone who lost it.
+	headless := headed("d", nil)
+	headless.Unsafe.BodyParts = map[string]BodyPartState{"head": {Severed: true}}
+	if got := swing.Resolve(ctx, attacker, headless, Defences{}, 0, fixedRng(t, 0.5, 0, 0, 0, 0, 0, 0, 0)).Force; !near(got, 50) {
+		t.Errorf("aimed at a severed head the blow has force %v, want the whole 50", got)
+	}
+	// The aim is still there for the next target that has a head.
+	if got, want := swing.Resolve(ctx, attacker, headed("e", nil), Defences{}, 0, fixedRng(t, 0.5, 0, 0, 0, 0, 0, 0, 0)).Force, math.Pow(10, 1.5)/2; !near(got/want, 1) {
+		t.Errorf("aimed at a head after those the blow has force %v, want the %v of an aimed blow", got, want)
+	}
+}
+
+func TestTwoWhoAgreeMoveInsideAReach(t *testing.T) {
+	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
+	a, d := fighter("a", 100, nil), fighter("d", 100, nil)
+	// Both want to be nearer than 4 m, and each is inside the other's
+	// reach of 5. With a tenth of a second at 8 m/s each they close
+	// 1.6 m, and nothing is rolled.
+	mine := Footing{Skills: testFootwork, Distance: 0.5, Time: time.Second / 10, Reach: 5}
+	theirs := Footing{Skills: testFootwork, Distance: 1, Time: time.Second / 10, Reach: 5}
+	if got := Approach(ctx, a, d, mine, theirs, 4, fixedRng(t)).Distance; !near(got, 2.4) {
+		t.Errorf("two who both want to be nearer ended at %v m, want 2.4", got)
+	}
+	// With time enough they stop where the first has what they want,
+	// since the other, who wants to go on, is inside a reach there.
+	mine.Time, theirs.Time = ample, ample
+	mine.Reach = 0
+	if got := Approach(ctx, a, d, mine, theirs, 4, fixedRng(t)).Distance; got != 1 {
+		t.Errorf("with time enough they ended at %v m, want the 1 m where they stop agreeing", got)
+	}
+}
+
+func TestProtectingAPartTheBodyLacksCostsNothing(t *testing.T) {
+	ctx := kitContext()
+	defences := Defences{Dodge: testDodge.Dodge, Protect: Focus{Parts: head, Strength: 5, Cost: 1}}
+	attacker := fighter("a", 100, map[string]float32{"sword": 40})
+	crate := fighter("d", 100, map[string]float32{"dodge": 20})
+
+	got := testSword.Resolve(ctx, attacker, crate, defences, 0, fixedRng(t, 0.9, 0.5, 0, 0))
+	if want := math.Pow(10, (20-DefaultCombatRules().DefencePenalty)/10) / 2; !near(got.Removed[DodgePhase]/want, 1) {
+		t.Errorf("dodge took %v, want the %v of an unspoilt dodge", got.Removed[DodgePhase], want)
+	}
+}
+
+func TestASkillAboveItsTheoreticalLevelGrowsNoFasterThanOneLevelWithIt(t *testing.T) {
+	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
+	growth := func(practical float32) float32 {
+		o := fighter("a", 100, nil)
+		o.Unsafe.Learning = true
+		o.Unsafe.Skills["sword"] = Skill{Name: "sword", Practical: practical, Theoretical: 10}
+		check := Challenge{Skills: map[string]bool{"sword": true}, Level: 10}
+		check.Check(ctx, o, "d", fixedRng(t, 0.5, 0.5))
+		return o.Unsafe.Skills["sword"].Theoretical - 10
+	}
+	level := growth(10)
+	for _, practical := range []float32{11, 15} {
+		if got := growth(practical); got != level {
+			t.Errorf("with Practical %v over Theoretical 10 the skill grew %v, want the %v of Practical 10", practical, got, level)
+		}
+	}
+}
+
+func TestRangeIsTheBestDistanceAndTheOuterBand(t *testing.T) {
+	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
+	for _, tc := range []struct {
+		attack Attack
+		want   float64
+	}{
+		{Attack{Distance: 2, Outer: 1}, 3},
+		{Attack{Distance: 2}, 2 + DefaultCombatRules().Outer},
+		{Attack{Distance: 15, Outer: 45, Missile: true}, 60},
+	} {
+		if got := tc.attack.Range(ctx); !near(got, tc.want) {
+			t.Errorf("%+v can be made from %v m, want %v", tc.attack, got, tc.want)
+		}
+	}
+}

@@ -1128,7 +1128,9 @@ func (s *Skill) learningGains(ctx Context, challengeLevel float64) (recoveryGain
 	// Part 2: Growth (Theoretical increases)
 	// Condition 1: Practical must be close to Theoretical (you're "up to speed")
 	// Smooth coefficient: 1 when gap=0, 0.5 when gap=1, etc.
-	upToSpeedCoeff := 1 / (1 + gap)
+	// A Practical above Theoretical is as up to speed as it gets: the
+	// gap must not go below 0, where this divides by nothing.
+	upToSpeedCoeff := 1 / (1 + max(gap, 0))
 
 	// Condition 2: Theoretical must be close to challenge (appropriate difficulty)
 	challengeGap := math.Abs(float64(s.Theoretical) - challengeLevel)

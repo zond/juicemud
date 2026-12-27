@@ -97,7 +97,7 @@ func (f *fighter) footing(ctx *simContext, opponent *fighter, distance float64, 
 		// target is in reach, and so lets the opponent pick the distance.
 		// One who kites stands only until the target is nearer than the
 		// attack's best distance, and then backs away.
-		if attack.MovePenalty > 0 && distance <= attack.Distance+attack.Outer && !(f.Kites && distance < attack.Distance) {
+		if attack.MovePenalty > 0 && distance <= attack.Range(ctx) && !(f.Kites && distance < attack.Distance) {
 			footing.Skills, footing.Distance, since = nil, distance, 0
 		}
 	}
@@ -671,13 +671,14 @@ func (b *battle) strike(attacker *fighter, key string) {
 	wasOut := defender.object.Unconscious(b.ctx)
 	distance := b.approach(attacker, defender)
 	attack := attacker.attacks[key]
-	attack.Moved, attacker.moved = attacker.moved, 0
+	attack.Moved = attacker.moved
 	r := attack.Resolve(b.ctx, attacker.object, defender.object, defender.defences, distance, b.rng)
 	attacker.nexts[key] = b.ctx.now.Add(r.Next)
 	if r.OutOfReach {
 		fmt.Fprintf(b.out, "%7.1fs  %s cannot reach %s at %.2f m\n", b.result.Duration.Seconds(), attacker.Name, defender.Name, distance)
 		return
 	}
+	attacker.moved = 0
 	b.result.Attacks++
 
 	who := attacker.Name + "'s " + key

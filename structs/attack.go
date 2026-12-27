@@ -247,6 +247,22 @@ func (f Focus) roll(ctx Context, who *Object, targetID string, harder float64, r
 	return modifier(f.Strength, quality), -modifier(-f.Strength*f.Cost, quality)
 }
 
+// on is the focus narrowed to its parts that the body still has to hit.
+// Aiming at a head that is not there costs nothing, as it does nothing.
+func (f Focus) on(o *Object, cfg BodyConfig) Focus {
+	if f.Strength <= 0 {
+		return f
+	}
+	parts := make(map[string]bool, len(f.Parts))
+	for part := range f.Parts {
+		if cfg.Parts[part].HitWeight > 0 && !o.severed(cfg, part) {
+			parts[part] = true
+		}
+	}
+	f.Parts = parts
+	return f
+}
+
 // shifts adds the levels the focus moves hit weights by to into, for each
 // of its parts.
 func (f Focus) shifts(into map[string]float64, levels float64) {
@@ -528,9 +544,8 @@ type Footing struct {
 	// fighter's kit, see Defences.Effort.
 	Effort Requirement
 	// Reach is how far the opponent's weapon reaches, see Attack.Reach,
-	// and 0 if they have none to hand. Inside it the fighter is pressed.
-	// Footwork decides the distance when either fighter is pressed, and
-	// speed when neither is. Whoever runs the fight sets it.
+	// and 0 if they have none to hand. Inside it the fighter is pressed,
+	// see Approach. Whoever runs the fight sets it.
 	Reach float64
 	// Turned says the fighter has turned their back to run, so that
 	// CombatRules.BackingPace does not slow them.
@@ -633,8 +648,9 @@ type Settled struct {
 // When both already have the distance they want, nothing is rolled and
 // nobody moves.
 //
-// If neither is pressed, see Footing.Reach, nothing is in anybody's way
-// and both run: see run.
+// While the distance is further or nearer than both want, or if neither
+// is pressed, see Footing.Reach, nothing is in anybody's way and both
+// run: see run.
 //
 // Otherwise footwork decides. Both roll, and the better roll moves the
 // distance towards what that fighter wants: not at all on an even result,
@@ -656,7 +672,10 @@ func Approach(ctx Context, attacker, defender *Object, mine, theirs Footing, dis
 	if distance == mine.Distance && distance == theirs.Distance {
 		return Settled{Distance: distance}
 	}
-	if !mine.pressed(distance) && !theirs.pressed(distance) {
+	// A weapon is only in the way of someone its holder wants to keep
+	// off. While the two agree which way to go, they just go.
+	agree := (mine.Distance-distance)*(theirs.Distance-distance) > 0
+	if agree || !mine.pressed(distance) && !theirs.pressed(distance) {
 		var m Settled
 		if mine.Distance <= theirs.Distance {
 			m = run(ctx, attacker, defender, mine, theirs, distance, rng)
@@ -695,9 +714,11 @@ func (f Footing) gain(ctx Context, who *Object, targetID string, distance, margi
 // other. While the distance is further or nearer than both want, both
 // move to change it. Once it is between what the two want, the first
 // closes and the other backs off, and the quicker gains on the slower. It
-// never passes what either wants, and the one who closes stops at the edge
-// of the other's reach: getting inside it is for footwork, next time. Both
-// keep moving for all the time they have had, also when neither gains.
+// never passes what either wants. Where they stop agreeing inside a
+// weapon's reach they stop, and the one who closes stops at the edge of
+// the other's reach: getting further in is for footwork, next time. In a
+// chase both keep moving for all the time they have had, also when
+// neither gains.
 func run(ctx Context, closer, backer *Object, closing, backing Footing, distance float64, rng *rand.Rand) Settled {
 	in := closing.stride(ctx, closer, backer.Unsafe.ID, rng)
 	out := backing.stride(ctx, backer, closer.Unsafe.ID, rng)
@@ -713,10 +734,13 @@ func run(ctx Context, closer, backer *Object, closing, backing Footing, distance
 		share := min(1, agreed/together)
 		m.Attacker, m.Defender = share*math.Abs(stepIn), share*math.Abs(stepOut)
 		if share == 1 {
-			m.Distance = max(closing.Reach, m.Distance-together)
+			m.Distance -= together
 			return m
 		}
 		m.Distance, in, out = meet, in*(1-share), out*(1-share)
+	}
+	if closing.pressed(m.Distance) || backing.pressed(m.Distance) {
+		return m
 	}
 	if m.Distance < closing.Distance || m.Distance > backing.Distance || closing.Distance == backing.Distance {
 		return m
@@ -753,10 +777,11 @@ func (a *Attack) power(ctx Context, attacker *Object, targetID string, rng *rand
 	return stretch(challenge.Check(ctx, attacker, targetID, rng)-a.Penalty, ctx.ServerConfig().GetCombatRules().PowerStretch)
 }
 
-// reach is the furthest distance the attack can be made from. With no
-// outer band, on the attack or in the rules, there is no such limit.
-func (a *Attack) reach(rules CombatRules) float64 {
-	outer := cmp.Or(a.Outer, rules.Outer)
+// Range is the furthest distance, in metres, the attack can be made
+// from. With no outer band, on the attack or in the rules, there is no
+// such limit.
+func (a *Attack) Range(ctx Context) float64 {
+	outer := cmp.Or(a.Outer, ctx.ServerConfig().GetCombatRules().Outer)
 	if outer <= 0 {
 		return math.Inf(1)
 	}
@@ -764,14 +789,14 @@ func (a *Attack) reach(rules CombatRules) float64 {
 }
 
 // Reach is how far away, in metres, the attack is in the way of someone
-// who wants to get closer: as far as it can be made from, and nowhere for
-// a missile. Getting around it takes footwork: whoever runs the fight
-// sets Footing.Reach from this.
+// who wants to get closer: its Range, and nowhere for a missile. Getting
+// around it takes footwork: whoever runs the fight sets Footing.Reach
+// from this.
 func (a *Attack) Reach(ctx Context) float64 {
 	if a.Missile {
 		return 0
 	}
-	return a.reach(ctx.ServerConfig().GetCombatRules())
+	return a.Range(ctx)
 }
 
 // distancePenalty is the levels an attack loses when made from distance.
@@ -898,10 +923,13 @@ func (a *Attack) severity(share float64) float64 {
 func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defences, distance float64, rng *rand.Rand) AttackResult {
 	ctx = Act(ctx)
 	rules := ctx.ServerConfig().GetCombatRules()
-	if distance > a.reach(rules) {
+	if distance > a.Range(ctx) {
 		return AttackResult{OutOfReach: true, Next: a.Interval(ctx, attacker, defender.Unsafe.ID, rng)}
 	}
 	defender.SettleBody(ctx)
+	cfg, hasBody := defender.bodyConfig(ctx)
+	aim := a.Aim.on(defender, cfg)
+	defences.Protect = defences.Protect.on(defender, cfg)
 	awake := !defender.Unconscious(ctx)
 	if !awake {
 		defences = Defences{Dodge: Defence{Bonus: defences.Dodge.Bonus}, Armour: defences.Armour}
@@ -942,14 +970,14 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 	attackLevel := attacker.EffectiveSkills(ctx, a.Skills) - a.distancePenalty(rules, distance) - a.MovePenalty*a.Moved - a.Penalty - a.Weapon.penalty(ctx) - handicapped - a.Effort.cost(ctx, attacker, defender.Unsafe.ID, rng) +
 		modifier(a.Stance.Attack, a.Stance.hold(ctx, attacker, defender.Unsafe.ID, rng))
 	overwork(ctx, a.Effort, a.Overwork, attacker, defender.Unsafe.ID, rng)
-	aimed, aimCost := a.Aim.roll(ctx, attacker, defender.Unsafe.ID, a.Handling+a.Penalty, rng)
+	aimed, aimCost := aim.roll(ctx, attacker, defender.Unsafe.ID, a.Handling+a.Penalty, rng)
 	attackLevel -= aimCost
 	guard = defences.Stance.hold(ctx, defender, attacker.Unsafe.ID, rng)
 	var protected float64
 	protected, protectCost = defences.Protect.roll(ctx, defender, attacker.Unsafe.ID, 0, rng)
 	tired = defences.Effort.cost(ctx, defender, attacker.Unsafe.ID, rng)
 	shifts := map[string]float64{}
-	a.Aim.shifts(shifts, aimed)
+	aim.shifts(shifts, aimed)
 	defences.Protect.shifts(shifts, -protected)
 	firstLevel := level(phases[0])
 	result := AttackResult{
@@ -975,14 +1003,16 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 		}
 	}
 
-	if cfg, ok := defender.bodyConfig(ctx); ok && left > 0 {
+	if hasBody && left > 0 {
 		if result.Part = defender.hitPart(cfg, shifts, rng); result.Part != "" {
 			a.land(ctx, attacker, defender, cfg, defences.Armour[result.Part], awake, left, &result, rng)
 		}
 	}
 
 	result.Next = a.interval(ctx, attacker, defender.Unsafe.ID, handicapped, rng)
-	if result.StoppedBy == ParryPhase {
+	// A parry opens the attacker by knocking the weapon they hold out of
+	// line. A missile has left their hands.
+	if result.StoppedBy == ParryPhase && !a.Missile {
 		until := Stamp(ctx.Now().Add(result.Next)).Uint64()
 		attacker.open(until)
 		if a.Weapon.Item != nil {

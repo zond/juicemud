@@ -107,24 +107,14 @@ combat rules (review).** The list of configs in the design doc leaves
 them out, though the doc says a wizard can set the rules. The function
 table also has nothing for fleeing, distance, aiming, protecting, a
 second target or adding effects, the event table nothing for distance
-or getting away, and the config list no speed setting. "Scripts can use
-the same roll for travel" names no function.
-
-**A29. "Reach" means two things (review).** `Attack.reach` is how far a
-blow can be struck. `Attack.Reach` is how far the attack is in the way,
-0 for a missile. The first is not exported, so the simulator works out
-strike range itself and ignores the default outer band.
-
-**A30. Aiming and protecting cost levels when they can do nothing
-(review).** Only "some part is named" is checked. Aiming at the head of a
-crate cut the mean force from 5.0 to 2.0. The same holds for a severed
-part.
+or getting away, and the config list no speed setting. The speed roll
+that scripts are planned to get for travel has no function named.
 
 **A31. The move penalty knows nothing of standing still (review).** It
 is per metre since the last attack. An archer who ran 10 m and then
-stood for 4 s pays for all 10 m. The metres are also cleared by an
-attempt that was out of reach and by the other hand's attack, and with
-two opponents they are counted once per opponent.
+stood for 4 s pays for all 10 m. The metres are also cleared by the
+other hand's attack, and with two opponents they are counted once per
+opponent.
 
 **A32. What the caller of the engine must do is not written in one
 place (review).** Not stated anywhere: `Resolve` settles only the
@@ -147,17 +137,10 @@ and the defender's spear does not slow them.
 fighters run at full speed. A stored speed setting with only a pace
 also drops the built-in skill, so everyone runs alike.
 
-**A35. Text that does not match the code (review).** In the design doc:
-the list of roll modifiers lacks the move penalty, the attack's own
-defence penalty and the costs of aiming and protecting; the roll table
-leaves steps back out of footwork and says speed is rolled only once per
-attack; "a blow from out of reach costs the defender nothing" is not
-true of the settling before it, which rolls footwork and effort; the
-main attack is picked by written plus critical damage; "the body type
-has four level rates" of bleeding, the code has one; "What exists" does
-not mention power, missiles, running or the speed setting; "Not
-designed yet" still lists moving during a fight. The comment on what a
-kit overwrites in an attack omits `Overwork` and the aim.
+**A35. An attack that cannot reach is not free (review).** The two
+settle the distance before it, which can roll footwork and effort for
+both, and nothing makes a hopeless attack wait: a fist beside a sword
+tries every time it comes due.
 
 ## B. Results that look wrong
 
@@ -245,25 +228,15 @@ arms, which we do not model.
 follow. Fleeing from a bow at equal skill works 98% of the time from
 2 m. From a sword it is 28%. No scenario covers it.
 
-**B29. Parrying an arrow opens the archer (review).** The opening after
-a parry does not ask whether the blow was a missile. An archer 15 m
-away lost 3 levels of dodge. A weapon knocked out of line is not what
-happened.
-
 **B30. A defensive stance is free for one who flees (review).** Its
 price is on the attack, which they do not make. Getting away rises from
 28% to 55%.
 
-**B31. Two who both want to be near run inside each other's reach
-(review).** Running stops at the edge of the other's reach, except when
-both want the same distance and time allows: two swordsmen 10 m apart
-ended at 1.2 m every time. If time runs out first they stop at 1.7 m,
-and must then win a footwork struggle though they agree.
-
 **B32. Closing is faster than backing when time is short (review).**
 The closing pace scales the won share of the gap, before the limit of
 speed and time. The backing pace scales the metres. With 0.1 s to move,
-closing covered 0.85 m and backing 0.59 m.
+closing covered 0.85 m and backing 0.59 m. It matters only for moves
+of a fraction of a second.
 
 **B33. Where a fight starts predates missiles (review).** "The longer
 of the two best distances" puts an archer 15 m from someone in the same
@@ -347,7 +320,7 @@ cost the leading attack too?
   unarmoured fighters.
 - A default outer band of 0 is documented as turning that side off. It
   gives every attack endless reach, so everyone is always pressed and
-  nobody runs: no one got away in 1,000 fights (review).
+  nobody outruns anybody: no one got away in 1,000 fights (review).
 - Unset numbers a wizard may trip on (review): no handling level makes
   speed and aim easy and spares the weapon; no load is free; an effort challenge whose skill has no recharge time costs
   levels but never tires anyone.
@@ -388,15 +361,6 @@ cost the leading attack too?
   hands have no attack there, and it copies the built-in types into
   storage once, so later improvements never reach an existing server.
   Both belong to server wiring.
-- A skill can become infinite (review). The growth of learning divides
-  by 1 plus how far Practical is below Theoretical. When Practical is
-  exactly 1 above Theoretical that is a division by zero and the growth
-  is +Inf, and further above it is negative. The
-  wizard command that sets a skill stores such values unchecked. The
-  skill doc calls this "not a problem in practice".
-- The skill doc says both recovery and growth need `Learning` in one
-  place, and that recovery always happens in another. The code does the
-  second.
 - `docs/architecture.md` still calls the combat design an early draft.
 - A server stores the built-in person on first start, so an existing
   server's person has no dodge and no effort. Part of the same server

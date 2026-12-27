@@ -96,8 +96,10 @@ Three things recur below.
   others. See [skill modifiers](skill-system.md#skill-modifiers). A *roll
   modifier* is narrow: it changes only the rolls of the actions it is
   about, and is not averaged with anything. Distance, a weapon in too few
-  hands, damaged gear, a stance, the defence penalty, what effort and
-  handicaps cost, and the opening after a parry are of this kind. The narrow kind is
+  hands, damaged gear, a stance, the defence penalty, what a weapon
+  takes off the defences against it, moving before a shot, what effort,
+  handicaps, aiming and protecting cost, and the opening after a parry
+  are of this kind. The narrow kind is
   used wherever a rule can say which actions it means: a hurt hand hampers
   the weapon it [holds](#holding), not swordsmanship.
 - **Quality.** Where a roll decides "how well", its score is squeezed into a
@@ -130,11 +132,11 @@ Rolls are made at the moment of the action they affect:
 | Roll | When |
 |---|---|
 | Attack | Once per attack |
-| Footwork | Once each per attack while either fighter is [pressed](#distance), unless both have the distance they want or the target does not contest it |
+| Footwork | Once each per attack while either fighter is [pressed](#distance), unless both have the distance they want, both want to move it the same way, or the target does not contest it. One who [flees](#fleeing) rolls the body's retreat skills in its place |
 | Parry, dodge, block | Once each per attack that reaches them |
 | Effort | Once per attack made, once per attack defended against, and once each time a fighter struggles over the distance or moves to change it, if the body has an effort challenge. More often with a weapon in too few hands |
 | Power | Once per blow that gets through, if the attack names power skills |
-| Speed | Once per attack, to time the next one |
+| Speed | Once per attack or step back, to time the next one, and once when a fighter takes up a weapon or a target |
 | Movement speed | Once each time a fighter moves to change the distance |
 | Armour use | Once per layer, per hit that reaches it |
 | Multi wielding | Once per attack, except the main one, made while attacking with more than one part |
@@ -217,9 +219,15 @@ best distance of their own attack.
   swordsmen never spend effort on distance.
 - If the target is not contesting the distance with this attacker, the
   attacker goes where they want.
+- While the distance is further or nearer than both want, both move to
+  change it, at their *speed*, and nothing is rolled for footwork. A
+  weapon is only in the way of someone its holder wants to keep off.
+  Where the first of them has what they want, inside a weapon's reach,
+  they stop: going on is for footwork, the next time the distance is
+  settled.
 - A fighter is *pressed* while inside the [reach](#distance) of a weapon
-  the opponent holds, unless it is a [missile](#missiles). If either of
-  the two is pressed, footwork decides. Both roll their footwork skills.
+  the opponent holds, unless it is a [missile](#missiles). If the two
+  want different things and either is pressed, footwork decides. Both roll their footwork skills.
   The better roll moves the distance towards what that fighter wants: not
   at all on an even result, nearly all the way on a much better one. The
   defender can win, so a spear fighter can back away from each attack of a
@@ -227,14 +235,13 @@ best distance of their own attack.
 - A pressed fighter who wins and closes gets 80% as far. They do it
   inside the reach of the other's weapon, so a long weapon is easier to
   keep at its distance than to get inside of.
-- If neither is pressed, nothing is in anybody's way, and *speed* decides
-  with no footwork rolled. While the distance is further or nearer than
-  both want, both move to change it. Once it is between what the two
-  want, one closes and the other backs off, and the quicker gains on the
-  slower. So an archer who backs away from a swordsman is caught, and
-  nobody holds off a runner by footwork from 20 metres away. One who
-  runs at a weapon stops at the edge of its reach: getting inside it is
-  for footwork, the next time the distance is settled.
+- If the two want different things and neither is pressed, speed
+  decides with no footwork rolled: one closes and the other backs off,
+  and the quicker gains on the slower. So an archer who backs away from
+  a swordsman is caught, and nobody holds off a runner by footwork from
+  20 metres away. One who runs at a weapon whose holder backs away
+  stops at the edge of its reach: getting inside it is for footwork,
+  the next time the distance is settled.
 - Nobody gets further than their speed takes them in the time since the
   two last settled their distance, so with no time gone nobody moves.
 
@@ -243,8 +250,8 @@ wizard names others, and the metres per second of an even roll, 5.3,
 about what an armed man was measured to run. A better roll is faster and
 a worse one slower, by the [stretch](#rolls) rule. Backing away goes at
 70% of it, as running backwards was measured to. Hurrying is work: each fighter who moves rolls their
-[effort](#effort), and what it costs comes off the speed roll. Scripts can
-use the same roll for travel or sprinting.
+[effort](#effort), and what it costs comes off the speed roll. Scripts
+are planned to get the same roll, for travel or sprinting.
 
 Each attack works in a band of distances around its best one. The band
 has two numbers, both in metres:
@@ -266,6 +273,7 @@ beyond the outer edge no blow is struck, and the defender does not have
 to parry, dodge or block. The attacker rolls only the attack's
 [handicaps](#targets) and the time to the next attack. Without that limit
 a hopeless stab from out of range still used up the defender's parry.
+The two still settle the distance first, as before any attack.
 Closer than the inner edge the attack is only worse and worse, since a
 cramped weapon can still be shortened, or cut with.
 
@@ -296,8 +304,8 @@ A fighter with several attacks wants one distance, that of their main
 attack, and contests it with the target of that attack. A swordsman does
 not step in to punch: the fist waits until the fight is within its reach.
 The main attack is the one the fighter can expect the most damage from:
-its written damage at the level they have learnt its skills to, less
-what a bad grip costs. A dagger master leads
+its written damage, critical damage included, at the level they have
+learnt its skills to, less what a bad grip costs. A dagger master leads
 with the dagger though a sword hits harder. Of equals it is the one whose
 part comes first in sorted order. Nothing is rolled for the choice, and
 tiredness, a worn weapon and a parried weapon do not change it, so the lead does not
@@ -358,8 +366,9 @@ For parry, dodge and block the amount is a roll of the defender's skill.
   Anyone can use the opening, not only the one who parried. What they
   hold in the other hand is where it was, so a shield or second weapon
   is not affected, and a fighter with two weapons parries with the other
-  one meanwhile. A parried fist only costs the dodge. Openings do not
-  add up: the one that lasts longest counts. Only a parry does this. A
+  one meanwhile. A parried fist only costs the dodge. A parried missile
+  opens nobody: nothing the attacker holds was knocked aside. Openings
+  do not add up: the one that lasts longest counts. Only a parry does this. A
   dodge or block that stops a blow does not: a parry turns the blow
   aside, the others only keep it off. The mark is a
   temporary effect named `opened` on the fighter and on the weapon.
@@ -639,10 +648,10 @@ only what the part could take: a blow that takes a hand off bleeds as a
 heavy blow. One hit opens at most one wound.
 
 A wound's starting drain rate is the bleed amount, times the body type's
-bleed factor, times the part's bleed multiplier. The body type has four
-level rates, light to critical. They only name ranges of the current rate,
-for text and events. A hit whose starting rate is below the light rate opens
-no wound.
+bleed factor, times the part's bleed multiplier. The body type has a
+light rate: a hit whose starting rate is below it opens no wound. Three
+more rates, up to critical, are planned. They will only name ranges of
+the current rate, for text and events.
 
 A wound stores its part, its starting rate, when it opened and when it
 closes. Its rate falls in a straight line to zero over that time. A harder
@@ -1034,16 +1043,18 @@ even roll and has no extra difficulty.
   twice (1 − quality), in levels. Aiming pays from the attack roll.
   Protecting pays from every defence roll against that attack.
 
-No parts or no strength means no roll and no cost. An attack with no aim
+No parts or no strength means no roll and no cost. Neither does a try
+at nothing but parts the target has lost or never had. An attack with no aim
 cost written cannot be aimed, and a body with no protect cost cannot
 protect parts: nothing written must not mean doing it for free. An
 unconscious fighter protects nothing.
 
 ## Not designed yet
 
-Each of these gets its own short design round when its turn comes: changing weapons in a fight, chasing and moving during a
-fight, effects that do more than change skills, cover, flanking,
-grappling, guarding and terrain.
+Each of these gets its own short design round when its turn comes:
+changing weapons in a fight, chasing someone who has got away, effects
+that do more than change skills, cover, flanking, grappling, guarding
+and terrain.
 
 Changing weapons has a direction already: a fighter drops or stows what
 they hold and wields something else. How long that takes is rolled from a
@@ -1122,14 +1133,15 @@ line on what its simulation showed and what changed because of it, under
 | 28 | Power: skills of their own for the damage of a blow | Is strength worth training, next to skill with the weapon and speed? | accepted |
 | 29 | Attack, power and speed rolls ignore recharge. Replaced by step 30 | Can a skill be rolled twice for one blow? | accepted |
 | 30 | Actions: every roll of one attack uses a skill once | Does anything change but fights with skills that tire? | simulated |
+| 31 | Fixes from the review before steps 25 to 29 were accepted | Does any fight change? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
 ### What exists
 
 - `structs/attack.go` has the attack with parry, dodge and block as phases,
-  the approach to the best distance, the speed roll, and the quality
-  function.
+  the approach to the best distance by footwork or by running, missiles,
+  the speed and power rolls, and the quality function.
 - `structs/combat.go` has hits on body parts and the checks for dead and
   unconscious, severing, wounds and healing. Critical hits, effort, the
   opening after a parry, armour layers and the wear on weapons, shields
@@ -1138,7 +1150,8 @@ line on what its simulation showed and what changed because of it, under
   wound levels and the other [body moments](#body-moments) have no events
   yet: that is the last step, the server wiring.
 - `structs/combatconfig.go` has the body types, damage types, weapon
-  types and combat rules, with one weapon type built in, `fist`.
+  types and combat rules, with one weapon type built in, `fist`. The
+  speed setting is in `structs/serverconfig.go`.
 - `structs/kit.go` works out a fighter's attacks, parry, dodge and block
   from their body, what their parts hold and whom each part is aimed at, with the
   handicaps for multi wielding and multi targeting. An object can store its
@@ -2618,3 +2631,25 @@ the exception out and makes one attack one
 - Strength and sword are still both rolled for power, with the numbers
   of step 29.
 - Not accepted yet.
+
+### Step 31: fixes from the review
+
+The review of the whole rule system found rules that did not do what
+their purpose says. These are fixed:
+
+- A parried missile no longer opens the one who shot it.
+- Aiming at a part the target does not have, or protecting one, costs
+  nothing.
+- Two who both want to be nearer just go, also inside a weapon's reach.
+  Before, they stopped at the edge of the reach when time was short and
+  then had to win a footwork roll to do what both wanted.
+- An attempt that was out of reach no longer clears the metres an archer
+  has moved.
+- The simulator asks the engine how far an attack can be made from.
+- A skill whose practical level is above its theoretical one no longer
+  grows without limit.
+
+No fight moved by more than 3 points in A's wins or in escapes, at
+2,000 fights each. One got longer: the archer who backs away from a
+sword now lasts a median 21 s where it was 18, since the swordsman's
+parries no longer cost the archer anything. Not accepted yet.

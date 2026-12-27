@@ -63,13 +63,20 @@ func TestFocusRollWithoutPartsOrStrengthDoesNothing(t *testing.T) {
 	}
 }
 
+// headed returns a fighter with a head to aim at and to protect.
+func headed(id string, skills map[string]float32) *Object {
+	o := fighter(id, 100, skills)
+	o.Unsafe.BodyConfigID = "humanoid"
+	return o
+}
+
 func TestResolveAimCostsTheAttackForce(t *testing.T) {
 	ctx := kitContext()
 	swing := *testSword
 	swing.Aim = Focus{Parts: head, Strength: 5, Cost: 1}
 	attacker := fighter("a", 100, map[string]float32{"sword": 20})
 
-	got := swing.Resolve(ctx, attacker, fighter("d", 100, nil), Defences{}, 0, fixedRng(t, 0.5, 0, 0, 0))
+	got := swing.Resolve(ctx, attacker, headed("d", nil), Defences{}, 0, fixedRng(t, 0.5, 0, 0, 0, 0, 0, 0, 0))
 
 	if want := math.Pow(10, 1.5) / 2; !near(got.Force/want, 1) {
 		t.Errorf("force %v, want %v", got.Force, want)
@@ -85,7 +92,7 @@ func TestResolveAimIsRolledAgainstTheHandlingLevel(t *testing.T) {
 	// are an even roll, which costs the 5 levels.
 	attacker := fighter("a", 100, map[string]float32{"sword": 20, "aim": 15})
 
-	got := swing.Resolve(ctx, attacker, fighter("d", 100, nil), Defences{}, 0, fixedRng(t, 0.5, 0.5, 0.5, 0, 0, 0))
+	got := swing.Resolve(ctx, attacker, headed("d", nil), Defences{}, 0, fixedRng(t, 0.5, 0.5, 0.5, 0, 0, 0, 0, 0, 0, 0))
 
 	if want := math.Pow(10, 1.5) / 2; !near(got.Force/want, 1) {
 		t.Errorf("force %v, want %v", got.Force, want)
@@ -96,7 +103,7 @@ func TestResolveProtectCostsTheDefenceRolls(t *testing.T) {
 	ctx := kitContext()
 	defences := Defences{Dodge: testDodge.Dodge, Protect: Focus{Parts: head, Strength: 5, Cost: 1}}
 	attacker := fighter("a", 100, map[string]float32{"sword": 40})
-	defender := fighter("d", 100, map[string]float32{"dodge": 20})
+	defender := headed("d", map[string]float32{"dodge": 20})
 
 	got := testSword.Resolve(ctx, attacker, defender, defences, 0, fixedRng(t, 0.9, 0.5, 0, 0, 0, 0))
 
@@ -112,7 +119,7 @@ func TestResolveProtectIsNotRolledAgainstTheAttacksHandling(t *testing.T) {
 	attacker := fighter("a", 100, map[string]float32{"sword": 40})
 	// Protect at 5 is level with the strength, so equal rolls are even and
 	// cost the 5 levels, however hard the attacker's weapon is to handle.
-	defender := fighter("d", 100, map[string]float32{"dodge": 20, "protect": 5})
+	defender := headed("d", map[string]float32{"dodge": 20, "protect": 5})
 	awkward := *testSword
 	awkward.Handling = 10
 
