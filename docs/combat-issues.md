@@ -64,6 +64,48 @@ it rolls at level 0.
 has no speed skills, and no scenario or test sets any. No body type sets
 a recovery time for its dodge.
 
+**A21. The main attack is not picked by what a blow can be expected to
+do (review).** It adds all the critical damage whatever the critical
+share, so a pen knife with 1 damage and 8 critical leads over a sword
+with 6, even with a share that never lets it be critical. Pace is left
+out, and the level scales the damage without limit though no blow does
+more than its written damage.
+
+**A22. A hurt hand can move the lead (review).** The main attack leaves
+out wear and tiredness so that the lead holds still, but a hurt hand
+raises the penalty for too few hands, which is counted. The code comment
+says hurt parts are left out.
+
+**A23. Two ways to pick the best (review).** The main attack is picked by
+learnt skill and ignores condition and the opening. The weapon to parry
+or block with is picked by bonus, condition and opening, and ignores
+skill: a fighter with 30 in the sword's parry skill and none in the
+stick's parried with the stick.
+
+**A24. A part that cannot attack still counts as aiming (review).** A
+severed hand that still had a target of its own made another arm pay the
+multi-targeting handicap. A bug.
+
+**A25. A two-handed weapon's attack is stored under another part than
+the one aimed (review).** Aim it with the right hand and the attack comes
+back under the left; if the left hand is disabled the key changes. A
+server that stores attack times per part would lose the timer.
+
+**A26. A body's damage multiplier does not change the bleeding
+(review).** A thick hide bleeds like bare skin from the same blow. The
+bleed multiplier may be meant for that; the design doc does not say.
+
+**A27. Defaults that surprise (review).** A stored skill config with
+only a recharge time never fades, while partly stored combat rules keep
+their defaults. An attack with no best distance is best at 0 m and
+reaches 0.5 m, out of reach of anyone holding a sword. A weapon that
+wants two hands costs nothing in one unless a hand penalty is written or
+the body has an effort challenge.
+
+**A28. Scripts are not planned to reach stances, effect types or the
+combat rules (review).** The list of configs in the design doc leaves
+them out, though the doc says a wizard can set the rules.
+
 ## B. Results that look wrong
 
 **B2. Footwork decides a fight between weapons of different length.** A
@@ -84,6 +126,11 @@ for 75% to 80%, short spear and shield against sword and shield 47% for
 **B16. The invariant on the two spears does not single out the band.**
 The long spear also hits harder and is longer. With the same damage it
 still does better against a sword, 64% to 53%.
+
+**B17. The short spear is not the better choice beside a shield
+(review).** Step 23 asked for that. Sword and shield beats short spear
+and shield 53% to 47%, and a lone dagger wins 48% against short spear and
+shield but 13% against sword and shield.
 
 **B4. The dagger gains more from gradual impairment than heavy weapons
 do**, because many light wounds now each slow the opponent. Not verified:

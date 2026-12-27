@@ -228,10 +228,11 @@ func armourLoad(worn map[string][]Armour) float64 {
 // knows the attack's skills to, less what the grip costs. A dagger master
 // leads with the dagger, though a sword hits harder. Nothing is rolled.
 // Whatever comes and goes during a fight is left out, so that the lead
-// does not change from blow to blow: tiredness, hurt parts, effects, and
-// the weapon's condition and whether it was just parried. Two equal
-// daggers that wear unevenly would otherwise swap the lead every few
-// blows.
+// does not change from blow to blow: tiredness, what hurt parts take off
+// a skill, effects, and the weapon's condition and whether it was just
+// parried. Two equal daggers that wear unevenly would otherwise swap the
+// lead every few blows. A hand too hurt to grip does count, through the
+// grip.
 func (o *Object) MainAttack(ctx Context, attacks map[string]Attack) (part string, found bool) {
 	most := -1.0
 	for _, candidate := range slices.Sorted(maps.Keys(attacks)) {

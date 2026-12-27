@@ -77,8 +77,9 @@ keys are walked in sorted order.
 
 ## Rolls
 
-Every skill-based effect in combat is a roll. No rule reads a skill level
-without rolling, so every skill used in a fight trains and tires.
+Every skill-based effect in combat is a roll, so every skill used in a
+fight trains and tires. The one rule that reads a level without rolling is
+the choice of the [main attack](#distance).
 
 A roll is made against one of two things: an opponent's roll, or a fixed
 level such as the weight of a weapon or the awkwardness of a suit of mail.
@@ -271,10 +272,10 @@ attack, and contests it with the target of that attack. A swordsman does
 not step in to punch: the fist waits until the fight is within its reach.
 The main attack is the one the fighter can expect the most damage from:
 the damage of its perfect blow at the level they have learnt its skills
-to, less what a bad grip and a worn weapon cost. A dagger master leads
+to, less what a bad grip costs. A dagger master leads
 with the dagger though a sword hits harder. Of equals it is the one whose
 part comes first in sorted order. Nothing is rolled for the choice, and
-tiredness and a parried weapon do not change it, so the lead does not
+tiredness, a worn weapon and a parried weapon do not change it, so the lead does not
 move from blow to blow. Letting a fighter choose is not designed. A spear and a
 dagger against one fighter always have one of the two at the right distance.
 
@@ -737,8 +738,8 @@ penalty on the body type:
 - **Multi wielding.** While a fighter attacks with more than one part, every
   attack but the [main one](#distance) rolls the multi-wielding
   [requirement](#rolls), whose penalty counts once for each attacking part
-  beyond the first. A sword and a free fist is two parts. A shield does not
-  count: blocking is not attacking.
+  beyond the first. A sword and a free fist is two parts. A shield counts
+  only if it has an attack of its own: blocking is not attacking.
 - **Multi targeting.** While their parts are aimed at more than one target,
   every attack but the main one rolls the multi-targeting requirement in
   the same way, for each extra target.
@@ -770,7 +771,7 @@ footwork if the one fleeing is their target.
 A fighter who flees does not attack, and contests the distance with
 everybody, not one opponent. They still parry, dodge and block. Pursuers
 attack as usual, and each of their attacks starts with the same struggle,
-so they can close in again. An attack from too far away is weak.
+so they can close in again. An attack from out of reach strikes no blow.
 
 Chasing someone into the next room, and moving in a fight for other
 reasons, are not designed.
@@ -1029,9 +1030,9 @@ line on what its simulation showed and what changed because of it, under
 | 19 | Effort for the struggle over distance, no aiming without a cost, dodge on the body type, combat rules as settings | Does the lighter fighter gain where the two want different distances? | accepted |
 | 20 | Every simulated fighter armed by the kit, parry and block useless when used again at once, missing hands slow and unsteady the aim, a shield that parries and bashes | Do results hold when the simulator uses only what a server uses? | accepted |
 | 21 | A parried blow leaves the attacker open until their next attack | Does it shorten fights without changing which weapon wins? | accepted |
-| 22 | A main attack chosen by what the fighter can expect from it, and tests that aiming is a trade | Does aiming pay where there is a reason and for the trained, and cost otherwise? | simulated |
-| 23 | Two test spears: a long one for two hands and a short one for one | Is the long spear better alone, and the short one the choice beside a shield? | simulated |
-| 24 | A band of distances per attack, in place of the reach and the two penalties per metre | Do the weapons win about as often as the accounts found say? | simulated |
+| 22 | A main attack chosen by what the fighter can expect from it, and tests that aiming is a trade | Does aiming pay where there is a reason and for the trained, and cost otherwise? | accepted |
+| 23 | Two test spears: a long one for two hands and a short one for one | Is the long spear better alone, and the short one the choice beside a shield? | accepted |
+| 24 | A band of distances per attack, in place of the reach and the two penalties per metre | Do the weapons win about as often as the accounts found say? | accepted |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -2216,7 +2217,6 @@ against sword, aiming at the head at strength 5. Not aiming wins 50%.
 - Letting the skill set only the price makes training worth 8 points.
 - The invariant tests now check six orderings of aiming, with 3,000
   fights each since some of the effects are small.
-- Not accepted yet.
 
 **Step 23: two spears.** The test spear was as good in one hand as in two,
 which the accounts of spear against sword do not describe. There are now
@@ -2243,7 +2243,6 @@ each, equal skill.
   rest: two hands on the shaft are two hands to be hurt.
 - The spear beside a shield is now the short one. It beats sword and
   shield 84% of the time, which is too much: see the issue list.
-- Not accepted yet.
 
 **Step 24: a band of distances per attack.** The reach and the two
 penalties per metre are replaced by the [band](#distance). In 400 logged

@@ -62,8 +62,9 @@ func DefaultSkillConfig() SkillConfig {
 	}
 }
 
-// GetSkillConfig returns the config for a skill, merging with defaults.
-// Always returns a valid config - unconfigured skills get DefaultSkillConfig().
+// GetSkillConfig returns the config for a skill. An unconfigured skill gets
+// DefaultSkillConfig(); a configured one is returned as stored, so a number
+// it leaves out is 0.
 func (c *ServerConfig) GetSkillConfig(name string) SkillConfig {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
