@@ -202,7 +202,7 @@ much as the weapon skill at all times.
 ### Distance
 
 Each attack has a *best distance* in metres: about 0.6 for a dagger, 1.2 for
-a sword, 2.5 for a spear. Two fighters who target each other have a distance
+a sword, 2.5 for a long spear. Two fighters who target each other have a distance
 between them. It starts at the longer of their two best distances, so the
 longer weapon gets the first say.
 
@@ -1010,6 +1010,7 @@ line on what its simulation showed and what changed because of it, under
 | 20 | Every simulated fighter armed by the kit, parry and block useless when used again at once, missing hands slow and unsteady the aim, a shield that parries and bashes | Do results hold when the simulator uses only what a server uses? | accepted |
 | 21 | A parried blow leaves the attacker open until their next attack | Does it shorten fights without changing which weapon wins? | accepted |
 | 22 | A main attack chosen by what the fighter can expect from it, and tests that aiming is a trade | Does aiming pay where there is a reason and for the trained, and cost otherwise? | simulated |
+| 23 | Two test spears: a long one for two hands and a short one for one | Is the long spear better alone, and the short one the choice beside a shield? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -2194,4 +2195,31 @@ against sword, aiming at the head at strength 5. Not aiming wins 50%.
 - Letting the skill set only the price makes training worth 8 points.
 - The invariant tests now check six orderings of aiming, with 3,000
   fights each since some of the effects are small.
+- Not accepted yet.
+
+**Step 23: two spears.** The test spear was as good in one hand as in two,
+which the accounts of spear against sword do not describe. There are now
+two. The long spear is best at 2.5 m, wants two hands, hits a quarter
+harder than a sword and loses 2 levels in one hand. The short spear is
+best at 1.8 m, is for one hand and does the sword's damage. 2,000 fights
+each, equal skill.
+
+| Scenario | A wins |
+|---|---|
+| Long spear against sword | 83% |
+| Short spear against sword | 82% |
+| Long spear in one hand against sword | 45% |
+| Long spear against short spear | 83% |
+| Long spear against dagger | 85% |
+| Short spear and shield against sword and shield | 84% |
+| Long spear against short spear and shield | 55% to 59% over two runs |
+| Long spear against sword, both in mail | 92% |
+
+- With the same damage and the greatsword's 5 levels lost in one hand,
+  the long spear won 76% against a sword, less than the short one, and
+  5% in one hand. From either spear's best distance the sword cannot
+  reach, so more length buys nothing against a sword. A guess at the
+  rest: two hands on the shaft are two hands to be hurt.
+- The spear beside a shield is now the short one. It beats sword and
+  shield 84% of the time, which is too much: see the issue list.
 - Not accepted yet.

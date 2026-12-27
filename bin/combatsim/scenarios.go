@@ -73,7 +73,7 @@ var effortPenalty = 10.0
 // loads are how much work the test weapons and armours are to fight with,
 // where 1 is as much again as fighting with nothing. They are placeholders.
 var loads = map[string]float64{
-	"dagger": 0.1, "sword": 0.25, "bastard": 0.25, "spear": 0.3, "greatsword": 0.5, "shield": 0.4,
+	"dagger": 0.1, "sword": 0.25, "bastard": 0.25, "spear": 0.3, "short spear": 0.25, "greatsword": 0.5, "shield": 0.4,
 	"leather": 0.2, "mail": 0.7, "platemail": 1,
 }
 
@@ -101,16 +101,26 @@ func weaponTypes() map[string]structs.WeaponConfig {
 	bash.Skills = map[string]bool{"block": true}
 	bash.Damage, bash.CriticalDamage, bash.CriticalShare = map[string]float64{"bludgeoning": 3}, nil, 0
 	bash.Distance, bash.Reach = 0.5, 1
+	// The long spear hits a quarter harder than the short one, since two
+	// hands drive it. Without that its length buys nothing over a spear
+	// that already outreaches the sword.
+	long := spear()
+	long.Damage = map[string]float64{"piercing": swordDamage * 1.25}
+	long.CriticalDamage = map[string]float64{"piercing": swordCritical * 1.25}
+	handy := spear()
+	handy.Distance, handy.Reach = 1.8, 1.8+beyond
 	great := sword()
 	great.Damage = map[string]float64{"slashing": swordDamage * 1.5}
 	great.CriticalDamage = map[string]float64{"slashing": swordCritical * 1.5}
 	great.Distance, great.Reach = 1.6, 1.6+beyond
 	great.Pace = 3
 	return map[string]structs.WeaponConfig{
-		"sword":      {Load: loads["sword"], Pace: sword().Pace, Default: "attack", Attacks: worn(sword()), Parry: parry, ConditionPenalty: 10},
-		"dagger":     {Load: loads["dagger"], Pace: dagger().Pace, Default: "attack", Attacks: worn(dagger()), Parry: short, ConditionPenalty: 10},
-		"spear":      {Load: loads["spear"], Pace: spear().Pace, Default: "attack", Attacks: worn(spear()), Parry: parry, ConditionPenalty: 10},
-		"greatsword": {Load: loads["greatsword"], Pace: great.Pace, Default: "attack", Attacks: worn(great), Parry: parry, ConditionPenalty: 10, Hands: 2, HandPenalty: 5},
+		"sword":  {Load: loads["sword"], Pace: sword().Pace, Default: "attack", Attacks: worn(sword()), Parry: parry, ConditionPenalty: 10},
+		"dagger": {Load: loads["dagger"], Pace: dagger().Pace, Default: "attack", Attacks: worn(dagger()), Parry: short, ConditionPenalty: 10},
+		"spear":  {Load: loads["spear"], Pace: spear().Pace, Default: "attack", Attacks: worn(long), Parry: parry, ConditionPenalty: 10, Hands: 2, HandPenalty: 2},
+		// The short spear is the one for one hand, beside a shield.
+		"short spear": {Load: loads["short spear"], Pace: spear().Pace, Default: "attack", Attacks: worn(handy), Parry: parry, ConditionPenalty: 10},
+		"greatsword":  {Load: loads["greatsword"], Pace: great.Pace, Default: "attack", Attacks: worn(great), Parry: parry, ConditionPenalty: 10, Hands: 2, HandPenalty: 5},
 		// bastard is a sword that wants two hands but loses nothing on the
 		// roll in one, so that only the extra effort tells them apart.
 		"bastard": {Load: loads["bastard"], Pace: sword().Pace, Default: "attack", Attacks: worn(sword()), Parry: parry, ConditionPenalty: 10, Hands: 2},
@@ -170,7 +180,8 @@ func holding(left, right string) func(*side) {
 	}
 }
 
-// spear does the sword's damage from twice as far away.
+// spear does the sword's damage from twice as far away. The two spear
+// types are made from it.
 func spear() *structs.Attack {
 	s := sword()
 	s.Damage = map[string]float64{"piercing": swordDamage}
@@ -318,14 +329,17 @@ func scenarios() []scenario {
 		{Name: "A dagger, 10 better footwork, B sword", A: with(with(person("A", 10), holding("", "dagger")), footwork(10)), B: person("B", 10)},
 		{Name: "A dagger, B sword with 5 better footwork", A: with(person("A", 10), holding("", "dagger")), B: with(person("B", 10), footwork(5))},
 		{Name: "A dagger, B dagger", A: with(person("A", 10), holding("", "dagger")), B: with(person("B", 10), holding("", "dagger"))},
-		{Name: "A spear, B sword", A: with(person("A", 10), holding("", "spear")), B: person("B", 10)},
-		{Name: "A spear, B sword with 5 better footwork", A: with(person("A", 10), holding("", "spear")), B: with(person("B", 10), footwork(5))},
-		{Name: "A spear, B dagger", A: with(person("A", 10), holding("", "spear")), B: with(person("B", 10), holding("", "dagger"))},
+		{Name: "A spear, B sword", A: with(person("A", 10), holding("spear", "spear")), B: person("B", 10)},
+		{Name: "A spear, B sword with 5 better footwork", A: with(person("A", 10), holding("spear", "spear")), B: with(person("B", 10), footwork(5))},
+		{Name: "A spear in one hand, B sword", A: with(person("A", 10), holding("", "spear")), B: person("B", 10)},
+		{Name: "A spear, B short spear", A: with(person("A", 10), holding("spear", "spear")), B: with(person("B", 10), holding("", "short spear"))},
+		{Name: "A short spear, B sword", A: with(person("A", 10), holding("", "short spear")), B: person("B", 10)},
+		{Name: "A spear, B dagger", A: with(person("A", 10), holding("spear", "spear")), B: with(person("B", 10), holding("", "dagger"))},
 		{Name: "parry and dodge, skills tire", A: person("A", 10), B: person("B", 10), SkillConfigs: tire},
 		both(scenario{Name: "all three, skills tire", A: person("A", 10), B: person("B", 10), SkillConfigs: tire}, shield),
 		{Name: "A against a crate", A: person("A", 10), B: side{Name: "B", Health: 10, Body: "object"}},
 	}
-	spearman := holding("", "spear")
+	spearman := holding("spear", "spear")
 	duel := scenario{Name: "parry and dodge, equal", A: person("A", 10), B: person("B", 10)}
 	for _, sc := range []scenario{
 		duel,
@@ -363,7 +377,7 @@ func scenarios() []scenario {
 		{"sword", func(*side) {}},
 		{"spear", spearman},
 		{"sword and shield", shield},
-		{"spear and shield", func(s *side) { spearman(s); shield(s) }},
+		{"short spear and shield", func(s *side) { holding("", "short spear")(s); shield(s) }},
 	}
 	for i, a := range kits {
 		for _, b := range kits[i+1:] {
@@ -381,6 +395,8 @@ func scenarios() []scenario {
 		return s
 	}
 	all = append(all,
+		scenario{Name: "A short spear and shield, B sword and shield", A: p("A", 10, holding("", "short spear"), shield), B: p("B", 10, shield)},
+		scenario{Name: "A spear, B short spear and shield", A: with(person("A", 10), holding("spear", "spear")), B: p("B", 10, holding("", "short spear"), shield)},
 		scenario{Name: "A leather, B none", A: p("A", 10, suit(leather, 60)), B: p("B", 10)},
 		scenario{Name: "A mail shirt, B none", A: p("A", 10, shirt(mail, 60)), B: p("B", 10)},
 		scenario{Name: "A mail, B none", A: p("A", 10, suit(mail, 200)), B: p("B", 10)},
@@ -607,20 +623,20 @@ func scenarios() []scenario {
 		scenario{Name: "legs: flee from a sword on one foot", A: p("A", 10, fleeAt(1)), B: p("B", 10, hurt("leftFoot"))},
 		scenario{Name: "legs: flee from a sword on no feet", A: p("A", 10, fleeAt(1)), B: p("B", 10, hurt("leftFoot", "rightFoot"))},
 		scenario{Name: "legs: flee at half health from a sword", A: p("A", 10, fleeAt(0.5)), B: p("B", 10)},
-		scenario{Name: "legs: spear aims at legs 5, aim 10 better, against sword", A: p("A", 10, holding("", "spear"), aiming(5, legs...), skilled("aim", 10)), B: p("B", 10, swordsman)},
-		scenario{Name: "legs: sword aims at legs 5, aim 10 better, against spear", A: p("A", 10, swordsman, aiming(5, legs...), skilled("aim", 10)), B: p("B", 10, holding("", "spear"))},
-		scenario{Name: "legs: sword aims at legs 5 against spear", A: p("A", 10, swordsman, aiming(5, legs...)), B: p("B", 10, holding("", "spear"))},
+		scenario{Name: "legs: spear aims at legs 5, aim 10 better, against sword", A: p("A", 10, holding("spear", "spear"), aiming(5, legs...), skilled("aim", 10)), B: p("B", 10, swordsman)},
+		scenario{Name: "legs: sword aims at legs 5, aim 10 better, against spear", A: p("A", 10, swordsman, aiming(5, legs...), skilled("aim", 10)), B: p("B", 10, holding("spear", "spear"))},
+		scenario{Name: "legs: sword aims at legs 5 against spear", A: p("A", 10, swordsman, aiming(5, legs...)), B: p("B", 10, holding("spear", "spear"))},
 		scenario{Name: "legs: sword aims at legs 5, aim 10 better, against one who flees", A: p("A", 10, swordsman, aiming(5, legs...), skilled("aim", 10)), B: p("B", 10, swordsman, fleeAt(1))},
 		scenario{Name: "legs: sword against one who flees", A: p("A", 10, swordsman), B: p("B", 10, swordsman, fleeAt(1))},
-		scenario{Name: "legs: spear aims at legs 5 against sword", A: p("A", 10, holding("", "spear"), aiming(5, legs...)), B: p("B", 10, swordsman)},
-		scenario{Name: "legs: spear held against dagger", A: p("A", 10, holding("", "spear")), B: p("B", 10, holding("", "dagger"))},
-		scenario{Name: "legs: spear aims at legs 5 against dagger", A: p("A", 10, holding("", "spear"), aiming(5, legs...)), B: p("B", 10, holding("", "dagger"))},
-		scenario{Name: "legs: spear aims at legs 5, aim 10 better, against dagger", A: p("A", 10, holding("", "spear"), aiming(5, legs...), skilled("aim", 10)), B: p("B", 10, holding("", "dagger"))},
+		scenario{Name: "legs: spear aims at legs 5 against sword", A: p("A", 10, holding("spear", "spear"), aiming(5, legs...)), B: p("B", 10, swordsman)},
+		scenario{Name: "legs: spear held against dagger", A: p("A", 10, holding("spear", "spear")), B: p("B", 10, holding("", "dagger"))},
+		scenario{Name: "legs: spear aims at legs 5 against dagger", A: p("A", 10, holding("spear", "spear"), aiming(5, legs...)), B: p("B", 10, holding("", "dagger"))},
+		scenario{Name: "legs: spear aims at legs 5, aim 10 better, against dagger", A: p("A", 10, holding("spear", "spear"), aiming(5, legs...), skilled("aim", 10)), B: p("B", 10, holding("", "dagger"))},
 		winded(scenario{Name: "effort only: two hands, 5 better, against a line of 20", A: p("A", 15, holding("bastard", "bastard")), B: p("B", 10, swordsman), Line: 20}),
 		winded(scenario{Name: "effort only: one hand, 5 better, against a line of 20", A: p("A", 15, holding("", "bastard")), B: p("B", 10, swordsman), Line: 20}),
 		winded(scenario{Name: "effort only: two hands, 8 better, against a line of 20", A: p("A", 18, holding("bastard", "bastard")), B: p("B", 10, swordsman), Line: 20}),
 		winded(scenario{Name: "effort only: one hand, 8 better, against a line of 20", A: p("A", 18, holding("", "bastard")), B: p("B", 10, swordsman), Line: 20}),
-		scenario{Name: "legs: spear held against sword", A: p("A", 10, holding("", "spear")), B: p("B", 10, swordsman)},
+		scenario{Name: "legs: spear held against sword", A: p("A", 10, holding("spear", "spear")), B: p("B", 10, swordsman)},
 	)
 	return all
 }

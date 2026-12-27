@@ -139,6 +139,9 @@ func TestFightsMatchWhatIsKnown(t *testing.T) {
 		{"a longer weapon wins", silver, "A spear, B sword", even, 0.1, aWins},
 		{"a longer weapon wins", plain, even, "A dagger, B sword", 0.1, aWins},
 		{"a longer weapon wins", plain, "A spear, B dagger", even, 0.1, aWins},
+		{"a longer weapon wins", plain, "A short spear, B sword", even, 0.05, aWins},
+		{"a longer weapon wins", plain, "A spear, B short spear", even, 0.1, aWins},
+		{"a two-handed weapon is worse in one hand", plain, "A spear, B sword", "A spear in one hand, B sword", 0.05, aWins},
 		{"a two-handed sword beats a one-handed", silver, "hands: greatsword against sword", even, 0.03, aWins},
 		{"armed beats unarmed", plain, even, "hands: fist against sword", 0.3, aWins},
 

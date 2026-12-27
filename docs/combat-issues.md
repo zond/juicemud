@@ -66,7 +66,10 @@ a recovery time for its dodge.
 
 ## B. Results that look wrong
 
-**B2. Spear against sword, both in mail, is 93%.** Too one-sided.
+**B2. A weapon that outreaches the sword wins too much.** A sword that
+cannot reach cannot strike at all. Long spear against sword is 83%, and
+92% with both in mail. Short spear and shield against sword and shield is
+84%. Ranged weapons will be the extreme case of this.
 
 **B4. The dagger gains more from gradual impairment than heavy weapons
 do**, because many light wounds now each slow the opponent. Not verified:
@@ -82,12 +85,6 @@ Against a mail shirt, where not aiming wins 36%, aiming at the head wins
 and legs together loses. In the mass graves of Visby (1361) and Towton
 (1461) the wounds are on heads and limbs where the torso was armoured.
 Looked at in step 22 and left: it is a trade that takes training.
-
-**B8. The spear costs nothing in one hand.** The accounts of spear against
-sword describe a spear in two hands. Ours is as good in one, which favours
-spear and shield most.
-Decided: the test gear gets two spears, a short one for one hand and a
-long one that wants two, instead of one spear that is both. Not built.
 
 **B10. Arms and hands are hit in 18% of blows that land.** Defence wounds,
 mostly on hands and forearms, are found on 38% to 61% of people killed
