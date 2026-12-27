@@ -277,15 +277,15 @@ func TestResolveHandicapLowersTheAttackByHowBadlyItIsRolled(t *testing.T) {
 		Handicaps: []Requirement{{Challenge: Challenge{Skills: map[string]bool{"multi wielding": true}}, Penalty: 20}},
 	}
 
-	// The attack has no speed challenge, so its next use is 3 s away at no
-	// cost, and at 10 levels, a quality of 1/11, nearly the full 4 s.
-	slowed := 4*time.Second - 2*time.Second/11
+	// The attack has no speed challenge, so its next use is 2 s away at no
+	// cost, and at 10 levels a tenth of the stretch later.
+	slowed := time.Duration(float64(2*time.Second) * math.Pow(10, 0.1))
 	for _, roll := range []struct {
 		mine, theirs, level float64
 		next                time.Duration
 	}{
-		{0.5, 0.5, 20, 3 * time.Second},   // An even roll loses nothing.
-		{0.75, 0.25, 20, 3 * time.Second}, // Nor does a better one.
+		{0.5, 0.5, 20, 2 * time.Second},   // An even roll loses nothing.
+		{0.75, 0.25, 20, 2 * time.Second}, // Nor does a better one.
 		{0.25, 0.75, 10, slowed},          // Half way from even to the worst loses half the penalty.
 	} {
 		attacker := fighter("a", 100, map[string]float32{"sword": 20})
@@ -396,15 +396,15 @@ func TestKitPacesAttacksAndDefencesByTheWeapon(t *testing.T) {
 	held := map[string]*Object{"rightHand": weapon("sword", 10), "leftHand": weapon("shield", 10)}
 	attacks, defences := human().Kit(ctx, held, nil, map[string]string{"rightHand": "foe"})
 
-	// The sword's attacks come one to two paces apart: one and a half
-	// without a speed roll.
+	// The sword's attacks come one pace apart without a speed roll.
 	sword := attacks["rightHand"]
-	if got := sword.Interval(ctx, human(), "foe", fixedRng(t)); got != 3*time.Second {
-		t.Errorf("the sword's next attack is in %v, want 3s", got)
+	if got := sword.Interval(ctx, human(), "foe", fixedRng(t)); got != 2*time.Second {
+		t.Errorf("the sword's next attack is in %v, want 2s", got)
 	}
-	// The shield parries and blocks best here, at its own pace.
-	if defences.Parry.Recovery != 3 || defences.Block.Recovery != 3 {
-		t.Errorf("parry recovers in %v and block in %v, want the shield's 3", defences.Parry.Recovery, defences.Block.Recovery)
+	// The shield parries and blocks best here, and is back on guard
+	// after two thirds of its own pace of 3.
+	if !near(float64(defences.Parry.Recovery), 2) || !near(float64(defences.Block.Recovery), 2) {
+		t.Errorf("parry recovers in %v and block in %v, want 2", defences.Parry.Recovery, defences.Block.Recovery)
 	}
 }
 

@@ -16,7 +16,7 @@ The whole rule system was last reviewed on 2026-12-26, before steps 14 to
 
 ## A. How a roll becomes an effect
 
-[Rolls](combat-system.md#rolls) lists the six ways a roll becomes an
+[Rolls](combat-system.md#rolls) lists the seven ways a roll becomes an
 effect. These are the places that do not yet fit, or raise a question.
 
 **A3. Each caller handles a missing challenge itself**, in several places.
@@ -205,14 +205,25 @@ cost the leading attack too?
   a bow has to write a long reach.
 - Stored settings with the old reach and penalties per metre are
   ignored when read. No server has any yet.
-- Speed: 8 m/s for the best roll, set so that an even roll matches a
-  measured sprint.
-- A shape to try for every scale that skill should stretch (speed, time
-  between attacks, damage): value = base × 10^(score / N), with no top or
-  bottom, in place of "between one and two paces". With N at 100, ten
-  levels better gives 26% more.
-- "It is harder to flee when tired" holds with little room: 31% against
-  0%, and the test asks for 30 points.
+- Speed: 5.3 m/s for an even roll, to match a measured sprint.
+- The stretch, 100 levels for ten times the speed, was picked to change
+  nothing much. Should speed count for more?
+- Parry and block recover in two thirds of a pace, because that is what
+  they did before the pace changed meaning. No source.
+- Healing and the time to take a stance still use the rate rule, between
+  two ends. Should they stretch too, so that there is one rule for "how
+  fast"?
+- Damage has a top: the written damage, whatever the skill. A separate
+  damage roll that stretches it is being tried.
+- "It is harder to flee when tired" asked for 30 points and now asks for
+  20. Since step 26 about 31% of the fresh got away, against 0% of the
+  tired, which held with no room. Step 27 made it 29% to 30%.
+- A speed skill with a recharge time, rolled twice at one instant, gives
+  the slowest time there is, ten paces, where it gave two (review). It
+  happens when two weapons come due together. No built-in skill has a
+  recharge time.
+- Movement speed has no top below ten times the pace: 90 levels better
+  than the challenge runs at 42 m/s.
 - The test bow: every number, and the arrow's penalties above all, were
   set to meet a guess.
 - The effort penalty, 10 levels in the simulations, and every load. The
@@ -224,8 +235,7 @@ cost the leading attack too?
 - A worn weapon wears faster, because its blows have less force. Over a
   line of 20 that costs the fighter four points. Accepted as one rule
   with no exception; say if the weapon's condition should be left out.
-- The pace rule, one to two paces between attacks. Two attacks of one
-  weapon cannot be paced differently.
+- Two attacks of one weapon cannot be paced differently.
 - A weapon type with no pace attacks again at once. Give it a default,
   or refuse it, before the server is wired.
 - Damage, critical damage and critical share of weapons were set for

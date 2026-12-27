@@ -150,7 +150,8 @@ func (o *Object) Kit(ctx Context, held map[string]*Object, worn map[string][]Arm
 		}
 		parry, block := source.weapon.Parry, source.weapon.Block
 		parry.Gear, block.Gear = source.gear, source.gear
-		parry.Recovery, block.Recovery = source.weapon.Pace, source.weapon.Pace
+		recovery := source.weapon.Pace * SkillDuration(ctx.ServerConfig().GetCombatRules().Recovery)
+		parry.Recovery, block.Recovery = recovery, recovery
 		parry.Bonus -= source.penalty
 		block.Bonus -= source.penalty
 		parry.Overwork, block.Overwork = source.missing, source.missing

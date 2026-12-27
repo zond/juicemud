@@ -196,12 +196,12 @@ func TestResolveTargetThatCannotDodgeUsesBonusAlone(t *testing.T) {
 	}
 }
 
-func TestIntervalWithoutSpeedChallengeIsMidRange(t *testing.T) {
+func TestIntervalWithoutSpeedChallengeIsThePace(t *testing.T) {
 	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
 	attacker := fighter("a", 100, nil)
 
-	if got := testSword.Interval(ctx, attacker, "d", fixedRng(t)); got != 3*time.Second {
-		t.Errorf("got %v, want 3s", got)
+	if got := testSword.Interval(ctx, attacker, "d", fixedRng(t)); got != 2*time.Second {
+		t.Errorf("got %v, want 2s", got)
 	}
 }
 
@@ -213,12 +213,11 @@ func TestIntervalIsLongerForAHandicappedAttack(t *testing.T) {
 		return clumsy.Interval(ctx, fighter("a", 100, nil), "d", fixedRng(t, mine, theirs))
 	}
 
-	if got := interval(0.5, 0.5); got != 3*time.Second {
-		t.Errorf("an even handicap roll: got %v, want 3s, as without it", got)
+	if got := interval(0.5, 0.5); got != 2*time.Second {
+		t.Errorf("an even handicap roll: got %v, want 2s, as without it", got)
 	}
-	// Half way to the worst roll costs 10 levels: a quality of 1/11.
-	span := float64(2 * time.Second)
-	want := 4*time.Second - time.Duration(span/11)
+	// Half way to the worst roll costs 10 levels: a tenth of the stretch.
+	want := time.Duration(float64(2*time.Second) * math.Pow(10, 0.1))
 	if got := interval(0.25, 0.75); (got - want).Abs() > time.Millisecond {
 		t.Errorf("a bad handicap roll: got %v, want %v", got, want)
 	}
@@ -236,8 +235,8 @@ func TestResolveOutOfReachStrikesNoBlow(t *testing.T) {
 	}
 
 	got, defender := swing(1.6)
-	if !got.OutOfReach || got.Force != 0 || got.Next != 3*time.Second {
-		t.Errorf("from 1.6 m: %+v, want out of reach, no force and the next attack in 3s", got)
+	if !got.OutOfReach || got.Force != 0 || got.Next != 2*time.Second {
+		t.Errorf("from 1.6 m: %+v, want out of reach, no force and the next attack in 2s", got)
 	}
 	if defender.Unsafe.Skills["parry"].LastUsedAt != 0 || defender.Unsafe.Health != 100 {
 		t.Errorf("the defender parried or was hurt by a blow that was not struck")
@@ -269,15 +268,31 @@ func TestIntervalFollowsSpeedRoll(t *testing.T) {
 		return quick.Interval(ctx, attacker, "d", fixedRng(t, yours, challenge))
 	}
 
-	if got := interval(10, 0.5, 0.5); got != 3*time.Second {
-		t.Errorf("even roll: got %v, want 3s", got)
+	if got := interval(10, 0.5, 0.5); got != 2*time.Second {
+		t.Errorf("even roll: got %v, want 2s", got)
 	}
-	fast, slow := interval(30, 0.5, 0.5), interval(0, 0.5, 0.5)
-	if !(fast < 3*time.Second && fast >= 2*time.Second) {
-		t.Errorf("skilled: got %v, want between 2s and 3s", fast)
+	// Each ten levels are worth the same share, with no top or bottom:
+	// 26% at the built-in stretch of 100.
+	share := math.Pow(10, 0.1)
+	for level, want := range map[float32]float64{30: 2 / share / share, 20: 2 / share, 0: 2 * share, -10: 2 * share * share} {
+		if got := interval(level, 0.5, 0.5).Seconds(); !near(got, want) {
+			t.Errorf("speed %v against handling 10: got %v s, want %v", level, got, want)
+		}
 	}
-	if !(slow > 3*time.Second && slow <= 4*time.Second) {
-		t.Errorf("unskilled: got %v, want between 3s and 4s", slow)
+	// A server can make skill count for more, or not at all.
+	stretched := func(stretch float64) time.Duration {
+		config := testConfig()
+		rules := DefaultCombatRules()
+		rules.Stretch = stretch
+		config.SetCombatRules(rules)
+		ctx := newTestContext(config, time.Unix(1000, 0))
+		return quick.Interval(ctx, fighter("a", 100, map[string]float32{"speed": 20}), "d", fixedRng(t, 0.5, 0.5))
+	}
+	if got := stretched(10).Seconds(); !near(got, 0.2) {
+		t.Errorf("with a stretch of 10, ten levels better: got %v s, want 0.2", got)
+	}
+	if got := stretched(0); got != 2*time.Second {
+		t.Errorf("with no stretch: got %v, want the pace of 2s", got)
 	}
 }
 
@@ -1583,15 +1598,15 @@ func TestWeaponInTooFewHandsIsSlowerAndHarderToAim(t *testing.T) {
 	}
 	// Speed 10 against handling 10, and aim 15 against handling 10 plus
 	// strength 5: equal rolls are even in both hands.
-	if got := swing.Interval(ctx, attacker(), "d", fixedRng(t, 0.5, 0.5)); got != 3*time.Second {
-		t.Errorf("in both hands the next attack is in %v, want 3s", got)
+	if got := swing.Interval(ctx, attacker(), "d", fixedRng(t, 0.5, 0.5)); got != 2*time.Second {
+		t.Errorf("in both hands the next attack is in %v, want 2s", got)
 	}
 	even := swing.Resolve(ctx, attacker(), fighter("d", 100, nil), Defences{}, 0, fixedRng(t, 0.5, 0.5, 0.5, 0, 0, 0, 0, 0)).Force
 
-	// Ten levels lost to the grip: a speed quality of 1/11, and an aim
+	// Ten levels lost to the grip: a tenth of the stretch slower, and an aim
 	// roll that costs more, on top of the ten the attack itself loses.
 	swing.Penalty = 10
-	if got, want := swing.Interval(ctx, attacker(), "d", fixedRng(t, 0.5, 0.5)), 4*time.Second-2*time.Second/11; (got - want).Abs() > time.Millisecond {
+	if got, want := swing.Interval(ctx, attacker(), "d", fixedRng(t, 0.5, 0.5)), time.Duration(float64(2*time.Second)*math.Pow(10, 0.1)); (got - want).Abs() > time.Millisecond {
 		t.Errorf("in one hand the next attack is in %v, want %v", got, want)
 	}
 	clumsy := swing.Resolve(ctx, attacker(), fighter("d", 100, nil), Defences{}, 0, fixedRng(t, 0.5, 0.5, 0.5, 0, 0, 0, 0, 0)).Force

@@ -29,7 +29,7 @@ func sword() *structs.Attack {
 		Outer:          beyond,
 		Speed:          map[string]bool{"speed": true},
 		Handling:       10,
-		Pace:           2,
+		Pace:           3,
 	}
 }
 
@@ -41,7 +41,7 @@ func dagger() *structs.Attack {
 	d.CriticalShare = 1 - (1-swordShare)*2/3
 	d.CriticalDamage = map[string]float64{"piercing": swordCritical / 2}
 	d.Distance = 0.6
-	d.Pace = 1
+	d.Pace = 1.5
 	return d
 }
 
@@ -119,13 +119,13 @@ func weaponTypes() map[string]structs.WeaponConfig {
 	bow.CriticalDamage = map[string]float64{"piercing": swordCritical}
 	bow.Distance, bow.Inner, bow.Outer = 15, 14, 45
 	bow.DefencePenalty = map[string]float64{structs.ParryPhase: 15, structs.DodgePhase: 5, structs.BlockPhase: 5}
-	bow.Pace = 3.5
+	bow.Pace = 5.25
 	bow.MovePenalty, bow.Missile = 5, true
 	great := sword()
 	great.Damage = map[string]float64{"slashing": swordDamage * 1.5}
 	great.CriticalDamage = map[string]float64{"slashing": swordCritical * 1.5}
 	great.Distance, great.Inner = 1.6, 1.4
-	great.Pace = 3
+	great.Pace = 4.5
 	return map[string]structs.WeaponConfig{
 		"sword":  {Load: loads["sword"], Pace: sword().Pace, Default: "attack", Attacks: worn(sword()), Parry: parry, ConditionPenalty: 10},
 		"dagger": {Load: loads["dagger"], Pace: dagger().Pace, Default: "attack", Attacks: worn(dagger()), Parry: short, ConditionPenalty: 10},
@@ -142,7 +142,7 @@ func weaponTypes() map[string]structs.WeaponConfig {
 		"clumsy dagger":       {Load: loads["dagger"], Pace: dagger().Pace, Default: "attack", Attacks: worn(dagger()), Parry: clumsy, ConditionPenalty: 10},
 		"slow dagger":         {Load: loads["dagger"], Pace: sword().Pace, Default: "attack", Attacks: worn(dagger()), Parry: short, ConditionPenalty: 10},
 		"bow":                 {Load: loads["bow"], Pace: bow.Pace, Default: "attack", Attacks: worn(bow), ConditionPenalty: 10, Hands: 2, HandPenalty: 10},
-		"shield":              {Load: loads["shield"], Pace: 2, Default: "attack", Attacks: worn(bash), Parry: wide, Block: structs.Defence{Skills: map[string]bool{"block": true}}, ConditionPenalty: 10},
+		"shield":              {Load: loads["shield"], Pace: 3, Default: "attack", Attacks: worn(bash), Parry: wide, Block: structs.Defence{Skills: map[string]bool{"block": true}}, ConditionPenalty: 10},
 	}
 }
 

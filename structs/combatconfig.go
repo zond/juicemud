@@ -166,6 +166,31 @@ type CombatRules struct {
 	// knocked out of line. Whatever else they hold is where it was.
 	// A parry is a redirection, so this belongs to the parry alone.
 	Opening float64
+
+	// Recovery is the share of a weapon's pace after which its parry and
+	// block are at full strength again: a weapon comes back to guard
+	// sooner than it strikes again. With 0 they recover at once, unless
+	// their skills have a recharge time of their own.
+	Recovery float64
+
+	// Stretch is how many levels better than even a roll has to be for
+	// ten times the speed: of moving, and of a weapon between attacks.
+	// The same number of levels worse gives a tenth. So skill has no top
+	// to reach, and each level is worth the same share more. 0 or less
+	// means skill does not change speed. No roll changes a speed by more
+	// than ten times, see stretch.
+	Stretch float64
+}
+
+// stretch is what a quantity that grows with skill is multiplied by for a
+// roll with this score in levels: 1 for an even roll. It stays between a
+// tenth and ten, so that a small Stretch, or a skill rolled again before
+// it has recharged at all, cannot make a time zero or endless.
+func (r CombatRules) stretch(score float64) float64 {
+	if r.Stretch <= 0 {
+		return 1
+	}
+	return math.Pow(10, max(-1, min(1, score/r.Stretch)))
 }
 
 // UnmarshalJSON reads the rules over the built-in ones, so that a server
@@ -182,7 +207,7 @@ func (r *CombatRules) UnmarshalJSON(data []byte) error {
 
 // DefaultCombatRules returns the combat rules of a server that has set none.
 func DefaultCombatRules() CombatRules {
-	return CombatRules{DefencePenalty: 3, EdgePenalty: 6, Outer: 0.5, Inner: 1.2, ClosingPace: 0.8, BackingPace: 0.7, Opening: 3}
+	return CombatRules{DefencePenalty: 3, EdgePenalty: 6, Outer: 0.5, Inner: 1.2, ClosingPace: 0.8, BackingPace: 0.7, Opening: 3, Recovery: 2.0 / 3, Stretch: 100}
 }
 
 // DefaultBodyConfigs returns the built-in body configurations.
@@ -202,7 +227,7 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 		"humanoid": {
 			Dodge:         Defence{Skills: map[string]bool{"dodge": true}},
 			Footwork:      map[string]bool{"footwork": true},
-			Retreat:       Retreat{Skills: map[string]bool{"footwork": true}, Stride: 2, Distance: 20, Pace: 1},
+			Retreat:       Retreat{Skills: map[string]bool{"footwork": true}, Stride: 2, Distance: 20, Pace: 1.5},
 			MultiWield:    Requirement{Challenge: Challenge{Skills: map[string]bool{"multi wielding": true}, Level: 15}, Penalty: 8},
 			MultiTarget:   Requirement{Challenge: Challenge{Skills: map[string]bool{"multi targeting": true}, Level: 15}, Penalty: 8},
 			Protect:       Focus{Challenge: Challenge{Skills: map[string]bool{"protect": true}, Level: 10}, Cost: 0.03},
@@ -317,9 +342,10 @@ type WeaponConfig struct {
 	// Hands is how many holding parts the weapon wants. 0 means 1.
 	Hands int
 
-	// Pace is how long one use of the weapon takes. Its attacks come
-	// between one and two paces apart, by their speed roll, and its parry
-	// and block are at full strength again one pace after their last use.
+	// Pace is how long one use of the weapon takes. Its attacks come one
+	// pace apart on an even speed roll, and its parry and block are at
+	// full strength again a share of the pace after their last use, see
+	// CombatRules.Recovery.
 	// One number for both, because the same weight and length make a
 	// weapon slow to swing and slow to bring back.
 	Pace SkillDuration
@@ -362,7 +388,7 @@ func DefaultWeaponConfigs() map[string]WeaponConfig {
 			Default: "punch",
 			// A hand can knock a blow aside, with difficulty. It cannot
 			// take one.
-			Pace:  1,
+			Pace:  1.5,
 			Parry: Defence{Skills: map[string]bool{"parry": true}, Bonus: -5},
 			Attacks: map[string]Attack{
 				"punch": {

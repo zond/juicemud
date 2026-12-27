@@ -87,12 +87,13 @@ type Attack struct {
 	MovePenalty float64
 	Moved       float64
 	// Speed is the skills rolled against Handling after each attack to
-	// pick the time to the next one, between Pace for the best roll and
-	// twice that for the worst. Without any the roll counts as even.
+	// pick the time to the next one: Pace for an even roll, less for a
+	// better one and more for a worse, see CombatRules.Stretch. Without
+	// any the roll counts as even.
 	Speed map[string]bool
-	// Pace is the time one use takes. Kit overwrites it with the pace of
-	// the weapon, see WeaponConfig.Pace. An attack with none is made again
-	// at once.
+	// Pace is the time one use takes on an even roll. Kit overwrites it
+	// with the pace of the weapon, see WeaponConfig.Pace. An attack with
+	// none is made again at once.
 	Pace SkillDuration
 }
 
@@ -106,9 +107,9 @@ type Defence struct {
 	Bonus float64
 	// Recovery is how long after its skills were last used the defence is
 	// at full strength again. Kit overwrites it for a parry or block with
-	// the pace of the weapon, see WeaponConfig.Pace. Sooner than that the
-	// roll is lower, so a slow weapon parries badly against a fast one or
-	// against two opponents.
+	// a share of the pace of the weapon, see WeaponConfig.Pace. Sooner
+	// than that the roll is lower, so a slow weapon parries badly against
+	// a fast one or against two opponents.
 	// The recharge time of a skill counts instead if it is longer.
 	Recovery SkillDuration
 	// Overwork is like Attack.Overwork: extra rolls of Defences.Effort
@@ -431,8 +432,8 @@ func Quality(score float64) float64 {
 
 // Interval rolls the attack's handicaps and speed skills and returns the
 // time until the attacker's next attack. What the handicaps cost makes it
-// longer. An attack without speed skills and with no such cost gets the
-// middle of its range.
+// longer. An attack without speed skills and with no such cost takes its
+// pace.
 // Caller must hold write access to the attacker. rng must not be nil.
 func (a *Attack) Interval(ctx Context, attacker *Object, targetID string, rng *rand.Rand) time.Duration {
 	return a.interval(ctx, attacker, targetID, a.handicap(ctx, attacker, targetID, rng), rng)
@@ -445,15 +446,14 @@ func (a *Attack) interval(ctx Context, attacker *Object, targetID string, cost f
 }
 
 // interval rolls a speed challenge, lowered by a cost in levels, and
-// returns a time between the pace, for the best roll, and twice the pace.
-// Without a challenge nothing is rolled and the roll counts as even.
+// returns the pace stretched by the result: the pace itself for an even
+// roll. Without a challenge nothing is rolled and the roll counts as even.
 func interval(ctx Context, who *Object, targetID string, speed Challenge, pace SkillDuration, cost float64, rng *rand.Rand) time.Duration {
 	score := 0.0
 	if speed.HasChallenge() {
 		score = speed.Check(ctx, who, targetID, rng)
 	}
-	quality := Quality(score - cost)
-	return time.Duration((2 - quality) * float64(pace.Duration()))
+	return time.Duration(float64(pace.Duration()) / ctx.ServerConfig().GetCombatRules().stretch(score-cost))
 }
 
 // Retreat is how a body backs out of a fight: step by step, each a contest
@@ -470,8 +470,8 @@ type Retreat struct {
 	// Distance is how far away, in metres, everyone aiming at the body
 	// must be before it can leave.
 	Distance float64
-	// Speed is rolled to time the next step, between Pace for the best
-	// roll and twice that for the worst.
+	// Speed is rolled to time the next step: Pace for an even roll, see
+	// CombatRules.Stretch.
 	Speed Challenge
 	Pace  SkillDuration
 }
@@ -582,16 +582,16 @@ type Speed struct {
 	// Challenge is rolled to see how fast a mover is right now. Without
 	// skills the roll counts as even.
 	Challenge
-	// Pace is the metres per second of the best roll. The worst gets
-	// half: the time a metre takes is between one and two paces, as
-	// with the time between attacks. 0 means the built-in pace, so that
-	// a server which stores only the skills does not stop everybody.
+	// Pace is the metres per second of an even roll. A better roll is
+	// faster and a worse one slower, see CombatRules.Stretch. 0 means
+	// the built-in pace, so that a server which stores only the skills
+	// does not stop everybody.
 	Pace float64
 }
 
 // DefaultSpeed returns the speed of a server that has set none.
 func DefaultSpeed() Speed {
-	return Speed{Challenge: Challenge{Skills: map[string]bool{"running": true}, Level: 10}, Pace: 8}
+	return Speed{Challenge: Challenge{Skills: map[string]bool{"running": true}, Level: 10}, Pace: 5.3}
 }
 
 // Speed rolls how fast the object moves right now, in metres per second.
@@ -604,7 +604,7 @@ func (o *Object) Speed(ctx Context, targetID string, effort Requirement, rng *ra
 	if speed.HasChallenge() {
 		score += speed.Check(ctx, o, targetID, rng)
 	}
-	return cmp.Or(speed.Pace, DefaultSpeed().Pace) / (2 - Quality(score))
+	return cmp.Or(speed.Pace, DefaultSpeed().Pace) * ctx.ServerConfig().GetCombatRules().stretch(score)
 }
 
 // Settled is how settling a distance ended.

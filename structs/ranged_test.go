@@ -1,7 +1,7 @@
 package structs
 
 import (
-	"math/rand/v2"
+	"math"
 	"testing"
 	"time"
 )
@@ -42,42 +42,35 @@ func TestAttackIsWorseForEachMetreMoved(t *testing.T) {
 	}
 }
 
-func TestSpeedIsRolledBetweenHalfAndFullPace(t *testing.T) {
+func TestSpeedIsThePaceStretchedByTheRoll(t *testing.T) {
 	config := testConfig()
 	ctx := newTestContext(config, time.Unix(1000, 0))
 
-	// Without skills the roll counts as even: two thirds of the pace.
-	config.SetSpeed(Speed{Pace: 6})
+	// Without skills the roll counts as even: the pace.
+	config.SetSpeed(Speed{Pace: 4})
 	if got := fighter("a", 100, nil).Speed(ctx, "d", Requirement{}, fixedRng(t)); !near(got, 4) {
 		t.Errorf("speed with no skills is %v, want 4", got)
 	}
 
 	// A speed stored without a pace gets the built-in one.
 	config.SetSpeed(Speed{})
-	if got, want := fighter("a", 100, nil).Speed(ctx, "d", Requirement{}, fixedRng(t)), DefaultSpeed().Pace/1.5; !near(got, want) {
+	if got, want := fighter("a", 100, nil).Speed(ctx, "d", Requirement{}, fixedRng(t)), DefaultSpeed().Pace; !near(got, want) {
 		t.Errorf("speed with no pace is %v, want %v", got, want)
 	}
 
 	// Hurrying is work: the worst effort roll takes 15 levels off.
-	config.SetSpeed(Speed{Pace: 6})
-	if got, want := fighter("a", 100, map[string]float32{"stamina": 0}).Speed(ctx, "d", testEffort, fixedRng(t, 0, 0.5)), 6/(2-Quality(-15)); !near(got, want) {
+	config.SetSpeed(Speed{Pace: 4})
+	if got, want := fighter("a", 100, map[string]float32{"stamina": 0}).Speed(ctx, "d", testEffort, fixedRng(t, 0, 0.5)), 4*math.Pow(10, -0.15); !near(got, want) {
 		t.Errorf("speed when worn out is %v, want %v", got, want)
 	}
 
 	config.SetSpeed(Speed{Challenge: Challenge{Skills: map[string]bool{"speed": true}, Level: 10}, Pace: 6})
-	mean := func(level float32) float64 {
-		rng, sum := rand.New(rand.NewPCG(1, 2)), 0.0
-		for range 200 {
-			got := fighter("a", 100, map[string]float32{"speed": level}).Speed(ctx, "d", Requirement{}, rng)
-			if got < 3 || got > 6 {
-				t.Fatalf("speed %v at level %v is outside 3 to 6", got, level)
-			}
-			sum += got
+	// Each ten levels are worth the same share more, with no top.
+	share := math.Pow(10, 0.1)
+	for level, want := range map[float32]float64{0: 6 / share, 10: 6, 20: 6 * share, 40: 6 * share * share * share} {
+		if got := fighter("a", 100, map[string]float32{"speed": level}).Speed(ctx, "d", Requirement{}, fixedRng(t, 0.5, 0.5)); !near(got, want) {
+			t.Errorf("speed at level %v is %v, want %v", level, got, want)
 		}
-		return sum / 200
-	}
-	if slow, quick := mean(0), mean(20); quick < slow+0.5 {
-		t.Errorf("mean speed at level 20 is %v and at level 0 %v, want the first clearly higher", quick, slow)
 	}
 }
 
@@ -102,7 +95,7 @@ func TestSpeedIsStoredWithTheServerConfig(t *testing.T) {
 
 func TestApproachGoesNoFurtherThanSpeedAllows(t *testing.T) {
 	config := testConfig()
-	config.SetSpeed(Speed{Pace: 6}) // 4 m/s on the even roll of no skills.
+	config.SetSpeed(Speed{Pace: 4}) // No skills, so the roll counts as even.
 	ctx := newTestContext(config, time.Unix(1000, 0))
 	walk := func(mine, theirs Footing, from float64, rolls ...float64) float64 {
 		attacker := fighter("a", 100, map[string]float32{"footwork": 10})

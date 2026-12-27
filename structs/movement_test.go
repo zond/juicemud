@@ -66,7 +66,7 @@ func TestArrivingLeavesNoRoundingErrorToWalkOff(t *testing.T) {
 
 func TestRunningTakesEffortOfBoth(t *testing.T) {
 	config := testConfig()
-	config.SetSpeed(Speed{Pace: 6})
+	config.SetSpeed(Speed{Pace: 4})
 	ctx := newTestContext(config, time.Unix(1000, 0))
 	a := fighter("a", 100, map[string]float32{"footwork": 10, "stamina": 0})
 	d := fighter("d", 100, map[string]float32{"footwork": 10, "stamina": 0})
@@ -74,7 +74,7 @@ func TestRunningTakesEffortOfBoth(t *testing.T) {
 	theirs := Footing{Skills: testFootwork, Distance: 15, Time: time.Second, Effort: testEffort, Turned: true}
 
 	// The closer rolls the worst effort and the other an even one.
-	worn, fresh := 6/(2-Quality(-15)), 4.0
+	worn, fresh := 4*math.Pow(10, -0.15), 4.0
 	if got, want := Approach(ctx, a, d, mine, theirs, 10, fixedRng(t, 0, 0.5, 0.5, 0.5)).Distance, 10-worn+fresh; !near(got, want) {
 		t.Errorf("a worn out closer ended at %v m, want %v", got, want)
 	}
@@ -99,7 +99,7 @@ func TestUselessFeetSlowAPersonsRunning(t *testing.T) {
 
 func TestSpeedDecidesTheDistanceWhenNobodyIsPressed(t *testing.T) {
 	config := testConfig()
-	config.SetSpeed(Speed{Pace: 6}) // 4 m/s on the even roll of no skills.
+	config.SetSpeed(Speed{Pace: 4}) // No skills, so the roll counts as even.
 	ctx := newTestContext(config, time.Unix(1000, 0))
 	backing := DefaultCombatRules().BackingPace
 	// No rolls are handed out: footwork must not be rolled.
@@ -165,7 +165,7 @@ func TestFootworkDecidesWhenEitherIsPressed(t *testing.T) {
 
 func TestSettlingTellsHowFarEachMoved(t *testing.T) {
 	config := testConfig()
-	config.SetSpeed(Speed{Pace: 6}) // 4 m/s on the even roll of no skills.
+	config.SetSpeed(Speed{Pace: 4}) // No skills, so the roll counts as even.
 	ctx := newTestContext(config, time.Unix(1000, 0))
 	backing := DefaultCombatRules().BackingPace
 	a := fighter("a", 100, map[string]float32{"footwork": 10})
@@ -208,5 +208,57 @@ func TestSettlingTellsHowFarEachMoved(t *testing.T) {
 	got = Approach(ctx, a, d, wants(1, false), Footing{}, 3, fixedRng(t))
 	if !near(got.Attacker, 2) || got.Defender != 0 {
 		t.Errorf("walking up moved the two %v and %v m, want 2 and 0", got.Attacker, got.Defender)
+	}
+}
+
+func TestStretchIsHeldToTenTimesAndCanBeTurnedOff(t *testing.T) {
+	for _, tc := range []struct {
+		stretch, score, want float64
+	}{
+		{100, 0, 1},
+		{100, 100, 10},
+		{100, -100, 0.1},
+		// Beyond ten times nothing more happens, so that no time is zero
+		// or endless.
+		{1, 50, 10},
+		{1, -50, 0.1},
+		{100, -1e6, 0.1},
+		{0, 50, 1},
+		{-5, 50, 1},
+	} {
+		if got := (CombatRules{Stretch: tc.stretch}).stretch(tc.score); !near(got, tc.want) {
+			t.Errorf("stretch %v, score %v: times %v, want %v", tc.stretch, tc.score, got, tc.want)
+		}
+	}
+}
+
+func TestServerRulesSetHowMuchSkillChangesMovementAndRecovery(t *testing.T) {
+	config := kitContext().ServerConfig()
+	rules := DefaultCombatRules()
+	rules.Stretch, rules.Recovery = 10, 0.5
+	config.SetCombatRules(rules)
+	config.SetSpeed(Speed{Challenge: Challenge{Skills: map[string]bool{"running": true}, Level: 10}, Pace: 4})
+	ctx := newTestContext(config, time.Unix(1000, 0))
+
+	// Five levels better with a stretch of 10: the square root of ten.
+	if got, want := fighter("a", 100, map[string]float32{"running": 15}).Speed(ctx, "d", Requirement{}, fixedRng(t, 0.5, 0.5)), 4*math.Sqrt(10); !near(got, want) {
+		t.Errorf("speed is %v, want %v", got, want)
+	}
+	shield, _ := config.GetWeaponConfig("shield")
+	shield.Pace = 3
+	config.SetWeaponConfig("shield", shield)
+	held := map[string]*Object{"leftHand": weapon("shield", 10)}
+	_, defences := human().Kit(ctx, held, nil, map[string]string{"leftHand": "foe"})
+	if got := float64(defences.Parry.Recovery); !near(got, 1.5) {
+		t.Errorf("parry recovers in %v, want half the shield's pace of 3", got)
+	}
+}
+
+func TestBuiltInPacesAreForAnEvenRoll(t *testing.T) {
+	if got := DefaultWeaponConfigs()["fist"].Pace; got != 1.5 {
+		t.Errorf("the built-in fist has a pace of %v, want 1.5", got)
+	}
+	if got := DefaultBodyConfigs()["humanoid"].Retreat.Pace; got != 1.5 {
+		t.Errorf("a person steps back at a pace of %v, want 1.5", got)
 	}
 }

@@ -104,7 +104,7 @@ Three things recur below.
   number from 0 to 1, with 0.5 for an even result. This is the roll's
   *quality*.
 
-Every roll in combat turns into an effect in one of six ways. Which one
+Every roll in combat turns into an effect in one of seven ways. Which one
 depends on what the skill is to the action.
 
 | The skill... | Rule | Used for |
@@ -114,7 +114,8 @@ depends on what the skill is to the action.
 | is needed, but does not make the action better | **Requirement.** No cost at an even roll or better, rising to a written penalty at the worst roll. | Effort, multi wielding, multi targeting, armour use |
 | buys a gain at a price | **Trade.** The gain is as written at an even roll, nothing at the worst and double at the best. The price is the other way round. | Stances, aiming, protecting |
 | can spare what it uses | **Finesse.** Nothing up to an even roll, rising towards a written share the better it is. | Weapon wear (from the force of the attack roll), armour deflection (from the same roll as armour use) |
-| sets how fast | **Rate.** The quality picks a place between the slowest and the fastest. For healing the slowest is not at all, and for taking a stance the fastest is no time. | Attack speed, steps back, healing, time to take a stance |
+| sets how fast, between two ends | **Rate.** The quality picks a place between the slowest and the fastest. For healing the slowest is not at all, and for taking a stance the fastest is no time. | Healing, time to take a stance |
+| sets how fast, with no fastest | **Stretch.** An even roll gives the written speed. Each level better is worth the same share more, and each level worse the same share less: ten levels are 26%, and a hundred are ten times, which is also the most a roll can do. The hundred is one number in the combat rules. | Time between attacks, steps back, movement speed |
 
 One effect is not a roll's own: a parry that stops a blow outright
 leaves the attacker [open](#phases) for a fixed number of levels. It
@@ -236,10 +237,10 @@ best distance of their own attack.
   two last settled their distance, so with no time gone nobody moves.
 
 Speed is one server setting: the skills rolled for it, `running` unless a
-wizard names others, and the metres per second of the best roll, 8. The
-worst roll gets half that and an even one 5.3, about what an armed man was
-measured to run. Backing away goes at 70% of it, as running backwards was
-measured to. Hurrying is work: each fighter who moves rolls their
+wizard names others, and the metres per second of an even roll, 5.3,
+about what an armed man was measured to run. A better roll is faster and
+a worse one slower, by the [stretch](#rolls) rule. Backing away goes at
+70% of it, as running backwards was measured to. Hurrying is work: each fighter who moves rolls their
 [effort](#effort), and what it costs comes off the speed roll. Scripts can
 use the same roll for travel or sprinting.
 
@@ -340,13 +341,13 @@ For parry, dodge and block the amount is a roll of the defender's skill.
   rat.
 - Parry and block roll at the skill plus a bonus written on the item used:
   negative for a dagger parrying, positive for a large shield blocking.
-- A parry or block has a *recovery time*: the [pace](#timing) of the
-  weapon it is made with. A defence whose skill was used less than that
-  long ago rolls lower: a sword with a pace of 2 seconds parries a second
-  blow after 1 second at a quarter of its strength. This is how a fast
-  weapon, or a second opponent, gets past a slow one. It is the skill's
-  own [recharge rule](skill-system.md), with the weapon's pace used when
-  it is longer than the skill's. A dodge is not made with a weapon. It
+- A parry or block has a *recovery time*, set by the [pace](#timing) of
+  the weapon it is made with. A defence whose skill was used less than
+  that long ago rolls lower: a sword that recovers in 2 seconds parries
+  a second blow after 1 second at a quarter of its strength. This is how a fast weapon, or a second
+  opponent, gets past a slow one. It is the skill's own
+  [recharge rule](skill-system.md), with the weapon's recovery time used
+  when it is longer than the skill's. A dodge is not made with a weapon. It
   can have a recovery time of its own, which no body type sets yet.
 - A parry that stops a blow outright leaves the attacker *open*: their
   weapon is knocked out of line and they are off balance. Until their
@@ -476,14 +477,17 @@ A weapon type has one number for how quick it is: its *pace*, the time one
 use of it takes. The same weight and length make a weapon slow to swing
 and slow to bring back, so the pace sets both:
 
-- Its attacks come between one and two paces apart. Each attack names
+- Its attacks come one pace apart on an even roll. Each attack names
   speed skills. They are rolled after the attack against its
-  [handling level](#weapons), and the quality picks
-  the time to the next one in that range: one pace for the best roll, two
-  for the worst. What the attack's [handicaps](#targets) cost, and
-  the penalty for [too few hands](#holding), come off the roll first.
-- Its parry and block are at full strength one pace after their last use,
-  and [weaker sooner](#phases).
+  [handling level](#weapons), and the result [stretches](#rolls) the
+  time to the next one: ten levels better is 21% sooner, ten worse 26%
+  later, with no shortest or longest time. What the attack's
+  [handicaps](#targets) cost, and the penalty for
+  [too few hands](#holding), come off the roll first.
+- Its parry and block are at full strength two thirds of a pace after
+  their last use, and [weaker sooner](#phases). A weapon is back on
+  guard sooner than it strikes again. The two thirds is one number in
+  the combat rules.
 
 The two work differently on purpose. An attacker chooses when to strike,
 so an attack waits. A defender does not choose when the blow comes, so a
@@ -1085,6 +1089,7 @@ line on what its simulation showed and what changed because of it, under
 | 24 | A band of distances per attack, in place of the reach and the two penalties per metre | Do the weapons win about as often as the accounts found say? | accepted |
 | 25 | Missiles: speed as a server setting, movement held to speed and time, slower closing only on one who strikes, attacks that are worse on the move and harder to defend against | Does an archer win from far off and lose up close, and do shield and armour help? | simulated |
 | 26 | Running: speed decides the distance when nobody is inside a weapon's reach, fleeing becomes a race out of reach, hurrying takes effort, hurt feet slow running | Is a backing archer caught? Can a fighter still get away, and not on one foot? | simulated |
+| 27 | Stretch: time between attacks and movement speed grow with skill without a top | Does anything change at the built-in strength? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -2461,4 +2466,32 @@ steps back, and a runner covers it in a few seconds. 2,000 fights each.
   moved.
 - Scenarios without fleeing or a bow moved by 4 points or less. Long
   spear against sword is 70%, short spear against sword 51%, dagger against sword 17%.
+- Not accepted yet.
+
+### Step 27: stretch
+
+The time between attacks used to lie between one and two paces, and
+movement between half speed and full. Past twenty levels better than the
+challenge, more skill gave almost nothing. Now an even roll gives the
+written time or speed, and the score stretches it: times 10^(score/100).
+
+A pace is now the time of an even roll, where it was the time of the best
+one, so every pace is written 1.5 times larger for the same attacks: 3 s
+for the test sword, 1.5 for the dagger and the built-in fist, 4.5 for the
+greatsword, 5.25 for the bow. Parry and block recover in two thirds of
+the pace, which is the time they took before. 2,000 fights each.
+
+- One scenario moved A's wins by more than 3 points: one fighter, 5
+  better at everything, against three wins 59% where it was 63%.
+- 10 levels better at speed alone wins 60%, where it was 62%. 29% get
+  away from a sword, where it was 31%.
+- Letting parry and block recover in a whole pace was tried first. It
+  moved the dagger against a sword from 15% to 22% and the greatsword
+  against a sword from 62% to 48%, so the two thirds were kept, as a
+  number in the rules.
+- With a stretch of 50, tried and not kept, 10 levels better at speed
+  alone wins 72%, and 40% get away from a sword.
+- A bad roll now costs more. The worst roll in a hundred is about 48%
+  slower than even, where the old worst of all was 33%. No roll changes
+  a time or a speed by more than ten times.
 - Not accepted yet.

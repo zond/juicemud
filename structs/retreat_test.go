@@ -1,6 +1,7 @@
 package structs
 
 import (
+	"math"
 	"testing"
 	"time"
 )
@@ -82,11 +83,12 @@ func TestRetreatIntervalFollowsTheSpeedRoll(t *testing.T) {
 	ctx := kitContext()
 	steps := Retreat{Pace: 2}
 
-	if got := steps.Interval(ctx, human(), fixedRng(t)); got != 3*time.Second {
-		t.Errorf("without a speed challenge a step takes %v, want 3s", got)
+	if got := steps.Interval(ctx, human(), fixedRng(t)); got != 2*time.Second {
+		t.Errorf("without a speed challenge a step takes %v, want 2s", got)
 	}
 	steps.Speed = Challenge{Skills: map[string]bool{"speed": true}}
-	if got := steps.Interval(ctx, human(), fixedRng(t, 0.75, 0.25)); got.Round(time.Millisecond) != 2500*time.Millisecond {
-		t.Errorf("a good speed roll gives %v, want 2.5s", got)
+	// A roll three times the challenge's is 4.8 levels better.
+	if got, want := steps.Interval(ctx, human(), fixedRng(t, 0.75, 0.25)).Seconds(), 2/math.Pow(3, 0.1); !near(got, want) {
+		t.Errorf("a good speed roll gives %v s, want %v", got, want)
 	}
 }
