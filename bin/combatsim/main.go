@@ -11,7 +11,6 @@ import (
 	"io"
 	"log"
 	"maps"
-	"math"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
@@ -85,18 +84,24 @@ const stepBack = "step back"
 // distance: for the best distance of its main attack, or to get further
 // away if it flees. since is how long ago the distance was last settled.
 func (f *fighter) footing(ctx *simContext, opponent *fighter, distance float64, since time.Duration) structs.Footing {
+	threat, armed := opponent.attacks[opponent.main]
 	var footing structs.Footing
+	if armed {
+		footing.Reach = threat.Reach(ctx)
+	}
 	if f.fleeing {
-		footing, _ = f.object.Retreating(ctx, distance)
+		footing, _ = f.object.Retreating(ctx, distance, footing.Reach)
 	} else if attack, found := f.attacks[f.main]; found {
-		footing = f.object.Footing(ctx, attack.Distance)
+		footing.Skills, footing.Distance = f.object.Footing(ctx, attack.Distance).Skills, attack.Distance
 		// One whose attack is spoilt by moving stands still while the
 		// target is in reach, and so lets the opponent pick the distance.
-		if attack.MovePenalty > 0 && !f.Kites && distance <= attack.Distance+attack.Outer {
-			footing = structs.Footing{Distance: distance}
+		// One who kites stands only until the target is nearer than the
+		// attack's best distance, and then backs away.
+		if attack.MovePenalty > 0 && distance <= attack.Distance+attack.Outer && !(f.Kites && distance < attack.Distance) {
+			footing.Skills, footing.Distance, since = nil, distance, 0
 		}
 	}
-	footing.Effort, footing.Time, footing.Pressed = f.defences.Effort, since, f.pressedBy[opponent]
+	footing.Effort, footing.Time = f.defences.Effort, since
 	return footing
 }
 
@@ -248,10 +253,8 @@ type fighter struct {
 	// entered is when the fighter joined the fight.
 	entered time.Time
 	// moved is how many metres the fighter has moved since their last
-	// attack, and pressedBy those whose last attack at them was a blow
-	// struck with something other than a missile.
-	moved     float64
-	pressedBy map[*fighter]bool
+	// attack.
+	moved float64
 	// main is the part the fighter leads with, if they have an attack.
 	main string
 	// targets is whom each attack is aimed at.
@@ -297,7 +300,7 @@ func newFighter(s side, team, slot int) *fighter {
 	for name, level := range s.Skills {
 		o.Unsafe.Skills[name] = structs.Skill{Name: name, Practical: level, Theoretical: level}
 	}
-	f := &fighter{side: s, object: o, team: team, slot: slot, nexts: map[string]time.Time{}, targets: map[string]*fighter{}, pressedBy: map[*fighter]bool{}}
+	f := &fighter{side: s, object: o, team: team, slot: slot, nexts: map[string]time.Time{}, targets: map[string]*fighter{}}
 	f.equip()
 	return f
 }
@@ -403,7 +406,7 @@ type battle struct {
 	// distances is how far apart two fighters are, by the pair in name
 	// order.
 	distances map[[2]*fighter]float64
-	// settled is when each pair last struggled over their distance.
+	// settled is when each pair last settled their distance.
 	settled map[[2]*fighter]time.Time
 	result  outcome
 }
@@ -422,7 +425,7 @@ func fight(sc scenario, rng *rand.Rand, out io.Writer) outcome {
 		}
 		for partID, part := range body.Parts {
 			if _, found := part.Impairs["footwork"]; found {
-				part.Impairs = map[string]float64{"footwork": -footLevels}
+				part.Impairs = map[string]float64{"footwork": -footLevels, "running": -footLevels}
 				body.Parts[partID] = part
 			}
 		}
@@ -601,9 +604,9 @@ func (b *battle) distance(x, y *fighter) float64 {
 	return cmp.Or(b.sc.Start, max(x.weaponDistance(), y.weaponDistance()))
 }
 
-// approach is the struggle over distance that mover starts with other. It
-// returns the distance it ends at. Each has had the time since the two last
-// struggled to move in, or since the later of them joined the fight.
+// approach settles the distance between mover and other, and returns it.
+// Each has had the time since the two last did to move in, or since the
+// later of them joined the fight.
 func (b *battle) approach(mover, other *fighter) float64 {
 	key := pair(mover, other)
 	at, found := b.settled[key]
@@ -616,15 +619,11 @@ func (b *battle) approach(mover, other *fighter) float64 {
 	since := b.ctx.now.Sub(at)
 	before := b.distance(mover, other)
 	mine, theirs := mover.footing(b.ctx, other, before, since), other.contesting(b.ctx, mover, before, since)
-	distance := structs.Approach(b.ctx, mover.object, other.object, mine, theirs, before, b.rng)
-	b.distances[key], b.settled[key] = distance, b.ctx.now
-	// Whoever wanted the distance to change the way it did has moved.
-	for f, footing := range map[*fighter]structs.Footing{mover: mine, other: theirs} {
-		if len(footing.Skills) > 0 && (distance-before)*(footing.Distance-before) > 0 {
-			f.moved += math.Abs(distance - before)
-		}
-	}
-	return distance
+	moved := structs.Approach(b.ctx, mover.object, other.object, mine, theirs, before, b.rng)
+	b.distances[key], b.settled[key] = moved.Distance, b.ctx.now
+	mover.moved += moved.Attacker
+	other.moved += moved.Defender
+	return moved.Distance
 }
 
 func (f *fighter) weaponDistance() float64 {
@@ -641,7 +640,10 @@ func (b *battle) stepBack(f *fighter) {
 		if !slices.Contains(slices.Collect(maps.Values(enemy.targets)), f) || len(enemy.attacks) == 0 {
 			continue
 		}
-		distance := b.approach(f, enemy)
+		distance := b.distance(f, enemy)
+		if distance < enough {
+			distance = b.approach(f, enemy)
+		}
 		clear = clear && distance >= enough
 		fmt.Fprintf(b.out, " %.2f m from %s", distance, enemy.Name)
 	}
@@ -672,7 +674,6 @@ func (b *battle) strike(attacker *fighter, key string) {
 	attack.Moved, attacker.moved = attacker.moved, 0
 	r := attack.Resolve(b.ctx, attacker.object, defender.object, defender.defences, distance, b.rng)
 	attacker.nexts[key] = b.ctx.now.Add(r.Next)
-	defender.pressedBy[attacker] = !r.OutOfReach && !attack.Missile
 	if r.OutOfReach {
 		fmt.Fprintf(b.out, "%7.1fs  %s cannot reach %s at %.2f m\n", b.result.Duration.Seconds(), attacker.Name, defender.Name, distance)
 		return
@@ -874,7 +875,7 @@ func main() {
 	flag.Float64Var(&aimCost, "aimcost", aimCost, "Levels an even aim roll takes off the attack, per level of aim strength. 0 means nobody can aim.")
 	flag.Float64Var(&protectCost, "protectcost", protectCost, "Levels an even protect roll takes off each defence, per level of protect strength. 0 means nobody can protect parts.")
 	flag.Float64Var(&opening, "opening", opening, "Levels a parried fighter loses off their dodge and off rolls with the parried weapon, until their next attack.")
-	flag.Float64Var(&footLevels, "foot", footLevels, "Levels of footwork a person loses for each foot that does not work.")
+	flag.Float64Var(&footLevels, "foot", footLevels, "Levels of footwork and running a person loses for each foot that does not work.")
 	only := flag.String("only", "", "Run only the scenarios with this in their name.")
 	flag.Parse()
 

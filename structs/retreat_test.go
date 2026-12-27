@@ -21,14 +21,31 @@ func TestFootingUsesTheFootworkOfTheBodyType(t *testing.T) {
 	}
 }
 
-func TestRetreatingWantsTheOpponentOneStrideFurtherAway(t *testing.T) {
+func TestRetreatingBacksOffInReachAndRunsOutOfIt(t *testing.T) {
 	ctx := kitContext()
 
-	got, can := human().Retreating(ctx, 1)
-	if !can || !got.Skills["footwork"] || got.Distance != 3 {
-		t.Errorf("a person retreats with %+v, can %v", got, can)
+	got, can := human().Retreating(ctx, 1, 1.5)
+	if !can || !got.Skills["footwork"] || got.Distance != 3 || got.Reach != 1.5 || got.Turned {
+		t.Errorf("a person in reach retreats with %+v, can %v", got, can)
 	}
-	if _, can := fighter("crate", 10, nil).Retreating(ctx, 1); can {
+	body, _ := human().bodyConfig(ctx)
+	if body.Retreat.Distance != 20 {
+		t.Errorf("a person gets away at %v m, want 20", body.Retreat.Distance)
+	}
+	got, can = human().Retreating(ctx, 3, 1.5)
+	if !can || !got.Skills["footwork"] || got.Distance != body.Retreat.Distance || !got.Turned {
+		t.Errorf("a person out of reach retreats with %+v, can %v", got, can)
+	}
+	// One who is already further off than they need to be does not run
+	// back towards the opponent.
+	if got, _ = human().Retreating(ctx, 30, 1.5); got.Distance != 30 {
+		t.Errorf("a person 30 m off retreats to %v m, want to stay at 30", got.Distance)
+	}
+	// Nobody is pressed by one with no weapon to hand.
+	if got, _ = human().Retreating(ctx, 1, 0); !got.Turned {
+		t.Errorf("a person retreating from no weapon does not turn to run: %+v", got)
+	}
+	if _, can := fighter("crate", 10, nil).Retreating(ctx, 1, inReach); can {
 		t.Errorf("a crate can retreat")
 	}
 }
@@ -38,25 +55,25 @@ func TestRetreatMovesTheDistanceByTheContest(t *testing.T) {
 	runner, chaser := human(), human()
 	chaser.Unsafe.ID = "chaser"
 	step := func(from float64, rolls ...float64) float64 {
-		away, _ := runner.Retreating(ctx, from)
+		away, _ := runner.Retreating(ctx, from, inReach)
 		after := chaser.Footing(ctx, 1)
 		away.Time, after.Time = ample, ample
-		return Approach(ctx, runner, chaser, away, after, from, fixedRng(t, rolls...))
+		return Approach(ctx, runner, chaser, away, after, from, fixedRng(t, rolls...)).Distance
 	}
 
 	// Rolls of 0.75 against 0.25 are a margin of a half: half a stride.
 	if got := step(1, 0.75, 0.25); !near(got, 2) {
 		t.Errorf("a won step back ends at %v m, want 2", got)
 	}
-	// The chaser can win, and closes half the way back to 1 metre. Nobody
-	// is striking at them, so the closing pace does not slow them.
+	// The chaser can win, and closes half the way back to 1 metre. Nobody's
+	// weapon is in their way, so the closing pace does not slow them.
 	if got := step(3, 0.25, 0.75); !near(got, 2) {
 		t.Errorf("a lost step back ends at %v m, want 2", got)
 	}
 	// Nobody contests: a full stride.
-	away, _ := runner.Retreating(ctx, 1)
+	away, _ := runner.Retreating(ctx, 1, inReach)
 	away.Time = ample
-	if got := Approach(ctx, runner, chaser, away, Footing{}, 1, fixedRng(t)); got != 3 {
+	if got := Approach(ctx, runner, chaser, away, Footing{}, 1, fixedRng(t)).Distance; got != 3 {
 		t.Errorf("an uncontested step back ends at %v m, want 3", got)
 	}
 }

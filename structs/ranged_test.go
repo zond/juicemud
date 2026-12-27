@@ -48,21 +48,27 @@ func TestSpeedIsRolledBetweenHalfAndFullPace(t *testing.T) {
 
 	// Without skills the roll counts as even: two thirds of the pace.
 	config.SetSpeed(Speed{Pace: 6})
-	if got := fighter("a", 100, nil).Speed(ctx, "d", fixedRng(t)); !near(got, 4) {
+	if got := fighter("a", 100, nil).Speed(ctx, "d", Requirement{}, fixedRng(t)); !near(got, 4) {
 		t.Errorf("speed with no skills is %v, want 4", got)
 	}
 
 	// A speed stored without a pace gets the built-in one.
 	config.SetSpeed(Speed{})
-	if got, want := fighter("a", 100, nil).Speed(ctx, "d", fixedRng(t)), DefaultSpeed().Pace/1.5; !near(got, want) {
+	if got, want := fighter("a", 100, nil).Speed(ctx, "d", Requirement{}, fixedRng(t)), DefaultSpeed().Pace/1.5; !near(got, want) {
 		t.Errorf("speed with no pace is %v, want %v", got, want)
+	}
+
+	// Hurrying is work: the worst effort roll takes 15 levels off.
+	config.SetSpeed(Speed{Pace: 6})
+	if got, want := fighter("a", 100, map[string]float32{"stamina": 0}).Speed(ctx, "d", testEffort, fixedRng(t, 0, 0.5)), 6/(2-Quality(-15)); !near(got, want) {
+		t.Errorf("speed when worn out is %v, want %v", got, want)
 	}
 
 	config.SetSpeed(Speed{Challenge: Challenge{Skills: map[string]bool{"speed": true}, Level: 10}, Pace: 6})
 	mean := func(level float32) float64 {
 		rng, sum := rand.New(rand.NewPCG(1, 2)), 0.0
 		for range 200 {
-			got := fighter("a", 100, map[string]float32{"speed": level}).Speed(ctx, "d", rng)
+			got := fighter("a", 100, map[string]float32{"speed": level}).Speed(ctx, "d", Requirement{}, rng)
 			if got < 3 || got > 6 {
 				t.Fatalf("speed %v at level %v is outside 3 to 6", got, level)
 			}
@@ -77,7 +83,7 @@ func TestSpeedIsRolledBetweenHalfAndFullPace(t *testing.T) {
 
 func TestSpeedIsStoredWithTheServerConfig(t *testing.T) {
 	config := NewServerConfig()
-	if got := config.GetSpeed(); got.Pace != DefaultSpeed().Pace || !got.Skills["speed"] {
+	if got := config.GetSpeed(); got.Pace != DefaultSpeed().Pace || !got.Skills["running"] {
 		t.Fatalf("speed of a server that set none is %+v, want the default", got)
 	}
 	config.SetSpeed(Speed{Challenge: Challenge{Skills: map[string]bool{"legs": true}, Level: 5}, Pace: 3})
@@ -101,14 +107,17 @@ func TestApproachGoesNoFurtherThanSpeedAllows(t *testing.T) {
 	walk := func(mine, theirs Footing, from float64, rolls ...float64) float64 {
 		attacker := fighter("a", 100, map[string]float32{"footwork": 10})
 		defender := fighter("d", 100, map[string]float32{"footwork": 10})
-		return Approach(ctx, attacker, defender, mine, theirs, from, fixedRng(t, rolls...))
+		return Approach(ctx, attacker, defender, mine, theirs, from, fixedRng(t, rolls...)).Distance
 	}
 	in := func(distance float64, d time.Duration) Footing {
 		return Footing{Skills: testFootwork, Distance: distance, Time: d}
 	}
+	pressed := func(distance float64, d time.Duration) Footing {
+		return Footing{Skills: testFootwork, Distance: distance, Time: d, Reach: inReach}
+	}
 
 	// With no time to move in, nobody moves, whoever wins.
-	if got := walk(in(1, 0), in(30, 0), 20, 0.75, 0.25); got != 20 {
+	if got := walk(pressed(1, 0), pressed(30, 0), 20, 0.75, 0.25); got != 20 {
 		t.Errorf("a won struggle with no time to move ended at %v, want 20", got)
 	}
 	if got := walk(in(1, 0), Footing{}, 20); got != 20 {
@@ -128,11 +137,11 @@ func TestApproachGoesNoFurtherThanSpeedAllows(t *testing.T) {
 	}
 	// A won struggle that would close half of 29 m closes what one second
 	// allows.
-	if got := walk(in(1, time.Second), in(30, time.Second), 30, 0.75, 0.25); !near(got, 26) {
+	if got := walk(pressed(1, time.Second), pressed(30, time.Second), 30, 0.75, 0.25); !near(got, 26) {
 		t.Errorf("a won struggle with 1 s to move ended at %v, want 26", got)
 	}
 	// The defender who wins is held to their own time.
-	if got := walk(in(30, time.Second), in(1, time.Second), 30, 0.25, 0.75); !near(got, 26) {
+	if got := walk(pressed(30, time.Second), pressed(1, time.Second), 30, 0.25, 0.75); !near(got, 26) {
 		t.Errorf("a struggle won by the defender with 1 s to move ended at %v, want 26", got)
 	}
 }

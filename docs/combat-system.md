@@ -129,10 +129,11 @@ Rolls are made at the moment of the action they affect:
 | Roll | When |
 |---|---|
 | Attack | Once per attack |
-| Footwork | Once each per attack, unless both have the distance they want or the target does not contest it |
+| Footwork | Once each per attack while either fighter is [pressed](#distance), unless both have the distance they want or the target does not contest it |
 | Parry, dodge, block | Once each per attack that reaches them |
-| Effort | Once per attack made, once per attack defended against, and once per struggle over distance, if the body has an effort challenge. More often with a weapon in too few hands |
+| Effort | Once per attack made, once per attack defended against, and once each time a fighter struggles over the distance or moves to change it, if the body has an effort challenge. More often with a weapon in too few hands |
 | Speed | Once per attack, to time the next one |
+| Movement speed | Once each time a fighter moves to change the distance |
 | Armour use | Once per layer, per hit that reaches it |
 | Multi wielding | Once per attack, except the main one, made while attacking with more than one part |
 | Multi targeting | Once per attack, except the main one, made while aiming at more than one target |
@@ -169,10 +170,9 @@ everything a fighter does in a fight.
 
 It is rolled once for every attack made, once for every blow defended
 against, however many defences the blow gets through, and once by each of
-the two every time they [struggle over the distance](#distance). A step
-back out of a fight is such a struggle. What it costs comes off the roll
-it belongs to. Moving with nobody in the way takes none: what moving
-costs outside a struggle is for the game's scripts to say. Timing the
+the two every time they [struggle over the distance or move to change
+it](#distance). A step back out of a fight is one of those. What it costs
+comes off the roll it belongs to. Timing the
 next attack is not an action and takes none. Striking is at least as much
 work as warding off, so a defender does not tire three times as fast as
 the one attacking them.
@@ -207,30 +207,41 @@ a sword, 2.5 for a long spear. Two fighters who target each other have a distanc
 between them. It starts at the longer of their two best distances, so the
 longer weapon gets the first say.
 
-Every attack starts with a struggle over the distance. Each of the two
-wants the best distance of their own attack.
+Every attack starts by settling the distance. Each of the two wants the
+best distance of their own attack.
 
 - If both already have the distance they want, nothing is rolled. Two
   swordsmen never spend effort on distance.
 - If the target is not contesting the distance with this attacker, the
-  attacker gets the distance they want.
-- Otherwise both roll their footwork skills. The better roll moves the
-  distance towards what that fighter wants: not at all on an even result,
-  nearly all the way on a much better one. The defender can win, so a spear
-  fighter can back away from each attack of a knife fighter.
-- A fighter who closes on an opponent who is striking at them gets 80%
-  as far. They do it inside the reach of the other's weapon, so a long
-  weapon is easier to keep at its distance than to get inside of. It
-  counts while the opponent's last attack at them was a blow struck, and
-  not a [missile](#missiles): nothing is in the way of one who runs at an
-  archer, or after one who flees.
-- Nobody gets further than their *speed* takes them in the time since the
-  two last struggled, so with no time gone nobody moves. Speed is one server setting: the skills rolled for
-  it, `speed` unless a wizard names others, and the metres per second of
-  the best roll, 8. The worst roll gets half that and an even one 5.3,
-  about what an armed man was measured to run. Backing away goes at 70%
-  of it, as running backwards was measured to. Scripts can use the same
-  roll for travel or sprinting.
+  attacker goes where they want.
+- A fighter is *pressed* while inside the [reach](#distance) of a weapon
+  the opponent holds, unless it is a [missile](#missiles). If either of
+  the two is pressed, footwork decides. Both roll their footwork skills.
+  The better roll moves the distance towards what that fighter wants: not
+  at all on an even result, nearly all the way on a much better one. The
+  defender can win, so a spear fighter can back away from each attack of a
+  knife fighter.
+- A pressed fighter who wins and closes gets 80% as far. They do it
+  inside the reach of the other's weapon, so a long weapon is easier to
+  keep at its distance than to get inside of.
+- If neither is pressed, nothing is in anybody's way, and *speed* decides
+  with no footwork rolled. While the distance is further or nearer than
+  both want, both move to change it. Once it is between what the two
+  want, one closes and the other backs off, and the quicker gains on the
+  slower. So an archer who backs away from a swordsman is caught, and
+  nobody holds off a runner by footwork from 20 metres away. One who
+  runs at a weapon stops at the edge of its reach: getting inside it is
+  for footwork, the next time the distance is settled.
+- Nobody gets further than their speed takes them in the time since the
+  two last settled their distance, so with no time gone nobody moves.
+
+Speed is one server setting: the skills rolled for it, `running` unless a
+wizard names others, and the metres per second of the best roll, 8. The
+worst roll gets half that and an even one 5.3, about what an armed man was
+measured to run. Backing away goes at 70% of it, as running backwards was
+measured to. Hurrying is work: each fighter who moves rolls their
+[effort](#effort), and what it costs comes off the speed roll. Scripts can
+use the same roll for travel or sprinting.
 
 Each attack works in a band of distances around its best one. The band
 has two numbers, both in metres:
@@ -274,7 +285,7 @@ A fighter contests the distance with one opponent only, their target.
 Anyone else attacking them gets their own best distance.
 
 Hurt legs count through [skill modifiers](skill-system.md#skill-modifiers):
-a person loses up to 3 levels of footwork for each foot, by
+a person loses up to 3 levels of footwork and of running for each foot, by
 [how hurt](#holding) the foot or the leg above it is. Three levels halve a
 roll, so one useless foot is half the footwork and two are a quarter.
 
@@ -296,8 +307,8 @@ A bow or a thrown knife is an attack like any other, with a far best
 distance and a long reach. Three things on the attack set it apart, and
 each can be used alone:
 
-- **It is a missile.** It does not slow an opponent who closes, see
-  [Distance](#distance).
+- **It is a missile.** It presses nobody, so an opponent simply runs at
+  it, see [Distance](#distance).
 - **It is worse on the move.** The attack loses a number of levels for
   each metre the attacker has moved since their last attack. So an archer
   does best standing still, and lets the opponent choose the distance.
@@ -787,19 +798,26 @@ decide.
 
 ### Fleeing
 
-A fighter leaves a fight by backing away until everyone awake who aims at
-them is far enough off. How far is set on the body type: 5 metres for a
-person. With nobody aiming at them, leaving costs nothing.
+A fighter leaves a fight by getting far enough away from everyone awake
+who aims at them. How far is set on the body type: 20 metres for a person.
+With nobody aiming at them, leaving costs nothing.
 
-Backing away is done in steps, each timed like an attack. A step is the
-usual struggle over [distance](#distance) with each pursuer in turn. The
-one fleeing wants to be one *stride* further away, 2 metres for a person,
-and rolls the body type's retreat skills. A pursuer contests it with their
-footwork if the one fleeing is their target.
+Getting away is done in steps, each timed like an attack. A step settles
+the [distance](#distance) with each pursuer in turn.
+
+- Inside the reach of the pursuer's weapon, the one fleeing backs away.
+  They want to be one *stride* further off, 2 metres for a person, and
+  roll the body type's retreat skills against the pursuer's footwork.
+- Out of reach they turn and run. It is then a race: both roll their
+  speed, and the one fleeing is not slowed as one who backs away is.
+  They never run towards a pursuer who is already further off than they
+  need.
+
+A pursuer takes part only if the one fleeing is their target.
 
 A fighter who flees does not attack, and contests the distance with
 everybody, not one opponent. They still parry, dodge and block. Pursuers
-attack as usual, and each of their attacks starts with the same struggle,
+attack as usual, and each of their attacks settles the distance again,
 so they can close in again. An attack from out of reach strikes no blow.
 
 Chasing someone into the next room, and moving in a fight for other
@@ -994,6 +1012,10 @@ Each of these gets its own short design round when its turn comes: changing weap
 fight, effects that do more than change skills, cover, flanking,
 grappling, guarding and terrain.
 
+Changing weapons has a direction already: a fighter drops or stows what
+they hold and wields something else. How long that takes is rolled from a
+quick draw skill against a difficulty that the holster or sheath names.
+
 Reading about real fights turned up more that the design lacks. The order
 is a judgement of how much each would change a fight.
 
@@ -1062,6 +1084,7 @@ line on what its simulation showed and what changed because of it, under
 | 23 | Two test spears: a long one for two hands and a short one for one | Is the long spear better alone, and the short one the choice beside a shield? | accepted |
 | 24 | A band of distances per attack, in place of the reach and the two penalties per metre | Do the weapons win about as often as the accounts found say? | accepted |
 | 25 | Missiles: speed as a server setting, movement held to speed and time, slower closing only on one who strikes, attacks that are worse on the move and harder to defend against | Does an archer win from far off and lose up close, and do shield and armour help? | simulated |
+| 26 | Running: speed decides the distance when nobody is inside a weapon's reach, fleeing becomes a race out of reach, hurrying takes effort, hurt feet slow running | Is a backing archer caught? Can a fighter still get away, and not on one foot? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -1089,8 +1112,9 @@ line on what its simulation showed and what changed because of it, under
 - Body types name the skills for footwork and for backing out of a fight,
   with the stride and the distance that is far enough. The caller times
   the steps and decides when a fighter has got away. The caller also
-  tells each struggle how long the two have had to move, whether each is
-  being struck at, and each attack how far the attacker has moved.
+  tells each settling of a distance how long the two have had to move
+  and how far the other's weapon reaches, and each attack how far the
+  attacker has moved.
 - Skill modifiers are in `structs/structs.go`. An object can store
   temporary effects. The only one the engine adds is the mark after a
   parried blow, and no effect type is built in.
@@ -2371,4 +2395,70 @@ sidearm, is in the last column. 2,000 fights each, equal skill.
   where it was 44%.
 - Other scenarios moved by 7 points or less. Long spear against sword is
   67%, short spear against sword 49%, long spear against dagger 66%.
+- Not accepted yet.
+
+### Step 26: running
+
+Step 25 left an archer who could not be caught: backing away from a
+swordsman, they won 94%. Footwork moved the winner a share of the gap,
+so each struggle the archer won undid the swordsman's run, whatever
+their speeds. Now footwork decides only when one of the two is inside
+the reach of the other's weapon. Elsewhere both run, and the quicker
+gains on the slower. Hurrying rolls effort, a foot that does not work
+takes 3 levels off running, and movement has its own skill, `running`:
+the test weapons use `speed` for their timing, which a hurt foot should
+not slow.
+
+Fleeing follows from the same rule. Inside reach the one fleeing backs
+away by footwork, as before. Out of reach they turn and it is a race.
+Far enough to get away is now 20 metres, where it was 5: that suited
+steps back, and a runner covers it in a few seconds. 2,000 fights each.
+
+| Bow against sword, from 30 m | A wins | Step 25 |
+|---|---|---|
+| The archer stands | 57% | 59% |
+| The archer backs away once the swordsman is nearer than 15 m | 33% | 94% |
+
+| A flees | Gets away | Step 25 |
+|---|---|---|
+| From a sword | 31% | 70% |
+| From a sword, footwork five better | 60% | 100% |
+| From a sword, footwork five worse | 10% | 1% |
+| From a dagger | 22% | 55% |
+| From a spear | 30% | 81% |
+| From two swords | 3% | 18% |
+| From three swords, footwork five better | 1% | 99% |
+| From a sword, in a defensive stance | 57% | 90% |
+| From a sword, straight from three fights | 0% | 11% |
+| From a sword, on one foot | 0% | 6% |
+| From a sword, on one foot, footwork five better | 0% | 98% |
+| From a sword that is on one foot | 96% | 99% |
+
+- An archer who backs away now does worse than one who stands. The
+  swordsman gains on them, and each metre backed spoils the next shot.
+  In step 25 the same archer first walked in to 15 m, which the 94%
+  includes.
+- Fleeing got much harder. Two equal runners start a step apart, and the
+  one fleeing has to open 20 metres, so it takes a clearly better speed
+  roll, or a pursuer who is tired, loaded or lame. The 20 metres are a
+  guess.
+- Footwork still helps one who flees, by getting them out of reach
+  sooner, and no longer decides it alone.
+- Better footwork no longer gets a fighter away from three, or away on
+  one foot: both were near certain and are near impossible. Footwork
+  only gets them out of reach, and then they have to outrun everyone.
+- A run stops at the edge of a weapon's reach, so nobody gets inside a
+  spear by running at it. One who flees from further off than 20 metres
+  stays where they are.
+- Three rules were tried first. Taking the loser's speed off the winner's
+  stride left the archer at 94%, because the won share of a long gap was
+  the problem. Letting a fighter run whenever the last blow at them had
+  not struck dropped the long spear against a sword to 50%, since the
+  swordsman walked in each time the spear was out of reach. Letting one
+  who flees run only at the backing pace let 2% get away.
+- The simulator did not count an archer's backing as movement when the
+  distance still shrank. The engine now tells how far each of the two
+  moved.
+- Scenarios without fleeing or a bow moved by 4 points or less. Long
+  spear against sword is 70%, short spear against sword 51%, dagger against sword 17%.
 - Not accepted yet.

@@ -150,6 +150,7 @@ func TestFightsMatchWhatIsKnown(t *testing.T) {
 		{"a longer weapon wins", plain, even, "A dagger, B sword", 0.1, aWins},
 		{"a longer weapon wins", plain, "A spear, B dagger", even, 0.1, aWins},
 		{"an archer does better the further off the fight starts", archery, "A bow, B sword, from 30 m", "A bow, B sword, from 2 m", 0.05, aWins},
+		{"an archer who backs away from a runner is caught", archery, "A bow, B sword, from 30 m", "A bow that backs away, B sword, from 30 m", 0.15, aWins},
 		{"a shield is cover from arrows", archery, "A bow, B sword, from 30 m", "A bow, B sword and shield, from 30 m", 0.1, aWins},
 		{"plate keeps arrows out", archery, "A bow, B sword, from 30 m", "A bow, B sword in plate, from 30 m", 0.3, aWins},
 		// A spear in one hand cannot be shortened once the sword is

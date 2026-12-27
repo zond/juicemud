@@ -136,23 +136,40 @@ shield but 13% against sword and shield.
 do**, because many light wounds now each slow the opponent. Not verified:
 it is the best explanation of the numbers.
 
-**B18. An archer who backs away cannot be caught.** Backing from a
-swordsman who starts 30 m off, the archer wins 94%. Running backwards at
-70% of a sprint should lose that race in seconds. The struggle over
-distance moves the winner a share of the way to where they want to be,
-so each struggle the archer wins undoes the swordsman's run, whatever
-their speeds. The simulated archer stands still, which hides this. A
-player would not.
-
 **B19. Plate stops nearly every arrow.** The archer wins 3% against
 plate, for a guess of 10% to 15%, which counted on a sidearm.
 
-**B20. Retreat has its own stride next to speed.** A fleeing fighter
-wants to be one stride further off, 2 m, and is also held to their
-speed. The stride is there because wanting the far-enough distance at
-once failed in step 12: each won struggle went a share of the way and
-never arrived. It is the same weakness as B18, and one fix may serve
-both.
+**B20. Inside reach, a won struggle still moves a share of the whole
+gap.** An archer at 1.2 m who wants 15 m and wins the footwork can jump
+several metres while the loser stands, where one who flees gets a stride
+of 2 m. Two rules for breaking contact. Could both want to be just out
+of reach, and run from there?
+
+**B22. Fleeing is hard: 31% get away from an equal swordsman.** It was
+70%. The one fleeing must open 20 m on a pursuer who starts a step
+behind, so only a clearly better speed roll does it. The 20 m are a
+guess, and a shorter distance lets more away.
+
+**B23. Running up to the edge of a weapon's reach is free.** Nothing is
+rolled until the next settling, and the time left over when a runner
+stops at the edge is lost.
+
+**B24. A simulated archer has two tactics only.** They stand, or they
+stand until the runner is nearer than 15 m and then back away. Others
+are not simulated.
+
+**B26. One who has turned to run still parries, dodges and blocks at
+full strength.**
+
+**B27. A fighter with two opponents moves once for each (review).**
+Distances are kept per pair, so the same seconds are run, and paid for
+in effort, once per opponent. Effort for moving is also rolled per
+settling, not per second or metre.
+
+**B25. In a chase both count as moving for all the time they have had.**
+A pursuer who has caught up, and one who backs to a distance they then
+hold, are counted as moving after that too. It only matters for attacks
+that are worse on the move.
 
 **B21. A fighter who stands still to shoot still rolls the struggle, at
 level 0.** It is the same oddity as A19.
@@ -189,7 +206,13 @@ cost the leading attack too?
 - Stored settings with the old reach and penalties per metre are
   ignored when read. No server has any yet.
 - Speed: 8 m/s for the best roll, set so that an even roll matches a
-  measured sprint. Hurt legs lower footwork but not speed.
+  measured sprint.
+- A shape to try for every scale that skill should stretch (speed, time
+  between attacks, damage): value = base × 10^(score / N), with no top or
+  bottom, in place of "between one and two paces". With N at 100, ten
+  levels better gives 26% more.
+- "It is harder to flee when tired" holds with little room: 31% against
+  0%, and the test asks for 30 points.
 - The test bow: every number, and the arrow's penalties above all, were
   set to meet a guess.
 - The effort penalty, 10 levels in the simulations, and every load. The
@@ -220,9 +243,9 @@ cost the leading attack too?
 
 ## E. Tests
 
-- Nothing tests the simulator's own bookkeeping for step 25: who is
-  being struck at, how far a fighter has moved, and the time since a pair
-  last struggled. Breaking each left every test passing (review).
+- Nothing tests the simulator's own bookkeeping for steps 25 and 26:
+  who is pressed, and the time since a pair last settled their distance.
+  Breaking each left every test passing (review).
 - "More attackers help less after three or four" has evidence behind it
   but cannot be tested: nothing limits how many can reach one fighter.
 - There is no scenario for a fighter who starts wounded in the body.

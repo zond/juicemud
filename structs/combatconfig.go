@@ -149,12 +149,10 @@ type CombatRules struct {
 	Inner float64
 
 	// ClosingPace is how much of the way a won footwork roll takes a
-	// fighter who is moving closer on an opponent who has just struck at
-	// them, next to one moving away. Closing then happens inside the
-	// reach of the opponent's weapon, so the longer weapon is easier to
-	// keep at its distance than to get inside of. It does not count
-	// against missiles: nothing is in the way of one who runs at an
-	// archer.
+	// fighter who is moving closer while pressed, see Footing.Reach,
+	// next to one moving away. Closing then happens inside the reach of
+	// the opponent's weapon, so the longer weapon is easier to keep at
+	// its distance than to get inside of.
 	ClosingPace float64
 
 	// BackingPace is how fast a fighter moves away from an opponent, next
@@ -204,7 +202,7 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 		"humanoid": {
 			Dodge:         Defence{Skills: map[string]bool{"dodge": true}},
 			Footwork:      map[string]bool{"footwork": true},
-			Retreat:       Retreat{Skills: map[string]bool{"footwork": true}, Stride: 2, Distance: 5, Pace: 1},
+			Retreat:       Retreat{Skills: map[string]bool{"footwork": true}, Stride: 2, Distance: 20, Pace: 1},
 			MultiWield:    Requirement{Challenge: Challenge{Skills: map[string]bool{"multi wielding": true}, Level: 15}, Penalty: 8},
 			MultiTarget:   Requirement{Challenge: Challenge{Skills: map[string]bool{"multi targeting": true}, Level: 15}, Penalty: 8},
 			Protect:       Focus{Challenge: Challenge{Skills: map[string]bool{"protect": true}, Level: 10}, Cost: 0.03},
@@ -279,7 +277,7 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 					HitWeight:      0.04,
 					Vital:          false,
 					BleedMult:      1,
-					Impairs:        map[string]float64{"footwork": -3},
+					Impairs:        map[string]float64{"footwork": -3, "running": -3},
 				},
 				"rightFoot": {
 					Parent:         "rightLeg",
@@ -287,7 +285,7 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 					HitWeight:      0.04,
 					Vital:          false,
 					BleedMult:      1,
-					Impairs:        map[string]float64{"footwork": -3},
+					Impairs:        map[string]float64{"footwork": -3, "running": -3},
 				},
 			},
 		},

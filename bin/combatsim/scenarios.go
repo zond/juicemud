@@ -51,7 +51,7 @@ func person(name string, level float32) side {
 	return side{
 		Name:   name,
 		Health: 10,
-		Skills: map[string]float32{"sword": level, "parry": level, "dodge": level, "block": level, "speed": level, "footwork": level, "unarmed": level, "multi wielding": level, "multi targeting": level, "aggressive stance": level, "defensive stance": level, "aim": level, "protect": level},
+		Skills: map[string]float32{"sword": level, "parry": level, "dodge": level, "block": level, "speed": level, "running": level, "footwork": level, "unarmed": level, "multi wielding": level, "multi targeting": level, "aggressive stance": level, "defensive stance": level, "aim": level, "protect": level},
 		Holds:  map[string]string{"rightHand": "sword"},
 	}
 }
@@ -63,8 +63,8 @@ var aimCost, protectCost = 0.1, 0.03
 // opening is CombatRules.Opening for the fights.
 var opening = structs.DefaultCombatRules().Opening
 
-// footLevels is how many levels of footwork a person loses for each foot
-// that does not work. It is a placeholder.
+// footLevels is how many levels of footwork and of running a person loses
+// for each foot that does not work. It is a placeholder.
 var footLevels = 3.0
 
 // effortPenalty is how many levels the worst effort roll costs.

@@ -78,10 +78,8 @@ type Attack struct {
 	// CombatRules.DefencePenalty. An arrow is very hard to parry and
 	// hard to dodge, and no harder to block.
 	DefencePenalty map[string]float64 `json:",omitempty"`
-	// Missile says the attack leaves the weapon. Walking into it is no
-	// slower than walking, where stepping in under a blade is. Nothing
-	// here reads it: whoever runs the fight does, to set
-	// Footing.Pressed.
+	// Missile says the attack leaves the weapon, so that it is not in
+	// the way of someone walking into it: see Reach.
 	Missile bool
 	// MovePenalty is the levels the attack loses for each metre the
 	// attacker has moved since their last attack: a bow shoots badly on
@@ -461,11 +459,13 @@ func interval(ctx Context, who *Object, targetID string, speed Challenge, pace S
 // Retreat is how a body backs out of a fight: step by step, each a contest
 // over the distance to everyone who is after it.
 type Retreat struct {
-	// Skills are rolled together against each pursuer's footwork. If empty
-	// the body cannot back out.
+	// Skills are rolled together against a pursuer's footwork while the
+	// body is inside the reach of their weapon. If empty the body cannot
+	// back out.
 	Skills map[string]bool
-	// Stride is how many metres further away one step can take the body,
-	// if it wins the contest outright.
+	// Stride is how many metres further away one step inside that reach
+	// can take the body, if it wins the contest outright. Out of reach
+	// it runs, see Retreating.
 	Stride float64
 	// Distance is how far away, in metres, everyone aiming at the body
 	// must be before it can leave.
@@ -490,30 +490,43 @@ func (o *Object) Footing(ctx Context, distance float64) Footing {
 	return Footing{Skills: cfg.Footwork, Distance: distance}
 }
 
-// Retreating is how the object contests distance while it backs out of a
-// fight, from an opponent now at distance, and whether its body can. It
-// wants the opponent one stride further away than they are.
-func (o *Object) Retreating(ctx Context, distance float64) (Footing, bool) {
+// Retreating is how the object contests distance while it gets out of a
+// fight, from an opponent now at distance whose weapon has the given
+// reach, see Attack.Reach, and whether its body can. Inside the reach it
+// backs away, and wants the opponent one stride further off than they
+// are. Out of reach it turns and runs for the distance at which it can
+// leave, and never towards the opponent.
+func (o *Object) Retreating(ctx Context, distance, reach float64) (Footing, bool) {
 	cfg, _ := o.bodyConfig(ctx)
-	return Footing{Skills: cfg.Retreat.Skills, Distance: distance + cfg.Retreat.Stride}, len(cfg.Retreat.Skills) > 0
+	footing := Footing{Skills: cfg.Retreat.Skills, Reach: reach}
+	if footing.pressed(distance) {
+		footing.Distance = distance + cfg.Retreat.Stride
+	} else {
+		footing.Distance, footing.Turned = max(distance, cfg.Retreat.Distance), true
+	}
+	return footing, len(cfg.Retreat.Skills) > 0
 }
 
 // Footing is how a fighter contests the distance to an opponent.
 type Footing struct {
-	// Skills are rolled together. A defender without any does not contest.
-	// An attacker without any still struggles, at level 0.
+	// Skills are rolled together when footwork decides. A defender
+	// without any does not move. An attacker without any still
+	// struggles, at level 0.
 	Skills map[string]bool
 	// Distance is how far away, in metres, the fighter wants the opponent.
 	Distance float64
-	// Effort is rolled when the fighter has to contest the distance, and
-	// its cost comes off their roll. The caller sets it to the effort of
-	// the fighter's kit, see Defences.Effort.
+	// Effort is rolled when the fighter struggles or moves, and its cost
+	// comes off their roll. The caller sets it to the effort of the
+	// fighter's kit, see Defences.Effort.
 	Effort Requirement
-	// Pressed says the opponent's last attack at the fighter was a blow
-	// struck, and not a missile. Closing on a weapon that is in the way
-	// is slower, by CombatRules.ClosingPace. Whoever runs the fight sets
-	// it.
-	Pressed bool
+	// Reach is how far the opponent's weapon reaches, see Attack.Reach,
+	// and 0 if they have none to hand. Inside it the fighter is pressed.
+	// Footwork decides the distance when either fighter is pressed, and
+	// speed when neither is. Whoever runs the fight sets it.
+	Reach float64
+	// Turned says the fighter has turned their back to run, so that
+	// CombatRules.BackingPace does not slow them.
+	Turned bool
 	// Time is how long the fighter has had to move since the distance to
 	// the opponent was last settled. They get no further than their
 	// speed takes them in that time, so with none they stay where they
@@ -521,17 +534,45 @@ type Footing struct {
 	Time time.Duration
 }
 
-// move is where a fighter who sets out from one distance for another gets
-// in the time they have had. Their speed is rolled only if they move.
-func (f Footing) move(ctx Context, who *Object, targetID string, from, to float64, rng *rand.Rand) float64 {
-	if f.Time <= 0 || from == to {
+// stride is how many metres the fighter covers in the time they have had.
+// Their speed and effort are rolled only if they have had any.
+func (f Footing) stride(ctx Context, who *Object, targetID string, rng *rand.Rand) float64 {
+	if f.Time <= 0 {
+		return 0
+	}
+	return who.Speed(ctx, targetID, f.Effort, rng) * f.Time.Seconds()
+}
+
+// backing is the share of their stride the fighter covers when moving away
+// from the opponent.
+func (f Footing) backing(ctx Context) float64 {
+	if f.Turned {
+		return 1
+	}
+	return ctx.ServerConfig().GetCombatRules().BackingPace
+}
+
+// pressed says the fighter is inside the reach of the opponent's weapon
+// at distance.
+func (f Footing) pressed(distance float64) bool {
+	return f.Reach > 0 && distance <= f.Reach
+}
+
+// walk is where a fighter who sets out from one distance for another gets
+// in the time they have had. One who arrives is at exactly that distance,
+// so that they do not set out again for a rounding error.
+func (f Footing) walk(ctx Context, who *Object, targetID string, from, to float64, rng *rand.Rand) float64 {
+	if to == from {
 		return from
 	}
-	stride := who.Speed(ctx, targetID, rng) * f.Time.Seconds()
+	stride := f.stride(ctx, who, targetID, rng)
 	if to > from {
-		stride *= ctx.ServerConfig().GetCombatRules().BackingPace
+		stride *= f.backing(ctx)
 	}
-	return from + max(-stride, min(stride, to-from))
+	if stride >= math.Abs(to-from) {
+		return to
+	}
+	return from + math.Copysign(stride, to-from)
 }
 
 // Speed is how fast bodies move under their own power. It is one server
@@ -550,57 +591,132 @@ type Speed struct {
 
 // DefaultSpeed returns the speed of a server that has set none.
 func DefaultSpeed() Speed {
-	return Speed{Challenge: Challenge{Skills: map[string]bool{"speed": true}, Level: 10}, Pace: 8}
+	return Speed{Challenge: Challenge{Skills: map[string]bool{"running": true}, Level: 10}, Pace: 8}
 }
 
 // Speed rolls how fast the object moves right now, in metres per second.
+// effort is rolled too, and what it costs comes off the speed roll:
+// hurrying is work.
 // Caller must hold write access to the object. rng must not be nil.
-func (o *Object) Speed(ctx Context, targetID string, rng *rand.Rand) float64 {
+func (o *Object) Speed(ctx Context, targetID string, effort Requirement, rng *rand.Rand) float64 {
 	speed := ctx.ServerConfig().GetSpeed()
-	score := 0.0
+	score := -effort.cost(ctx, o, targetID, rng)
 	if speed.HasChallenge() {
-		score = speed.Check(ctx, o, targetID, rng)
+		score += speed.Check(ctx, o, targetID, rng)
 	}
 	return cmp.Or(speed.Pace, DefaultSpeed().Pace) / (2 - Quality(score))
 }
 
-// Approach is the struggle over distance before an attack. It returns the
-// new distance between the two.
+// Settled is how settling a distance ended.
+type Settled struct {
+	// Distance is the new distance between the two, in metres.
+	Distance float64
+	// Attacker and Defender are the metres each moved. The loser of a
+	// struggle over footwork counts as not having moved.
+	Attacker float64
+	Defender float64
+}
+
+// Approach settles the distance between two fighters before an attack.
 //
-// When both already have the distance they want, nothing is rolled, so two
-// fighters who want the same distance never spend effort on it. If the
-// defender does not contest, the attacker gets the distance they want.
-// Otherwise both roll, and the better roll moves the distance towards what
-// that fighter wants: not at all on an even result, all the way on a far
-// better one. Moving closer on an opponent who has just struck goes slower,
-// by CombatRules.ClosingPace, and nobody gets further than their speed takes
-// them in the time they have had. The defender can win, so attacking more
-// often does not give control of the distance.
+// If the defender does not contest, the attacker goes where they want, as
+// far as their speed takes them.
 //
-// Both roll their effort before a struggle, and what it costs comes off
-// their roll. Moving with nobody in the way takes none: what moving costs
-// outside a struggle is for the game's scripts to say.
+// When both already have the distance they want, nothing is rolled and
+// nobody moves.
+//
+// If neither is pressed, see Footing.Reach, nothing is in anybody's way
+// and both run: see run.
+//
+// Otherwise footwork decides. Both roll, and the better roll moves the
+// distance towards what that fighter wants: not at all on an even result,
+// all the way on a far better one, and no further than their speed takes
+// them. Moving closer inside the reach of a weapon goes slower, by
+// CombatRules.ClosingPace. The defender can win, so attacking more often
+// does not give control of the distance.
+//
+// Moving and struggling are work: each fighter who does either rolls their
+// effort, and what it costs comes off their roll.
+//
+// Each fighter has had Footing.Time to move in.
 // Caller must hold write access to both objects. rng must not be nil.
-func Approach(ctx Context, attacker, defender *Object, mine, theirs Footing, distance float64, rng *rand.Rand) float64 {
+func Approach(ctx Context, attacker, defender *Object, mine, theirs Footing, distance float64, rng *rand.Rand) Settled {
 	if len(theirs.Skills) == 0 {
-		return mine.move(ctx, attacker, defender.Unsafe.ID, distance, mine.Distance, rng)
+		to := mine.walk(ctx, attacker, defender.Unsafe.ID, distance, mine.Distance, rng)
+		return Settled{Distance: to, Attacker: math.Abs(to - distance)}
 	}
 	if distance == mine.Distance && distance == theirs.Distance {
-		return distance
+		return Settled{Distance: distance}
+	}
+	if !mine.pressed(distance) && !theirs.pressed(distance) {
+		var m Settled
+		if mine.Distance <= theirs.Distance {
+			m = run(ctx, attacker, defender, mine, theirs, distance, rng)
+		} else {
+			m = run(ctx, defender, attacker, theirs, mine, distance, rng)
+			m.Attacker, m.Defender = m.Defender, m.Attacker
+		}
+		return m
 	}
 	myLevel := attacker.EffectiveSkills(ctx, mine.Skills) - mine.Effort.cost(ctx, attacker, defender.Unsafe.ID, rng)
 	theirLevel := defender.EffectiveSkills(ctx, theirs.Skills) - theirs.Effort.cost(ctx, defender, attacker.Unsafe.ID, rng)
 	myRoll := attacker.Roll(ctx, mine.Skills, defender.Unsafe.ID, myLevel, theirLevel, rng)
 	theirRoll := defender.Roll(ctx, theirs.Skills, attacker.Unsafe.ID, theirLevel, myLevel, rng)
 	margin := (myRoll - theirRoll) / (myRoll + theirRoll)
-	winner, loser, footing := attacker, defender, mine
+	// The effort of the struggle is paid above, so moving rolls none.
+	mine.Effort, theirs.Effort = Requirement{}, Requirement{}
 	if margin < 0 {
-		winner, loser, footing, margin = defender, attacker, theirs, -margin
+		to := theirs.gain(ctx, defender, attacker.Unsafe.ID, distance, -margin, rng)
+		return Settled{Distance: to, Defender: math.Abs(to - distance)}
 	}
-	if footing.Pressed && footing.Distance < distance {
+	to := mine.gain(ctx, attacker, defender.Unsafe.ID, distance, margin, rng)
+	return Settled{Distance: to, Attacker: math.Abs(to - distance)}
+}
+
+// gain is where the distance ends when the fighter has won a struggle
+// over it by margin.
+func (f Footing) gain(ctx Context, who *Object, targetID string, distance, margin float64, rng *rand.Rand) float64 {
+	if f.pressed(distance) && f.Distance < distance {
 		margin *= ctx.ServerConfig().GetCombatRules().ClosingPace
 	}
-	return footing.move(ctx, winner, loser.Unsafe.ID, distance, distance+(footing.Distance-distance)*margin, rng)
+	return f.walk(ctx, who, targetID, distance, distance+(f.Distance-distance)*margin, rng)
+}
+
+// run settles the distance when nothing but speed decides it, between one
+// who wants it no longer than the other does, here the attacker, and that
+// other. While the distance is further or nearer than both want, both
+// move to change it. Once it is between what the two want, the first
+// closes and the other backs off, and the quicker gains on the slower. It
+// never passes what either wants, and the one who closes stops at the edge
+// of the other's reach: getting inside it is for footwork, next time. Both
+// keep moving for all the time they have had, also when neither gains.
+func run(ctx Context, closer, backer *Object, closing, backing Footing, distance float64, rng *rand.Rand) Settled {
+	in := closing.stride(ctx, closer, backer.Unsafe.ID, rng)
+	out := backing.stride(ctx, backer, closer.Unsafe.ID, rng)
+	// While the two agree which way to go, agreed is how far the distance
+	// is from where they stop agreeing, and the steps are how far each
+	// would take it.
+	stepIn, stepOut, agreed, meet := in, out, distance-backing.Distance, backing.Distance
+	if distance < closing.Distance {
+		stepIn, stepOut, agreed, meet = -in*closing.backing(ctx), -out*backing.backing(ctx), distance-closing.Distance, closing.Distance
+	}
+	m := Settled{Distance: distance}
+	if together := stepIn + stepOut; agreed*together > 0 {
+		share := min(1, agreed/together)
+		m.Attacker, m.Defender = share*math.Abs(stepIn), share*math.Abs(stepOut)
+		if share == 1 {
+			m.Distance = max(closing.Reach, m.Distance-together)
+			return m
+		}
+		m.Distance, in, out = meet, in*(1-share), out*(1-share)
+	}
+	if m.Distance < closing.Distance || m.Distance > backing.Distance || closing.Distance == backing.Distance {
+		return m
+	}
+	out *= backing.backing(ctx)
+	m.Attacker, m.Defender = m.Attacker+in, m.Defender+out
+	m.Distance = max(closing.Distance, closing.Reach, min(backing.Distance, m.Distance+out-in))
+	return m
 }
 
 // offDistance is how wrong distance is for the attack: 0 at its best
@@ -616,6 +732,27 @@ func (a *Attack) offDistance(rules CombatRules, distance float64) float64 {
 		return 0
 	}
 	return off / band
+}
+
+// reach is the furthest distance the attack can be made from. With no
+// outer band, on the attack or in the rules, there is no such limit.
+func (a *Attack) reach(rules CombatRules) float64 {
+	outer := cmp.Or(a.Outer, rules.Outer)
+	if outer <= 0 {
+		return math.Inf(1)
+	}
+	return a.Distance + outer
+}
+
+// Reach is how far away, in metres, the attack is in the way of someone
+// who wants to get closer: as far as it can be made from, and nowhere for
+// a missile. Getting around it takes footwork: whoever runs the fight
+// sets Footing.Reach from this.
+func (a *Attack) Reach(ctx Context) float64 {
+	if a.Missile {
+		return 0
+	}
+	return a.reach(ctx.ServerConfig().GetCombatRules())
 }
 
 // distancePenalty is the levels an attack loses when made from distance.
@@ -734,7 +871,7 @@ func (a *Attack) severity(share float64) float64 {
 // Caller must hold write access to both objects. rng must not be nil.
 func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defences, distance float64, rng *rand.Rand) AttackResult {
 	rules := ctx.ServerConfig().GetCombatRules()
-	if distance > a.Distance && a.offDistance(rules, distance) > 1 {
+	if distance > a.reach(rules) {
 		return AttackResult{OutOfReach: true, Next: a.Interval(ctx, attacker, defender.Unsafe.ID, rng)}
 	}
 	defender.SettleBody(ctx)

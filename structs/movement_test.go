@@ -1,0 +1,212 @@
+package structs
+
+import (
+	"math"
+	"testing"
+	"time"
+)
+
+func TestAttackIsInTheWayAsFarAsItReachesUnlessItIsAMissile(t *testing.T) {
+	config := testConfig()
+	ctx := newTestContext(config, time.Unix(1000, 0))
+	blade := Attack{Distance: 1, Outer: 0.5}
+
+	if got := blade.Reach(ctx); got != 1.5 {
+		t.Errorf("a blade reaches %v m, want 1.5", got)
+	}
+	blade.Outer = 0
+	if got, want := blade.Reach(ctx), 1+DefaultCombatRules().Outer; got != want {
+		t.Errorf("a blade with the default band reaches %v m, want %v", got, want)
+	}
+	// With the band turned off the blade strikes from anywhere.
+	config.SetCombatRules(CombatRules{})
+	if got := blade.Reach(ctx); !math.IsInf(got, 1) {
+		t.Errorf("a blade with no band reaches %v m, want no limit", got)
+	}
+	blade.Missile = true
+	if got := blade.Reach(ctx); got != 0 {
+		t.Errorf("a missile is in the way out to %v m, want 0", got)
+	}
+}
+
+func TestPressedIsInsideTheReach(t *testing.T) {
+	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
+	// Even rolls of footwork leave the distance alone. Speed would not:
+	// with no rolls handed out, a run fails the test if footwork is
+	// rolled and moves the distance if it is not.
+	settle := func(from float64, rolls ...float64) float64 {
+		a := fighter("a", 100, map[string]float32{"footwork": 10})
+		d := fighter("d", 100, map[string]float32{"footwork": 10})
+		mine := Footing{Skills: testFootwork, Distance: 0.5, Time: ample, Reach: 3}
+		theirs := Footing{Skills: testFootwork, Distance: 2.5, Time: ample}
+		return Approach(ctx, a, d, mine, theirs, from, fixedRng(t, rolls...)).Distance
+	}
+	if got := settle(3, 0.5, 0.5); got != 3 {
+		t.Errorf("at the edge of reach, even footwork ended at %v m, want 3", got)
+	}
+	// From outside, a run gets to the edge of the reach and no further,
+	// however much time there is.
+	if got := settle(10); got != 3 {
+		t.Errorf("a run at a weapon ended at %v m, want its reach of 3", got)
+	}
+}
+
+func TestArrivingLeavesNoRoundingErrorToWalkOff(t *testing.T) {
+	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
+	for _, from := range []float64{0.1, 0.7, 1.3, 2.9, 17.3} {
+		for _, to := range []float64{0.6, 1.2, 2.5, 15} {
+			a := fighter("a", 100, nil)
+			mine := Footing{Skills: testFootwork, Distance: to, Time: ample}
+			if got := Approach(ctx, a, fighter("crate", 100, nil), mine, Footing{}, from, fixedRng(t)).Distance; got != to {
+				t.Errorf("walking from %v to %v m ended at %v", from, to, got)
+			}
+		}
+	}
+}
+
+func TestRunningTakesEffortOfBoth(t *testing.T) {
+	config := testConfig()
+	config.SetSpeed(Speed{Pace: 6})
+	ctx := newTestContext(config, time.Unix(1000, 0))
+	a := fighter("a", 100, map[string]float32{"footwork": 10, "stamina": 0})
+	d := fighter("d", 100, map[string]float32{"footwork": 10, "stamina": 0})
+	mine := Footing{Skills: testFootwork, Distance: 1, Time: time.Second, Effort: testEffort}
+	theirs := Footing{Skills: testFootwork, Distance: 15, Time: time.Second, Effort: testEffort, Turned: true}
+
+	// The closer rolls the worst effort and the other an even one.
+	worn, fresh := 6/(2-Quality(-15)), 4.0
+	if got, want := Approach(ctx, a, d, mine, theirs, 10, fixedRng(t, 0, 0.5, 0.5, 0.5)).Distance, 10-worn+fresh; !near(got, want) {
+		t.Errorf("a worn out closer ended at %v m, want %v", got, want)
+	}
+	if got, want := Approach(ctx, a, d, mine, theirs, 10, fixedRng(t, 0.5, 0.5, 0, 0.5)).Distance, 10-fresh+worn; !near(got, want) {
+		t.Errorf("a worn out runner ended at %v m, want %v", got, want)
+	}
+	for _, who := range []*Object{a, d} {
+		if who.Unsafe.Skills["stamina"].LastUsedAt == 0 {
+			t.Errorf("running did not use the stamina of %v", who.Unsafe.ID)
+		}
+	}
+}
+
+func TestUselessFeetSlowAPersonsRunning(t *testing.T) {
+	body := DefaultBodyConfigs()["humanoid"]
+	for _, foot := range []string{"leftFoot", "rightFoot"} {
+		if got := body.Parts[foot].Impairs; got["running"] != -3 || got["footwork"] != -3 {
+			t.Errorf("a useless %v changes %v, want 3 levels off running and footwork", foot, got)
+		}
+	}
+}
+
+func TestSpeedDecidesTheDistanceWhenNobodyIsPressed(t *testing.T) {
+	config := testConfig()
+	config.SetSpeed(Speed{Pace: 6}) // 4 m/s on the even roll of no skills.
+	ctx := newTestContext(config, time.Unix(1000, 0))
+	backing := DefaultCombatRules().BackingPace
+	// No rolls are handed out: footwork must not be rolled.
+	run := func(mine, theirs Footing, from float64) float64 {
+		attacker := fighter("a", 100, map[string]float32{"footwork": 10})
+		defender := fighter("d", 100, map[string]float32{"footwork": 30})
+		return Approach(ctx, attacker, defender, mine, theirs, from, fixedRng(t)).Distance
+	}
+	wants := func(distance float64, d time.Duration) Footing {
+		return Footing{Skills: testFootwork, Distance: distance, Time: d}
+	}
+	second := time.Second
+	turned := wants(15, second)
+	turned.Turned = true
+
+	for _, tc := range []struct {
+		name         string
+		mine, theirs Footing
+		from, want   float64
+	}{
+		{"both closing", wants(1, second), wants(15, second), 30, 22},
+		{"both closing, the defender wants less", wants(15, second), wants(1, second), 30, 22},
+		{"a chase gains by the difference in speed", wants(1, second), wants(15, second), 10, 10 - 4 + 4*backing},
+		{"one who has turned to run is not slowed", wants(1, second), turned, 10, 10},
+		{"closing together, then a chase", wants(1, second), wants(15, second), 17, 15 - 3 + 3*backing},
+		{"both backing", wants(15, second), wants(10, second), 1, 1 + 8*backing},
+		{"a chase stops at what the closer wants", wants(1, time.Minute), wants(15, time.Minute), 10, 1},
+		{"both stop where both want to be", wants(2, time.Minute), wants(2, time.Minute), 10, 2},
+		{"no time, no movement", wants(1, 0), wants(15, 0), 10, 10},
+		{"only one has had time", wants(1, second), wants(15, 0), 10, 6},
+	} {
+		if got := run(tc.mine, tc.theirs, tc.from); !near(got, tc.want) {
+			t.Errorf("%s: ended at %v m, want %v", tc.name, got, tc.want)
+		}
+	}
+
+	// A quicker backer gets away from a slower closer, as far as they want.
+	slow := wants(1, second)
+	slow.Time = second / 2
+	if got := run(slow, turned, 10); !near(got, 12) {
+		t.Errorf("the quicker runner ended at %v m, want 12", got)
+	}
+	if got := run(slow, turned, 14); !near(got, 15) {
+		t.Errorf("the quicker runner ended at %v m, want the 15 they wanted", got)
+	}
+}
+
+func TestFootworkDecidesWhenEitherIsPressed(t *testing.T) {
+	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
+	for _, pressed := range [][2]bool{{true, false}, {false, true}, {true, true}} {
+		attacker := fighter("a", 100, map[string]float32{"footwork": 10})
+		defender := fighter("d", 100, map[string]float32{"footwork": 10})
+		reach := map[bool]float64{true: inReach}
+		mine := Footing{Skills: testFootwork, Distance: 2.5, Time: ample, Reach: reach[pressed[0]]}
+		theirs := Footing{Skills: testFootwork, Distance: 0.5, Time: ample, Reach: reach[pressed[1]]}
+		// Even rolls leave the distance alone. Speed alone would not: the
+		// closer is quicker than one who backs.
+		if got := Approach(ctx, attacker, defender, mine, theirs, 1.5, fixedRng(t, 0.5, 0.5)).Distance; !near(got, 1.5) {
+			t.Errorf("pressed %v: even footwork ended at %v m, want 1.5", pressed, got)
+		}
+	}
+}
+
+func TestSettlingTellsHowFarEachMoved(t *testing.T) {
+	config := testConfig()
+	config.SetSpeed(Speed{Pace: 6}) // 4 m/s on the even roll of no skills.
+	ctx := newTestContext(config, time.Unix(1000, 0))
+	backing := DefaultCombatRules().BackingPace
+	a := fighter("a", 100, map[string]float32{"footwork": 10})
+	d := fighter("d", 100, map[string]float32{"footwork": 10})
+	wants := func(distance float64, pressed bool) Footing {
+		return Footing{Skills: testFootwork, Distance: distance, Time: time.Second, Reach: map[bool]float64{true: inReach}[pressed]}
+	}
+
+	// In a chase both move the whole time, though the distance changes
+	// by the difference only.
+	got := Approach(ctx, a, d, wants(1, false), wants(15, false), 10, fixedRng(t))
+	if !near(got.Attacker, 4) || !near(got.Defender, 4*backing) {
+		t.Errorf("a chase moved the two %v and %v m, want 4 and %v", got.Attacker, got.Defender, 4*backing)
+	}
+	// The same with the one who backs attacking.
+	got = Approach(ctx, a, d, wants(15, false), wants(1, false), 10, fixedRng(t))
+	if !near(got.Attacker, 4*backing) || !near(got.Defender, 4) {
+		t.Errorf("a chase moved the two %v and %v m, want %v and 4", got.Attacker, got.Defender, 4*backing)
+	}
+	// Closing together, each stops where both stop wanting it.
+	got = Approach(ctx, a, d, wants(2, false), wants(2, false), 6, fixedRng(t))
+	if !near(got.Attacker, 2) || !near(got.Defender, 2) {
+		t.Errorf("closing 4 m together moved the two %v and %v m, want 2 each", got.Attacker, got.Defender)
+	}
+	// Closing together and then a chase: the metres of both parts count.
+	got = Approach(ctx, a, d, wants(1, false), wants(15, false), 17, fixedRng(t))
+	if !near(got.Attacker, 4) || !near(got.Defender, 1+3*backing) {
+		t.Errorf("closing and then a chase moved the two %v and %v m, want 4 and %v", got.Attacker, got.Defender, 1+3*backing)
+	}
+	// The winner of a struggle moved, the loser did not.
+	got = Approach(ctx, a, d, wants(3, true), wants(1, true), 1, fixedRng(t, 0.75, 0.25))
+	if !near(got.Attacker, 1) || got.Defender != 0 {
+		t.Errorf("a won struggle moved the two %v and %v m, want 1 and 0", got.Attacker, got.Defender)
+	}
+	got = Approach(ctx, a, d, wants(1, false), wants(3, true), 1, fixedRng(t, 0.25, 0.75))
+	if got.Attacker != 0 || !near(got.Defender, 1) {
+		t.Errorf("a lost struggle moved the two %v and %v m, want 0 and 1", got.Attacker, got.Defender)
+	}
+	// Nobody in the way.
+	got = Approach(ctx, a, d, wants(1, false), Footing{}, 3, fixedRng(t))
+	if !near(got.Attacker, 2) || got.Defender != 0 {
+		t.Errorf("walking up moved the two %v and %v m, want 2 and 0", got.Attacker, got.Defender)
+	}
+}
