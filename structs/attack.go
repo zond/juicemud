@@ -11,15 +11,15 @@ import (
 type Attack struct {
 	// Skills are rolled together for the force of the attack.
 	Skills map[string]bool
-	// Damage is the damage per damage type of a perfect, unopposed blow,
-	// before anything a critical hit adds.
+	// Damage is the damage per damage type of an unopposed blow, before
+	// anything a critical hit adds and before Power stretches it.
 	Damage map[string]float64
 	// CriticalShare is the share of the force that must be left for the
 	// hit to be critical. 0 means the attack is never critical.
 	CriticalShare float64
 	// CriticalDamage is what a critical hit adds per damage type, scaled
-	// by its severity. A perfect blow does Damage plus all of this, and no
-	// hit does more, at any skill level.
+	// by its severity. An unopposed blow does Damage plus all of this,
+	// and only Power makes a hit do more.
 	CriticalDamage map[string]float64
 	// Penetration is how many levels the attack takes off armour's
 	// protection, per damage type.
@@ -30,8 +30,8 @@ type Attack struct {
 	Weapon     Gear
 	WearFactor float64
 	// Handling is how hard the attack is to make well, as a level. It is
-	// the level of the speed roll and of the aim roll, and the mark a
-	// blow's force must pass to spare the weapon.
+	// the level of the speed roll, the power roll and the aim roll, and
+	// the mark a blow's force must pass to spare the weapon.
 	Handling float64
 	// Sparing is the most of the wear, from 0 to 1, that a clean blow can
 	// avoid. A blow no stronger than an even roll at Handling wears the
@@ -39,9 +39,9 @@ type Attack struct {
 	// the stronger it is. 0 means the weapon wears the same for everyone,
 	// as a rifle barrel does.
 	Sparing float64
-	// Penalty is how many levels the attack roll, the speed roll and the
-	// aim roll lose to how the weapon is held, such as a two-handed sword
-	// in one hand.
+	// Penalty is how many levels the attack roll, the speed roll, the
+	// power roll and the aim roll lose to how the weapon is held, such as
+	// a two-handed sword in one hand.
 	Penalty float64
 	// Stance is the stance the attacker fights in.
 	Stance Stance
@@ -86,6 +86,14 @@ type Attack struct {
 	// the move. Moved is those metres, set by whoever runs the fight.
 	MovePenalty float64
 	Moved       float64
+	// Power is the skills rolled against Handling when a blow gets
+	// through, for the weight behind it: the damage is as written for an
+	// even roll, more for a better one and less for a worse, see
+	// CombatRules.PowerStretch. Without any nothing is rolled, and the
+	// damage is as written. They should be skills that Skills does not
+	// name: one rolled for the force has been used that instant, and is
+	// as tired as it gets when rolled again for the power.
+	Power map[string]bool
 	// Speed is the skills rolled against Handling after each attack to
 	// pick the time to the next one: Pace for an even roll, less for a
 	// better one and more for a worse, see CombatRules.Stretch. Without
@@ -453,7 +461,7 @@ func interval(ctx Context, who *Object, targetID string, speed Challenge, pace S
 	if speed.HasChallenge() {
 		score = speed.Check(ctx, who, targetID, rng)
 	}
-	return time.Duration(float64(pace.Duration()) / ctx.ServerConfig().GetCombatRules().stretch(score-cost))
+	return time.Duration(float64(pace.Duration()) / stretch(score-cost, ctx.ServerConfig().GetCombatRules().Stretch))
 }
 
 // Retreat is how a body backs out of a fight: step by step, each a contest
@@ -604,7 +612,7 @@ func (o *Object) Speed(ctx Context, targetID string, effort Requirement, rng *ra
 	if speed.HasChallenge() {
 		score += speed.Check(ctx, o, targetID, rng)
 	}
-	return cmp.Or(speed.Pace, DefaultSpeed().Pace) * ctx.ServerConfig().GetCombatRules().stretch(score)
+	return cmp.Or(speed.Pace, DefaultSpeed().Pace) * stretch(score, ctx.ServerConfig().GetCombatRules().Stretch)
 }
 
 // Settled is how settling a distance ended.
@@ -734,6 +742,17 @@ func (a *Attack) offDistance(rules CombatRules, distance float64) float64 {
 	return off / band
 }
 
+// power rolls the weight behind a blow that got through, and returns what
+// its damage is multiplied by. What the weapon loses in too few hands
+// comes off the roll, as it does off every roll made with the weapon.
+func (a *Attack) power(ctx Context, attacker *Object, targetID string, rng *rand.Rand) float64 {
+	if len(a.Power) == 0 {
+		return 1
+	}
+	challenge := Challenge{Skills: a.Power, Level: float32(a.Handling)}
+	return stretch(challenge.Check(ctx, attacker, targetID, rng)-a.Penalty, ctx.ServerConfig().GetCombatRules().PowerStretch)
+}
+
 // reach is the furthest distance the attack can be made from. With no
 // outer band, on the attack or in the rules, there is no such limit.
 func (a *Attack) reach(rules CombatRules) float64 {
@@ -819,6 +838,10 @@ func (a *Attack) land(ctx Context, attacker, defender *Object, cfg BodyConfig, l
 		for damageType, amount := range a.CriticalDamage {
 			landed[damageType] += amount * result.Severity
 		}
+	}
+	power := a.power(ctx, attacker, defender.Unsafe.ID, rng)
+	for damageType := range landed {
+		landed[damageType] *= power
 	}
 	result.Damage, result.Severed = defender.takeHit(ctx, cfg, result.Part, landed)
 	if !defender.Dead() {

@@ -115,7 +115,7 @@ depends on what the skill is to the action.
 | buys a gain at a price | **Trade.** The gain is as written at an even roll, nothing at the worst and double at the best. The price is the other way round. | Stances, aiming, protecting |
 | can spare what it uses | **Finesse.** Nothing up to an even roll, rising towards a written share the better it is. | Weapon wear (from the force of the attack roll), armour deflection (from the same roll as armour use) |
 | sets how fast, between two ends | **Rate.** The quality picks a place between the slowest and the fastest. For healing the slowest is not at all, and for taking a stance the fastest is no time. | Healing, time to take a stance |
-| sets how fast, with no fastest | **Stretch.** An even roll gives the written speed. Each level better is worth the same share more, and each level worse the same share less: ten levels are 26%, and a hundred are ten times, which is also the most a roll can do. The hundred is one number in the combat rules. | Time between attacks, steps back, movement speed |
+| sets how fast or how much, with no top | **Stretch.** An even roll gives the written speed or damage. Each level better is worth the same share more, and each level worse the same share less: ten levels are 26%, and a hundred are ten times, which is also the most a roll can do. The hundred is one number in the combat rules, and damage has its own, 40. | Time between attacks, steps back, movement speed, damage by power |
 
 One effect is not a roll's own: a parry that stops a blow outright
 leaves the attacker [open](#phases) for a fixed number of levels. It
@@ -133,6 +133,7 @@ Rolls are made at the moment of the action they affect:
 | Footwork | Once each per attack while either fighter is [pressed](#distance), unless both have the distance they want or the target does not contest it |
 | Parry, dodge, block | Once each per attack that reaches them |
 | Effort | Once per attack made, once per attack defended against, and once each time a fighter struggles over the distance or moves to change it, if the body has an effort challenge. More often with a weapon in too few hands |
+| Power | Once per blow that gets through, if the attack names power skills |
 | Speed | Once per attack, to time the next one |
 | Movement speed | Once each time a fighter moves to change the distance |
 | Armour use | Once per layer, per hit that reaches it |
@@ -150,8 +151,9 @@ Rolls are made at the moment of the action they affect:
 The attacker rolls once, at their skill level for that attack plus modifiers.
 The result is the attack's *force*.
 
-Each attack has written damage per damage type. That is the damage of a
-perfect, unopposed blow. Only a [critical hit](#critical-hits) does more.
+Each attack has written damage per damage type. That is the damage of an
+unopposed blow. A [critical hit](#critical-hits) does more, and so does
+a blow with more [power](#damage) behind it.
 
 ### Effort
 
@@ -294,8 +296,8 @@ A fighter with several attacks wants one distance, that of their main
 attack, and contests it with the target of that attack. A swordsman does
 not step in to punch: the fist waits until the fight is within its reach.
 The main attack is the one the fighter can expect the most damage from:
-the damage of its perfect blow at the level they have learnt its skills
-to, less what a bad grip costs. A dagger master leads
+its written damage at the level they have learnt its skills to, less
+what a bad grip costs. A dagger master leads
 with the dagger though a sword hits harder. Of equals it is the one whose
 part comes first in sorted order. Nothing is rolled for the choice, and
 tiredness, a worn weapon and a parried weapon do not change it, so the lead does not
@@ -442,6 +444,22 @@ Skill levels keep their meaning through this. A defence far below the attack
 removes almost nothing, and one close to it removes most of it. Several
 defences add up, mildly: three defences equal to the attacker's skill are
 about as good as one defence eight levels higher.
+
+Getting a blow home and putting weight behind it are different
+abilities, so an attack can name *power* skills beside its attack
+skills: strength for a sword, say. They are rolled when a blow gets
+through, against the attack's [handling level](#weapons), and the
+result [stretches](#rolls) the damage, the critical damage with it. An
+even roll gives the damage as above. Ten levels better give 78% more,
+with 40 levels for ten times. That is steeper than for speed, because
+hitting counts for much more than hitting hard: at the 100 of speed,
+strength was hardly worth training. What a weapon loses
+[in too few hands](#holding) comes off this roll too. An attack that
+names no power skills rolls nothing.
+
+Power skills should not be the attack's own skills. Those have just been
+rolled for the force, and a skill with a recharge time is spent when it
+is rolled again in the same instant.
 
 ### Critical hits
 
@@ -663,9 +681,10 @@ An object is a weapon if it names a weapon type. A weapon type has a map of
 has `stab` and `throw`; a rifle has `shoot` and `butt`.
 
 Each attack has its own verb, written damage and penetration per damage type,
-attack skills, best distance and band, wear factor and sparing share, and
-a *handling level*: how hard the attack is to make well. One level does
-three jobs. The attack's speed skills are rolled against it, its
+attack skills, [power](#damage) skills, best distance and band, wear
+factor and sparing share, and a *handling level*: how hard the attack is
+to make well. One level does four jobs. The attack's speed skills are
+rolled against it, its power skills are rolled against it, its
 [aiming](#aiming-and-protecting) skills are rolled against it, and a
 blow's force is measured against it to see whether the weapon is
 [spared](#condition). The attack also has the cost of aiming.
@@ -684,8 +703,8 @@ A fighter stores a map from body part to the object that part holds. A part
 holds one thing. A two-handed sword appears under both hands.
 
 A weapon can be held with fewer parts than it wants. Every roll made with
-it, attack, parry, block, speed and aim, is then lowered by its penalty for
-each missing hand, and it takes
+it, attack, parry, block, speed, power and aim, is then lowered by its
+penalty for each missing hand, and it takes
 [more effort](#effort). This is one rule for losing a hand in a fight and
 for choosing to swing a greatsword one-handed with a shield in the other.
 
@@ -1090,6 +1109,7 @@ line on what its simulation showed and what changed because of it, under
 | 25 | Missiles: speed as a server setting, movement held to speed and time, slower closing only on one who strikes, attacks that are worse on the move and harder to defend against | Does an archer win from far off and lose up close, and do shield and armour help? | simulated |
 | 26 | Running: speed decides the distance when nobody is inside a weapon's reach, fleeing becomes a race out of reach, hurrying takes effort, hurt feet slow running | Is a backing archer caught? Can a fighter still get away, and not on one foot? | simulated |
 | 27 | Stretch: time between attacks and movement speed grow with skill without a top | Does anything change at the built-in strength? | simulated |
+| 28 | Power: skills of their own for the damage of a blow | Is strength worth training, next to skill with the weapon and speed? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -2494,4 +2514,41 @@ the pace, which is the time they took before. 2,000 fights each.
 - A bad roll now costs more. The worst roll in a hundred is about 48%
   slower than even, where the old worst of all was 33%. No roll changes
   a time or a speed by more than ten times.
+- Not accepted yet.
+
+### Step 28: power
+
+Damage had a top: the written damage, whatever the attacker's skill.
+More skill only got a larger share of it through the defences. An attack
+can now name power skills, rolled when a blow gets through, that stretch
+the damage. The test weapons roll `strength` against their handling
+level, and every test fighter has strength at their level. 2,000 fights
+each, A's wins.
+
+| A's edge over an equal B | A wins |
+|---|---|
+| 5 better at strength | 58% |
+| 10 better at strength | 63% |
+| 20 better at strength | 69% |
+| 10 better at strength, B 10 better at speed | 56% |
+| 10 better at speed | 58% |
+| 2 better at sword | 71% |
+
+- Ten levels of strength are worth a little more than ten of speed, and
+  far less than two with the weapon.
+- With the 100 levels of the speed stretch, strength was hardly worth
+  training. So damage has its own number, 40.
+- The first version rolled `strength` and `sword` together, with 20
+  levels for ten times. The review found that it rolled `sword` twice in
+  one instant, once for the force and once for the power. With a
+  recharge time on the skill the second roll failed nearly every time,
+  and the two test fights with such skills lasted minutes. It also made
+  the average blow 30% stronger, and took 4 points from shields and
+  armour. With strength alone and 40 levels, the average blow is 7%
+  stronger, and a shield against none wins 75% where it was 77%.
+- "Better at everything" now includes strength. One fighter 5 better
+  than a line of 20 beats all of them 21% of the time, where it was
+  11%, and one against three wins 67% where it was 59%.
+- Equal fights take as long as before, within 3 seconds. The built-in
+  fist names no power skills, so strength does nothing for a punch.
 - Not accepted yet.

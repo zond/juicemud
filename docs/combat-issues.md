@@ -47,8 +47,8 @@ weapon does not. A fighter who changes target has their next attack timed
 afresh, so it can come while they are still open, and then it loses the
 levels too. The marks on items are never removed, only overwritten.
 
-**A17. Bad condition lowers attack, parry and block but not speed or
-aim (review).** Too few hands lowers all five. Decided so, with no reason
+**A17. Bad condition lowers attack, parry and block but not speed,
+power or aim (review).** Too few hands lowers all six. Decided so, with no reason
 written down.
 
 **A18. A weapon type that names no default attack cannot attack
@@ -68,8 +68,8 @@ a recovery time for its dodge.
 do (review).** It adds all the critical damage whatever the critical
 share, so a pen knife with 1 damage and 8 critical leads over a sword
 with 6, even with a share that never lets it be critical. Pace is left
-out, and the level scales the damage without limit though no blow does
-more than its written damage.
+out, and so are the power skills: a strong fighter may lead with the
+wrong attack.
 
 **A22. A hurt hand can move the lead (review).** The main attack leaves
 out wear and tiredness so that the lead holds still, but a hurt hand
@@ -213,8 +213,21 @@ cost the leading attack too?
 - Healing and the time to take a stance still use the rate rule, between
   two ends. Should they stretch too, so that there is one rule for "how
   fast"?
-- Damage has a top: the written damage, whatever the skill. A separate
-  damage roll that stretches it is being tried.
+- The power stretch, 40 levels for ten times the damage, was picked so
+  that ten levels of strength are worth about ten of speed. It makes
+  blows vary more, and the average blow 7% stronger.
+- A skill named for both the force and the power of an attack is rolled
+  twice in one instant, and fails the second time if it has a recharge
+  time (review). The same holds for a speed skill. Proposed: rolls the
+  engine times itself, attack, power and speed, ignore recharge.
+- Only the grip lowers power. Tiredness, handicaps, a worn weapon and
+  the opening after a parry do not, though boxers hit less hard when
+  tired (review).
+- Power makes the blow that gets through stronger, and wears the
+  attacker's weapon more. It does not help against armour or wear a
+  shield that blocks (review).
+- The built-in fist names no power skills.
+- Nothing tells a script or the fight text how much power a blow had.
 - "It is harder to flee when tired" asked for 30 points and now asks for
   20. Since step 26 about 31% of the fresh got away, against 0% of the
   tired, which held with no room. Step 27 made it 29% to 30%.

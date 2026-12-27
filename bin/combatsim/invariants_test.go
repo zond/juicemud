@@ -165,6 +165,8 @@ func TestFightsMatchWhatIsKnown(t *testing.T) {
 		{"more skill wins more", elo, "A 2 better at sword only", even, 0.1, aWins},
 		{"more skill wins more", elo, "A 5 better at sword only", "A 2 better at sword only", 0.05, aWins},
 
+		{"the stronger hits harder", plain, "A 10 better at strength only", even, 0.05, aWins},
+		{"the stronger hits harder", plain, "A 20 better at strength only", "A 10 better at strength only", 0.03, aWins},
 		{"armour helps", plain, "A leather, B none", even, 0.1, aWins},
 		{"heavier armour helps more", plain, "A mail, B none", "A leather, B none", 0.1, aWins},
 		{"heavier armour helps more", plain, "A plate, B mail", even, 0.1, aWins},

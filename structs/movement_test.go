@@ -226,7 +226,7 @@ func TestStretchIsHeldToTenTimesAndCanBeTurnedOff(t *testing.T) {
 		{0, 50, 1},
 		{-5, 50, 1},
 	} {
-		if got := (CombatRules{Stretch: tc.stretch}).stretch(tc.score); !near(got, tc.want) {
+		if got := stretch(tc.score, tc.stretch); !near(got, tc.want) {
 			t.Errorf("stretch %v, score %v: times %v, want %v", tc.stretch, tc.score, got, tc.want)
 		}
 	}

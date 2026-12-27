@@ -9,7 +9,7 @@ import (
 	"github.com/zond/juicemud/structs"
 )
 
-// swordDamage and swordCritical are what a perfect sword blow does, and what
+// swordDamage and swordCritical are what an unopposed sword blow does, and what
 // the most severe critical hit adds to it. swordShare is the share of its
 // force a sword blow must keep to be critical. They are variables so that a
 // run can try other values.
@@ -22,6 +22,7 @@ var beyond = 0.5
 func sword() *structs.Attack {
 	return &structs.Attack{
 		Skills:         map[string]bool{"sword": true},
+		Power:          map[string]bool{"strength": true},
 		Damage:         map[string]float64{"slashing": swordDamage},
 		CriticalShare:  swordShare,
 		CriticalDamage: map[string]float64{"slashing": swordCritical},
@@ -51,7 +52,7 @@ func person(name string, level float32) side {
 	return side{
 		Name:   name,
 		Health: 10,
-		Skills: map[string]float32{"sword": level, "parry": level, "dodge": level, "block": level, "speed": level, "running": level, "footwork": level, "unarmed": level, "multi wielding": level, "multi targeting": level, "aggressive stance": level, "defensive stance": level, "aim": level, "protect": level},
+		Skills: map[string]float32{"sword": level, "parry": level, "dodge": level, "block": level, "speed": level, "strength": level, "running": level, "footwork": level, "unarmed": level, "multi wielding": level, "multi targeting": level, "aggressive stance": level, "defensive stance": level, "aim": level, "protect": level},
 		Holds:  map[string]string{"rightHand": "sword"},
 	}
 }
@@ -204,6 +205,10 @@ func spear() *structs.Attack {
 	return s
 }
 
+func strength(edge float32) func(*side) {
+	return func(s *side) { s.Skills["strength"] += edge }
+}
+
 func footwork(edge float32) func(*side) {
 	return func(s *side) { s.Skills["footwork"] += edge }
 }
@@ -337,6 +342,10 @@ func scenarios() []scenario {
 		both(scenario{Name: "all three, A 2 better at sword", A: with(person("A", 10), swordOnly(2)), B: person("B", 10)}, shield),
 		both(scenario{Name: "all three, A 5 better at sword", A: with(person("A", 10), swordOnly(5)), B: person("B", 10)}, shield),
 		{Name: "A has a shield, B has none", A: with(person("A", 10), shield), B: person("B", 10)},
+		{Name: "A 5 better at strength only", A: with(person("A", 10), strength(5)), B: person("B", 10)},
+		{Name: "A 10 better at strength only", A: with(person("A", 10), strength(10)), B: person("B", 10)},
+		{Name: "A 20 better at strength only", A: with(person("A", 10), strength(20)), B: person("B", 10)},
+		{Name: "A 10 better at strength, B 10 better at speed", A: with(person("A", 10), strength(10)), B: with(person("B", 10), func(s *side) { s.Skills["speed"] += 10 })},
 		{Name: "A 10 better at speed only", A: with(person("A", 10), func(s *side) { s.Skills["speed"] += 10 }), B: person("B", 10)},
 		{Name: "A cannot parry, B can", A: with(person("A", 10), noParry), B: person("B", 10)},
 		{Name: "A dagger, B sword", A: with(person("A", 10), holding("", "dagger")), B: person("B", 10)},

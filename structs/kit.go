@@ -225,8 +225,8 @@ func armourLoad(worn map[string][]Armour) float64 {
 // order. The fighter picks their distance by it, and it pays no handicap
 // for the other parts attacking beside it.
 //
-// What to expect is the damage of a perfect blow at the level the fighter
-// knows the attack's skills to, less what the grip costs. A dagger master
+// What to expect is the written damage at the level the fighter knows the
+// attack's skills to, less what the grip costs. Power is left out. A dagger master
 // leads with the dagger, though a sword hits harder. Nothing is rolled.
 // Whatever comes and goes during a fight is left out, so that the lead
 // does not change from blow to blow: tiredness, what hurt parts take off

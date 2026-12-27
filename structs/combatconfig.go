@@ -180,17 +180,24 @@ type CombatRules struct {
 	// means skill does not change speed. No roll changes a speed by more
 	// than ten times, see stretch.
 	Stretch float64
+
+	// PowerStretch is the same for the damage of a blow, by the roll of
+	// the attack's Power skills. It is smaller than Stretch: getting a
+	// blow home counts for far more than the weight behind it, and at
+	// 100 strength was hardly worth training.
+	PowerStretch float64
 }
 
 // stretch is what a quantity that grows with skill is multiplied by for a
-// roll with this score in levels: 1 for an even roll. It stays between a
-// tenth and ten, so that a small Stretch, or a skill rolled again before
-// it has recharged at all, cannot make a time zero or endless.
-func (r CombatRules) stretch(score float64) float64 {
-	if r.Stretch <= 0 {
+// roll with this score in levels, when so many levels are worth ten
+// times: 1 for an even roll. It stays between a tenth and ten, so that a
+// small number of levels, or a skill rolled again before it has recharged
+// at all, cannot make a time zero or endless.
+func stretch(score, levels float64) float64 {
+	if levels <= 0 {
 		return 1
 	}
-	return math.Pow(10, max(-1, min(1, score/r.Stretch)))
+	return math.Pow(10, max(-1, min(1, score/levels)))
 }
 
 // UnmarshalJSON reads the rules over the built-in ones, so that a server
@@ -207,7 +214,7 @@ func (r *CombatRules) UnmarshalJSON(data []byte) error {
 
 // DefaultCombatRules returns the combat rules of a server that has set none.
 func DefaultCombatRules() CombatRules {
-	return CombatRules{DefencePenalty: 3, EdgePenalty: 6, Outer: 0.5, Inner: 1.2, ClosingPace: 0.8, BackingPace: 0.7, Opening: 3, Recovery: 2.0 / 3, Stretch: 100}
+	return CombatRules{DefencePenalty: 3, EdgePenalty: 6, Outer: 0.5, Inner: 1.2, ClosingPace: 0.8, BackingPace: 0.7, Opening: 3, Recovery: 2.0 / 3, Stretch: 100, PowerStretch: 40}
 }
 
 // DefaultBodyConfigs returns the built-in body configurations.
