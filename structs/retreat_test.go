@@ -39,20 +39,23 @@ func TestRetreatMovesTheDistanceByTheContest(t *testing.T) {
 	chaser.Unsafe.ID = "chaser"
 	step := func(from float64, rolls ...float64) float64 {
 		away, _ := runner.Retreating(ctx, from)
-		return Approach(ctx, runner, chaser, away, chaser.Footing(ctx, 1), from, fixedRng(t, rolls...))
+		after := chaser.Footing(ctx, 1)
+		away.Time, after.Time = ample, ample
+		return Approach(ctx, runner, chaser, away, after, from, fixedRng(t, rolls...))
 	}
 
 	// Rolls of 0.75 against 0.25 are a margin of a half: half a stride.
 	if got := step(1, 0.75, 0.25); !near(got, 2) {
 		t.Errorf("a won step back ends at %v m, want 2", got)
 	}
-	// The chaser can win, and closes half the way back to 1 metre, at the
-	// closing pace.
-	if got := step(3, 0.25, 0.75); !near(got, 3-DefaultCombatRules().ClosingPace) {
-		t.Errorf("a lost step back ends at %v m, want %v", got, 3-DefaultCombatRules().ClosingPace)
+	// The chaser can win, and closes half the way back to 1 metre. Nobody
+	// is striking at them, so the closing pace does not slow them.
+	if got := step(3, 0.25, 0.75); !near(got, 2) {
+		t.Errorf("a lost step back ends at %v m, want 2", got)
 	}
 	// Nobody contests: a full stride.
 	away, _ := runner.Retreating(ctx, 1)
+	away.Time = ample
 	if got := Approach(ctx, runner, chaser, away, Footing{}, 1, fixedRng(t)); got != 3 {
 		t.Errorf("an uncontested step back ends at %v m, want 3", got)
 	}

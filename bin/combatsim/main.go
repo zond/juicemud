@@ -4,12 +4,14 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"flag"
 	"fmt"
 	"io"
 	"log"
 	"maps"
+	"math"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
@@ -27,6 +29,7 @@ const fightLimit = 30 * time.Minute
 type simContext struct {
 	context.Context
 	now    time.Time
+	start  time.Time
 	config *structs.ServerConfig
 }
 
@@ -61,6 +64,12 @@ type side struct {
 	AimStrength, ProtectStrength float32
 	// Hurt is the damage each body part has taken before the fight.
 	Hurt map[string]float32
+	// Kites makes the side keep to its best distance even with an attack
+	// that is spoilt by moving.
+	Kites bool
+	// Drawn makes the side's first attacks come at once: an arrow already
+	// on the string.
+	Drawn bool
 	// FleeAt makes the side back out of the fight once their health is at
 	// or below this share of full. 1 is from the start, 0 never.
 	FleeAt float32
@@ -74,24 +83,29 @@ const stepBack = "step back"
 
 // footing is how the fighter contests distance with an opponent now at
 // distance: for the best distance of its main attack, or to get further
-// away if it flees.
-func (f *fighter) footing(ctx *simContext, distance float64) structs.Footing {
+// away if it flees. since is how long ago the distance was last settled.
+func (f *fighter) footing(ctx *simContext, opponent *fighter, distance float64, since time.Duration) structs.Footing {
 	var footing structs.Footing
 	if f.fleeing {
 		footing, _ = f.object.Retreating(ctx, distance)
 	} else if attack, found := f.attacks[f.main]; found {
 		footing = f.object.Footing(ctx, attack.Distance)
+		// One whose attack is spoilt by moving stands still while the
+		// target is in reach, and so lets the opponent pick the distance.
+		if attack.MovePenalty > 0 && !f.Kites && distance <= attack.Distance+attack.Outer {
+			footing = structs.Footing{Distance: distance}
+		}
 	}
-	footing.Effort = f.defences.Effort
+	footing.Effort, footing.Time, footing.Pressed = f.defences.Effort, since, f.pressedBy[opponent]
 	return footing
 }
 
 // contesting is the fighter's footing against one opponent. A fighter
 // contests the distance with the target of its main attack only, and one
 // who flees with everybody.
-func (f *fighter) contesting(ctx *simContext, opponent *fighter, distance float64) structs.Footing {
+func (f *fighter) contesting(ctx *simContext, opponent *fighter, distance float64, since time.Duration) structs.Footing {
 	if f.fleeing || f.contests() == opponent {
-		return f.footing(ctx, distance)
+		return f.footing(ctx, opponent, distance, since)
 	}
 	return structs.Footing{}
 }
@@ -127,6 +141,9 @@ func (f *fighter) ready(ctx *simContext, enemies []*fighter, rng *rand.Rand) {
 		if _, timed := f.nexts[key]; !timed {
 			attack := f.attacks[key]
 			f.nexts[key] = ctx.now.Add(attack.Interval(ctx, f.object, f.targets[key].Name, rng))
+			if f.Drawn && ctx.now.Equal(ctx.start) {
+				f.nexts[key] = ctx.now
+			}
 		}
 	}
 }
@@ -204,6 +221,9 @@ type scenario struct {
 	// fight at once.
 	Line         int
 	SkillConfigs map[string]structs.SkillConfig
+	// Start is how far apart, in metres, the two sides are when the fight
+	// begins. Zero is as far as the longer weapon wants.
+	Start float64
 	// NoOpening turns off CombatRules.Opening for the scenario.
 	NoOpening bool
 	// Effort is what fighting takes out of a person. See BodyConfig.Effort.
@@ -225,6 +245,13 @@ type fighter struct {
 	// each is next due, by the body part that attacks.
 	attacks map[string]structs.Attack
 	nexts   map[string]time.Time
+	// entered is when the fighter joined the fight.
+	entered time.Time
+	// moved is how many metres the fighter has moved since their last
+	// attack, and pressedBy those whose last attack at them was a blow
+	// struck with something other than a missile.
+	moved     float64
+	pressedBy map[*fighter]bool
 	// main is the part the fighter leads with, if they have an attack.
 	main string
 	// targets is whom each attack is aimed at.
@@ -270,7 +297,7 @@ func newFighter(s side, team, slot int) *fighter {
 	for name, level := range s.Skills {
 		o.Unsafe.Skills[name] = structs.Skill{Name: name, Practical: level, Theoretical: level}
 	}
-	f := &fighter{side: s, object: o, team: team, slot: slot, nexts: map[string]time.Time{}, targets: map[string]*fighter{}}
+	f := &fighter{side: s, object: o, team: team, slot: slot, nexts: map[string]time.Time{}, targets: map[string]*fighter{}, pressedBy: map[*fighter]bool{}}
 	f.equip()
 	return f
 }
@@ -376,13 +403,15 @@ type battle struct {
 	// distances is how far apart two fighters are, by the pair in name
 	// order.
 	distances map[[2]*fighter]float64
-	result    outcome
+	// settled is when each pair last struggled over their distance.
+	settled map[[2]*fighter]time.Time
+	result  outcome
 }
 
 // fight runs one fight to the death and writes what happened to out.
 func fight(sc scenario, rng *rand.Rand, out io.Writer) outcome {
 	start := time.Unix(1_000_000_000, 0)
-	ctx := &simContext{Context: context.Background(), now: start, config: structs.NewServerConfig()}
+	ctx := &simContext{Context: context.Background(), now: start, start: start, config: structs.NewServerConfig()}
 	for name, cfg := range sc.SkillConfigs {
 		ctx.config.SetSkillConfig(name, cfg)
 	}
@@ -423,6 +452,7 @@ func fight(sc scenario, rng *rand.Rand, out io.Writer) outcome {
 	b := &battle{
 		sc: sc, ctx: ctx, rng: rng, out: out, start: start,
 		distances: map[[2]*fighter]float64{},
+		settled:   map[[2]*fighter]time.Time{},
 		result:    outcome{StoppedBy: map[string]int{}, Parts: map[string]int{}, Severed: map[string]int{}},
 	}
 	for team, count := range []int{max(sc.Allies, 1), max(sc.Abreast, 1)} {
@@ -443,6 +473,7 @@ func (b *battle) side(team int) side {
 // enlist adds a fresh fighter to a team.
 func (b *battle) enlist(team int) *fighter {
 	f := newFighter(b.side(team), team, b.enlisted[team])
+	f.entered = b.ctx.now
 	b.enlisted[team]++
 	b.teams[team] = append(b.teams[team], f)
 	return f
@@ -561,13 +592,39 @@ func (b *battle) finished() bool {
 }
 
 // distance is how far apart two fighters are. Before they have fought it is
-// as far as the longer weapon wants: it gets the first say, and the shorter
-// has to work its way in.
+// as far as the scenario says, or else as far as the longer weapon wants:
+// it gets the first say, and the shorter has to work its way in.
 func (b *battle) distance(x, y *fighter) float64 {
 	if distance, found := b.distances[pair(x, y)]; found {
 		return distance
 	}
-	return max(x.weaponDistance(), y.weaponDistance())
+	return cmp.Or(b.sc.Start, max(x.weaponDistance(), y.weaponDistance()))
+}
+
+// approach is the struggle over distance that mover starts with other. It
+// returns the distance it ends at. Each has had the time since the two last
+// struggled to move in, or since the later of them joined the fight.
+func (b *battle) approach(mover, other *fighter) float64 {
+	key := pair(mover, other)
+	at, found := b.settled[key]
+	if !found {
+		at = mover.entered
+		if other.entered.After(at) {
+			at = other.entered
+		}
+	}
+	since := b.ctx.now.Sub(at)
+	before := b.distance(mover, other)
+	mine, theirs := mover.footing(b.ctx, other, before, since), other.contesting(b.ctx, mover, before, since)
+	distance := structs.Approach(b.ctx, mover.object, other.object, mine, theirs, before, b.rng)
+	b.distances[key], b.settled[key] = distance, b.ctx.now
+	// Whoever wanted the distance to change the way it did has moved.
+	for f, footing := range map[*fighter]structs.Footing{mover: mine, other: theirs} {
+		if len(footing.Skills) > 0 && (distance-before)*(footing.Distance-before) > 0 {
+			f.moved += math.Abs(distance - before)
+		}
+	}
+	return distance
 }
 
 func (f *fighter) weaponDistance() float64 {
@@ -584,9 +641,7 @@ func (b *battle) stepBack(f *fighter) {
 		if !slices.Contains(slices.Collect(maps.Values(enemy.targets)), f) || len(enemy.attacks) == 0 {
 			continue
 		}
-		distance := b.distance(f, enemy)
-		distance = structs.Approach(b.ctx, f.object, enemy.object, f.footing(b.ctx, distance), enemy.contesting(b.ctx, f, distance), distance, b.rng)
-		b.distances[pair(f, enemy)] = distance
+		distance := b.approach(f, enemy)
 		clear = clear && distance >= enough
 		fmt.Fprintf(b.out, " %.2f m from %s", distance, enemy.Name)
 	}
@@ -612,12 +667,12 @@ func (b *battle) strike(attacker *fighter, key string) {
 	defender := attacker.targets[key]
 
 	wasOut := defender.object.Unconscious(b.ctx)
-	distance := b.distance(attacker, defender)
-	distance = structs.Approach(b.ctx, attacker.object, defender.object, attacker.footing(b.ctx, distance), defender.contesting(b.ctx, attacker, distance), distance, b.rng)
-	b.distances[pair(attacker, defender)] = distance
+	distance := b.approach(attacker, defender)
 	attack := attacker.attacks[key]
+	attack.Moved, attacker.moved = attacker.moved, 0
 	r := attack.Resolve(b.ctx, attacker.object, defender.object, defender.defences, distance, b.rng)
 	attacker.nexts[key] = b.ctx.now.Add(r.Next)
+	defender.pressedBy[attacker] = !r.OutOfReach && !attack.Missile
 	if r.OutOfReach {
 		fmt.Fprintf(b.out, "%7.1fs  %s cannot reach %s at %.2f m\n", b.result.Duration.Seconds(), attacker.Name, defender.Name, distance)
 		return

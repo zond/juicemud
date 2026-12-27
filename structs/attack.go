@@ -73,6 +73,21 @@ type Attack struct {
 	// bad. 0 means the server's CombatRules value.
 	Outer float64
 	Inner float64
+	// DefencePenalty is the levels this attack takes off the defender's
+	// roll in a phase, by the name of the phase, on top of
+	// CombatRules.DefencePenalty. An arrow is very hard to parry and
+	// hard to dodge, and no harder to block.
+	DefencePenalty map[string]float64 `json:",omitempty"`
+	// Missile says the attack leaves the weapon. Walking into it is no
+	// slower than walking, where stepping in under a blade is. Nothing
+	// here reads it: whoever runs the fight does, to set
+	// Footing.Pressed.
+	Missile bool
+	// MovePenalty is the levels the attack loses for each metre the
+	// attacker has moved since their last attack: a bow shoots badly on
+	// the move. Moved is those metres, set by whoever runs the fight.
+	MovePenalty float64
+	Moved       float64
 	// Speed is the skills rolled against Handling after each attack to
 	// pick the time to the next one, between Pace for the best roll and
 	// twice that for the worst. Without any the roll counts as even.
@@ -494,6 +509,59 @@ type Footing struct {
 	// its cost comes off their roll. The caller sets it to the effort of
 	// the fighter's kit, see Defences.Effort.
 	Effort Requirement
+	// Pressed says the opponent's last attack at the fighter was a blow
+	// struck, and not a missile. Closing on a weapon that is in the way
+	// is slower, by CombatRules.ClosingPace. Whoever runs the fight sets
+	// it.
+	Pressed bool
+	// Time is how long the fighter has had to move since the distance to
+	// the opponent was last settled. They get no further than their
+	// speed takes them in that time, so with none they stay where they
+	// are. Whoever runs the fight sets it.
+	Time time.Duration
+}
+
+// move is where a fighter who sets out from one distance for another gets
+// in the time they have had. Their speed is rolled only if they move.
+func (f Footing) move(ctx Context, who *Object, targetID string, from, to float64, rng *rand.Rand) float64 {
+	if f.Time <= 0 || from == to {
+		return from
+	}
+	stride := who.Speed(ctx, targetID, rng) * f.Time.Seconds()
+	if to > from {
+		stride *= ctx.ServerConfig().GetCombatRules().BackingPace
+	}
+	return from + max(-stride, min(stride, to-from))
+}
+
+// Speed is how fast bodies move under their own power. It is one server
+// setting, so that fights and whatever scripts make of travel and
+// sprinting can share a roll.
+type Speed struct {
+	// Challenge is rolled to see how fast a mover is right now. Without
+	// skills the roll counts as even.
+	Challenge
+	// Pace is the metres per second of the best roll. The worst gets
+	// half: the time a metre takes is between one and two paces, as
+	// with the time between attacks. 0 means the built-in pace, so that
+	// a server which stores only the skills does not stop everybody.
+	Pace float64
+}
+
+// DefaultSpeed returns the speed of a server that has set none.
+func DefaultSpeed() Speed {
+	return Speed{Challenge: Challenge{Skills: map[string]bool{"speed": true}, Level: 10}, Pace: 8}
+}
+
+// Speed rolls how fast the object moves right now, in metres per second.
+// Caller must hold write access to the object. rng must not be nil.
+func (o *Object) Speed(ctx Context, targetID string, rng *rand.Rand) float64 {
+	speed := ctx.ServerConfig().GetSpeed()
+	score := 0.0
+	if speed.HasChallenge() {
+		score = speed.Check(ctx, o, targetID, rng)
+	}
+	return cmp.Or(speed.Pace, DefaultSpeed().Pace) / (2 - Quality(score))
 }
 
 // Approach is the struggle over distance before an attack. It returns the
@@ -504,9 +572,10 @@ type Footing struct {
 // defender does not contest, the attacker gets the distance they want.
 // Otherwise both roll, and the better roll moves the distance towards what
 // that fighter wants: not at all on an even result, all the way on a far
-// better one. Moving closer goes slower, by CombatRules.ClosingPace. The
-// defender can win, so attacking more often does not give control of the
-// distance.
+// better one. Moving closer on an opponent who has just struck goes slower,
+// by CombatRules.ClosingPace, and nobody gets further than their speed takes
+// them in the time they have had. The defender can win, so attacking more
+// often does not give control of the distance.
 //
 // Both roll their effort before a struggle, and what it costs comes off
 // their roll. Moving with nobody in the way takes none: what moving costs
@@ -514,7 +583,7 @@ type Footing struct {
 // Caller must hold write access to both objects. rng must not be nil.
 func Approach(ctx Context, attacker, defender *Object, mine, theirs Footing, distance float64, rng *rand.Rand) float64 {
 	if len(theirs.Skills) == 0 {
-		return mine.Distance
+		return mine.move(ctx, attacker, defender.Unsafe.ID, distance, mine.Distance, rng)
 	}
 	if distance == mine.Distance && distance == theirs.Distance {
 		return distance
@@ -524,14 +593,14 @@ func Approach(ctx Context, attacker, defender *Object, mine, theirs Footing, dis
 	myRoll := attacker.Roll(ctx, mine.Skills, defender.Unsafe.ID, myLevel, theirLevel, rng)
 	theirRoll := defender.Roll(ctx, theirs.Skills, attacker.Unsafe.ID, theirLevel, myLevel, rng)
 	margin := (myRoll - theirRoll) / (myRoll + theirRoll)
-	wanted := mine.Distance
+	winner, loser, footing := attacker, defender, mine
 	if margin < 0 {
-		wanted, margin = theirs.Distance, -margin
+		winner, loser, footing, margin = defender, attacker, theirs, -margin
 	}
-	if wanted < distance {
+	if footing.Pressed && footing.Distance < distance {
 		margin *= ctx.ServerConfig().GetCombatRules().ClosingPace
 	}
-	return distance + (wanted-distance)*margin
+	return footing.move(ctx, winner, loser.Unsafe.ID, distance, distance+(footing.Distance-distance)*margin, rng)
 }
 
 // offDistance is how wrong distance is for the attack: 0 at its best
@@ -698,7 +767,7 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 		if p.name == DodgePhase && awake {
 			open = defender.opening(ctx)
 		}
-		return p.Bonus + modifier(defences.Stance.defence(p.name), guard) - protectCost - rules.DefencePenalty - p.penalty(ctx) - tired - open + defender.effectiveSkills(ctx, p.Skills, p.Recovery)
+		return p.Bonus + modifier(defences.Stance.defence(p.name), guard) - protectCost - rules.DefencePenalty - a.DefencePenalty[p.name] - p.penalty(ctx) - tired - open + defender.effectiveSkills(ctx, p.Skills, p.Recovery)
 	}
 
 	// EffectiveSkills applies forgetting each time it is called, so every
@@ -707,7 +776,7 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 	// first phase is always reached, and its level is what the attacker
 	// learns against.
 	handicapped := a.handicap(ctx, attacker, defender.Unsafe.ID, rng)
-	attackLevel := attacker.EffectiveSkills(ctx, a.Skills) - a.distancePenalty(rules, distance) - a.Penalty - a.Weapon.penalty(ctx) - handicapped - a.Effort.cost(ctx, attacker, defender.Unsafe.ID, rng) +
+	attackLevel := attacker.EffectiveSkills(ctx, a.Skills) - a.distancePenalty(rules, distance) - a.MovePenalty*a.Moved - a.Penalty - a.Weapon.penalty(ctx) - handicapped - a.Effort.cost(ctx, attacker, defender.Unsafe.ID, rng) +
 		modifier(a.Stance.Attack, a.Stance.hold(ctx, attacker, defender.Unsafe.ID, rng))
 	overwork(ctx, a.Effort, a.Overwork, attacker, defender.Unsafe.ID, rng)
 	aimed, aimCost := a.Aim.roll(ctx, attacker, defender.Unsafe.ID, a.Handling+a.Penalty, rng)

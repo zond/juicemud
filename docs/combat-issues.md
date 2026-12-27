@@ -136,9 +136,26 @@ shield but 13% against sword and shield.
 do**, because many light wounds now each slow the opponent. Not verified:
 it is the best explanation of the numbers.
 
-**B5. Fleeing from several is easy.** 44% get away from two swords. It
-was 30% before closing was slowed, 40% before reach and 52% before the
-distance bands. Pursuers out of reach strike no blows.
+**B18. An archer who backs away cannot be caught.** Backing from a
+swordsman who starts 30 m off, the archer wins 94%. Running backwards at
+70% of a sprint should lose that race in seconds. The struggle over
+distance moves the winner a share of the way to where they want to be,
+so each struggle the archer wins undoes the swordsman's run, whatever
+their speeds. The simulated archer stands still, which hides this. A
+player would not.
+
+**B19. Plate stops nearly every arrow.** The archer wins 3% against
+plate, for a guess of 10% to 15%, which counted on a sidearm.
+
+**B20. Retreat has its own stride next to speed.** A fleeing fighter
+wants to be one stride further off, 2 m, and is also held to their
+speed. The stride is there because wanting the far-enough distance at
+once failed in step 12: each won struggle went a share of the way and
+never arrived. It is the same weakness as B18, and one fix may serve
+both.
+
+**B21. A fighter who stands still to shoot still rolls the struggle, at
+level 0.** It is the same oddity as A19.
 
 **B7. Aiming at what armour leaves bare pays only for a trained aimer.**
 Against a mail shirt, where not aiming wins 36%, aiming at the head wins
@@ -171,6 +188,10 @@ cost the leading attack too?
   a bow has to write a long reach.
 - Stored settings with the old reach and penalties per metre are
   ignored when read. No server has any yet.
+- Speed: 8 m/s for the best roll, set so that an even roll matches a
+  measured sprint. Hurt legs lower footwork but not speed.
+- The test bow: every number, and the arrow's penalties above all, were
+  set to meet a guess.
 - The effort penalty, 10 levels in the simulations, and every load. The
   built-in person has no effort challenge, so nobody tires unless a
   wizard sets one. Should they?
@@ -199,6 +220,9 @@ cost the leading attack too?
 
 ## E. Tests
 
+- Nothing tests the simulator's own bookkeeping for step 25: who is
+  being struck at, how far a fighter has moved, and the time since a pair
+  last struggled. Breaking each left every test passing (review).
 - "More attackers help less after three or four" has evidence behind it
   but cannot be tested: nothing limits how many can reach one fighter.
 - There is no scenario for a fighter who starts wounded in the body.

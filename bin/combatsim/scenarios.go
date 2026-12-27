@@ -73,7 +73,7 @@ var effortPenalty = 10.0
 // loads are how much work the test weapons and armours are to fight with,
 // where 1 is as much again as fighting with nothing. They are placeholders.
 var loads = map[string]float64{
-	"dagger": 0.1, "sword": 0.25, "bastard": 0.25, "spear": 0.3, "short spear": 0.25, "greatsword": 0.5, "shield": 0.4,
+	"dagger": 0.1, "sword": 0.25, "bastard": 0.25, "spear": 0.3, "short spear": 0.25, "greatsword": 0.5, "shield": 0.4, "bow": 0.2,
 	"leather": 0.2, "mail": 0.7, "platemail": 1,
 }
 
@@ -110,6 +110,17 @@ func weaponTypes() map[string]structs.WeaponConfig {
 	// worse of the two once an opponent is past its point.
 	handy := spear()
 	handy.Distance, handy.Inner = 1.8, 0.4
+	// The bow does the sword's damage from far off, more slowly. An arrow
+	// is very hard to parry and hard to dodge, and a shield stops it as
+	// it stops anything. Up close it still shoots, a little worse: it
+	// only needs room for the arrow to leave the string.
+	bow := sword()
+	bow.Damage = map[string]float64{"piercing": swordDamage}
+	bow.CriticalDamage = map[string]float64{"piercing": swordCritical}
+	bow.Distance, bow.Inner, bow.Outer = 15, 14, 45
+	bow.DefencePenalty = map[string]float64{structs.ParryPhase: 15, structs.DodgePhase: 5, structs.BlockPhase: 5}
+	bow.Pace = 3.5
+	bow.MovePenalty, bow.Missile = 5, true
 	great := sword()
 	great.Damage = map[string]float64{"slashing": swordDamage * 1.5}
 	great.CriticalDamage = map[string]float64{"slashing": swordCritical * 1.5}
@@ -130,6 +141,7 @@ func weaponTypes() map[string]structs.WeaponConfig {
 		"nimble sword":        {Load: loads["sword"], Pace: sword().Pace, Default: "attack", Attacks: worn(footed), Parry: parry, ConditionPenalty: 10},
 		"clumsy dagger":       {Load: loads["dagger"], Pace: dagger().Pace, Default: "attack", Attacks: worn(dagger()), Parry: clumsy, ConditionPenalty: 10},
 		"slow dagger":         {Load: loads["dagger"], Pace: sword().Pace, Default: "attack", Attacks: worn(dagger()), Parry: short, ConditionPenalty: 10},
+		"bow":                 {Load: loads["bow"], Pace: bow.Pace, Default: "attack", Attacks: worn(bow), ConditionPenalty: 10, Hands: 2, HandPenalty: 10},
 		"shield":              {Load: loads["shield"], Pace: 2, Default: "attack", Attacks: worn(bash), Parry: wide, Block: structs.Defence{Skills: map[string]bool{"block": true}}, ConditionPenalty: 10},
 	}
 }
@@ -294,6 +306,8 @@ func shield(s *side) {
 	s.Holds["leftHand"] = "shield"
 }
 
+func drawn(s *side) { s.Drawn = true }
+
 func with(s side, change func(*side)) side {
 	change(&s)
 	return s
@@ -396,9 +410,23 @@ func scenarios() []scenario {
 		}
 		return s
 	}
+	// The archer starts with an arrow on the string.
+	archer := p("A", 10, holding("bow", "bow"), drawn)
 	all = append(all,
 		scenario{Name: "A short spear and shield, B sword and shield", A: p("A", 10, holding("", "short spear"), shield), B: p("B", 10, shield)},
 		scenario{Name: "A spear, B short spear and shield", A: with(person("A", 10), holding("spear", "spear")), B: p("B", 10, holding("", "short spear"), shield)},
+		scenario{Name: "A bow, B sword, from 30 m", Start: 30, A: archer, B: p("B", 10)},
+		scenario{Name: "A bow that backs away, B sword, from 30 m", Start: 30, A: with(archer, func(s *side) { s.Kites = true }), B: p("B", 10)},
+		scenario{Name: "A bow, B sword, from 10 m", Start: 10, A: archer, B: p("B", 10)},
+		scenario{Name: "A bow, B sword, from 2 m", Start: 2, A: archer, B: p("B", 10)},
+		scenario{Name: "A bow, B sword and shield, from 30 m", Start: 30, A: archer, B: p("B", 10, shield)},
+		scenario{Name: "A bow, B sword and shield, from 10 m", Start: 10, A: archer, B: p("B", 10, shield)},
+		scenario{Name: "A bow, B sword with 5 better footwork, from 30 m", Start: 30, A: archer, B: p("B", 10, footwork(5))},
+		scenario{Name: "A bow, B spear, from 30 m", Start: 30, A: archer, B: p("B", 10, holding("spear", "spear"))},
+		scenario{Name: "A bow, B dagger, from 30 m", Start: 30, A: archer, B: p("B", 10, holding("", "dagger"))},
+		scenario{Name: "A bow, B bow, from 30 m", Start: 30, A: archer, B: p("B", 10, holding("bow", "bow"), drawn)},
+		scenario{Name: "A bow, B sword, both mail, from 30 m", Start: 30, A: with(archer, shirt(mail, 60)), B: p("B", 10, shirt(mail, 60))},
+		scenario{Name: "A bow, B sword in plate, from 30 m", Start: 30, A: archer, B: p("B", 10, suit(platemail, 60))},
 		scenario{Name: "A leather, B none", A: p("A", 10, suit(leather, 60)), B: p("B", 10)},
 		scenario{Name: "A mail shirt, B none", A: p("A", 10, shirt(mail, 60)), B: p("B", 10)},
 		scenario{Name: "A mail, B none", A: p("A", 10, suit(mail, 200)), B: p("B", 10)},

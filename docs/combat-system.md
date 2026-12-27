@@ -218,9 +218,19 @@ wants the best distance of their own attack.
   distance towards what that fighter wants: not at all on an even result,
   nearly all the way on a much better one. The defender can win, so a spear
   fighter can back away from each attack of a knife fighter.
-- Moving closer goes at 80% of the pace of moving away. A fighter who
-  closes does it inside the reach of the other's weapon, so a long weapon
-  is easier to keep at its distance than to get inside of.
+- A fighter who closes on an opponent who is striking at them gets 80%
+  as far. They do it inside the reach of the other's weapon, so a long
+  weapon is easier to keep at its distance than to get inside of. It
+  counts while the opponent's last attack at them was a blow struck, and
+  not a [missile](#missiles): nothing is in the way of one who runs at an
+  archer, or after one who flees.
+- Nobody gets further than their *speed* takes them in the time since the
+  two last struggled, so with no time gone nobody moves. Speed is one server setting: the skills rolled for
+  it, `speed` unless a wizard names others, and the metres per second of
+  the best roll, 8. The worst roll gets half that and an even one 5.3,
+  about what an armed man was measured to run. Backing away goes at 70%
+  of it, as running backwards was measured to. Scripts can use the same
+  roll for travel or sprinting.
 
 Each attack works in a band of distances around its best one. The band
 has two numbers, both in metres:
@@ -255,7 +265,8 @@ band to 0 turns that side off: such an attack then loses nothing there,
 and with no outer band it reaches anywhere.
 
 The edge penalty, the two default band numbers, the closing pace, the
-defence penalty and the [opening after a parry](#phases) are the server's
+backing pace, the defence penalty and the
+[opening after a parry](#phases) are the server's
 *combat rules*: a wizard can set them, and a server that sets none gets
 these values.
 
@@ -278,6 +289,24 @@ part comes first in sorted order. Nothing is rolled for the choice, and
 tiredness, a worn weapon and a parried weapon do not change it, so the lead does not
 move from blow to blow. Letting a fighter choose is not designed. A spear and a
 dagger against one fighter always have one of the two at the right distance.
+
+### Missiles
+
+A bow or a thrown knife is an attack like any other, with a far best
+distance and a long reach. Three things on the attack set it apart, and
+each can be used alone:
+
+- **It is a missile.** It does not slow an opponent who closes, see
+  [Distance](#distance).
+- **It is worse on the move.** The attack loses a number of levels for
+  each metre the attacker has moved since their last attack. So an archer
+  does best standing still, and lets the opponent choose the distance.
+- **It is harder to defend against.** An attack can name levels taken off
+  the defender's roll in each [phase](#phases): for an arrow much off the
+  parry, some off the dodge and a little off the block.
+
+Ammunition, a thrown weapon leaving the hand and shooting into another
+room are for scripts and the server wiring, and not built.
 
 ### Phases
 
@@ -961,8 +990,7 @@ unconscious fighter protects nothing.
 
 ## Not designed yet
 
-Each of these gets its own short design round when its turn comes: ranged
-attacks, chasing and moving during a
+Each of these gets its own short design round when its turn comes: changing weapons in a fight, chasing and moving during a
 fight, effects that do more than change skills, cover, flanking,
 grappling, guarding and terrain.
 
@@ -1033,6 +1061,7 @@ line on what its simulation showed and what changed because of it, under
 | 22 | A main attack chosen by what the fighter can expect from it, and tests that aiming is a trade | Does aiming pay where there is a reason and for the trained, and cost otherwise? | accepted |
 | 23 | Two test spears: a long one for two hands and a short one for one | Is the long spear better alone, and the short one the choice beside a shield? | accepted |
 | 24 | A band of distances per attack, in place of the reach and the two penalties per metre | Do the weapons win about as often as the accounts found say? | accepted |
+| 25 | Missiles: speed as a server setting, movement held to speed and time, slower closing only on one who strikes, attacks that are worse on the move and harder to defend against | Does an archer win from far off and lose up close, and do shield and armour help? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -1059,7 +1088,9 @@ line on what its simulation showed and what changed because of it, under
   contests it.
 - Body types name the skills for footwork and for backing out of a fight,
   with the stride and the distance that is far enough. The caller times
-  the steps and decides when a fighter has got away.
+  the steps and decides when a fighter has got away. The caller also
+  tells each struggle how long the two have had to move, whether each is
+  being struck at, and each attack how far the attacker has moved.
 - Skill modifiers are in `structs/structs.go`. An object can store
   temporary effects. The only one the engine adds is the mark after a
   parried blow, and no effect type is built in.
@@ -2294,3 +2325,50 @@ skill.
   list.
 - Not simulated as a step of its own before it was built: the numbers
   were found in a trial copy first.
+
+**Step 25: missiles.** The test bow does the sword's damage, is best at
+15 m, reaches 60 m and still shoots at arm's length, about 6 levels
+worse. It wants two hands, cannot parry, and shoots every 3.5 to 7
+seconds. It loses 5 levels per metre moved. An arrow takes 15 levels off
+a parry and 5 off a dodge or a block. The simulated archer starts with an
+arrow on the string and stands still while the target is in reach: that
+is the simulator's choice for the fighter, not a rule.
+
+No tally of archers against swordsmen was found. What was measured:
+about 5.5 s for an armed man to run 30 m, 3.5 to 7 s between shots of a
+war bow, running backwards at about 70% of forwards, and that a shield
+covers most of the body, mail fails only to strong bows up close and
+plate hardly at all. A guess built from those, for an archer with a
+sidearm, is in the last column. 2,000 fights each, equal skill.
+
+| Bow against | A wins | Guess |
+|---|---|---|
+| Sword, from 30 m | 59% | 60% |
+| Sword, from 10 m | 39% | 48% |
+| Sword, from 2 m | 27% | 30% |
+| Sword and shield, from 30 m | 32% | 32% |
+| Sword and shield, from 10 m | 18% | 25% |
+| Sword with 5 better footwork, from 30 m | 57% | |
+| Long spear, from 30 m | 64% | |
+| Dagger, from 30 m | 57% | |
+| Bow, from 30 m | 51% | |
+| Sword, both in mail, from 30 m | 42% | 40% |
+| Sword in plate, from 30 m | 3% | 10% to 15% |
+| Sword, from 30 m, the archer backs away | 94% | |
+
+- The arrow's penalties, the time between shots and the penalty for
+  moving were set to meet the guess, so the match is not evidence.
+- An archer who backs away wins 94%, though most of their shots are
+  ruined by moving: the swordsman never arrives. Each struggle the archer
+  wins takes them a share of the way back to 15 m, however slowly they
+  back. See the issue list.
+- With no rule against it the backing archer shot at full strength and
+  won every fight from any distance.
+- Moving by speed alone, a share of the stride and not of the gap, was
+  tried and dropped: spear against sword fell to 43%.
+- Fleeing got harder, since a pursuer is not slowed by one who does not
+  strike: 70% get away from a sword where it was 85%, 18% from two swords
+  where it was 44%.
+- Other scenarios moved by 7 points or less. Long spear against sword is
+  67%, short spear against sword 49%, long spear against dagger 66%.
+- Not accepted yet.

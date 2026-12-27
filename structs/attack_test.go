@@ -37,8 +37,13 @@ func testConfig() *ServerConfig {
 	for name, kind := range DefaultDamageTypes() {
 		config.SetDamageType(name, kind)
 	}
+	// No skills, so that moving rolls nothing and the tests can count rolls.
+	config.SetSpeed(Speed{Pace: 8})
 	return config
 }
+
+// ample is time enough to move any distance a test asks for.
+const ample = time.Hour
 
 func fighter(id string, health float32, skills map[string]float32) *Object {
 	o := &Object{Unsafe: &ObjectDO{ID: id, Health: health, MaxHealth: health, BodyConfigID: "object", Skills: map[string]Skill{}}}
@@ -396,7 +401,8 @@ func approach(t *testing.T, mine, theirs, distance float64, rolls ...float64) (f
 	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
 	attacker := fighter("a", 100, map[string]float32{"footwork": 10})
 	defender := fighter("d", 100, map[string]float32{"footwork": 10})
-	got := Approach(ctx, attacker, defender, Footing{Skills: testFootwork, Distance: mine}, Footing{Skills: testFootwork, Distance: theirs}, distance, fixedRng(t, rolls...))
+	// Both are striking at each other, as in a fight at arm's length.
+	got := Approach(ctx, attacker, defender, Footing{Skills: testFootwork, Time: ample, Distance: mine, Pressed: true}, Footing{Skills: testFootwork, Time: ample, Distance: theirs, Pressed: true}, distance, fixedRng(t, rolls...))
 	return got, attacker, defender
 }
 
@@ -414,7 +420,7 @@ func TestApproachRollsNothingWhenBothHaveTheirDistance(t *testing.T) {
 func TestApproachUncontestedReachesWantedDistance(t *testing.T) {
 	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
 
-	got := Approach(ctx, fighter("a", 100, nil), fighter("crate", 100, nil), Footing{Skills: testFootwork, Distance: 0.5}, Footing{}, 3, fixedRng(t))
+	got := Approach(ctx, fighter("a", 100, nil), fighter("crate", 100, nil), Footing{Skills: testFootwork, Time: ample, Distance: 0.5}, Footing{}, 3, fixedRng(t))
 
 	if got != 0.5 {
 		t.Errorf("got distance %v, want 0.5", got)
@@ -1501,9 +1507,17 @@ func TestDistancePenaltiesAndClosingPaceFollowTheRules(t *testing.T) {
 	// A won roll that would take a fighter half way closes a quarter.
 	attacker := fighter("a", 100, map[string]float32{"footwork": 10})
 	defender := fighter("d", 100, map[string]float32{"footwork": 10})
-	got := Approach(ctx, attacker, defender, Footing{Skills: testFootwork, Distance: 0.5}, Footing{Skills: testFootwork, Distance: 2.5}, 1.5, fixedRng(t, 0.6, 0.2))
+	// That is for one whom the opponent is striking at. One who is not
+	// goes the whole half.
+	closing := Footing{Skills: testFootwork, Time: ample, Distance: 0.5, Pressed: true}
+	got := Approach(ctx, attacker, defender, closing, Footing{Skills: testFootwork, Time: ample, Distance: 2.5}, 1.5, fixedRng(t, 0.6, 0.2))
 	if !near(got, 1.25) {
 		t.Errorf("closing at half pace ended at %v, want 1.25", got)
+	}
+	closing.Pressed = false
+	got = Approach(ctx, attacker, defender, closing, Footing{Skills: testFootwork, Time: ample, Distance: 2.5}, 1.5, fixedRng(t, 0.6, 0.2))
+	if !near(got, 1) {
+		t.Errorf("closing on one who is not striking ended at %v, want 1", got)
 	}
 }
 
@@ -1513,7 +1527,7 @@ func TestApproachTakesEffort(t *testing.T) {
 		attacker := fighter("a", 100, map[string]float32{"footwork": 10, "stamina": 0})
 		defender := fighter("d", 100, map[string]float32{"footwork": 10})
 		got := Approach(ctx, attacker, defender,
-			Footing{Skills: testFootwork, Distance: 2.5, Effort: mine}, Footing{Skills: testFootwork, Distance: 0.5}, 1.5, fixedRng(t, rolls...))
+			Footing{Skills: testFootwork, Time: ample, Distance: 2.5, Effort: mine}, Footing{Skills: testFootwork, Time: ample, Distance: 0.5, Pressed: true}, 1.5, fixedRng(t, rolls...))
 		return got, attacker
 	}
 
@@ -1535,20 +1549,20 @@ func TestApproachTakesEffort(t *testing.T) {
 	// The defender tires in the same way: worn out, they lose the ground.
 	weary := fighter("d", 100, map[string]float32{"footwork": 10, "stamina": 0})
 	pushed := Approach(ctx, fighter("a", 100, map[string]float32{"footwork": 10}), weary,
-		Footing{Skills: testFootwork, Distance: 2.5}, Footing{Skills: testFootwork, Distance: 0.5, Effort: testEffort}, 1.5, fixedRng(t, 0, 0.5, 0.5, 0.5))
+		Footing{Skills: testFootwork, Time: ample, Distance: 2.5}, Footing{Skills: testFootwork, Time: ample, Distance: 0.5, Effort: testEffort}, 1.5, fixedRng(t, 0, 0.5, 0.5, 0.5))
 	if want := 1.5 + lead; !near(pushed, want) {
 		t.Errorf("worn out defender: distance %v, want %v", pushed, want)
 	}
 	// Moving with nobody in the way takes no effort.
 	walker := fighter("a", 100, map[string]float32{"stamina": 0})
-	Approach(ctx, walker, fighter("crate", 100, nil), Footing{Skills: testFootwork, Distance: 0.5, Effort: testEffort}, Footing{}, 3, fixedRng(t))
+	Approach(ctx, walker, fighter("crate", 100, nil), Footing{Skills: testFootwork, Time: ample, Distance: 0.5, Effort: testEffort}, Footing{}, 3, fixedRng(t))
 	if walker.Unsafe.Skills["stamina"].LastUsedAt != 0 {
 		t.Errorf("walking up to a crate used stamina")
 	}
 
 	// Nobody tires when both already have the distance they want.
 	rested := fighter("a", 100, map[string]float32{"footwork": 10, "stamina": 0})
-	same := Footing{Skills: testFootwork, Distance: 1.5, Effort: testEffort}
+	same := Footing{Skills: testFootwork, Time: ample, Distance: 1.5, Effort: testEffort}
 	Approach(ctx, rested, fighter("d", 100, nil), same, same, 1.5, fixedRng(t))
 	if rested.Unsafe.Skills["stamina"].LastUsedAt != 0 {
 		t.Errorf("keeping a distance both want used stamina")

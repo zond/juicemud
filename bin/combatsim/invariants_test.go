@@ -113,6 +113,11 @@ const (
 	// or uses its butt when a sword gets inside, a spear in one hand is
 	// close to useless there. Opinion, with no tallies found.
 	practice = "sparring accounts"
+	// Measured: about 5.5 s for an armed man to cover 30 m, 3.5 to 7 s
+	// between shots of a war bow, and arrows shot at shields, mail and
+	// plate. No tally of archers against swordsmen was found, so only
+	// the directions are asked for.
+	archery = "closing times and arrow tests"
 	// Things no study was found for, that follow from how bodies work.
 	plain = "common sense"
 )
@@ -144,6 +149,9 @@ func TestFightsMatchWhatIsKnown(t *testing.T) {
 		{"a longer weapon wins", silver, "A spear, B sword", even, 0.1, aWins},
 		{"a longer weapon wins", plain, even, "A dagger, B sword", 0.1, aWins},
 		{"a longer weapon wins", plain, "A spear, B dagger", even, 0.1, aWins},
+		{"an archer does better the further off the fight starts", archery, "A bow, B sword, from 30 m", "A bow, B sword, from 2 m", 0.05, aWins},
+		{"a shield is cover from arrows", archery, "A bow, B sword, from 30 m", "A bow, B sword and shield, from 30 m", 0.1, aWins},
+		{"plate keeps arrows out", archery, "A bow, B sword, from 30 m", "A bow, B sword in plate, from 30 m", 0.3, aWins},
 		// A spear in one hand cannot be shortened once the sword is
 		// past its point. The accounts do not say it beats a sword, only
 		// that it does worse against one than the spear in two hands.

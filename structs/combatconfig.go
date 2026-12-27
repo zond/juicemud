@@ -149,11 +149,18 @@ type CombatRules struct {
 	Inner float64
 
 	// ClosingPace is how much of the way a won footwork roll takes a
-	// fighter who is moving closer, next to one moving away. Closing
-	// happens inside the reach of the opponent's weapon, backing off does
-	// not, so the longer weapon is easier to keep at its distance than to
-	// get inside of.
+	// fighter who is moving closer on an opponent who has just struck at
+	// them, next to one moving away. Closing then happens inside the
+	// reach of the opponent's weapon, so the longer weapon is easier to
+	// keep at its distance than to get inside of. It does not count
+	// against missiles: nothing is in the way of one who runs at an
+	// archer.
 	ClosingPace float64
+
+	// BackingPace is how fast a fighter moves away from an opponent, next
+	// to moving towards them. Running backwards has been measured at
+	// about 0.7 of running forwards.
+	BackingPace float64
 
 	// Opening is how many levels a fighter loses when their blow is
 	// parried, until their next attack with that weapon is due: off
@@ -177,7 +184,7 @@ func (r *CombatRules) UnmarshalJSON(data []byte) error {
 
 // DefaultCombatRules returns the combat rules of a server that has set none.
 func DefaultCombatRules() CombatRules {
-	return CombatRules{DefencePenalty: 3, EdgePenalty: 6, Outer: 0.5, Inner: 1.2, ClosingPace: 0.8, Opening: 3}
+	return CombatRules{DefencePenalty: 3, EdgePenalty: 6, Outer: 0.5, Inner: 1.2, ClosingPace: 0.8, BackingPace: 0.7, Opening: 3}
 }
 
 // DefaultBodyConfigs returns the built-in body configurations.
