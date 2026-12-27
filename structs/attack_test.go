@@ -218,7 +218,7 @@ func TestIntervalIsLongerForAHandicappedAttack(t *testing.T) {
 
 func TestResolveOutOfReachStrikesNoBlow(t *testing.T) {
 	short := *testSword
-	short.Reach = 1.5
+	short.Outer = 1.5
 	swing := func(distance float64) (AttackResult, *Object) {
 		ctx := newTestContext(testConfig(), time.Unix(1000, 0))
 		attacker := fighter("a", 100, map[string]float32{"sword": 20})
@@ -238,11 +238,14 @@ func TestResolveOutOfReachStrikesNoBlow(t *testing.T) {
 		t.Errorf("from 1.5 m, at the end of its reach: %+v, want a blow that is parried", got)
 	}
 
-	// Without a reach the attack is made from anywhere.
+	// An attack that names no reach has the one in the combat rules.
 	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
-	far := testSword.Resolve(ctx, fighter("a", 100, map[string]float32{"sword": 20}), fighter("d", 100, nil), Defences{}, 50, fixedRng(t, 0.5, 0, 0))
-	if far.OutOfReach {
-		t.Errorf("an attack with no reach was out of reach")
+	plain := func(distance float64) bool {
+		return testSword.Resolve(ctx, fighter("a", 100, map[string]float32{"sword": 20}), fighter("d", 100, nil), Defences{}, distance, fixedRng(t, 0.5, 0, 0)).OutOfReach
+	}
+	outer := DefaultCombatRules().Outer
+	if plain(outer) || !plain(outer+0.1) {
+		t.Errorf("an attack with no reach of its own did not reach exactly %v m", outer)
 	}
 }
 
@@ -375,9 +378,10 @@ func TestResolveIsWeakerAwayFromItsBestDistance(t *testing.T) {
 	if got := force(0.5); !near(got, 50) {
 		t.Errorf("at the best distance: got force %v, want 50", got)
 	}
-	// One metre too far is ten levels, a tenth of the roll.
-	if got := force(1.5); !near(got, 5) {
-		t.Errorf("a metre too far: got force %v, want 5", got)
+	// Half a metre too far is the edge of its reach, and costs the edge
+	// penalty of the combat rules.
+	if got, want := force(1), 50/math.Pow(10, DefaultCombatRules().EdgePenalty/10); !near(got, want) {
+		t.Errorf("at the edge of its reach: got force %v, want %v", got, want)
 	}
 	tooClose := force(0)
 	if !(tooClose < 50 && tooClose > force(1)) {
@@ -547,7 +551,7 @@ func TestResolveDefendingAgainstOneBlowIsOneEffort(t *testing.T) {
 
 	// A blow from out of reach is not defended against, and takes no effort.
 	far := *testSword
-	far.Reach = 1
+	far.Outer = 1
 	rested := fighter("d", 100, map[string]float32{"parry": defended, "dodge": defended, "stamina": 0})
 	far.Resolve(ctx, attacker, rested, defences, 5, fixedRng(t))
 	if rested.Unsafe.Skills["stamina"].LastUsedAt != 0 {
@@ -1449,7 +1453,7 @@ func TestCombatRulesCanBeSet(t *testing.T) {
 
 func TestDistancePenaltiesAndClosingPaceFollowTheRules(t *testing.T) {
 	config := testConfig()
-	config.SetCombatRules(CombatRules{TooFarPenalty: 20, TooClosePenalty: 2, ClosingPace: 0.5})
+	config.SetCombatRules(CombatRules{EdgePenalty: 10, Outer: 0.5, Inner: 1, ClosingPace: 0.5})
 	ctx := newTestContext(config, time.Unix(1000, 0))
 	swing := *testSword
 	swing.Distance = 1.2
@@ -1457,14 +1461,42 @@ func TestDistancePenaltiesAndClosingPaceFollowTheRules(t *testing.T) {
 		attacker := fighter("a", 100, map[string]float32{"sword": 20})
 		return swing.Resolve(ctx, attacker, fighter("d", 100, nil), Defences{}, distance, fixedRng(t, 0.5, 0, 0)).Force
 	}
-	// The sword is best at 1.2 m. Half a metre off costs 10 levels
-	// too far and 1 level too close.
+	// The sword is best at 1.2 m. Half a metre too far is the edge of its
+	// reach and costs all 10 levels. Half a metre too close is half way
+	// to its inner edge, and costs a quarter of them.
 	if got := force(1.7); !near(got, 5) {
 		t.Errorf("too far: force %v, want 5", got)
 	}
-	if got, want := force(0.7), 50/math.Pow(10, 0.1); !near(got, want) {
+	if got, want := force(0.7), 50/math.Pow(10, 0.25); !near(got, want) {
 		t.Errorf("too close: force %v, want %v", got, want)
 	}
+	if got, want := force(1.45), 50/math.Pow(10, 0.25); !near(got, want) {
+		t.Errorf("half way to the edge of its reach: force %v, want %v", got, want)
+	}
+
+	// An attack with a band of its own uses that. Inside its inner edge
+	// it is weaker still, and is made all the same.
+	swing.Inner, swing.Outer = 0.5, 1
+	if got := force(0.7); !near(got, 5) {
+		t.Errorf("at its own inner edge: force %v, want 5", got)
+	}
+	if got, want := force(1.7), 50/math.Pow(10, 0.25); !near(got, want) {
+		t.Errorf("half way out its own reach: force %v, want %v", got, want)
+	}
+	if got, want := force(0.2), 50/math.Pow(10, 4); !near(got, want) {
+		t.Errorf("twice as close as its inner edge: force %v, want %v", got, want)
+	}
+
+	// Rules with no bands turn the distance off for an attack that names
+	// none, on either side.
+	config.SetCombatRules(CombatRules{EdgePenalty: 10})
+	swing.Inner, swing.Outer = 0, 0
+	for _, distance := range []float64{0, 1.2, 50} {
+		if got := force(distance); !near(got, 50) {
+			t.Errorf("no bands, from %v m: force %v, want 50", distance, got)
+		}
+	}
+	config.SetCombatRules(CombatRules{EdgePenalty: 10, Outer: 0.5, Inner: 1, ClosingPace: 0.5})
 
 	// A won roll that would take a fighter half way closes a quarter.
 	attacker := fighter("a", 100, map[string]float32{"footwork": 10})

@@ -26,7 +26,7 @@ func sword() *structs.Attack {
 		CriticalShare:  swordShare,
 		CriticalDamage: map[string]float64{"slashing": swordCritical},
 		Distance:       1.2,
-		Reach:          1.2 + beyond,
+		Outer:          beyond,
 		Speed:          map[string]bool{"speed": true},
 		Handling:       10,
 		Pace:           2,
@@ -40,7 +40,7 @@ func dagger() *structs.Attack {
 	d.Damage = map[string]float64{"piercing": swordDamage / 2}
 	d.CriticalShare = 1 - (1-swordShare)*2/3
 	d.CriticalDamage = map[string]float64{"piercing": swordCritical / 2}
-	d.Distance, d.Reach = 0.6, 0.6+beyond
+	d.Distance = 0.6
 	d.Pace = 1
 	return d
 }
@@ -100,19 +100,20 @@ func weaponTypes() map[string]structs.WeaponConfig {
 	bash := sword()
 	bash.Skills = map[string]bool{"block": true}
 	bash.Damage, bash.CriticalDamage, bash.CriticalShare = map[string]float64{"bludgeoning": 3}, nil, 0
-	bash.Distance, bash.Reach = 0.5, 1
+	bash.Distance, bash.Outer = 0.5, 0.5
 	// The long spear hits a quarter harder than the short one, since two
-	// hands drive it. Without that its length buys nothing over a spear
-	// that already outreaches the sword.
+	// hands drive it.
 	long := spear()
 	long.Damage = map[string]float64{"piercing": swordDamage * 1.25}
 	long.CriticalDamage = map[string]float64{"piercing": swordCritical * 1.25}
+	// One hand cannot slide along the shaft, so the short spear is the
+	// worse of the two once an opponent is past its point.
 	handy := spear()
-	handy.Distance, handy.Reach = 1.8, 1.8+beyond
+	handy.Distance, handy.Inner = 1.8, 0.4
 	great := sword()
 	great.Damage = map[string]float64{"slashing": swordDamage * 1.5}
 	great.CriticalDamage = map[string]float64{"slashing": swordCritical * 1.5}
-	great.Distance, great.Reach = 1.6, 1.6+beyond
+	great.Distance, great.Inner = 1.6, 1.4
 	great.Pace = 3
 	return map[string]structs.WeaponConfig{
 		"sword":  {Load: loads["sword"], Pace: sword().Pace, Default: "attack", Attacks: worn(sword()), Parry: parry, ConditionPenalty: 10},
@@ -181,12 +182,13 @@ func holding(left, right string) func(*side) {
 }
 
 // spear does the sword's damage from twice as far away. The two spear
-// types are made from it.
+// types are made from it. A grip that slides shorter keeps it of some use
+// inside its point, less than a sword is inside its own distance.
 func spear() *structs.Attack {
 	s := sword()
 	s.Damage = map[string]float64{"piercing": swordDamage}
 	s.CriticalDamage = map[string]float64{"piercing": swordCritical}
-	s.Distance, s.Reach = 2.5, 2.5+beyond
+	s.Distance, s.Inner = 2.5, 0.8
 	return s
 }
 

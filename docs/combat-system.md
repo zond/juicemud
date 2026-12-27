@@ -221,22 +221,42 @@ wants the best distance of their own attack.
   closes does it inside the reach of the other's weapon, so a long weapon
   is easier to keep at its distance than to get inside of.
 
-The attack roll is then lowered for the distance that is still wrong: 10
-levels per metre too far away, 4 levels per metre too close. These two,
-the closing pace, the defence penalty and the
-[opening after a parry](#phases) are the server's *combat rules*:
-a wizard can set them, and a server that sets none gets these values. Too far costs
-more because a dagger at full stretch has little behind it, while a sword
-half a metre too close is only clumsy.
+Each attack works in a band of distances around its best one. The band
+has two numbers, both in metres:
 
-An attack can also have a *reach*: the furthest away it can be made from. A
-weapon cannot hit what it cannot touch. If the distance after the struggle
-is beyond the reach, no blow is struck, and the defender does not have to
-parry, dodge or block. The attacker rolls only the attack's
-[handicaps](#targets) and the time to the next attack. Without a reach a
-hopeless stab from out of range still used up the defender's parry. An
-attack with no reach written can be made from anywhere, so a wizard who
-makes a hand weapon should write one. The built-in fist reaches 1 metre.
+- *Outer* is how much further away than the best distance the attack
+  still reaches.
+- *Inner* is how much closer than the best distance the attack is as bad
+  as it is at the end of its reach.
+
+The attack roll is lowered for the distance that is still wrong. At
+either edge of the band it loses the *edge penalty*, 6 levels. The loss
+grows with the square of how far off the distance is: half way to an edge
+costs a quarter of the penalty, 1.5 levels, and twice as far as the inner
+edge costs four times, 24 levels. So a weapon is nearly as good a little
+off its best distance and falls off quickly after that.
+
+The two sides are not alike. A weapon cannot hit what it cannot touch:
+beyond the outer edge no blow is struck, and the defender does not have
+to parry, dodge or block. The attacker rolls only the attack's
+[handicaps](#targets) and the time to the next attack. Without that limit
+a hopeless stab from out of range still used up the defender's parry.
+Closer than the inner edge the attack is only worse and worse, since a
+cramped weapon can still be shortened, or cut with.
+
+The inner number is what tells weapons apart once an opponent is past the
+point. A sword still cuts up close, so its inner band is wide. A spear in
+two hands can slide shorter, less well. A spear in one hand cannot. An
+attack that names no band gets 0.5 m outer and 1.2 m inner, which suits a
+sword. A fist or a dagger is best closer than 1.2 m, so with that inner
+band it never loses much for being too close. A server that sets a default
+band to 0 turns that side off: such an attack then loses nothing there,
+and with no outer band it reaches anywhere.
+
+The edge penalty, the two default band numbers, the closing pace, the
+defence penalty and the [opening after a parry](#phases) are the server's
+*combat rules*: a wizard can set them, and a server that sets none gets
+these values.
 
 A fighter contests the distance with one opponent only, their target.
 Anyone else attacking them gets their own best distance.
@@ -598,7 +618,7 @@ An object is a weapon if it names a weapon type. A weapon type has a map of
 has `stab` and `throw`; a rifle has `shoot` and `butt`.
 
 Each attack has its own verb, written damage and penetration per damage type,
-attack skills, best distance and reach, wear factor and sparing share, and
+attack skills, best distance and band, wear factor and sparing share, and
 a *handling level*: how hard the attack is to make well. One level does
 three jobs. The attack's speed skills are rolled against it, its
 [aiming](#aiming-and-protecting) skills are rolled against it, and a
@@ -765,7 +785,7 @@ Stopping is a change of state, not a cancellation. An event that comes due
 and does not match the stored next-attack time is thrown away.
 
 When a part's target is dead or gone, that part stops. A target that is
-only beyond the attack's [reach](#distance) is tried again. This is
+only out of the attack's [reach](#distance) is tried again. This is
 checked when its attack comes due, so nobody has to search for a dead
 fighter's attackers.
 
@@ -1011,6 +1031,7 @@ line on what its simulation showed and what changed because of it, under
 | 21 | A parried blow leaves the attacker open until their next attack | Does it shorten fights without changing which weapon wins? | accepted |
 | 22 | A main attack chosen by what the fighter can expect from it, and tests that aiming is a trade | Does aiming pay where there is a reason and for the trained, and cost otherwise? | simulated |
 | 23 | Two test spears: a long one for two hands and a short one for one | Is the long spear better alone, and the short one the choice beside a shield? | simulated |
+| 24 | A band of distances per attack, in place of the reach and the two penalties per metre | Do the weapons win about as often as the accounts found say? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -2223,3 +2244,54 @@ each, equal skill.
 - The spear beside a shield is now the short one. It beats sword and
   shield 84% of the time, which is too much: see the issue list.
 - Not accepted yet.
+
+**Step 24: a band of distances per attack.** The reach and the two
+penalties per metre are replaced by the [band](#distance). In 400 logged
+fights of long spear against sword the sword could not reach on 73% of
+its turns, and 90% of its blows came from the edge of its reach: the
+distance settled between the two best distances, outside the sword's
+reach, while being too close cost the spear only 4 levels per metre.
+
+No measured win rates were found. One filmed test of 65 bouts, Silver's
+ranking and the opinion of people who spar with mixed weapons give these
+guesses at equal skill: long spear against sword 70% to 75%, a spear in
+one hand against sword 50% to 55%, sword against dagger 75% to 80%, spear
+and shield against sword and shield 40% to 45%.
+
+The test weapons all reach 0.5 m beyond their best distance. Their inner
+bands are 1.2 m for sword and dagger, 1.4 m for the greatsword, 0.8 m for
+the long spear and 0.4 m for the short one. 2,000 fights each, equal
+skill.
+
+| Scenario | A won before | A wins |
+|---|---|---|
+| Long spear against sword | 83% | 69% |
+| Short spear against sword | 82% | 53% |
+| Short spear and shield against sword and shield | 84% | 47% |
+| Dagger against sword | 16% | 15% |
+| Long spear against short spear | 83% | 77% |
+| Long spear against short spear and shield | 55% | 49% |
+| Long spear against dagger | 85% | 71% |
+| Long spear in one hand against sword | 45% | 37% |
+| Long spear against sword with 5 better footwork | 18% | 6% |
+| Long spear on one hurt foot against sword | 39% | 19% |
+| Dagger with 5 better footwork against sword | 59% | 49% |
+| Long spear against sword, both in mail | 92% | 77% |
+| Dagger against sword, both in mail | 34% | 32% |
+| Gets away from two swords | 52% | 44% |
+
+- Five settings were tried. The results move a lot with the inner band of
+  the spears: 0.6 m for the long spear gives 62% against a sword.
+- Footwork counts for more. A spear that loses the distance now loses the
+  fight: 6% against a sword with 5 levels more footwork.
+- The short spear no longer beats the sword, so that ordering is gone
+  from the invariant tests. In its place the spear in two hands must do
+  better against a sword than the one in one hand.
+- Of the scenarios without a spear or a dagger, three moved by 5 points
+  or more besides the flight from two swords: sword against two fists,
+  19% to 25%, and getting away after three fights, 46% to 37% in mail
+  and 68% to 59% in weightless mail.
+- Three of the four guesses are missed by a few points: see the issue
+  list.
+- Not simulated as a step of its own before it was built: the numbers
+  were found in a trial copy first.

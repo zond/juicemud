@@ -66,18 +66,32 @@ a recovery time for its dodge.
 
 ## B. Results that look wrong
 
-**B2. A weapon that outreaches the sword wins too much.** A sword that
-cannot reach cannot strike at all. Long spear against sword is 83%, and
-92% with both in mail. Short spear and shield against sword and shield is
-84%. Ranged weapons will be the extreme case of this.
+**B2. Footwork decides a fight between weapons of different length.** A
+long spear beats a sword 69% of the time, and 6% when the sword has 5
+levels more footwork. A dagger goes from 15% to 49% against a sword with
+5 levels more footwork. Three levels are a doubling, so some of this is
+right, but no source says how much.
+
+**B14. Sword against dagger is 85%, above the guess of 75% to 80%.** The
+test dagger's parry is 3 levels worse than the sword's; at 2 it was near
+the guess, and with the bands it gives 19%.
+
+**B15. Step 24 misses three of its four guesses by a little.** Long spear
+against sword is 69% for a guess of 70% to 75%, sword against dagger 85%
+for 75% to 80%, short spear and shield against sword and shield 47% for
+40% to 45%. The guesses are opinion, so this may not matter.
+
+**B16. The invariant on the two spears does not single out the band.**
+The long spear also hits harder and is longer. With the same damage it
+still does better against a sword, 64% to 53%.
 
 **B4. The dagger gains more from gradual impairment than heavy weapons
 do**, because many light wounds now each slow the opponent. Not verified:
 it is the best explanation of the numbers.
 
-**B5. Fleeing from several keeps getting easier.** 52% get away from two
-swords, where it was 30% before closing was slowed and 40% before reach.
-Pursuers out of reach strike no blows.
+**B5. Fleeing from several is easy.** 44% get away from two swords. It
+was 30% before closing was slowed, 40% before reach and 52% before the
+distance bands. Pursuers out of reach strike no blows.
 
 **B7. Aiming at what armour leaves bare pays only for a trained aimer.**
 Against a mail shirt, where not aiming wins 36%, aiming at the head wins
@@ -101,11 +115,15 @@ cost the leading attack too?
 
 - The built-in person's multi-wielding and multi-targeting: level 15,
   penalty 8. Set to stay near earlier results, not from any source.
-- The test dagger's parry, 3 levels worse than the sword's. One dagger
-  then wins 12% against a sword, where the old dagger's 28% matched the
-  one guess found, about 30%. At 2 levels it wins 16%.
-- Reach: half a metre beyond the best distance for the test weapons and
-  the built-in fist. No source.
+- The test dagger's parry, 3 levels worse than the sword's: see B14.
+- The bands: half a metre of reach beyond the best distance for every
+  test weapon and the built-in fist, the inner band of each weapon, and
+  the edge penalty of 6 levels. Set to meet guesses, not from any
+  measurement. The results are sensitive to the inner band of a spear.
+- An attack that names no band gets the sword's, so a wizard who makes
+  a bow has to write a long reach.
+- Stored settings with the old reach and penalties per metre are
+  ignored when read. No server has any yet.
 - The effort penalty, 10 levels in the simulations, and every load. The
   built-in person has no effort challenge, so nobody tires unless a
   wizard sets one. Should they?
@@ -122,8 +140,7 @@ cost the leading attack too?
 - Damage, critical damage and critical share of weapons were set for
   unarmoured fighters.
 - Unset numbers a wizard may trip on (review): no handling level makes
-  speed and aim easy and spares the weapon; no reach is unlimited; no load
-  is free; an effort challenge whose skill has no recharge time costs
+  speed and aim easy and spares the weapon; no load is free; an effort challenge whose skill has no recharge time costs
   levels but never tires anyone.
 
 ## D. Not simulated

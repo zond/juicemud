@@ -136,13 +136,17 @@ type CombatRules struct {
 	// last well under one.
 	DefencePenalty float64
 
-	// TooFarPenalty and TooClosePenalty are what an attack loses, in levels
-	// per metre, when it is made from further away or closer than its best
-	// distance. Too far costs more: a dagger at full stretch has little
-	// behind it, while a sword half a metre too close is only clumsy. That
-	// gives the longer weapon its edge until the shorter gets in.
-	TooFarPenalty   float64
-	TooClosePenalty float64
+	// EdgePenalty is the levels an attack loses at the far edge of its
+	// reach, and as far inside its best distance as its Inner. Half as
+	// far off costs a quarter of it, twice as far four times.
+	EdgePenalty float64
+	// Outer and Inner are the Outer and Inner, in metres, of an attack
+	// that names none. Inner is the wider: a blade at full stretch has
+	// little behind it, while one held half a metre too close is only
+	// clumsy. With 0 for a side, distance on that side costs such an
+	// attack nothing and never stops it.
+	Outer float64
+	Inner float64
 
 	// ClosingPace is how much of the way a won footwork roll takes a
 	// fighter who is moving closer, next to one moving away. Closing
@@ -173,7 +177,7 @@ func (r *CombatRules) UnmarshalJSON(data []byte) error {
 
 // DefaultCombatRules returns the combat rules of a server that has set none.
 func DefaultCombatRules() CombatRules {
-	return CombatRules{DefencePenalty: 3, TooFarPenalty: 10, TooClosePenalty: 4, ClosingPace: 0.8, Opening: 3}
+	return CombatRules{DefencePenalty: 3, EdgePenalty: 6, Outer: 0.5, Inner: 1.2, ClosingPace: 0.8, Opening: 3}
 }
 
 // DefaultBodyConfigs returns the built-in body configurations.
@@ -360,7 +364,6 @@ func DefaultWeaponConfigs() map[string]WeaponConfig {
 					Skills:   map[string]bool{"unarmed": true},
 					Damage:   map[string]float64{"bludgeoning": 2},
 					Distance: 0.5,
-					Reach:    1,
 					Speed:    map[string]bool{"speed": true},
 					Handling: 10,
 					Aim:      Focus{Challenge: Challenge{Skills: map[string]bool{"aim": true}}, Cost: 0.1},

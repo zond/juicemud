@@ -814,7 +814,7 @@ func main() {
 	flag.Float64Var(&swordDamage, "damage", swordDamage, "Damage of a perfect sword or spear blow. The dagger does half.")
 	flag.Float64Var(&swordCritical, "critical", swordCritical, "Damage the most severe critical hit adds for a sword or spear. The dagger adds half.")
 	flag.Float64Var(&swordShare, "share", swordShare, "Share of its force a sword or spear blow must keep to be critical. The dagger needs a third less room above it.")
-	flag.Float64Var(&beyond, "reach", beyond, "Metres beyond its best distance a weapon can strike from.")
+	flag.Float64Var(&beyond, "reach", beyond, "Metres beyond its best distance a test weapon other than the shield can strike from. 0 means the reach in the combat rules.")
 	flag.Float64Var(&effortPenalty, "effort", effortPenalty, "Levels the worst effort roll costs an attack or defence.")
 	flag.Float64Var(&aimCost, "aimcost", aimCost, "Levels an even aim roll takes off the attack, per level of aim strength. 0 means nobody can aim.")
 	flag.Float64Var(&protectCost, "protectcost", protectCost, "Levels an even protect roll takes off each defence, per level of protect strength. 0 means nobody can protect parts.")

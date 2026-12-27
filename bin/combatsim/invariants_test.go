@@ -108,6 +108,11 @@ const (
 	// supports the direction only, and was not measured in a fight. Mail
 	// is inferred from it.
 	askew = "Askew and others 2012"
+	// What people who spar with mixed weapons say, on forums and in
+	// videos, known through summaries: a spear in two hands is shortened
+	// or uses its butt when a sword gets inside, a spear in one hand is
+	// close to useless there. Opinion, with no tallies found.
+	practice = "sparring accounts"
 	// Things no study was found for, that follow from how bodies work.
 	plain = "common sense"
 )
@@ -139,7 +144,10 @@ func TestFightsMatchWhatIsKnown(t *testing.T) {
 		{"a longer weapon wins", silver, "A spear, B sword", even, 0.1, aWins},
 		{"a longer weapon wins", plain, even, "A dagger, B sword", 0.1, aWins},
 		{"a longer weapon wins", plain, "A spear, B dagger", even, 0.1, aWins},
-		{"a longer weapon wins", plain, "A short spear, B sword", even, 0.05, aWins},
+		// A spear in one hand cannot be shortened once the sword is
+		// past its point. The accounts do not say it beats a sword, only
+		// that it does worse against one than the spear in two hands.
+		{"a spear in one hand holds a sword off worse than one in two", practice, "A spear, B sword", "A short spear, B sword", 0.05, aWins},
 		{"a longer weapon wins", plain, "A spear, B short spear", even, 0.1, aWins},
 		{"a two-handed weapon is worse in one hand", plain, "A spear, B sword", "A spear in one hand, B sword", 0.05, aWins},
 		{"a two-handed sword beats a one-handed", silver, "hands: greatsword against sword", even, 0.03, aWins},

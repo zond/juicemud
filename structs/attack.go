@@ -1,6 +1,7 @@
 package structs
 
 import (
+	"cmp"
 	"math"
 	"math/rand/v2"
 	"time"
@@ -64,9 +65,14 @@ type Attack struct {
 	Overwork float64
 	// Distance is how far away, in metres, the attack works best.
 	Distance float64
-	// Reach is the furthest away, in metres, the attack can be made from.
-	// From further off no blow is struck. 0 means it has no limit.
-	Reach float64
+	// Outer is how much further away than Distance, in metres, the attack
+	// can still be made from. From further off no blow is struck. Inner
+	// is how much closer than Distance the attack loses as much as it
+	// does at that far edge. It can still be made from closer than that:
+	// a weapon that cannot touch is useless, one that is cramped is only
+	// bad. 0 means the server's CombatRules value.
+	Outer float64
+	Inner float64
 	// Speed is the skills rolled against Handling after each attack to
 	// pick the time to the next one, between Pace for the best roll and
 	// twice that for the worst. Without any the roll counts as even.
@@ -528,12 +534,27 @@ func Approach(ctx Context, attacker, defender *Object, mine, theirs Footing, dis
 	return distance + (wanted-distance)*margin
 }
 
-// distancePenalty is the levels an attack loses when made from distance.
-func (a *Attack) distancePenalty(rules CombatRules, distance float64) float64 {
-	if distance > a.Distance {
-		return (distance - a.Distance) * rules.TooFarPenalty
+// offDistance is how wrong distance is for the attack: 0 at its best
+// distance, 1 at the far edge of its reach and as far inside as Inner.
+// A side with no band, on the attack or in the rules, is never wrong: a
+// server that sets the rule to nothing has turned that side off.
+func (a *Attack) offDistance(rules CombatRules, distance float64) float64 {
+	off, band := distance-a.Distance, cmp.Or(a.Outer, rules.Outer)
+	if off < 0 {
+		off, band = -off, cmp.Or(a.Inner, rules.Inner)
 	}
-	return (a.Distance - distance) * rules.TooClosePenalty
+	if band <= 0 {
+		return 0
+	}
+	return off / band
+}
+
+// distancePenalty is the levels an attack loses when made from distance.
+// It grows with the square of how wrong the distance is, so that a weapon
+// has a band it works well in and falls off quickly outside it.
+func (a *Attack) distancePenalty(rules CombatRules, distance float64) float64 {
+	off := a.offDistance(rules, distance)
+	return rules.EdgePenalty * off * off
 }
 
 // land takes what is left of the force through the armour on the part that
@@ -643,7 +664,8 @@ func (a *Attack) severity(share float64) float64 {
 // a simulation can both call it.
 // Caller must hold write access to both objects. rng must not be nil.
 func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defences, distance float64, rng *rand.Rand) AttackResult {
-	if a.Reach > 0 && distance > a.Reach {
+	rules := ctx.ServerConfig().GetCombatRules()
+	if distance > a.Distance && a.offDistance(rules, distance) > 1 {
 		return AttackResult{OutOfReach: true, Next: a.Interval(ctx, attacker, defender.Unsafe.ID, rng)}
 	}
 	defender.SettleBody(ctx)
@@ -670,7 +692,6 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 	// Defending against one blow is one effort, however many defences it
 	// takes. It is set below, with the defender's other rolls.
 	tired := 0.0
-	rules := ctx.ServerConfig().GetCombatRules()
 	level := func(p phase) float64 {
 		overwork(ctx, defences.Effort, p.Overwork, defender, attacker.Unsafe.ID, rng)
 		open := 0.0
