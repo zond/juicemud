@@ -75,8 +75,8 @@ type Attack struct {
 	Inner float64
 	// DefencePenalty is the levels this attack takes off the defender's
 	// roll in a phase, by the name of the phase, on top of
-	// CombatRules.DefencePenalty. An arrow is very hard to parry and
-	// hard to dodge, and no harder to block.
+	// CombatRules.DefencePenalty. An arrow is very hard to parry, and
+	// hard to dodge or block.
 	DefencePenalty map[string]float64 `json:",omitempty"`
 	// Missile says the attack leaves the weapon, so that it is not in
 	// the way of someone walking into it: see Reach.

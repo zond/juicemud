@@ -277,7 +277,7 @@ Modifiers come from two places, and they add up:
   severed, or attached below a part that is, and in part while it is
   wounded: see [holding](combat-system.md#holding) for how much use a hurt
   part gives. Nothing is stored for this; it follows from the state of the
-  body. The built-in person loses up to 3 levels of footwork for each foot.
+  body. The built-in person loses up to 3 levels of footwork and of running for each foot.
 - **Temporary effects.** An object stores effects in a map, keyed by an ID
   the caller picks. Each names an *effect type* from the server config and
   the game time it runs out; 0 is never. The effect type lists skills and

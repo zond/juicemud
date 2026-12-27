@@ -327,7 +327,7 @@ each can be used alone:
   does best standing still, and lets the opponent choose the distance.
 - **It is harder to defend against.** An attack can name levels taken off
   the defender's roll in each [phase](#phases): for an arrow much off the
-  parry, some off the dodge and a little off the block.
+  parry, and some off the dodge and the block.
 
 Ammunition, a thrown weapon leaving the hand and shooting into another
 room are for scripts and the server wiring, and not built.
@@ -883,11 +883,12 @@ only out of the attack's [reach](#distance) is tried again. This is
 checked when its attack comes due, so nobody has to search for a dead
 fighter's attackers.
 
-Working out an attack is one function that does not know about the queue. It
-takes the fighters, the time and a source of randomness, and returns a
-record of what happened and when the next attack is due. The server calls it
-from the queue. The simulation calls it from a plain loop. Settling a body is
-a second function of the same kind.
+Working out an attack does not know about the queue. The caller makes one
+[action](skill-system.md#actions), settles the distance in it and resolves
+the attack in it. The functions take the fighters, the time and a source of
+randomness, and return a record of what happened and when the next attack
+is due. The server calls them from the queue. The simulation calls them
+from a plain loop. Settling a body is one more function of the same kind.
 
 ### Restarts
 
@@ -1136,9 +1137,9 @@ line on what its simulation showed and what changed because of it, under
 | 27 | Stretch: time between attacks and movement speed grow with skill without a top | Does anything change at the built-in strength? | accepted |
 | 28 | Power: skills of their own for the damage of a blow | Is strength worth training, next to skill with the weapon and speed? | accepted |
 | 29 | Attack, power and speed rolls ignore recharge. Replaced by step 30 | Can a skill be rolled twice for one blow? | accepted |
-| 30 | Actions: every roll of one attack uses a skill once | Does anything change but fights with skills that tire? | simulated |
-| 31 | Fixes from the review before steps 25 to 29 were accepted | Does any fight change? | simulated |
-| 32 | The move before an attack, and a whole step back, belong to the action | Does any fight change? | simulated |
+| 30 | Actions: every roll of one attack uses a skill once | Does anything change but fights with skills that tire? | accepted |
+| 31 | Fixes from the review before steps 25 to 29 were accepted | Does any fight change? | accepted |
+| 32 | The move before an attack, and a whole step back, belong to the action | Does any fight change? | accepted |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -2635,7 +2636,7 @@ the exception out and makes one attack one
   recharge time weakens quick attacks again.
 - Strength and sword are still both rolled for power, with the numbers
   of step 29.
-- Not accepted yet.
+- Accepted.
 
 ### Step 31: fixes from the review
 
@@ -2657,7 +2658,7 @@ their purpose says. These are fixed:
 No fight moved by more than 3 points in A's wins or in escapes, at
 2,000 fights each. One got longer: the archer who backs away from a
 sword now lasts a median 21 s where it was 18, since the swordsman's
-parries no longer cost the archer anything. Not accepted yet.
+parries no longer cost the archer anything. Accepted.
 
 ### Step 32: the move is part of the action
 
@@ -2666,12 +2667,14 @@ action, and so is a step back from everyone at once. The effort of
 moving stays a use of its own.
 
 No fight changed, at 2,000 fights each: one line of the whole table
-moved, by a tenth of a point. The simulated fighters have no skill that
-both moves and fights, so the rule shows only in the unit tests: a body
-that dodges with its footwork skill has it for the dodge after a
-struggle over the distance.
+moved, by a tenth of a point. No simulated fight tests the rule: the
+fighters who attack and dodge with their footwork skill meet only each
+other, want the same distance and so never struggle, and their footwork
+has no recharge time. It shows only in the unit tests: a body that
+dodges with its footwork skill has it for the dodge after a struggle
+over the distance.
 
 A first version let the move and the blow share one use of stamina. It
 moved fights with a shield by 3 to 7 points towards the heavier side and
-undid step 19, where the struggle over the distance tires both. Not
-accepted yet.
+undid step 19, where the struggle over the distance tires both.
+Accepted.

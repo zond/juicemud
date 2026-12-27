@@ -112,8 +112,7 @@ func weaponTypes() map[string]structs.WeaponConfig {
 	handy := spear()
 	handy.Distance, handy.Inner = 1.8, 0.4
 	// The bow does the sword's damage from far off, more slowly. An arrow
-	// is very hard to parry and hard to dodge, and a shield stops it as
-	// it stops anything. Up close it still shoots, a little worse: it
+	// is very hard to parry, and hard to dodge or block. Up close it still shoots, a little worse: it
 	// only needs room for the arrow to leave the string.
 	bow := sword()
 	bow.Damage = map[string]float64{"piercing": swordDamage}
