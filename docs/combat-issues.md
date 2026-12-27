@@ -216,10 +216,17 @@ cost the leading attack too?
 - The power stretch, 40 levels for ten times the damage, was picked so
   that ten levels of strength are worth about ten of speed. It makes
   blows vary more, and the average blow 7% stronger.
-- A skill named for both the force and the power of an attack is rolled
-  twice in one instant, and fails the second time if it has a recharge
-  time (review). The same holds for a speed skill. Proposed: rolls the
-  engine times itself, attack, power and speed, ignore recharge.
+- The attack, power and speed rolls ignore recharge. An attacker's
+  other rolls still count it: aiming, holding a stance, multi wielding
+  and multi targeting. Two weapons that come due together roll each of
+  those twice in one instant. Movement speed counts it too, and is
+  rolled once per opponent. Should all rolls an attack makes, other
+  than effort, ignore recharge?
+- Is the multi-wielding handicap enough to hold back two weapons that
+  use one skill, now that its recharge does not?
+- A skill named for both the force and the power of a blow is trained
+  twice per blow (review). One blow against an undefended target grew
+  the skill 15 times as much as with the skill named once.
 - Only the grip lowers power. Tiredness, handicaps, a worn weapon and
   the opening after a parry do not, though boxers hit less hard when
   tired (review).
@@ -231,10 +238,6 @@ cost the leading attack too?
 - "It is harder to flee when tired" asked for 30 points and now asks for
   20. Since step 26 about 31% of the fresh got away, against 0% of the
   tired, which held with no room. Step 27 made it 29% to 30%.
-- A speed skill with a recharge time, rolled twice at one instant, gives
-  the slowest time there is, ten paces, where it gave two (review). It
-  happens when two weapons come due together. No built-in skill has a
-  recharge time.
 - Movement speed has no top below ten times the pace: 90 levels better
   than the challenge runs at 42 m/s.
 - The test bow: every number, and the arrow's penalties above all, were
@@ -249,8 +252,9 @@ cost the leading attack too?
   line of 20 that costs the fighter four points. Accepted as one rule
   with no exception; say if the weapon's condition should be left out.
 - Two attacks of one weapon cannot be paced differently.
-- A weapon type with no pace attacks again at once. Give it a default,
-  or refuse it, before the server is wired.
+- A weapon type with no pace attacks again at once, and since step 29
+  not even recharge weakens such attacks. Give it a default, or refuse
+  it, before the server is wired.
 - Damage, critical damage and critical share of weapons were set for
   unarmoured fighters.
 - Unset numbers a wizard may trip on (review): no handling level makes

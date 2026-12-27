@@ -136,6 +136,10 @@ longer of that time and the skill's configured `Recharge` is used. Only
 combat defences do this so far, see
 [combat-system.md](combat-system.md#phases).
 
+A use that something else already paces counts no recharge for its own
+roll, and is recorded like any other use. Combat does this for the rolls
+its [timing](combat-system.md#timing) lists.
+
 If there is a recharge time:
 
 ```

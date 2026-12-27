@@ -9,7 +9,9 @@ import (
 
 // Attack is one way of attacking.
 type Attack struct {
-	// Skills are rolled together for the force of the attack.
+	// Skills are rolled together for the force of the attack. Their
+	// recharge times do not count for this roll, nor for the speed and
+	// power rolls, see Object.pacedSkills.
 	Skills map[string]bool
 	// Damage is the damage per damage type of an unopposed blow, before
 	// anything a critical hit adds and before Power stretches it.
@@ -90,9 +92,7 @@ type Attack struct {
 	// through, for the weight behind it: the damage is as written for an
 	// even roll, more for a better one and less for a worse, see
 	// CombatRules.PowerStretch. Without any nothing is rolled, and the
-	// damage is as written. They should be skills that Skills does not
-	// name: one rolled for the force has been used that instant, and is
-	// as tired as it gets when rolled again for the power.
+	// damage is as written.
 	Power map[string]bool
 	// Speed is the skills rolled against Handling after each attack to
 	// pick the time to the next one: Pace for an even roll, less for a
@@ -459,7 +459,7 @@ func (a *Attack) interval(ctx Context, attacker *Object, targetID string, cost f
 func interval(ctx Context, who *Object, targetID string, speed Challenge, pace SkillDuration, cost float64, rng *rand.Rand) time.Duration {
 	score := 0.0
 	if speed.HasChallenge() {
-		score = speed.Check(ctx, who, targetID, rng)
+		score = speed.pacedCheck(ctx, who, targetID, rng)
 	}
 	return time.Duration(float64(pace.Duration()) / stretch(score-cost, ctx.ServerConfig().GetCombatRules().Stretch))
 }
@@ -750,7 +750,7 @@ func (a *Attack) power(ctx Context, attacker *Object, targetID string, rng *rand
 		return 1
 	}
 	challenge := Challenge{Skills: a.Power, Level: float32(a.Handling)}
-	return stretch(challenge.Check(ctx, attacker, targetID, rng)-a.Penalty, ctx.ServerConfig().GetCombatRules().PowerStretch)
+	return stretch(challenge.pacedCheck(ctx, attacker, targetID, rng)-a.Penalty, ctx.ServerConfig().GetCombatRules().PowerStretch)
 }
 
 // reach is the furthest distance the attack can be made from. With no
@@ -936,7 +936,7 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 	// first phase is always reached, and its level is what the attacker
 	// learns against.
 	handicapped := a.handicap(ctx, attacker, defender.Unsafe.ID, rng)
-	attackLevel := attacker.EffectiveSkills(ctx, a.Skills) - a.distancePenalty(rules, distance) - a.MovePenalty*a.Moved - a.Penalty - a.Weapon.penalty(ctx) - handicapped - a.Effort.cost(ctx, attacker, defender.Unsafe.ID, rng) +
+	attackLevel := attacker.pacedSkills(ctx, a.Skills) - a.distancePenalty(rules, distance) - a.MovePenalty*a.Moved - a.Penalty - a.Weapon.penalty(ctx) - handicapped - a.Effort.cost(ctx, attacker, defender.Unsafe.ID, rng) +
 		modifier(a.Stance.Attack, a.Stance.hold(ctx, attacker, defender.Unsafe.ID, rng))
 	overwork(ctx, a.Effort, a.Overwork, attacker, defender.Unsafe.ID, rng)
 	aimed, aimCost := a.Aim.roll(ctx, attacker, defender.Unsafe.ID, a.Handling+a.Penalty, rng)

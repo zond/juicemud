@@ -227,12 +227,23 @@ func (e *Event) CreateKey() {
 // Updates skill state (LastUsedAt, LastBase) and applies learning if enabled.
 // IMPORTANT: Caller must hold write access to the challenger (modifies Skills).
 func (c *Challenge) Check(ctx Context, challenger *Object, targetID string, rng *rand.Rand) float64 {
+	return c.check(ctx, challenger, targetID, (*Object).EffectiveSkills, rng)
+}
+
+// pacedCheck is Check for a use that something else paces, see
+// Object.pacedSkills.
+func (c *Challenge) pacedCheck(ctx Context, challenger *Object, targetID string, rng *rand.Rand) float64 {
+	return c.check(ctx, challenger, targetID, (*Object).pacedSkills, rng)
+}
+
+// check is Check with the challenger's level worked out by level.
+func (c *Challenge) check(ctx Context, challenger *Object, targetID string, level func(*Object, Context, map[string]bool) float64, rng *rand.Rand) float64 {
 	if !c.HasChallenge() {
 		return 1 // No challenge means automatic success (positive score)
 	}
 
 	// Compute mean effective level (includes forgetting persistence and recharge folding)
-	effective := challenger.EffectiveSkills(ctx, c.Skills)
+	effective := level(challenger, ctx, c.Skills)
 
 	// Generate RNG if not provided
 	if rng == nil {
@@ -418,6 +429,24 @@ func (o *Object) EffectiveSkills(ctx Context, skills map[string]bool) float64 {
 // effectiveSkills is EffectiveSkills for a use with its own recovery time,
 // see Skill.rechargeCoeff. It must be followed by roll with the same recovery.
 func (o *Object) effectiveSkills(ctx Context, skills map[string]bool, recovery SkillDuration) float64 {
+	return o.meanLevel(ctx, skills, func(skill *Skill) float64 { return skill.chargedPracticalLevel(ctx, recovery) })
+}
+
+// pacedSkills is EffectiveSkills for a use that something else already
+// paces: the recharge times of the skills do not count. Recharge is what
+// keeps a skill from being used too often. An attack comes only as often
+// as its weapon lets it, so recharge on its rolls would pace it a second
+// time, and would spend a skill that one blow rolls twice: for its force
+// and for its power, or with two weapons at once. The Roll that must
+// follow records the use as any other, so that the skill is as tired as
+// ever for whatever else it is used for.
+func (o *Object) pacedSkills(ctx Context, skills map[string]bool) float64 {
+	return o.meanLevel(ctx, skills, func(skill *Skill) float64 { return float64(skill.Practical) })
+}
+
+// meanLevel is the mean of what level gives for each of the skills, after
+// forgetting and with the object's skill modifiers.
+func (o *Object) meanLevel(ctx Context, skills map[string]bool, level func(*Skill) float64) float64 {
 	if len(skills) == 0 {
 		return 0
 	}
@@ -434,8 +463,7 @@ func (o *Object) effectiveSkills(ctx Context, skills map[string]bool, recovery S
 		skill.Practical = float32(skill.practicalPostForget(ctx))
 		o.Unsafe.Skills[name] = skill
 
-		// Get effective level (Practical + recharge penalty)
-		sum += skill.chargedPracticalLevel(ctx, recovery) + modifiers[name]
+		sum += level(&skill) + modifiers[name]
 	}
 
 	return sum / float64(len(skills))

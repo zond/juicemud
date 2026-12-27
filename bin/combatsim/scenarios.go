@@ -22,7 +22,7 @@ var beyond = 0.5
 func sword() *structs.Attack {
 	return &structs.Attack{
 		Skills:         map[string]bool{"sword": true},
-		Power:          map[string]bool{"strength": true},
+		Power:          map[string]bool{"sword": true, "strength": true},
 		Damage:         map[string]float64{"slashing": swordDamage},
 		CriticalShare:  swordShare,
 		CriticalDamage: map[string]float64{"slashing": swordCritical},
@@ -99,7 +99,7 @@ func weaponTypes() map[string]structs.WeaponConfig {
 	wide := parry
 	wide.Bonus = -2
 	bash := sword()
-	bash.Skills = map[string]bool{"block": true}
+	bash.Skills, bash.Power = map[string]bool{"block": true}, map[string]bool{"strength": true}
 	bash.Damage, bash.CriticalDamage, bash.CriticalShare = map[string]float64{"bludgeoning": 3}, nil, 0
 	bash.Distance, bash.Outer = 0.5, 0.5
 	// The long spear hits a quarter harder than the short one, since two

@@ -363,9 +363,9 @@ For parry, dodge and block the amount is a roll of the defender's skill.
   dodge or block that stops a blow does not: a parry turns the blow
   aside, the others only keep it off. The mark is a
   temporary effect named `opened` on the fighter and on the weapon.
-- Attacks have no recovery time. How often a weapon attacks is already set
-  by its pace and speed roll. Weakening attacks made soon after a parry was tried,
-  and let a dagger beat a sword 98% of the time.
+- Attacks have no recovery time, see [Timing](#timing). Weakening
+  attacks made soon after a parry was tried, and let a dagger beat a
+  sword 98% of the time.
 - Every one of these rolls is then lowered by the *defence penalty*, 3
   levels. Stopping a blow is harder than striking one. Without the penalty
   a fighter with several defences is almost never hit; see
@@ -447,8 +447,8 @@ about as good as one defence eight levels higher.
 
 Getting a blow home and putting weight behind it are different
 abilities, so an attack can name *power* skills beside its attack
-skills: strength for a sword, say. They are rolled when a blow gets
-through, against the attack's [handling level](#weapons), and the
+skills: strength and sword for a sword, say. They are rolled when a blow
+gets through, against the attack's [handling level](#weapons), and the
 result [stretches](#rolls) the damage, the critical damage with it. An
 even roll gives the damage as above. Ten levels better give 78% more,
 with 40 levels for ten times. That is steeper than for speed, because
@@ -456,10 +456,6 @@ hitting counts for much more than hitting hard: at the 100 of speed,
 strength was hardly worth training. What a weapon loses
 [in too few hands](#holding) comes off this roll too. An attack that
 names no power skills rolls nothing.
-
-Power skills should not be the attack's own skills. Those have just been
-rolled for the force, and a skill with a recharge time is spent when it
-is rolled again in the same instant.
 
 ### Critical hits
 
@@ -510,6 +506,18 @@ and slow to bring back, so the pace sets both:
 The two work differently on purpose. An attacker chooses when to strike,
 so an attack waits. A defender does not choose when the blow comes, so a
 defence can always be tried and is only weaker when hurried.
+
+Since the pace keeps attacks apart, the [recharge time](skill-system.md)
+of a skill does not count for three rolls: the attack roll, the power
+roll, and the speed roll that times the next attack or the next step
+back. It would pace the attack a second time, and it would spend a
+skill that one blow rolls twice: for its force and for its power, or
+with two weapons that come due together. The use is still recorded, so
+the skill is as tired as ever for anything else it is used for.
+
+Recharge counts as usual for every other roll: the defences, footwork,
+movement speed, aiming, holding a stance, the handicaps, and
+[effort](#effort), which is how fighters tire.
 
 Steps [back out of a fight](#fleeing) are timed the same way, by a pace
 written on the body type.
@@ -1110,6 +1118,7 @@ line on what its simulation showed and what changed because of it, under
 | 26 | Running: speed decides the distance when nobody is inside a weapon's reach, fleeing becomes a race out of reach, hurrying takes effort, hurt feet slow running | Is a backing archer caught? Can a fighter still get away, and not on one foot? | simulated |
 | 27 | Stretch: time between attacks and movement speed grow with skill without a top | Does anything change at the built-in strength? | simulated |
 | 28 | Power: skills of their own for the damage of a blow | Is strength worth training, next to skill with the weapon and speed? | simulated |
+| 29 | Attack, power and speed rolls ignore recharge | Can a skill be rolled twice for one blow? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -2551,4 +2560,30 @@ each, A's wins.
   11%, and one against three wins 67% where it was 59%.
 - Equal fights take as long as before, within 3 seconds. The built-in
   fist names no power skills, so strength does nothing for a punch.
+- Not accepted yet.
+
+### Step 29: attacks ignore recharge
+
+Step 28 could not roll the weapon skill for both the force and the power
+of a blow: with a recharge time, the second roll in one instant failed.
+The pace of the weapon already keeps attacks apart, so the attacker's
+attack, power and speed rolls no longer count recharge. The test weapons
+roll `strength` and `sword` for power again. 2,000 fights each.
+
+| A's edge over an equal B | A wins | Step 28, strength alone |
+|---|---|---|
+| 5 better at strength | 54% | 58% |
+| 10 better at strength | 57% | 63% |
+| 20 better at strength | 63% | 69% |
+| 10 better at strength, B 10 better at speed | 49% | 56% |
+| 10 better at speed | 58% | 58% |
+| 5 better at sword | 85% | 83% |
+
+- Strength beside the weapon skill counts for half, so ten levels of it
+  are now worth what ten of speed are, and the two against each other
+  are even.
+- The two test fights where skills have a recharge time got shorter: 10
+  s where it was 16, and 12 s with shields where it was 35. Attacks no
+  longer weaken each other there, only the defences tire.
+- Nothing else moved A's wins by more than 3 points.
 - Not accepted yet.
