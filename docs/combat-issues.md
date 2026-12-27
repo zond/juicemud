@@ -272,17 +272,13 @@ cost the leading attack too?
 - The power stretch, 40 levels for ten times the damage, was picked so
   that ten levels of strength are worth about ten of speed. It makes
   blows vary more, and the average blow 7% stronger.
-- An attack is one action, but settling the distance before it is not
-  part of it, nor is the timing of a step back. A body that dodges
-  with `dodge` and `footwork`, both at level 10, dodges at -35 right
-  after a footwork struggle, if footwork has a recharge time (review).
-  Movement speed is also rolled once per opponent in one instant.
-  Should a fighter's move and attack be one action?
 - In an action the first roll that names a skill trains it, against
   what that roll is up against (review). A hard handicap that names
   the weapon skill is rolled before the attack, and then a blow trains
-  the weapon skill 30 times less. Should the attack roll train its
-  skills whatever came first?
+  the weapon skill 30 times less. The move comes first too: a skill
+  named for both footwork and a defence or an attack is trained by the
+  struggle over the distance and not by the blow. Should the attack
+  roll train its skills whatever came first?
 - Two defences that share a skill and have different recovery times
   store the tiredness of the first only (review). It matters only with
   a reuse above 0.

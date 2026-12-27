@@ -39,7 +39,7 @@ func TestPressedIsInsideTheReach(t *testing.T) {
 		d := fighter("d", 100, map[string]float32{"footwork": 10})
 		mine := Footing{Skills: testFootwork, Distance: 0.5, Time: ample, Reach: 3}
 		theirs := Footing{Skills: testFootwork, Distance: 2.5, Time: ample}
-		return Approach(ctx, a, d, mine, theirs, from, fixedRng(t, rolls...)).Distance
+		return Approach(Act(ctx), a, d, mine, theirs, from, fixedRng(t, rolls...)).Distance
 	}
 	if got := settle(2.5, 0.5, 0.5); got != 2.5 {
 		t.Errorf("inside the reach, even footwork ended at %v m, want 2.5", got)
@@ -63,7 +63,7 @@ func TestRunningStopsAtTheReachOfOneWhoBacksAway(t *testing.T) {
 	// the reach.
 	mine := Footing{Skills: testFootwork, Distance: 0.5, Time: ample, Reach: 3}
 	theirs := Footing{Skills: testFootwork, Distance: 10, Time: ample}
-	if got := Approach(ctx, a, d, mine, theirs, 8, fixedRng(t)).Distance; got != 3 {
+	if got := Approach(Act(ctx), a, d, mine, theirs, 8, fixedRng(t)).Distance; got != 3 {
 		t.Errorf("a run at one who backs away ended at %v m, want the reach of 3", got)
 	}
 }
@@ -74,7 +74,7 @@ func TestArrivingLeavesNoRoundingErrorToWalkOff(t *testing.T) {
 		for _, to := range []float64{0.6, 1.2, 2.5, 15} {
 			a := fighter("a", 100, nil)
 			mine := Footing{Skills: testFootwork, Distance: to, Time: ample}
-			if got := Approach(ctx, a, fighter("crate", 100, nil), mine, Footing{}, from, fixedRng(t)).Distance; got != to {
+			if got := Approach(Act(ctx), a, fighter("crate", 100, nil), mine, Footing{}, from, fixedRng(t)).Distance; got != to {
 				t.Errorf("walking from %v to %v m ended at %v", from, to, got)
 			}
 		}
@@ -92,10 +92,10 @@ func TestRunningTakesEffortOfBoth(t *testing.T) {
 
 	// The closer rolls the worst effort and the other an even one.
 	worn, fresh := 4*math.Pow(10, -0.15), 4.0
-	if got, want := Approach(ctx, a, d, mine, theirs, 10, fixedRng(t, 0, 0.5, 0.5, 0.5)).Distance, 10-worn+fresh; !near(got, want) {
+	if got, want := Approach(Act(ctx), a, d, mine, theirs, 10, fixedRng(t, 0, 0.5, 0.5, 0.5)).Distance, 10-worn+fresh; !near(got, want) {
 		t.Errorf("a worn out closer ended at %v m, want %v", got, want)
 	}
-	if got, want := Approach(ctx, a, d, mine, theirs, 10, fixedRng(t, 0.5, 0.5, 0, 0.5)).Distance, 10-fresh+worn; !near(got, want) {
+	if got, want := Approach(Act(ctx), a, d, mine, theirs, 10, fixedRng(t, 0.5, 0.5, 0, 0.5)).Distance, 10-fresh+worn; !near(got, want) {
 		t.Errorf("a worn out runner ended at %v m, want %v", got, want)
 	}
 	for _, who := range []*Object{a, d} {
@@ -123,7 +123,7 @@ func TestSpeedDecidesTheDistanceWhenNobodyIsPressed(t *testing.T) {
 	run := func(mine, theirs Footing, from float64) float64 {
 		attacker := fighter("a", 100, map[string]float32{"footwork": 10})
 		defender := fighter("d", 100, map[string]float32{"footwork": 30})
-		return Approach(ctx, attacker, defender, mine, theirs, from, fixedRng(t)).Distance
+		return Approach(Act(ctx), attacker, defender, mine, theirs, from, fixedRng(t)).Distance
 	}
 	wants := func(distance float64, d time.Duration) Footing {
 		return Footing{Skills: testFootwork, Distance: distance, Time: d}
@@ -174,7 +174,7 @@ func TestFootworkDecidesWhenEitherIsPressed(t *testing.T) {
 		theirs := Footing{Skills: testFootwork, Distance: 0.5, Time: ample, Reach: reach[pressed[1]]}
 		// Even rolls leave the distance alone. Speed alone would not: the
 		// closer is quicker than one who backs.
-		if got := Approach(ctx, attacker, defender, mine, theirs, 1.5, fixedRng(t, 0.5, 0.5)).Distance; !near(got, 1.5) {
+		if got := Approach(Act(ctx), attacker, defender, mine, theirs, 1.5, fixedRng(t, 0.5, 0.5)).Distance; !near(got, 1.5) {
 			t.Errorf("pressed %v: even footwork ended at %v m, want 1.5", pressed, got)
 		}
 	}
@@ -193,36 +193,36 @@ func TestSettlingTellsHowFarEachMoved(t *testing.T) {
 
 	// In a chase both move the whole time, though the distance changes
 	// by the difference only.
-	got := Approach(ctx, a, d, wants(1, false), wants(15, false), 10, fixedRng(t))
+	got := Approach(Act(ctx), a, d, wants(1, false), wants(15, false), 10, fixedRng(t))
 	if !near(got.Attacker, 4) || !near(got.Defender, 4*backing) {
 		t.Errorf("a chase moved the two %v and %v m, want 4 and %v", got.Attacker, got.Defender, 4*backing)
 	}
 	// The same with the one who backs attacking.
-	got = Approach(ctx, a, d, wants(15, false), wants(1, false), 10, fixedRng(t))
+	got = Approach(Act(ctx), a, d, wants(15, false), wants(1, false), 10, fixedRng(t))
 	if !near(got.Attacker, 4*backing) || !near(got.Defender, 4) {
 		t.Errorf("a chase moved the two %v and %v m, want %v and 4", got.Attacker, got.Defender, 4*backing)
 	}
 	// Closing together, each stops where both stop wanting it.
-	got = Approach(ctx, a, d, wants(2, false), wants(2, false), 6, fixedRng(t))
+	got = Approach(Act(ctx), a, d, wants(2, false), wants(2, false), 6, fixedRng(t))
 	if !near(got.Attacker, 2) || !near(got.Defender, 2) {
 		t.Errorf("closing 4 m together moved the two %v and %v m, want 2 each", got.Attacker, got.Defender)
 	}
 	// Closing together and then a chase: the metres of both parts count.
-	got = Approach(ctx, a, d, wants(1, false), wants(15, false), 17, fixedRng(t))
+	got = Approach(Act(ctx), a, d, wants(1, false), wants(15, false), 17, fixedRng(t))
 	if !near(got.Attacker, 4) || !near(got.Defender, 1+3*backing) {
 		t.Errorf("closing and then a chase moved the two %v and %v m, want 4 and %v", got.Attacker, got.Defender, 1+3*backing)
 	}
 	// The winner of a struggle moved, the loser did not.
-	got = Approach(ctx, a, d, wants(3, true), wants(1, true), 1, fixedRng(t, 0.75, 0.25))
+	got = Approach(Act(ctx), a, d, wants(3, true), wants(1, true), 1, fixedRng(t, 0.75, 0.25))
 	if !near(got.Attacker, 1) || got.Defender != 0 {
 		t.Errorf("a won struggle moved the two %v and %v m, want 1 and 0", got.Attacker, got.Defender)
 	}
-	got = Approach(ctx, a, d, wants(1, false), wants(3, true), 1, fixedRng(t, 0.25, 0.75))
+	got = Approach(Act(ctx), a, d, wants(1, false), wants(3, true), 1, fixedRng(t, 0.25, 0.75))
 	if got.Attacker != 0 || !near(got.Defender, 1) {
 		t.Errorf("a lost struggle moved the two %v and %v m, want 0 and 1", got.Attacker, got.Defender)
 	}
 	// Nobody in the way.
-	got = Approach(ctx, a, d, wants(1, false), Footing{}, 3, fixedRng(t))
+	got = Approach(Act(ctx), a, d, wants(1, false), Footing{}, 3, fixedRng(t))
 	if !near(got.Attacker, 2) || got.Defender != 0 {
 		t.Errorf("walking up moved the two %v and %v m, want 2 and 0", got.Attacker, got.Defender)
 	}

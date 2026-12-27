@@ -59,7 +59,7 @@ func TestRetreatMovesTheDistanceByTheContest(t *testing.T) {
 		away, _ := runner.Retreating(ctx, from, inReach)
 		after := chaser.Footing(ctx, 1)
 		away.Time, after.Time = ample, ample
-		return Approach(ctx, runner, chaser, away, after, from, fixedRng(t, rolls...)).Distance
+		return Approach(Act(ctx), runner, chaser, away, after, from, fixedRng(t, rolls...)).Distance
 	}
 
 	// Rolls of 0.75 against 0.25 are a margin of a half: half a stride.
@@ -74,7 +74,7 @@ func TestRetreatMovesTheDistanceByTheContest(t *testing.T) {
 	// Nobody contests: a full stride.
 	away, _ := runner.Retreating(ctx, 1, inReach)
 	away.Time = ample
-	if got := Approach(ctx, runner, chaser, away, Footing{}, 1, fixedRng(t)).Distance; got != 3 {
+	if got := Approach(Act(ctx), runner, chaser, away, Footing{}, 1, fixedRng(t)).Distance; got != 3 {
 		t.Errorf("an uncontested step back ends at %v m, want 3", got)
 	}
 }
@@ -83,12 +83,12 @@ func TestRetreatIntervalFollowsTheSpeedRoll(t *testing.T) {
 	ctx := kitContext()
 	steps := Retreat{Pace: 2}
 
-	if got := steps.Interval(ctx, human(), fixedRng(t)); got != 2*time.Second {
+	if got := steps.Interval(Act(ctx), human(), fixedRng(t)); got != 2*time.Second {
 		t.Errorf("without a speed challenge a step takes %v, want 2s", got)
 	}
 	steps.Speed = Challenge{Skills: map[string]bool{"speed": true}}
 	// A roll three times the challenge's is 4.8 levels better.
-	if got, want := steps.Interval(ctx, human(), fixedRng(t, 0.75, 0.25)).Seconds(), 2/math.Pow(3, 0.1); !near(got, want) {
+	if got, want := steps.Interval(Act(ctx), human(), fixedRng(t, 0.75, 0.25)).Seconds(), 2/math.Pow(3, 0.1); !near(got, want) {
 		t.Errorf("a good speed roll gives %v s, want %v", got, want)
 	}
 }

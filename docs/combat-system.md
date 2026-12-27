@@ -178,7 +178,9 @@ against, however many defences the blow gets through, and once by each of
 the two every time they [struggle over the distance or move to change
 it](#distance). A step back out of a fight is one of those. What it costs
 comes off the roll it belongs to. Timing the
-next attack is not an action and takes none. Striking is at least as much
+next attack takes none. Moving and striking are both work, so the
+effort of a move is a use of stamina of its own, though the move and
+the blow are one [action](#timing). Striking is at least as much
 work as warding off, so a defender does not tire three times as fast as
 the one attacking them.
 
@@ -517,21 +519,23 @@ so an attack waits. A defender does not choose when the blow comes, so a
 defence can always be tried and is only weaker when hurried.
 
 One attack is one [action](skill-system.md#actions) for both fighters:
-every roll made for it, from the effort to the time until the next
-attack. A skill that several of those rolls name is used once. So the
-weapon skill can be rolled for the force of a blow and again for its
-power, and tires and is trained as by one use. The extra
-[effort](#effort) of heavy work is the exception: each of those rolls
-is a use of its own, since tiring sooner is their point.
+every roll made for it, from settling the distance to the time until
+the next attack. A skill that several of those rolls name is used once:
+the weapon skill can be rolled for the force of a blow and again for its
+power, and a body that dodges with its footwork skill has it for the
+dodge after a struggle over the distance.
+
+Some [effort](#effort) rolls are the exception.
 
 Two attacks in the same instant are two actions. With two weapons, the
 second finds every skill the first used spent, if the skill has a
 [recharge time](skill-system.md): the weapon skill if they share it,
-and the skills of aiming, the stance and the handicaps. A step back is
-timed by a roll outside any action.
+and the skills of aiming, the stance and the handicaps.
 
 Steps [back out of a fight](#fleeing) are timed the same way, by a pace
-written on the body type.
+written on the body type. A step back is one action too: moving away
+from everyone who is after the fighter, and the time until the next
+step.
 
 ## Bodies
 
@@ -1134,6 +1138,7 @@ line on what its simulation showed and what changed because of it, under
 | 29 | Attack, power and speed rolls ignore recharge. Replaced by step 30 | Can a skill be rolled twice for one blow? | accepted |
 | 30 | Actions: every roll of one attack uses a skill once | Does anything change but fights with skills that tire? | simulated |
 | 31 | Fixes from the review before steps 25 to 29 were accepted | Does any fight change? | simulated |
+| 32 | The move before an attack, and a whole step back, belong to the action | Does any fight change? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -2653,3 +2658,20 @@ No fight moved by more than 3 points in A's wins or in escapes, at
 2,000 fights each. One got longer: the archer who backs away from a
 sword now lasts a median 21 s where it was 18, since the swordsman's
 parries no longer cost the archer anything. Not accepted yet.
+
+### Step 32: the move is part of the action
+
+Settling the distance and the attack it is settled for are now one
+action, and so is a step back from everyone at once. The effort of
+moving stays a use of its own.
+
+No fight changed, at 2,000 fights each: one line of the whole table
+moved, by a tenth of a point. The simulated fighters have no skill that
+both moves and fights, so the rule shows only in the unit tests: a body
+that dodges with its footwork skill has it for the dodge after a
+struggle over the distance.
+
+A first version let the move and the blow share one use of stamina. It
+moved fights with a shield by 3 to 7 points towards the heavier side and
+undid step 19, where the struggle over the distance tires both. Not
+accepted yet.

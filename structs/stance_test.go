@@ -21,7 +21,7 @@ func TestResolveStanceScalesTheAttackModifierByHowWellItIsHeld(t *testing.T) {
 		swing := *testSword
 		swing.Stance = stance(c.modifier, 0)
 		attacker := fighter("a", 100, map[string]float32{"sword": 20})
-		got := swing.Resolve(ctx, attacker, fighter("d", 100, nil), Defences{}, 0, fixedRng(t, c.mine, c.theirs, 0.5, 0, 0, 0))
+		got := swing.Resolve(Act(ctx), attacker, fighter("d", 100, nil), Defences{}, 0, fixedRng(t, c.mine, c.theirs, 0.5, 0, 0, 0))
 		if want := math.Pow(10, c.level/10) / 2; !near(got.Force/want, 1) {
 			t.Errorf("modifier %v, roll %v against %v: force %v, want %v", c.modifier, c.mine, c.theirs, got.Force, want)
 		}
@@ -36,7 +36,7 @@ func TestResolveStanceScalesTheDefenceModifier(t *testing.T) {
 
 	// The stance roll is three quarters of the way to perfect, so the
 	// bonus is 15: dodge 10, plus 15, less the defence penalty.
-	got := testSword.Resolve(ctx, attacker, defender, defences, 0, fixedRng(t, 0.75, 0.25, 0.9, 0.5, 0, 0, 0, 0))
+	got := testSword.Resolve(Act(ctx), attacker, defender, defences, 0, fixedRng(t, 0.75, 0.25, 0.9, 0.5, 0, 0, 0, 0))
 
 	if want := math.Pow(10, (25.0-DefaultCombatRules().DefencePenalty)/10) / 2; !near(got.Removed[DodgePhase]/want, 1) {
 		t.Errorf("dodge took %v, want %v", got.Removed[DodgePhase], want)
@@ -49,7 +49,7 @@ func TestResolveStanceWithoutChallengeAppliesAsWritten(t *testing.T) {
 	swing.Stance = Stance{Attack: -10}
 	attacker := fighter("a", 100, map[string]float32{"sword": 20})
 
-	got := swing.Resolve(ctx, attacker, fighter("d", 100, nil), Defences{}, 0, fixedRng(t, 0.5, 0, 0, 0))
+	got := swing.Resolve(Act(ctx), attacker, fighter("d", 100, nil), Defences{}, 0, fixedRng(t, 0.5, 0, 0, 0))
 
 	if want := 10.0 / 2; !near(got.Force, want) {
 		t.Errorf("force %v, want %v", got.Force, want)

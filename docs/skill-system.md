@@ -98,9 +98,9 @@ the same skill may be named in all three. Rolled one after the other,
 the first roll would use the skill, and with a recharge time the second
 would find it spent.
 
-`Act(ctx)` returns a context for one action. Every roll made with that
-context belongs to the action, and in it each skill of each object is
-used once:
+`Act(ctx)` returns an `*Action`, which is a context for one action.
+Every roll made with it belongs to the action, and in it each skill of
+each object is used once:
 
 - Every roll sees the skill as rested as it was when the action began.
 - Forgetting is applied once.
@@ -112,8 +112,16 @@ used once:
 
 Calling `Act` on a context that is already an action returns the same
 action. An action is for one piece of work at one instant, and its
-context must not be shared between goroutines. Combat makes each attack
-one action, see [combat-system.md](combat-system.md#timing).
+context must not be shared between goroutines. Combat makes each attack,
+with the move before it, one action, see
+[combat-system.md](combat-system.md#timing). The engine's calls for
+settling a distance, resolving an attack and timing the next take the
+`*Action` itself, so that whoever runs a fight hands the same one to
+all of them.
+
+The engine can make a roll inside an action count as a use of its own,
+for work that is meant to tire more. Combat does so for some
+[effort](combat-system.md#effort) rolls.
 
 ## The Check Computation
 

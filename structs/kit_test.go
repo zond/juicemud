@@ -171,7 +171,7 @@ func TestResolveAttackPenaltyLowersTheForce(t *testing.T) {
 	attacker := fighter("a", 100, map[string]float32{"sword": 20})
 	clumsy := &Attack{Skills: testSword.Skills, Damage: testSword.Damage, Penalty: 10}
 
-	got := clumsy.Resolve(ctx, attacker, fighter("d", 100, nil), Defences{}, 0, fixedRng(t, 0.5, 0, 0))
+	got := clumsy.Resolve(Act(ctx), attacker, fighter("d", 100, nil), Defences{}, 0, fixedRng(t, 0.5, 0, 0))
 
 	if !near(got.Force, 5) {
 		t.Errorf("force %v, want 5: level 20 less 10, rolled at a half", got.Force)
@@ -289,7 +289,7 @@ func TestResolveHandicapLowersTheAttackByHowBadlyItIsRolled(t *testing.T) {
 		{0.25, 0.75, 10, slowed},          // Half way from even to the worst loses half the penalty.
 	} {
 		attacker := fighter("a", 100, map[string]float32{"sword": 20})
-		got := juggling.Resolve(ctx, attacker, fighter("d", 100, nil), Defences{}, 0, fixedRng(t, roll.mine, roll.theirs, 0.5, 0, 0))
+		got := juggling.Resolve(Act(ctx), attacker, fighter("d", 100, nil), Defences{}, 0, fixedRng(t, roll.mine, roll.theirs, 0.5, 0, 0))
 		if want := math.Pow(10, roll.level/10) / 2; !near(got.Force, want) {
 			t.Errorf("handicap roll %v against %v: force %v, want %v", roll.mine, roll.theirs, got.Force, want)
 		}
@@ -398,7 +398,7 @@ func TestKitPacesAttacksAndDefencesByTheWeapon(t *testing.T) {
 
 	// The sword's attacks come one pace apart without a speed roll.
 	sword := attacks["rightHand"]
-	if got := sword.Interval(ctx, human(), "foe", fixedRng(t)); got != 2*time.Second {
+	if got := sword.Interval(Act(ctx), human(), "foe", fixedRng(t)); got != 2*time.Second {
 		t.Errorf("the sword's next attack is in %v, want 2s", got)
 	}
 	// The shield parries and blocks best here, and is back on guard

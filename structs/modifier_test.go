@@ -144,7 +144,7 @@ func TestOverworkSpendsEffortWithoutMakingTheRollHarder(t *testing.T) {
 			rolls = append(rolls, extra...)
 		}
 		rolls = append(rolls, 0.5, 0, 0)
-		got := tiring.Resolve(ctx, attacker, fighter("d", 100, nil), Defences{}, 0, fixedRng(t, rolls...))
+		got := tiring.Resolve(Act(ctx), attacker, fighter("d", 100, nil), Defences{}, 0, fixedRng(t, rolls...))
 		if !near(got.Force, 50) {
 			t.Errorf("overwork %v: force %v, want the full 50", times, got.Force)
 		}
@@ -158,7 +158,7 @@ func TestOverworkSpendsEffortWithoutMakingTheRollHarder(t *testing.T) {
 	defender := fighter("d", 100, map[string]float32{"parry": defended, "stamina": 30})
 	defences := Defences{Parry: Defence{Skills: map[string]bool{"parry": true}, Overwork: 1}, Effort: effort}
 	rolls := append([]float64{0.5, 0.1}, extra...)
-	testSword.Resolve(ctx, fighter("a", 100, map[string]float32{"sword": 20}), defender, defences, 0, fixedRng(t, append(rolls, 0.9, 0.5, 0, 0)...))
+	testSword.Resolve(Act(ctx), fighter("a", 100, map[string]float32{"sword": 20}), defender, defences, 0, fixedRng(t, append(rolls, 0.9, 0.5, 0, 0)...))
 	if base := defender.Unsafe.Skills["stamina"].LastBase; base != 0.5 {
 		t.Errorf("overworked parry: stamina left at %v, want 0.5", base)
 	}
@@ -167,7 +167,7 @@ func TestOverworkSpendsEffortWithoutMakingTheRollHarder(t *testing.T) {
 	lazy := *testSword
 	lazy.Overwork = 3
 	idle := fighter("a", 100, map[string]float32{"sword": 20, "stamina": 30})
-	lazy.Resolve(newTestContext(config, time.Unix(1000, 0)), idle, fighter("d", 100, nil), Defences{}, 0, fixedRng(t, 0.5, 0, 0))
+	lazy.Resolve(Act(newTestContext(config, time.Unix(1000, 0))), idle, fighter("d", 100, nil), Defences{}, 0, fixedRng(t, 0.5, 0, 0))
 	if idle.Unsafe.Skills["stamina"].LastUsedAt != 0 {
 		t.Errorf("overwork without an effort challenge used stamina")
 	}

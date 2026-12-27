@@ -14,7 +14,7 @@ func TestAttackCanBeHarderToDefendAgainstInOnePhase(t *testing.T) {
 	arrow := *testSword
 	arrow.DefencePenalty = map[string]float64{ParryPhase: 10}
 
-	got := arrow.Resolve(ctx, attacker, defender, defences, 0, fixedRng(t, 0.5, 0.5, 0.5, 0))
+	got := arrow.Resolve(Act(ctx), attacker, defender, defences, 0, fixedRng(t, 0.5, 0.5, 0.5, 0))
 
 	if !near(got.Removed[ParryPhase], 0.5) || !near(got.Removed[DodgePhase], 5) {
 		t.Errorf("got removed %v, want parry 0.5 (ten levels down) and dodge 5 (untouched)", got.Removed)
@@ -26,7 +26,7 @@ func TestAttackIsWorseForEachMetreMoved(t *testing.T) {
 	force := func(moved float64) float64 {
 		shot := *testSword
 		shot.MovePenalty, shot.Moved = 2, moved
-		return shot.Resolve(ctx, fighter("a", 100, map[string]float32{"sword": 20}), fighter("d", 100, nil), Defences{}, 0, fixedRng(t, 0.5, 0, 0)).Force
+		return shot.Resolve(Act(ctx), fighter("a", 100, map[string]float32{"sword": 20}), fighter("d", 100, nil), Defences{}, 0, fixedRng(t, 0.5, 0, 0)).Force
 	}
 	if got := force(0); !near(got, 50) {
 		t.Errorf("standing still: force %v, want 50", got)
@@ -37,7 +37,7 @@ func TestAttackIsWorseForEachMetreMoved(t *testing.T) {
 	}
 	plain := *testSword
 	plain.Moved = 5
-	if got := plain.Resolve(ctx, fighter("a", 100, map[string]float32{"sword": 20}), fighter("d", 100, nil), Defences{}, 0, fixedRng(t, 0.5, 0, 0)).Force; !near(got, 50) {
+	if got := plain.Resolve(Act(ctx), fighter("a", 100, map[string]float32{"sword": 20}), fighter("d", 100, nil), Defences{}, 0, fixedRng(t, 0.5, 0, 0)).Force; !near(got, 50) {
 		t.Errorf("an attack with no move penalty: force %v after moving, want 50", got)
 	}
 }
@@ -100,7 +100,7 @@ func TestApproachGoesNoFurtherThanSpeedAllows(t *testing.T) {
 	walk := func(mine, theirs Footing, from float64, rolls ...float64) float64 {
 		attacker := fighter("a", 100, map[string]float32{"footwork": 10})
 		defender := fighter("d", 100, map[string]float32{"footwork": 10})
-		return Approach(ctx, attacker, defender, mine, theirs, from, fixedRng(t, rolls...)).Distance
+		return Approach(Act(ctx), attacker, defender, mine, theirs, from, fixedRng(t, rolls...)).Distance
 	}
 	in := func(distance float64, d time.Duration) Footing {
 		return Footing{Skills: testFootwork, Distance: distance, Time: d}

@@ -54,9 +54,9 @@ type Context interface {
 	ServerConfig() *ServerConfig
 }
 
-// action is the context of one action, see Act. used holds each skill an
+// Action is the context of one action, see Act. used holds each skill an
 // object has had levelled or rolled in it.
-type action struct {
+type Action struct {
 	Context
 	used map[usedSkill]*skillUse
 }
@@ -76,7 +76,7 @@ type usedSkill struct {
 
 type actionKey struct{}
 
-func (a *action) Value(key any) any {
+func (a *Action) Value(key any) any {
 	if key == (actionKey{}) {
 		return a
 	}
@@ -84,15 +84,15 @@ func (a *action) Value(key any) any {
 }
 
 // actionOf returns the action ctx is inside, or nil.
-func actionOf(ctx Context) *action {
-	a, _ := ctx.Value(actionKey{}).(*action)
+func actionOf(ctx Context) *Action {
+	a, _ := ctx.Value(actionKey{}).(*Action)
 	return a
 }
 
 // use returns the object's use of the skill in the action, and whether
 // this is the first the action sees of it. A nil action sees every use as
 // the first.
-func (a *action) use(object string, skill *Skill) (*skillUse, bool) {
+func (a *Action) use(object string, skill *Skill) (*skillUse, bool) {
 	fresh := &skillUse{lastUsedAt: skill.LastUsedAt, lastBase: skill.LastBase}
 	if a == nil {
 		return fresh, true
@@ -114,15 +114,16 @@ func (a *action) use(object string, skill *Skill) (*skillUse, bool) {
 // against what that roll is up against. Without it, a skill with a
 // recharge time is spent by the first roll and fails the second.
 //
-// Inside an action, ctx is returned as it is. The context must not be
-// used by several goroutines at once. Rolls in one action must be given
+// Inside an action, that action is returned, also when ctx only wraps
+// one: what the wrapper changes is then lost. An Action must not be used
+// by several goroutines at once. Rolls in one action must be given
 // an rng: without one, two rolls of the same skills against the same
 // target are seeded alike and come out the same.
-func Act(ctx Context) Context {
-	if actionOf(ctx) != nil {
-		return ctx
+func Act(ctx Context) *Action {
+	if a := actionOf(ctx); a != nil {
+		return a
 	}
-	return &action{Context: ctx, used: map[usedSkill]*skillUse{}}
+	return &Action{Context: ctx, used: map[usedSkill]*skillUse{}}
 }
 
 // outside returns the context ctx was made into an action from, or ctx if

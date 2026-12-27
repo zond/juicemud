@@ -140,12 +140,12 @@ func (f *fighter) ready(ctx *simContext, enemies []*fighter, rng *rand.Rand) {
 		return !found && !(key == stepBack && f.fleeing)
 	})
 	if _, timed := f.nexts[stepBack]; f.fleeing && !timed {
-		f.nexts[stepBack] = ctx.now.Add(f.retreat(ctx).Interval(ctx, f.object, rng))
+		f.nexts[stepBack] = ctx.now.Add(f.retreat(ctx).Interval(structs.Act(ctx), f.object, rng))
 	}
 	for _, key := range slices.Sorted(maps.Keys(f.attacks)) {
 		if _, timed := f.nexts[key]; !timed {
 			attack := f.attacks[key]
-			f.nexts[key] = ctx.now.Add(attack.Interval(ctx, f.object, f.targets[key].Name, rng))
+			f.nexts[key] = ctx.now.Add(attack.Interval(structs.Act(ctx), f.object, f.targets[key].Name, rng))
 			if f.Drawn && ctx.now.Equal(ctx.start) {
 				f.nexts[key] = ctx.now
 			}
@@ -606,8 +606,9 @@ func (b *battle) distance(x, y *fighter) float64 {
 
 // approach settles the distance between mover and other, and returns it.
 // Each has had the time since the two last did to move in, or since the
-// later of them joined the fight.
-func (b *battle) approach(mover, other *fighter) float64 {
+// later of them joined the fight. act is the action the move is part of:
+// the attack or the step back it is made for.
+func (b *battle) approach(act *structs.Action, mover, other *fighter) float64 {
 	key := pair(mover, other)
 	at, found := b.settled[key]
 	if !found {
@@ -619,7 +620,7 @@ func (b *battle) approach(mover, other *fighter) float64 {
 	since := b.ctx.now.Sub(at)
 	before := b.distance(mover, other)
 	mine, theirs := mover.footing(b.ctx, other, before, since), other.contesting(b.ctx, mover, before, since)
-	moved := structs.Approach(b.ctx, mover.object, other.object, mine, theirs, before, b.rng)
+	moved := structs.Approach(act, mover.object, other.object, mine, theirs, before, b.rng)
 	b.distances[key], b.settled[key] = moved.Distance, b.ctx.now
 	mover.moved += moved.Attacker
 	other.moved += moved.Defender
@@ -634,6 +635,7 @@ func (f *fighter) weaponDistance() float64 {
 // aims at them. Once all of them are far enough away, the fighter is gone.
 func (b *battle) stepBack(f *fighter) {
 	enough := f.retreat(b.ctx).Distance
+	act := structs.Act(b.ctx)
 	clear := true
 	fmt.Fprintf(b.out, "%7.1fs  %s backs away:", b.result.Duration.Seconds(), f.Name)
 	for _, enemy := range b.teams[1-f.team] {
@@ -642,14 +644,14 @@ func (b *battle) stepBack(f *fighter) {
 		}
 		distance := b.distance(f, enemy)
 		if distance < enough {
-			distance = b.approach(f, enemy)
+			distance = b.approach(act, f, enemy)
 		}
 		clear = clear && distance >= enough
 		fmt.Fprintf(b.out, " %.2f m from %s", distance, enemy.Name)
 	}
 	if !clear {
 		fmt.Fprintln(b.out)
-		f.nexts[stepBack] = b.ctx.now.Add(f.retreat(b.ctx).Interval(b.ctx, f.object, b.rng))
+		f.nexts[stepBack] = b.ctx.now.Add(f.retreat(b.ctx).Interval(act, f.object, b.rng))
 		return
 	}
 	fmt.Fprintf(b.out, " and gets away with %.1f health left.\n", f.object.Unsafe.Health)
@@ -669,10 +671,11 @@ func (b *battle) strike(attacker *fighter, key string) {
 	defender := attacker.targets[key]
 
 	wasOut := defender.object.Unconscious(b.ctx)
-	distance := b.approach(attacker, defender)
+	act := structs.Act(b.ctx)
+	distance := b.approach(act, attacker, defender)
 	attack := attacker.attacks[key]
 	attack.Moved = attacker.moved
-	r := attack.Resolve(b.ctx, attacker.object, defender.object, defender.defences, distance, b.rng)
+	r := attack.Resolve(act, attacker.object, defender.object, defender.defences, distance, b.rng)
 	attacker.nexts[key] = b.ctx.now.Add(r.Next)
 	if r.OutOfReach {
 		fmt.Fprintf(b.out, "%7.1fs  %s cannot reach %s at %.2f m\n", b.result.Duration.Seconds(), attacker.Name, defender.Name, distance)

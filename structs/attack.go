@@ -457,9 +457,10 @@ func Quality(score float64) float64 {
 // Interval rolls the attack's handicaps and speed skills and returns the
 // time until the attacker's next attack. What the handicaps cost makes it
 // longer. An attack without speed skills and with no such cost takes its
-// pace.
+// pace. The rolls are one action, so that a skill named by a handicap and
+// by the speed is used once.
 // Caller must hold write access to the attacker. rng must not be nil.
-func (a *Attack) Interval(ctx Context, attacker *Object, targetID string, rng *rand.Rand) time.Duration {
+func (a *Attack) Interval(ctx *Action, attacker *Object, targetID string, rng *rand.Rand) time.Duration {
 	return a.interval(ctx, attacker, targetID, a.handicap(ctx, attacker, targetID, rng), rng)
 }
 
@@ -502,7 +503,7 @@ type Retreat struct {
 
 // Interval rolls the time until the next step back.
 // Caller must hold write access to who. rng must not be nil.
-func (r Retreat) Interval(ctx Context, who *Object, rng *rand.Rand) time.Duration {
+func (r Retreat) Interval(ctx *Action, who *Object, rng *rand.Rand) time.Duration {
 	return interval(ctx, who, who.Unsafe.ID, r.Speed, r.Pace, 0, rng)
 }
 
@@ -623,7 +624,7 @@ func DefaultSpeed() Speed {
 // Caller must hold write access to the object. rng must not be nil.
 func (o *Object) Speed(ctx Context, targetID string, effort Requirement, rng *rand.Rand) float64 {
 	speed := ctx.ServerConfig().GetSpeed()
-	score := -effort.cost(ctx, o, targetID, rng)
+	score := -effort.cost(outside(ctx), o, targetID, rng)
 	if speed.HasChallenge() {
 		score += speed.Check(ctx, o, targetID, rng)
 	}
@@ -660,13 +661,19 @@ type Settled struct {
 // does not give control of the distance.
 //
 // Moving and struggling are work: each fighter who does either rolls their
-// effort, and what it costs comes off their roll.
+// effort, and what it costs comes off their roll. That effort is a use
+// of its own, whatever the action: a move and a blow tire more than a
+// blow.
 //
 // Each fighter has had Footing.Time to move in.
+//
+// A move is part of what it is made for: act is the action of the attack
+// or the step back that the distance is settled for, and the same one
+// goes to Resolve.
 // Caller must hold write access to both objects. rng must not be nil.
-func Approach(ctx Context, attacker, defender *Object, mine, theirs Footing, distance float64, rng *rand.Rand) Settled {
+func Approach(act *Action, attacker, defender *Object, mine, theirs Footing, distance float64, rng *rand.Rand) Settled {
 	if len(theirs.Skills) == 0 {
-		to := mine.walk(ctx, attacker, defender.Unsafe.ID, distance, mine.Distance, rng)
+		to := mine.walk(act, attacker, defender.Unsafe.ID, distance, mine.Distance, rng)
 		return Settled{Distance: to, Attacker: math.Abs(to - distance)}
 	}
 	if distance == mine.Distance && distance == theirs.Distance {
@@ -678,25 +685,29 @@ func Approach(ctx Context, attacker, defender *Object, mine, theirs Footing, dis
 	if agree || !mine.pressed(distance) && !theirs.pressed(distance) {
 		var m Settled
 		if mine.Distance <= theirs.Distance {
-			m = run(ctx, attacker, defender, mine, theirs, distance, rng)
+			m = run(act, attacker, defender, mine, theirs, distance, rng)
 		} else {
-			m = run(ctx, defender, attacker, theirs, mine, distance, rng)
+			m = run(act, defender, attacker, theirs, mine, distance, rng)
 			m.Attacker, m.Defender = m.Defender, m.Attacker
 		}
 		return m
 	}
-	myLevel := attacker.EffectiveSkills(ctx, mine.Skills) - mine.Effort.cost(ctx, attacker, defender.Unsafe.ID, rng)
-	theirLevel := defender.EffectiveSkills(ctx, theirs.Skills) - theirs.Effort.cost(ctx, defender, attacker.Unsafe.ID, rng)
-	myRoll := attacker.Roll(ctx, mine.Skills, defender.Unsafe.ID, myLevel, theirLevel, rng)
-	theirRoll := defender.Roll(ctx, theirs.Skills, attacker.Unsafe.ID, theirLevel, myLevel, rng)
+	// Effort is rolled before the footwork is levelled, as in Speed: a
+	// skill named by both is then forgotten once, by the effort.
+	myCost := mine.Effort.cost(outside(act), attacker, defender.Unsafe.ID, rng)
+	theirCost := theirs.Effort.cost(outside(act), defender, attacker.Unsafe.ID, rng)
+	myLevel := attacker.EffectiveSkills(act, mine.Skills) - myCost
+	theirLevel := defender.EffectiveSkills(act, theirs.Skills) - theirCost
+	myRoll := attacker.Roll(act, mine.Skills, defender.Unsafe.ID, myLevel, theirLevel, rng)
+	theirRoll := defender.Roll(act, theirs.Skills, attacker.Unsafe.ID, theirLevel, myLevel, rng)
 	margin := (myRoll - theirRoll) / (myRoll + theirRoll)
 	// The effort of the struggle is paid above, so moving rolls none.
 	mine.Effort, theirs.Effort = Requirement{}, Requirement{}
 	if margin < 0 {
-		to := theirs.gain(ctx, defender, attacker.Unsafe.ID, distance, -margin, rng)
+		to := theirs.gain(act, defender, attacker.Unsafe.ID, distance, -margin, rng)
 		return Settled{Distance: to, Defender: math.Abs(to - distance)}
 	}
-	to := mine.gain(ctx, attacker, defender.Unsafe.ID, distance, margin, rng)
+	to := mine.gain(act, attacker, defender.Unsafe.ID, distance, margin, rng)
 	return Settled{Distance: to, Attacker: math.Abs(to - distance)}
 }
 
@@ -916,21 +927,21 @@ func (a *Attack) severity(share float64) float64 {
 // attack, so a blow that cannot land costs the defender nothing.
 // The whole of it is one action, see Act: a skill that several of its
 // rolls name is used once by each fighter. Only the Overwork rolls are
-// uses of their own.
+// uses of their own. act is the action the distance was settled in, see
+// Approach.
 // It knows nothing about queues or clocks beyond ctx.Now(), so a server and
 // a simulation can both call it.
 // Caller must hold write access to both objects. rng must not be nil.
-func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defences, distance float64, rng *rand.Rand) AttackResult {
-	ctx = Act(ctx)
-	rules := ctx.ServerConfig().GetCombatRules()
-	if distance > a.Range(ctx) {
-		return AttackResult{OutOfReach: true, Next: a.Interval(ctx, attacker, defender.Unsafe.ID, rng)}
+func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defences, distance float64, rng *rand.Rand) AttackResult {
+	rules := act.ServerConfig().GetCombatRules()
+	if distance > a.Range(act) {
+		return AttackResult{OutOfReach: true, Next: a.Interval(act, attacker, defender.Unsafe.ID, rng)}
 	}
-	defender.SettleBody(ctx)
-	cfg, hasBody := defender.bodyConfig(ctx)
+	defender.SettleBody(act)
+	cfg, hasBody := defender.bodyConfig(act)
 	aim := a.Aim.on(defender, cfg)
 	defences.Protect = defences.Protect.on(defender, cfg)
-	awake := !defender.Unconscious(ctx)
+	awake := !defender.Unconscious(act)
 	if !awake {
 		defences = Defences{Dodge: Defence{Bonus: defences.Dodge.Bonus}, Armour: defences.Armour}
 	}
@@ -954,34 +965,34 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 	// takes. It is set below, with the defender's other rolls.
 	tired := 0.0
 	level := func(p phase) float64 {
-		overwork(ctx, defences.Effort, p.Overwork, defender, attacker.Unsafe.ID, rng)
+		overwork(act, defences.Effort, p.Overwork, defender, attacker.Unsafe.ID, rng)
 		open := 0.0
 		if p.name == DodgePhase && awake {
-			open = defender.opening(ctx)
+			open = defender.opening(act)
 		}
-		return p.Bonus + modifier(defences.Stance.defence(p.name), guard) - protectCost - rules.DefencePenalty - a.DefencePenalty[p.name] - p.penalty(ctx) - tired - open + defender.effectiveSkills(ctx, p.Skills, p.Recovery)
+		return p.Bonus + modifier(defences.Stance.defence(p.name), guard) - protectCost - rules.DefencePenalty - a.DefencePenalty[p.name] - p.penalty(act) - tired - open + defender.effectiveSkills(act, p.Skills, p.Recovery)
 	}
 
 	// Later phases are levelled only when reached: a level that is not
 	// rolled would forget the skill without using it. The first phase is
 	// always reached, and its level is what the attack skills learn
 	// against, unless an earlier roll of the attacker named them.
-	handicapped := a.handicap(ctx, attacker, defender.Unsafe.ID, rng)
-	attackLevel := attacker.EffectiveSkills(ctx, a.Skills) - a.distancePenalty(rules, distance) - a.MovePenalty*a.Moved - a.Penalty - a.Weapon.penalty(ctx) - handicapped - a.Effort.cost(ctx, attacker, defender.Unsafe.ID, rng) +
-		modifier(a.Stance.Attack, a.Stance.hold(ctx, attacker, defender.Unsafe.ID, rng))
-	overwork(ctx, a.Effort, a.Overwork, attacker, defender.Unsafe.ID, rng)
-	aimed, aimCost := aim.roll(ctx, attacker, defender.Unsafe.ID, a.Handling+a.Penalty, rng)
+	handicapped := a.handicap(act, attacker, defender.Unsafe.ID, rng)
+	attackLevel := attacker.EffectiveSkills(act, a.Skills) - a.distancePenalty(rules, distance) - a.MovePenalty*a.Moved - a.Penalty - a.Weapon.penalty(act) - handicapped - a.Effort.cost(act, attacker, defender.Unsafe.ID, rng) +
+		modifier(a.Stance.Attack, a.Stance.hold(act, attacker, defender.Unsafe.ID, rng))
+	overwork(act, a.Effort, a.Overwork, attacker, defender.Unsafe.ID, rng)
+	aimed, aimCost := aim.roll(act, attacker, defender.Unsafe.ID, a.Handling+a.Penalty, rng)
 	attackLevel -= aimCost
-	guard = defences.Stance.hold(ctx, defender, attacker.Unsafe.ID, rng)
+	guard = defences.Stance.hold(act, defender, attacker.Unsafe.ID, rng)
 	var protected float64
-	protected, protectCost = defences.Protect.roll(ctx, defender, attacker.Unsafe.ID, 0, rng)
-	tired = defences.Effort.cost(ctx, defender, attacker.Unsafe.ID, rng)
+	protected, protectCost = defences.Protect.roll(act, defender, attacker.Unsafe.ID, 0, rng)
+	tired = defences.Effort.cost(act, defender, attacker.Unsafe.ID, rng)
 	shifts := map[string]float64{}
 	aim.shifts(shifts, aimed)
 	defences.Protect.shifts(shifts, -protected)
 	firstLevel := level(phases[0])
 	result := AttackResult{
-		Force:   attacker.Roll(ctx, a.Skills, defender.Unsafe.ID, attackLevel, firstLevel, rng),
+		Force:   attacker.Roll(act, a.Skills, defender.Unsafe.ID, attackLevel, firstLevel, rng),
 		Removed: map[string]float64{},
 	}
 
@@ -991,10 +1002,10 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 		if i > 0 {
 			phaseLevel = level(phase)
 		}
-		removed := math.Min(left, defender.roll(ctx, phase.Skills, attacker.Unsafe.ID, phaseLevel, attackLevel, phase.Recovery, rng))
+		removed := math.Min(left, defender.roll(act, phase.Skills, attacker.Unsafe.ID, phaseLevel, attackLevel, phase.Recovery, rng))
 		result.Removed[phase.name] = removed
 		if phase.name == BlockPhase {
-			phase.wear(ctx, scaled(a.Damage, removed/result.Force), rng)
+			phase.wear(act, scaled(a.Damage, removed/result.Force), rng)
 		}
 		left -= removed
 		if left == 0 {
@@ -1005,15 +1016,15 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 
 	if hasBody && left > 0 {
 		if result.Part = defender.hitPart(cfg, shifts, rng); result.Part != "" {
-			a.land(ctx, attacker, defender, cfg, defences.Armour[result.Part], awake, left, &result, rng)
+			a.land(act, attacker, defender, cfg, defences.Armour[result.Part], awake, left, &result, rng)
 		}
 	}
 
-	result.Next = a.interval(ctx, attacker, defender.Unsafe.ID, handicapped, rng)
+	result.Next = a.interval(act, attacker, defender.Unsafe.ID, handicapped, rng)
 	// A parry opens the attacker by knocking the weapon they hold out of
 	// line. A missile has left their hands.
 	if result.StoppedBy == ParryPhase && !a.Missile {
-		until := Stamp(ctx.Now().Add(result.Next)).Uint64()
+		until := Stamp(act.Now().Add(result.Next)).Uint64()
 		attacker.open(until)
 		if a.Weapon.Item != nil {
 			a.Weapon.Item.open(until)
