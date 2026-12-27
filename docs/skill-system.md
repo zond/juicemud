@@ -90,6 +90,31 @@ Generates a uniform roll and handles side effects. Returns a value for compariso
 - `EffectiveSkills` persists forgetting to Practical
 - `Roll` updates `LastUsedAt` which affects future forgetting/recharge calculations
 
+## Actions
+
+Something done in one go can take several rolls. A blow in a fight rolls
+for its force, for its damage and for the time until the next one, and
+the same skill may be named in all three. Rolled one after the other,
+the first roll would use the skill, and with a recharge time the second
+would find it spent.
+
+`Act(ctx)` returns a context for one action. Every roll made with that
+context belongs to the action, and in it each skill of each object is
+used once:
+
+- Every roll sees the skill as rested as it was when the action began.
+- Forgetting is applied once.
+- The first roll that names the skill updates `LastUsedAt` and
+  `LastBase` and applies learning, against what that roll is up
+  against. Later rolls in the action leave the skill alone.
+- Rolls in an action must be given an rng. Without one, two rolls of
+  the same skills against the same target are seeded alike.
+
+Calling `Act` on a context that is already an action returns the same
+action. An action is for one piece of work at one instant, and its
+context must not be shared between goroutines. Combat makes each attack
+one action, see [combat-system.md](combat-system.md#timing).
+
 ## The Check Computation
 
 ### Step 1: Compute Effective Skill Level
@@ -135,10 +160,6 @@ with: a parry with a heavy sword recovers slower than one with a dagger. The
 longer of that time and the skill's configured `Recharge` is used. Only
 combat defences do this so far, see
 [combat-system.md](combat-system.md#phases).
-
-A use that something else already paces counts no recharge for its own
-roll, and is recorded like any other use. Combat does this for the rolls
-its [timing](combat-system.md#timing) lists.
 
 If there is a recharge time:
 

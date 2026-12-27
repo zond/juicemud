@@ -279,10 +279,10 @@ band to 0 turns that side off: such an attack then loses nothing there,
 and with no outer band it reaches anywhere.
 
 The edge penalty, the two default band numbers, the closing pace, the
-backing pace, the defence penalty and the
-[opening after a parry](#phases) are the server's
-*combat rules*: a wizard can set them, and a server that sets none gets
-these values.
+backing pace, the defence penalty, the
+[opening after a parry](#phases), the [recovery](#timing) share and the
+two [stretch](#rolls) numbers are the server's *combat rules*: a wizard
+can set them, and a server that sets none gets these values.
 
 A fighter contests the distance with one opponent only, their target.
 Anyone else attacking them gets their own best distance.
@@ -495,7 +495,7 @@ and slow to bring back, so the pace sets both:
   speed skills. They are rolled after the attack against its
   [handling level](#weapons), and the result [stretches](#rolls) the
   time to the next one: ten levels better is 21% sooner, ten worse 26%
-  later, with no shortest or longest time. What the attack's
+  later. What the attack's
   [handicaps](#targets) cost, and the penalty for
   [too few hands](#holding), come off the roll first.
 - Its parry and block are at full strength two thirds of a pace after
@@ -507,17 +507,19 @@ The two work differently on purpose. An attacker chooses when to strike,
 so an attack waits. A defender does not choose when the blow comes, so a
 defence can always be tried and is only weaker when hurried.
 
-Since the pace keeps attacks apart, the [recharge time](skill-system.md)
-of a skill does not count for three rolls: the attack roll, the power
-roll, and the speed roll that times the next attack or the next step
-back. It would pace the attack a second time, and it would spend a
-skill that one blow rolls twice: for its force and for its power, or
-with two weapons that come due together. The use is still recorded, so
-the skill is as tired as ever for anything else it is used for.
+One attack is one [action](skill-system.md#actions) for both fighters:
+every roll made for it, from the effort to the time until the next
+attack. A skill that several of those rolls name is used once. So the
+weapon skill can be rolled for the force of a blow and again for its
+power, and tires and is trained as by one use. The extra
+[effort](#effort) of heavy work is the exception: each of those rolls
+is a use of its own, since tiring sooner is their point.
 
-Recharge counts as usual for every other roll: the defences, footwork,
-movement speed, aiming, holding a stance, the handicaps, and
-[effort](#effort), which is how fighters tire.
+Two attacks in the same instant are two actions. With two weapons, the
+second finds every skill the first used spent, if the skill has a
+[recharge time](skill-system.md): the weapon skill if they share it,
+and the skills of aiming, the stance and the handicaps. A step back is
+timed by a roll outside any action.
 
 Steps [back out of a fight](#fleeing) are timed the same way, by a pace
 written on the body type.
@@ -1114,11 +1116,12 @@ line on what its simulation showed and what changed because of it, under
 | 22 | A main attack chosen by what the fighter can expect from it, and tests that aiming is a trade | Does aiming pay where there is a reason and for the trained, and cost otherwise? | accepted |
 | 23 | Two test spears: a long one for two hands and a short one for one | Is the long spear better alone, and the short one the choice beside a shield? | accepted |
 | 24 | A band of distances per attack, in place of the reach and the two penalties per metre | Do the weapons win about as often as the accounts found say? | accepted |
-| 25 | Missiles: speed as a server setting, movement held to speed and time, slower closing only on one who strikes, attacks that are worse on the move and harder to defend against | Does an archer win from far off and lose up close, and do shield and armour help? | simulated |
-| 26 | Running: speed decides the distance when nobody is inside a weapon's reach, fleeing becomes a race out of reach, hurrying takes effort, hurt feet slow running | Is a backing archer caught? Can a fighter still get away, and not on one foot? | simulated |
-| 27 | Stretch: time between attacks and movement speed grow with skill without a top | Does anything change at the built-in strength? | simulated |
-| 28 | Power: skills of their own for the damage of a blow | Is strength worth training, next to skill with the weapon and speed? | simulated |
-| 29 | Attack, power and speed rolls ignore recharge | Can a skill be rolled twice for one blow? | simulated |
+| 25 | Missiles: speed as a server setting, movement held to speed and time, slower closing only on one who strikes, attacks that are worse on the move and harder to defend against | Does an archer win from far off and lose up close, and do shield and armour help? | accepted |
+| 26 | Running: speed decides the distance when nobody is inside a weapon's reach, fleeing becomes a race out of reach, hurrying takes effort, hurt feet slow running | Is a backing archer caught? Can a fighter still get away, and not on one foot? | accepted |
+| 27 | Stretch: time between attacks and movement speed grow with skill without a top | Does anything change at the built-in strength? | accepted |
+| 28 | Power: skills of their own for the damage of a blow | Is strength worth training, next to skill with the weapon and speed? | accepted |
+| 29 | Attack, power and speed rolls ignore recharge. Replaced by step 30 | Can a skill be rolled twice for one blow? | accepted |
+| 30 | Actions: every roll of one attack uses a skill once | Does anything change but fights with skills that tire? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -2429,7 +2432,8 @@ sidearm, is in the last column. 2,000 fights each, equal skill.
   where it was 44%.
 - Other scenarios moved by 7 points or less. Long spear against sword is
   67%, short spear against sword 49%, long spear against dagger 66%.
-- Not accepted yet.
+
+Accepted.
 
 ### Step 26: running
 
@@ -2495,7 +2499,8 @@ steps back, and a runner covers it in a few seconds. 2,000 fights each.
   moved.
 - Scenarios without fleeing or a bow moved by 4 points or less. Long
   spear against sword is 70%, short spear against sword 51%, dagger against sword 17%.
-- Not accepted yet.
+
+Accepted.
 
 ### Step 27: stretch
 
@@ -2523,7 +2528,8 @@ the pace, which is the time they took before. 2,000 fights each.
 - A bad roll now costs more. The worst roll in a hundred is about 48%
   slower than even, where the old worst of all was 33%. No roll changes
   a time or a speed by more than ten times.
-- Not accepted yet.
+
+Accepted.
 
 ### Step 28: power
 
@@ -2560,7 +2566,8 @@ each, A's wins.
   11%, and one against three wins 67% where it was 59%.
 - Equal fights take as long as before, within 3 seconds. The built-in
   fist names no power skills, so strength does nothing for a punch.
-- Not accepted yet.
+
+Accepted.
 
 ### Step 29: attacks ignore recharge
 
@@ -2586,4 +2593,28 @@ roll `strength` and `sword` for power again. 2,000 fights each.
   s where it was 16, and 12 s with shields where it was 35. Attacks no
   longer weaken each other there, only the defences tire.
 - Nothing else moved A's wins by more than 3 points.
+
+Accepted.
+
+### Step 30: actions
+
+Step 29 let three rolls of the attacker ignore recharge. That was an
+exception next to the skill rules, it left out the other rolls of an
+attack, and a skill named twice was still trained twice. Step 30 takes
+the exception out and makes one attack one
+[action](skill-system.md#actions), in which each skill is used once.
+2,000 fights each.
+
+| Fight with skills that take 6 s to recharge | Median time | Step 29 | Step 28 |
+|---|---|---|---|
+| parry and dodge | 18 s | 10 s | 16 s |
+| parry, dodge and shield | 40 s | 12 s | 35 s |
+
+- These two are the only fights that changed from step 29. The other
+  skill with a recharge time, stamina, was already rolled once per
+  blow, and the extra effort rolls still count each time.
+- They are back near step 28, as expected: a weapon skill with a
+  recharge time weakens quick attacks again.
+- Strength and sword are still both rolled for power, with the numbers
+  of step 29.
 - Not accepted yet.

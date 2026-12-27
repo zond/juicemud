@@ -9,9 +9,7 @@ import (
 
 // Attack is one way of attacking.
 type Attack struct {
-	// Skills are rolled together for the force of the attack. Their
-	// recharge times do not count for this roll, nor for the speed and
-	// power rolls, see Object.pacedSkills.
+	// Skills are rolled together for the force of the attack.
 	Skills map[string]bool
 	// Damage is the damage per damage type of an unopposed blow, before
 	// anything a critical hit adds and before Power stretches it.
@@ -162,8 +160,10 @@ func clumsiness(quality float64) float64 {
 
 // overwork rolls an effort requirement that many extra times and throws the
 // results away: the work tires the fighter sooner without making any roll
-// harder. A fraction is the chance of one more.
+// harder. A fraction is the chance of one more. Each is a use of its own,
+// whatever action ctx is in: more uses are the whole point.
 func overwork(ctx Context, effort Requirement, times float64, who *Object, targetID string, rng *rand.Rand) {
+	ctx = outside(ctx)
 	for ; effort.Challenge.HasChallenge() && times > 0 && times > rng.Float64(); times-- {
 		effort.Challenge.Check(ctx, who, targetID, rng)
 	}
@@ -459,7 +459,7 @@ func (a *Attack) interval(ctx Context, attacker *Object, targetID string, cost f
 func interval(ctx Context, who *Object, targetID string, speed Challenge, pace SkillDuration, cost float64, rng *rand.Rand) time.Duration {
 	score := 0.0
 	if speed.HasChallenge() {
-		score = speed.pacedCheck(ctx, who, targetID, rng)
+		score = speed.Check(ctx, who, targetID, rng)
 	}
 	return time.Duration(float64(pace.Duration()) / stretch(score-cost, ctx.ServerConfig().GetCombatRules().Stretch))
 }
@@ -750,7 +750,7 @@ func (a *Attack) power(ctx Context, attacker *Object, targetID string, rng *rand
 		return 1
 	}
 	challenge := Challenge{Skills: a.Power, Level: float32(a.Handling)}
-	return stretch(challenge.pacedCheck(ctx, attacker, targetID, rng)-a.Penalty, ctx.ServerConfig().GetCombatRules().PowerStretch)
+	return stretch(challenge.Check(ctx, attacker, targetID, rng)-a.Penalty, ctx.ServerConfig().GetCombatRules().PowerStretch)
 }
 
 // reach is the furthest distance the attack can be made from. With no
@@ -889,10 +889,14 @@ func (a *Attack) severity(share float64) float64 {
 // attack's best distance the attack is weaker, and beyond its reach it is
 // not made: nothing is rolled but its handicaps and the time to the next
 // attack, so a blow that cannot land costs the defender nothing.
+// The whole of it is one action, see Act: a skill that several of its
+// rolls name is used once by each fighter. Only the Overwork rolls are
+// uses of their own.
 // It knows nothing about queues or clocks beyond ctx.Now(), so a server and
 // a simulation can both call it.
 // Caller must hold write access to both objects. rng must not be nil.
 func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defences, distance float64, rng *rand.Rand) AttackResult {
+	ctx = Act(ctx)
 	rules := ctx.ServerConfig().GetCombatRules()
 	if distance > a.reach(rules) {
 		return AttackResult{OutOfReach: true, Next: a.Interval(ctx, attacker, defender.Unsafe.ID, rng)}
@@ -930,13 +934,12 @@ func (a *Attack) Resolve(ctx Context, attacker, defender *Object, defences Defen
 		return p.Bonus + modifier(defences.Stance.defence(p.name), guard) - protectCost - rules.DefencePenalty - a.DefencePenalty[p.name] - p.penalty(ctx) - tired - open + defender.effectiveSkills(ctx, p.Skills, p.Recovery)
 	}
 
-	// EffectiveSkills applies forgetting each time it is called, so every
-	// call must be followed by a Roll of the same skills, which resets the
-	// clock. That is why later phases are levelled only when reached. The
-	// first phase is always reached, and its level is what the attacker
-	// learns against.
+	// Later phases are levelled only when reached: a level that is not
+	// rolled would forget the skill without using it. The first phase is
+	// always reached, and its level is what the attack skills learn
+	// against, unless an earlier roll of the attacker named them.
 	handicapped := a.handicap(ctx, attacker, defender.Unsafe.ID, rng)
-	attackLevel := attacker.pacedSkills(ctx, a.Skills) - a.distancePenalty(rules, distance) - a.MovePenalty*a.Moved - a.Penalty - a.Weapon.penalty(ctx) - handicapped - a.Effort.cost(ctx, attacker, defender.Unsafe.ID, rng) +
+	attackLevel := attacker.EffectiveSkills(ctx, a.Skills) - a.distancePenalty(rules, distance) - a.MovePenalty*a.Moved - a.Penalty - a.Weapon.penalty(ctx) - handicapped - a.Effort.cost(ctx, attacker, defender.Unsafe.ID, rng) +
 		modifier(a.Stance.Attack, a.Stance.hold(ctx, attacker, defender.Unsafe.ID, rng))
 	overwork(ctx, a.Effort, a.Overwork, attacker, defender.Unsafe.ID, rng)
 	aimed, aimCost := a.Aim.roll(ctx, attacker, defender.Unsafe.ID, a.Handling+a.Penalty, rng)

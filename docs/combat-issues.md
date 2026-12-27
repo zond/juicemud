@@ -10,9 +10,9 @@ and simple and logical comes first.
 
 None of them is decided.
 
-The whole rule system was last reviewed on 2026-12-26, before steps 14 to
-18 were accepted. What it found and was not fixed at once is below, marked
-(review).
+The whole rule system was last reviewed on 2026-12-27, before steps 25 to
+29 were accepted. What the reviews found and was not fixed at once is
+below, marked (review).
 
 ## A. How a roll becomes an effect
 
@@ -104,7 +104,60 @@ the body has an effort challenge.
 
 **A28. Scripts are not planned to reach stances, effect types or the
 combat rules (review).** The list of configs in the design doc leaves
-them out, though the doc says a wizard can set the rules.
+them out, though the doc says a wizard can set the rules. The function
+table also has nothing for fleeing, distance, aiming, protecting, a
+second target or adding effects, the event table nothing for distance
+or getting away, and the config list no speed setting. "Scripts can use
+the same roll for travel" names no function.
+
+**A29. "Reach" means two things (review).** `Attack.reach` is how far a
+blow can be struck. `Attack.Reach` is how far the attack is in the way,
+0 for a missile. The first is not exported, so the simulator works out
+strike range itself and ignores the default outer band.
+
+**A30. Aiming and protecting cost levels when they can do nothing
+(review).** Only "some part is named" is checked. Aiming at the head of a
+crate cut the mean force from 5.0 to 2.0. The same holds for a severed
+part.
+
+**A31. The move penalty knows nothing of standing still (review).** It
+is per metre since the last attack. An archer who ran 10 m and then
+stood for 4 s pays for all 10 m. The metres are also cleared by an
+attempt that was out of reach and by the other hand's attack, and with
+two opponents they are counted once per opponent.
+
+**A32. What the caller of the engine must do is not written in one
+place (review).** Not stated anywhere: `Resolve` settles only the
+defender; which weapon sets `Footing.Reach` when the opponent holds
+several, or flees, or has a missile in front; what happens to a
+distance when someone changes weapon or target; `Retreating` says
+whether the body can retreat and the simulator ignores it. The
+simulator also decides things the engine or the design should own: an
+archer standing still, who counts as a pursuer, when a fighter has got
+away, and that an off hand aimed at a second target contests the
+distance there too. Old targets that no longer aim at a fleer still
+hold them in the fight.
+
+**A33. Reach counts against one opponent only (review).** When the
+defender's target is someone else, the attacker walks to their distance
+and the defender's spear does not slow them.
+
+**A34. Hurt feet slow running by skill name (review).** The body lists
+`running`. If a wizard names other skills in the speed setting, lame
+fighters run at full speed. A stored speed setting with only a pace
+also drops the built-in skill, so everyone runs alike.
+
+**A35. Text that does not match the code (review).** In the design doc:
+the list of roll modifiers lacks the move penalty, the attack's own
+defence penalty and the costs of aiming and protecting; the roll table
+leaves steps back out of footwork and says speed is rolled only once per
+attack; "a blow from out of reach costs the defender nothing" is not
+true of the settling before it, which rolls footwork and effort; the
+main attack is picked by written plus critical damage; "the body type
+has four level rates" of bleeding, the code has one; "What exists" does
+not mention power, missiles, running or the speed setting; "Not
+designed yet" still lists moving during a fight. The comment on what a
+kit overwrites in an attack omits `Overwork` and the aim.
 
 ## B. Results that look wrong
 
@@ -187,6 +240,36 @@ with blades, in forensic studies from Quebec and Istanbul. The two numbers do no
 be low. Part of the real number comes from warding off blows with the
 arms, which we do not model.
 
+**B28. Nobody can be held by an archer (review).** Getting away means
+20 m, the bow reaches 60, and an archer who stands to shoot does not
+follow. Fleeing from a bow at equal skill works 98% of the time from
+2 m. From a sword it is 28%. No scenario covers it.
+
+**B29. Parrying an arrow opens the archer (review).** The opening after
+a parry does not ask whether the blow was a missile. An archer 15 m
+away lost 3 levels of dodge. A weapon knocked out of line is not what
+happened.
+
+**B30. A defensive stance is free for one who flees (review).** Its
+price is on the attack, which they do not make. Getting away rises from
+28% to 55%.
+
+**B31. Two who both want to be near run inside each other's reach
+(review).** Running stops at the edge of the other's reach, except when
+both want the same distance and time allows: two swordsmen 10 m apart
+ended at 1.2 m every time. If time runs out first they stop at 1.7 m,
+and must then win a footwork struggle though they agree.
+
+**B32. Closing is faster than backing when time is short (review).**
+The closing pace scales the won share of the gap, before the limit of
+speed and time. The backing pace scales the metres. With 0.1 s to move,
+closing covered 0.85 m and backing 0.59 m.
+
+**B33. Where a fight starts predates missiles (review).** "The longer
+of the two best distances" puts an archer 15 m from someone in the same
+room. From there the bow, with no arrow drawn, wins 14% against a
+sword.
+
 **B13. A fighter cannot choose their main attack.** It is the one they
 can expect the most damage from. With two equal weapons the left hand
 leads, because its name sorts first. And should aiming at a second target
@@ -216,17 +299,20 @@ cost the leading attack too?
 - The power stretch, 40 levels for ten times the damage, was picked so
   that ten levels of strength are worth about ten of speed. It makes
   blows vary more, and the average blow 7% stronger.
-- The attack, power and speed rolls ignore recharge. An attacker's
-  other rolls still count it: aiming, holding a stance, multi wielding
-  and multi targeting. Two weapons that come due together roll each of
-  those twice in one instant. Movement speed counts it too, and is
-  rolled once per opponent. Should all rolls an attack makes, other
-  than effort, ignore recharge?
-- Is the multi-wielding handicap enough to hold back two weapons that
-  use one skill, now that its recharge does not?
-- A skill named for both the force and the power of a blow is trained
-  twice per blow (review). One blow against an undefended target grew
-  the skill 15 times as much as with the skill named once.
+- An attack is one action, but settling the distance before it is not
+  part of it, nor is the timing of a step back. A body that dodges
+  with `dodge` and `footwork`, both at level 10, dodges at -35 right
+  after a footwork struggle, if footwork has a recharge time (review).
+  Movement speed is also rolled once per opponent in one instant.
+  Should a fighter's move and attack be one action?
+- In an action the first roll that names a skill trains it, against
+  what that roll is up against (review). A hard handicap that names
+  the weapon skill is rolled before the attack, and then a blow trains
+  the weapon skill 30 times less. Should the attack roll train its
+  skills whatever came first?
+- Two defences that share a skill and have different recovery times
+  store the tiredness of the first only (review). It matters only with
+  a reuse above 0.
 - Only the grip lowers power. Tiredness, handicaps, a worn weapon and
   the opening after a parry do not, though boxers hit less hard when
   tired (review).
@@ -252,11 +338,16 @@ cost the leading attack too?
   line of 20 that costs the fighter four points. Accepted as one rule
   with no exception; say if the weapon's condition should be left out.
 - Two attacks of one weapon cannot be paced differently.
-- A weapon type with no pace attacks again at once, and since step 29
-  not even recharge weakens such attacks. Give it a default, or refuse
-  it, before the server is wired.
+- A weapon type with no pace attacks again at once, and a body with
+  retreat skills but no retreat pace steps back at once. Out of reach
+  either one hangs the fight: no time passes, so nobody moves (review,
+  seen with the retreat). Give them a default, or refuse them, before
+  the server is wired.
 - Damage, critical damage and critical share of weapons were set for
   unarmoured fighters.
+- A default outer band of 0 is documented as turning that side off. It
+  gives every attack endless reach, so everyone is always pressed and
+  nobody runs: no one got away in 1,000 fights (review).
 - Unset numbers a wizard may trip on (review): no handling level makes
   speed and aim easy and spares the weapon; no load is free; an effort challenge whose skill has no recharge time costs
   levels but never tires anyone.
@@ -297,6 +388,15 @@ cost the leading attack too?
   hands have no attack there, and it copies the built-in types into
   storage once, so later improvements never reach an existing server.
   Both belong to server wiring.
+- A skill can become infinite (review). The growth of learning divides
+  by 1 plus how far Practical is below Theoretical. When Practical is
+  exactly 1 above Theoretical that is a division by zero and the growth
+  is +Inf, and further above it is negative. The
+  wizard command that sets a skill stores such values unchecked. The
+  skill doc calls this "not a problem in practice".
+- The skill doc says both recovery and growth need `Learning` in one
+  place, and that recovery always happens in another. The code does the
+  second.
 - `docs/architecture.md` still calls the combat design an early draft.
 - A server stores the built-in person on first start, so an existing
   server's person has no dodge and no effort. Part of the same server

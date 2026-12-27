@@ -54,6 +54,86 @@ type Context interface {
 	ServerConfig() *ServerConfig
 }
 
+// action is the context of one action, see Act. used holds each skill an
+// object has had levelled or rolled in it.
+type action struct {
+	Context
+	used map[usedSkill]*skillUse
+}
+
+// skillUse is one skill of one object in an action.
+type skillUse struct {
+	// lastUsedAt and lastBase are the skill's before the action.
+	lastUsedAt uint64
+	lastBase   float32
+	// rolled is whether a roll has tired and trained the skill.
+	rolled bool
+}
+
+type usedSkill struct {
+	object, skill string
+}
+
+type actionKey struct{}
+
+func (a *action) Value(key any) any {
+	if key == (actionKey{}) {
+		return a
+	}
+	return a.Context.Value(key)
+}
+
+// actionOf returns the action ctx is inside, or nil.
+func actionOf(ctx Context) *action {
+	a, _ := ctx.Value(actionKey{}).(*action)
+	return a
+}
+
+// use returns the object's use of the skill in the action, and whether
+// this is the first the action sees of it. A nil action sees every use as
+// the first.
+func (a *action) use(object string, skill *Skill) (*skillUse, bool) {
+	fresh := &skillUse{lastUsedAt: skill.LastUsedAt, lastBase: skill.LastBase}
+	if a == nil {
+		return fresh, true
+	}
+	key := usedSkill{object, skill.Name}
+	if use, found := a.used[key]; found {
+		return use, false
+	}
+	a.used[key] = fresh
+	return fresh, true
+}
+
+// Act returns a context for one action: something done in one go that
+// takes several rolls, such as a blow rolled for its force, its power and
+// the time until the next. With it, each skill of each object is used
+// once however many of the rolls name it. Every roll sees the skill as
+// rested as it was when the action began, and the skill is forgotten,
+// tires and is trained once: trained by the first roll that names it,
+// against what that roll is up against. Without it, a skill with a
+// recharge time is spent by the first roll and fails the second.
+//
+// Inside an action, ctx is returned as it is. The context must not be
+// used by several goroutines at once. Rolls in one action must be given
+// an rng: without one, two rolls of the same skills against the same
+// target are seeded alike and come out the same.
+func Act(ctx Context) Context {
+	if actionOf(ctx) != nil {
+		return ctx
+	}
+	return &action{Context: ctx, used: map[usedSkill]*skillUse{}}
+}
+
+// outside returns the context ctx was made into an action from, or ctx if
+// it is not one: for a roll that is to count as a use of its own.
+func outside(ctx Context) Context {
+	if a := actionOf(ctx); a != nil {
+		return a.Context
+	}
+	return ctx
+}
+
 type Timestamp uint64
 
 func (t Timestamp) Uint64() uint64 {
@@ -227,23 +307,12 @@ func (e *Event) CreateKey() {
 // Updates skill state (LastUsedAt, LastBase) and applies learning if enabled.
 // IMPORTANT: Caller must hold write access to the challenger (modifies Skills).
 func (c *Challenge) Check(ctx Context, challenger *Object, targetID string, rng *rand.Rand) float64 {
-	return c.check(ctx, challenger, targetID, (*Object).EffectiveSkills, rng)
-}
-
-// pacedCheck is Check for a use that something else paces, see
-// Object.pacedSkills.
-func (c *Challenge) pacedCheck(ctx Context, challenger *Object, targetID string, rng *rand.Rand) float64 {
-	return c.check(ctx, challenger, targetID, (*Object).pacedSkills, rng)
-}
-
-// check is Check with the challenger's level worked out by level.
-func (c *Challenge) check(ctx Context, challenger *Object, targetID string, level func(*Object, Context, map[string]bool) float64, rng *rand.Rand) float64 {
 	if !c.HasChallenge() {
 		return 1 // No challenge means automatic success (positive score)
 	}
 
 	// Compute mean effective level (includes forgetting persistence and recharge folding)
-	effective := level(challenger, ctx, c.Skills)
+	effective := challenger.EffectiveSkills(ctx, c.Skills)
 
 	// Generate RNG if not provided
 	if rng == nil {
@@ -429,41 +498,29 @@ func (o *Object) EffectiveSkills(ctx Context, skills map[string]bool) float64 {
 // effectiveSkills is EffectiveSkills for a use with its own recovery time,
 // see Skill.rechargeCoeff. It must be followed by roll with the same recovery.
 func (o *Object) effectiveSkills(ctx Context, skills map[string]bool, recovery SkillDuration) float64 {
-	return o.meanLevel(ctx, skills, func(skill *Skill) float64 { return skill.chargedPracticalLevel(ctx, recovery) })
-}
-
-// pacedSkills is EffectiveSkills for a use that something else already
-// paces: the recharge times of the skills do not count. Recharge is what
-// keeps a skill from being used too often. An attack comes only as often
-// as its weapon lets it, so recharge on its rolls would pace it a second
-// time, and would spend a skill that one blow rolls twice: for its force
-// and for its power, or with two weapons at once. The Roll that must
-// follow records the use as any other, so that the skill is as tired as
-// ever for whatever else it is used for.
-func (o *Object) pacedSkills(ctx Context, skills map[string]bool) float64 {
-	return o.meanLevel(ctx, skills, func(skill *Skill) float64 { return float64(skill.Practical) })
-}
-
-// meanLevel is the mean of what level gives for each of the skills, after
-// forgetting and with the object's skill modifiers.
-func (o *Object) meanLevel(ctx Context, skills map[string]bool, level func(*Skill) float64) float64 {
 	if len(skills) == 0 {
 		return 0
 	}
 
 	sum := 0.0
 	modifiers := o.skillModifiers(ctx)
+	action := actionOf(ctx)
 	for name := range skills {
 		skill := o.Unsafe.Skills[name]
 		if skill.Name == "" {
 			skill.Name = name
 		}
 
-		// Apply forgetting decay and persist to Practical
-		skill.Practical = float32(skill.practicalPostForget(ctx))
-		o.Unsafe.Skills[name] = skill
-
-		sum += level(&skill) + modifiers[name]
+		// Forgetting is worked out from the last use and written to
+		// Practical, so doing it again before a roll has moved the last
+		// use would forget the same time twice.
+		use, first := action.use(o.Unsafe.ID, &skill)
+		if first {
+			skill.Practical = float32(skill.practicalPostForget(ctx))
+			o.Unsafe.Skills[name] = skill
+		}
+		skill.LastUsedAt, skill.LastBase = use.lastUsedAt, use.lastBase
+		sum += skill.chargedPracticalLevel(ctx, recovery) + modifiers[name]
 	}
 
 	return sum / float64(len(skills))
@@ -523,11 +580,17 @@ func (o *Object) roll(ctx Context, skills map[string]bool, target string, precom
 	roll := math.Max(MinValue, rng.Float64()*maxRoll)
 
 	// Update each skill's state and apply learning
+	action := actionOf(ctx)
 	for name := range skills {
 		skill := o.Unsafe.Skills[name]
 		if skill.Name == "" {
 			skill.Name = name
 		}
+		use, _ := action.use(o.Unsafe.ID, &skill)
+		if use.rolled {
+			continue
+		}
+		use.rolled = true
 
 		// Apply learning BEFORE updating LastUsedAt (learning uses time since last use)
 		// Recovery always happens (compensates for forgetting decay)
