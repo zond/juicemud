@@ -1,6 +1,7 @@
 package structs
 
 import (
+	"maps"
 	"math"
 	"testing"
 	"time"
@@ -112,5 +113,55 @@ func TestRangeIsTheBestDistanceAndTheOuterBand(t *testing.T) {
 		if got := tc.attack.Range(ctx); !near(got, tc.want) {
 			t.Errorf("%+v can be made from %v m, want %v", tc.attack, got, tc.want)
 		}
+	}
+}
+
+func TestAimingAtEveryPartCostsNothing(t *testing.T) {
+	ctx := kitContext()
+	// A body with a part that is never hit, on someone who lost a hand:
+	// every part left to hit is all but those two.
+	haloed := DefaultBodyConfigs()["humanoid"]
+	haloed.Parts = maps.Clone(haloed.Parts)
+	haloed.Parts["halo"] = BodyPartConfig{Parent: "head"}
+	ctx.ServerConfig().SetBodyConfig("haloed", haloed)
+	defender := fighter("d", 100, nil)
+	defender.Unsafe.BodyConfigID = "haloed"
+	defender.Unsafe.BodyParts = map[string]BodyPartState{"leftHand": {Severed: true}}
+
+	swing := *testSword
+	swing.Aim = Focus{Parts: map[string]bool{}, Strength: 5, Cost: 1}
+	for part := range haloed.Parts {
+		swing.Aim.Parts[part] = part != "halo" && part != "leftHand"
+	}
+	attacker := fighter("a", 100, map[string]float32{"sword": 20})
+	if got := swing.Resolve(Act(ctx), attacker, defender, Defences{}, 0, fixedRng(t, 0.5, 0, 0, 0, 0, 0, 0, 0)).Force; !near(got, 50) {
+		t.Errorf("aimed at every part the blow has force %v, want the whole 50", got)
+	}
+}
+
+func TestProtectingEveryPartCostsNothing(t *testing.T) {
+	ctx := kitContext()
+	// A crate is one part.
+	defences := Defences{Dodge: testDodge.Dodge, Protect: Focus{Parts: map[string]bool{"body": true}, Strength: 5, Cost: 1}}
+	attacker := fighter("a", 100, map[string]float32{"sword": 40})
+	crate := fighter("d", 100, map[string]float32{"dodge": 20})
+
+	got := testSword.Resolve(Act(ctx), attacker, crate, defences, 0, fixedRng(t, 0.9, 0.5, 0, 0))
+	if want := math.Pow(10, (20-DefaultCombatRules().DefencePenalty)/10) / 2; !near(got.Removed[DodgePhase]/want, 1) {
+		t.Errorf("dodge took %v, want the %v of an unspoilt dodge", got.Removed[DodgePhase], want)
+	}
+}
+
+func TestNobodyStrugglesWithoutTimeToMove(t *testing.T) {
+	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
+	a := fighter("a", 100, map[string]float32{"footwork": 10, "stamina": 10})
+	d := fighter("d", 100, map[string]float32{"footwork": 10})
+	mine := Footing{Skills: testFootwork, Distance: 2.5, Effort: testEffort, Reach: inReach}
+	theirs := Footing{Skills: testFootwork, Distance: 0.5, Reach: inReach}
+	if got := Approach(Act(ctx), a, d, mine, theirs, 1.5, fixedRng(t)); got != (Settled{Distance: 1.5}) {
+		t.Errorf("with no time to move the distance was settled as %+v, want nobody moved from 1.5", got)
+	}
+	if a.Unsafe.Skills["footwork"].LastUsedAt != 0 || a.Unsafe.Skills["stamina"].LastUsedAt != 0 {
+		t.Errorf("with no time to move, footwork or stamina was used")
 	}
 }

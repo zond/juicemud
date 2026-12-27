@@ -109,8 +109,8 @@ func TestApproachGoesNoFurtherThanSpeedAllows(t *testing.T) {
 		return Footing{Skills: testFootwork, Distance: distance, Time: d, Reach: inReach}
 	}
 
-	// With no time to move in, nobody moves, whoever wins.
-	if got := walk(pressed(1, 0), pressed(30, 0), 20, 0.75, 0.25); got != 20 {
+	// One who wins the struggle with no time to move in does not move.
+	if got := walk(pressed(1, 0), pressed(30, time.Second), 20, 0.75, 0.25); got != 20 {
 		t.Errorf("a won struggle with no time to move ended at %v, want 20", got)
 	}
 	if got := walk(in(1, 0), Footing{}, 20); got != 20 {

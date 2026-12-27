@@ -245,7 +245,8 @@ best distance of their own attack.
   stops at the edge of its reach: getting inside it is for footwork,
   the next time the distance is settled.
 - Nobody gets further than their speed takes them in the time since the
-  two last settled their distance, so with no time gone nobody moves.
+  two last settled their distance, so with no time gone nobody moves and
+  nothing is rolled.
 
 Speed is one server setting: the skills rolled for it, `running` unless a
 wizard names others, and the metres per second of an even roll, 5.3,
@@ -1050,7 +1051,8 @@ even roll and has no extra difficulty.
   Protecting pays from every defence roll against that attack.
 
 No parts or no strength means no roll and no cost. Neither does a try
-at nothing but parts the target has lost or never had. An attack with no aim
+that can change nothing: at nothing but parts the body has lost or
+never had, or at every part of it that can still be hit. An attack with no aim
 cost written cannot be aimed, and a body with no protect cost cannot
 protect parts: nothing written must not mean doing it for free. An
 unconscious fighter protects nothing.

@@ -152,20 +152,11 @@ says so. Options: say that effort skills need a high reuse, give the
 built-in stamina one, or let the move wear stamina without failing the
 next roll.
 
-**A37. A struggle with no time to move still rolls (review).** When two
-pressed fighters settle the distance twice in one instant, nobody can
-move the second time, but both roll footwork and effort, tire and
-train. Rolling nothing when neither has had time would fix it.
-
 **A38. An attack with only critical damage does nothing (review).** A
 blow whose written damage adds up to 0 ends before its severity is
 worked out, so its critical damage never lands. The main attack is
 picked counting critical damage, so such an attack can lead. Refuse the
 config, or work out the critical hit anyway.
-
-**A39. Aim that changes nothing is free only for parts that are gone
-(review).** Naming every part, or the only part of a one-part body,
-also changes nothing, but is rolled and paid for in full.
 
 ## B. Results that look wrong
 

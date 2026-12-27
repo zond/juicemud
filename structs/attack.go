@@ -248,16 +248,26 @@ func (f Focus) roll(ctx Context, who *Object, targetID string, harder float64, r
 }
 
 // on is the focus narrowed to its parts that the body still has to hit.
-// Aiming at a head that is not there costs nothing, as it does nothing.
+// A focus that can change nothing costs nothing: one on a head that is not
+// there, or on every part there is, has no parts left.
 func (f Focus) on(o *Object, cfg BodyConfig) Focus {
 	if f.Strength <= 0 {
 		return f
 	}
 	parts := make(map[string]bool, len(f.Parts))
-	for part := range f.Parts {
-		if cfg.Parts[part].HitWeight > 0 && !o.severed(cfg, part) {
-			parts[part] = true
+	others := false
+	for name, part := range cfg.Parts {
+		if part.HitWeight <= 0 || o.severed(cfg, name) {
+			continue
 		}
+		if f.Parts[name] {
+			parts[name] = true
+		} else {
+			others = true
+		}
+	}
+	if !others {
+		parts = nil
 	}
 	f.Parts = parts
 	return f
@@ -646,8 +656,8 @@ type Settled struct {
 // If the defender does not contest, the attacker goes where they want, as
 // far as their speed takes them.
 //
-// When both already have the distance they want, nothing is rolled and
-// nobody moves.
+// When both already have the distance they want, or neither has had time
+// to move, nothing is rolled and nobody moves.
 //
 // While the distance is further or nearer than both want, or if neither
 // is pressed, see Footing.Reach, nothing is in anybody's way and both
@@ -676,7 +686,9 @@ func Approach(act *Action, attacker, defender *Object, mine, theirs Footing, dis
 		to := mine.walk(act, attacker, defender.Unsafe.ID, distance, mine.Distance, rng)
 		return Settled{Distance: to, Attacker: math.Abs(to - distance)}
 	}
-	if distance == mine.Distance && distance == theirs.Distance {
+	// Nobody struggles over a distance that neither has time to change.
+	untimed := mine.Time <= 0 && theirs.Time <= 0
+	if untimed || distance == mine.Distance && distance == theirs.Distance {
 		return Settled{Distance: distance}
 	}
 	// A weapon is only in the way of someone its holder wants to keep
