@@ -134,7 +134,8 @@ func weaponTypes() map[string]structs.WeaponConfig {
 		"short spear": {Load: loads["short spear"], Pace: spear().Pace, Default: "attack", Attacks: worn(handy), Parry: parry, ConditionPenalty: 10},
 		"greatsword":  {Load: loads["greatsword"], Pace: great.Pace, Default: "attack", Attacks: worn(great), Parry: parry, ConditionPenalty: 10, Hands: 2, HandPenalty: 5},
 		// bastard is a sword that wants two hands but loses nothing on the
-		// roll in one, so that only the extra effort tells them apart.
+		// roll in one, so that only the effort of a missing hand tells them
+		// apart.
 		"bastard": {Load: loads["bastard"], Pace: sword().Pace, Default: "attack", Attacks: worn(sword()), Parry: parry, ConditionPenalty: 10, Hands: 2},
 		// The next four differ from the sword or dagger in one thing each.
 		"sword without parry": {Load: loads["sword"], Pace: sword().Pace, Default: "attack", Attacks: worn(sword()), ConditionPenalty: 10},

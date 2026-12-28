@@ -128,23 +128,14 @@ func TestOverworkSpendsEffortWithoutMakingTheRollHarder(t *testing.T) {
 	config := testConfig()
 	config.SetSkillConfig("stamina", SkillConfig{Recharge: 600, Reuse: 0.5})
 	effort := Requirement{Challenge: Challenge{Skills: map[string]bool{"stamina": true}, Level: 10}, Penalty: 10}
-	// One extra effort roll: the chance of it, then stamina and effort.
-	// The extra rolls come after the one that counts.
-	extra := []float64{0, 0.5, 0.1}
-
 	// A fresh fighter 20 levels above the challenge does not lose the
-	// roll, however many times it is rolled first.
+	// roll, however much the work tires them after it.
 	for times, want := range map[int]float32{0: 1, 1: 0.5, 2: 0.25} {
 		ctx := newTestContext(config, time.Unix(1000, 0))
 		tiring := *testSword
 		tiring.Effort, tiring.Overwork = effort, float64(times)
 		attacker := fighter("a", 100, map[string]float32{"sword": 20, "stamina": 30})
-		rolls := []float64{0.5, 0.1}
-		for range times {
-			rolls = append(rolls, extra...)
-		}
-		rolls = append(rolls, 0.5, 0, 0)
-		got := tiring.Resolve(Act(ctx), attacker, fighter("d", 100, nil), Defences{}, 0, fixedRng(t, rolls...))
+		got := tiring.Resolve(Act(ctx), attacker, fighter("d", 100, nil), Defences{}, 0, fixedRng(t, 0.5, 0.1, 0.5, 0, 0))
 		if !near(got.Force, 50) {
 			t.Errorf("overwork %v: force %v, want the full 50", times, got.Force)
 		}
@@ -157,13 +148,12 @@ func TestOverworkSpendsEffortWithoutMakingTheRollHarder(t *testing.T) {
 	ctx := newTestContext(config, time.Unix(1000, 0))
 	defender := fighter("d", 100, map[string]float32{"parry": defended, "stamina": 30})
 	defences := Defences{Parry: Defence{Skills: map[string]bool{"parry": true}, Overwork: 1}, Effort: effort}
-	rolls := append([]float64{0.5, 0.1}, extra...)
-	testSword.Resolve(Act(ctx), fighter("a", 100, map[string]float32{"sword": 20}), defender, defences, 0, fixedRng(t, append(rolls, 0.9, 0.5, 0, 0)...))
+	testSword.Resolve(Act(ctx), fighter("a", 100, map[string]float32{"sword": 20}), defender, defences, 0, fixedRng(t, 0.5, 0.1, 0.9, 0.5, 0, 0))
 	if base := defender.Unsafe.Skills["stamina"].LastBase; base != 0.5 {
 		t.Errorf("overworked parry: stamina left at %v, want 0.5", base)
 	}
 
-	// Nothing to roll means nothing extra to roll either.
+	// No effort means nothing to tire.
 	lazy := *testSword
 	lazy.Overwork = 3
 	idle := fighter("a", 100, map[string]float32{"sword": 20, "stamina": 30})

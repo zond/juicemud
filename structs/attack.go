@@ -59,9 +59,9 @@ type Attack struct {
 	// stamina against how much work fighting is for them. No challenge
 	// means the attack takes no effort.
 	Effort Requirement
-	// Overwork is how many extra times the effort is rolled, for a weapon
-	// held in fewer parts than it wants. A fraction is the chance of one
-	// more.
+	// Overwork is how many more uses of the effort skills an attack is
+	// worth, for a weapon held in fewer parts than it wants. It adds to
+	// the charge of the effort roll, see Act.
 	Overwork float64
 	// Distance is how far away, in metres, the attack works best.
 	Distance float64
@@ -118,8 +118,8 @@ type Defence struct {
 	// a fast one or against two opponents.
 	// The recharge time of a skill counts instead if it is longer.
 	Recovery SkillDuration
-	// Overwork is like Attack.Overwork: extra rolls of Defences.Effort
-	// each time this defence is used.
+	// Overwork is like Attack.Overwork: more uses of the skills of
+	// Defences.Effort each time this defence is used.
 	Overwork float64
 	// Gear is the item the defence is made with. A block wears it by the
 	// damage it stopped. A parry costs it nothing.
@@ -140,11 +140,12 @@ type Requirement struct {
 }
 
 // cost rolls the requirement and returns the levels it costs this time.
-func (r Requirement) cost(ctx Context, who *Object, targetID string, rng *rand.Rand) float64 {
+// charge is the charge the roll states, see Act, and 0 for none.
+func (r Requirement) cost(ctx Context, who *Object, targetID string, charge float64, rng *rand.Rand) float64 {
 	if !r.Challenge.HasChallenge() {
 		return 0
 	}
-	return r.at(Quality(r.Challenge.Check(ctx, who, targetID, rng)))
+	return r.at(Quality(r.Challenge.check(ctx, who, targetID, charge, rng)))
 }
 
 // at is what a roll of the given quality costs.
@@ -158,14 +159,13 @@ func clumsiness(quality float64) float64 {
 	return math.Max(0, 1-2*quality)
 }
 
-// overwork rolls an effort requirement that many extra times and throws the
-// results away: the work tires the fighter sooner without making any roll
-// harder. A fraction is the chance of one more. Each is a use of its own,
-// whatever action ctx is in: more uses are the whole point.
-func overwork(ctx Context, effort Requirement, times float64, who *Object, targetID string, rng *rand.Rand) {
-	ctx = outside(ctx)
-	for ; effort.Challenge.HasChallenge() && times > 0 && times > rng.Float64(); times-- {
-		effort.Challenge.Check(ctx, who, targetID, rng)
+// overwork tires the skills of an effort requirement as by that many
+// more uses, for work that was not known when the effort was rolled. It
+// must come after that roll: the roll sets how tired the skills are, and
+// would undo it.
+func overwork(ctx Context, effort Requirement, uses float64, who *Object) {
+	for name := range effort.Challenge.Skills {
+		who.Unsafe.Skills[name] = who.Unsafe.Skills[name].tired(ctx, uses)
 	}
 }
 
@@ -288,7 +288,7 @@ func (f Focus) shifts(into map[string]float64, levels float64) {
 func (a *Attack) handicap(ctx Context, attacker *Object, targetID string, rng *rand.Rand) float64 {
 	lost := 0.0
 	for _, handicap := range a.Handicaps {
-		lost += handicap.cost(ctx, attacker, targetID, rng)
+		lost += handicap.cost(ctx, attacker, targetID, 0, rng)
 	}
 	return lost
 }
@@ -629,12 +629,12 @@ func DefaultSpeed() Speed {
 }
 
 // Speed rolls how fast the object moves right now, in metres per second.
-// effort is rolled too, and what it costs comes off the speed roll:
-// hurrying is work.
+// effort is rolled too, with a charge of 1, and what it costs comes off
+// the speed roll: hurrying is work.
 // Caller must hold write access to the object. rng must not be nil.
 func (o *Object) Speed(ctx Context, targetID string, effort Requirement, rng *rand.Rand) float64 {
 	speed := ctx.ServerConfig().GetSpeed()
-	score := -effort.cost(outside(ctx), o, targetID, rng)
+	score := -effort.cost(ctx, o, targetID, 1, rng)
 	if speed.HasChallenge() {
 		score += speed.Check(ctx, o, targetID, rng)
 	}
@@ -671,9 +671,8 @@ type Settled struct {
 // does not give control of the distance.
 //
 // Moving and struggling are work: each fighter who does either rolls their
-// effort, and what it costs comes off their roll. That effort is a use
-// of its own, whatever the action: a move and a blow tire more than a
-// blow.
+// effort, and what it costs comes off their roll. That roll states a
+// charge of 1, see Act: a move and a blow tire more than a blow.
 //
 // Each fighter has had Footing.Time to move in.
 //
@@ -704,12 +703,8 @@ func Approach(act *Action, attacker, defender *Object, mine, theirs Footing, dis
 		}
 		return m
 	}
-	// Effort is rolled before the footwork is levelled, as in Speed: a
-	// skill named by both is then forgotten once, by the effort.
-	myCost := mine.Effort.cost(outside(act), attacker, defender.Unsafe.ID, rng)
-	theirCost := theirs.Effort.cost(outside(act), defender, attacker.Unsafe.ID, rng)
-	myLevel := attacker.EffectiveSkills(act, mine.Skills) - myCost
-	theirLevel := defender.EffectiveSkills(act, theirs.Skills) - theirCost
+	myLevel := attacker.EffectiveSkills(act, mine.Skills) - mine.Effort.cost(act, attacker, defender.Unsafe.ID, 1, rng)
+	theirLevel := defender.EffectiveSkills(act, theirs.Skills) - theirs.Effort.cost(act, defender, attacker.Unsafe.ID, 1, rng)
 	myRoll := attacker.Roll(act, mine.Skills, defender.Unsafe.ID, myLevel, theirLevel, rng)
 	theirRoll := defender.Roll(act, theirs.Skills, attacker.Unsafe.ID, theirLevel, myLevel, rng)
 	margin := (myRoll - theirRoll) / (myRoll + theirRoll)
@@ -938,9 +933,8 @@ func (a *Attack) severity(share float64) float64 {
 // not made: nothing is rolled but its handicaps and the time to the next
 // attack, so a blow that cannot land costs the defender nothing.
 // The whole of it is one action, see Act: a skill that several of its
-// rolls name is used once by each fighter. Only the Overwork rolls are
-// uses of their own. act is the action the distance was settled in, see
-// Approach.
+// rolls name is used once by each fighter. act is the action the
+// distance was settled in, see Approach.
 // It knows nothing about queues or clocks beyond ctx.Now(), so a server and
 // a simulation can both call it.
 // Caller must hold write access to both objects. rng must not be nil.
@@ -977,7 +971,7 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 	// takes. It is set below, with the defender's other rolls.
 	tired := 0.0
 	level := func(p phase) float64 {
-		overwork(act, defences.Effort, p.Overwork, defender, attacker.Unsafe.ID, rng)
+		overwork(act, defences.Effort, p.Overwork, defender)
 		open := 0.0
 		if p.name == DodgePhase && awake {
 			open = defender.opening(act)
@@ -990,15 +984,14 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 	// always reached, and its level is what the attack skills learn
 	// against, unless an earlier roll of the attacker named them.
 	handicapped := a.handicap(act, attacker, defender.Unsafe.ID, rng)
-	attackLevel := attacker.EffectiveSkills(act, a.Skills) - a.distancePenalty(rules, distance) - a.MovePenalty*a.Moved - a.Penalty - a.Weapon.penalty(act) - handicapped - a.Effort.cost(act, attacker, defender.Unsafe.ID, rng) +
+	attackLevel := attacker.EffectiveSkills(act, a.Skills) - a.distancePenalty(rules, distance) - a.MovePenalty*a.Moved - a.Penalty - a.Weapon.penalty(act) - handicapped - a.Effort.cost(act, attacker, defender.Unsafe.ID, 1+a.Overwork, rng) +
 		modifier(a.Stance.Attack, a.Stance.hold(act, attacker, defender.Unsafe.ID, rng))
-	overwork(act, a.Effort, a.Overwork, attacker, defender.Unsafe.ID, rng)
 	aimed, aimCost := aim.roll(act, attacker, defender.Unsafe.ID, a.Handling+a.Penalty, rng)
 	attackLevel -= aimCost
 	guard = defences.Stance.hold(act, defender, attacker.Unsafe.ID, rng)
 	var protected float64
 	protected, protectCost = defences.Protect.roll(act, defender, attacker.Unsafe.ID, 0, rng)
-	tired = defences.Effort.cost(act, defender, attacker.Unsafe.ID, rng)
+	tired = defences.Effort.cost(act, defender, attacker.Unsafe.ID, 1, rng)
 	shifts := map[string]float64{}
 	aim.shifts(shifts, aimed)
 	defences.Protect.shifts(shifts, -protected)
@@ -1014,7 +1007,7 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 		if i > 0 {
 			phaseLevel = level(phase)
 		}
-		removed := math.Min(left, defender.roll(act, phase.Skills, attacker.Unsafe.ID, phaseLevel, attackLevel, phase.Recovery, rng))
+		removed := math.Min(left, defender.roll(act, phase.Skills, attacker.Unsafe.ID, phaseLevel, attackLevel, phase.Recovery, 0, rng))
 		result.Removed[phase.name] = removed
 		if phase.name == BlockPhase {
 			phase.wear(act, scaled(a.Damage, removed/result.Force), rng)

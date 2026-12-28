@@ -68,6 +68,16 @@ type skillUse struct {
 	lastBase   float32
 	// rolled is whether a roll has tired and trained the skill.
 	rolled bool
+	// charge is the sum of the charges stated by rolls so far.
+	charge float64
+}
+
+// uses is how many uses the skill is tired by in the action so far.
+func (u *skillUse) uses() float64 {
+	if !u.rolled {
+		return 0
+	}
+	return max(1, u.charge)
 }
 
 type usedSkill struct {
@@ -109,10 +119,14 @@ func (a *Action) use(object string, skill *Skill) (*skillUse, bool) {
 // takes several rolls, such as a blow rolled for its force, its power and
 // the time until the next. With it, each skill of each object is used
 // once however many of the rolls name it. Every roll sees the skill as
-// rested as it was when the action began, and the skill is forgotten,
-// tires and is trained once: trained by the first roll that names it,
-// against what that roll is up against. Without it, a skill with a
+// rested as it was when the action began, and the skill is forgotten and
+// trained once: trained by the first roll that names it, against what
+// that roll is up against. Without it, a skill with a
 // recharge time is spent by the first roll and fails the second.
+//
+// A roll that states a charge is work of its own, worth that many uses:
+// in an action the stated charges add up, and the skill tires by their
+// sum, and at least as by one use.
 //
 // Inside an action, that action is returned, also when ctx only wraps
 // one: what the wrapper changes is then lost. An Action must not be used
@@ -124,15 +138,6 @@ func Act(ctx Context) *Action {
 		return a
 	}
 	return &Action{Context: ctx, used: map[usedSkill]*skillUse{}}
-}
-
-// outside returns the context ctx was made into an action from, or ctx if
-// it is not one: for a roll that is to count as a use of its own.
-func outside(ctx Context) Context {
-	if a := actionOf(ctx); a != nil {
-		return a.Context
-	}
-	return ctx
 }
 
 type Timestamp uint64
@@ -308,6 +313,11 @@ func (e *Event) CreateKey() {
 // Updates skill state (LastUsedAt, LastBase) and applies learning if enabled.
 // IMPORTANT: Caller must hold write access to the challenger (modifies Skills).
 func (c *Challenge) Check(ctx Context, challenger *Object, targetID string, rng *rand.Rand) float64 {
+	return c.check(ctx, challenger, targetID, 0, rng)
+}
+
+// check is Check for a roll that states a charge, see roll.
+func (c *Challenge) check(ctx Context, challenger *Object, targetID string, charge float64, rng *rand.Rand) float64 {
 	if !c.HasChallenge() {
 		return 1 // No challenge means automatic success (positive score)
 	}
@@ -321,7 +331,7 @@ func (c *Challenge) Check(ctx Context, challenger *Object, targetID string, rng 
 	}
 
 	// Your roll (also applies side effects: learning, state updates)
-	yourRoll := challenger.Roll(ctx, c.Skills, targetID, effective, float64(c.Level), rng)
+	yourRoll := challenger.roll(ctx, c.Skills, targetID, effective, float64(c.Level), 0, charge, rng)
 
 	// Challenge roll from same RNG sequence
 	challengeMax := math.Pow(10, float64(c.Level)/10)
@@ -567,11 +577,15 @@ func (o *Object) skillModifiers(ctx Context) map[string]float64 {
 // If rng is provided, uses it (for static challenges needing multiple rolls from same sequence).
 // IMPORTANT: Caller must hold write access to the object (modifies Skills).
 func (o *Object) Roll(ctx Context, skills map[string]bool, target string, precomputedEffective, opposingEffective float64, rng *rand.Rand) float64 {
-	return o.roll(ctx, skills, target, precomputedEffective, opposingEffective, 0, rng)
+	return o.roll(ctx, skills, target, precomputedEffective, opposingEffective, 0, 0, rng)
 }
 
-// roll is Roll for a use with its own recovery time, see Skill.rechargeCoeff.
-func (o *Object) roll(ctx Context, skills map[string]bool, target string, precomputedEffective, opposingEffective float64, recoveryTime SkillDuration, rng *rand.Rand) float64 {
+// roll is Roll for a use with its own recovery time, see Skill.rechargeCoeff,
+// and its own charge: how many uses the roll is worth in tiring the
+// skills. A charge of 0 states none: the roll is one use, or in an action
+// a part of the use the action makes of each skill. See Act for how
+// stated charges add up.
+func (o *Object) roll(ctx Context, skills map[string]bool, target string, precomputedEffective, opposingEffective float64, recoveryTime SkillDuration, charge float64, rng *rand.Rand) float64 {
 	if rng == nil {
 		rng = multiSkillRng(ctx, skills, o.Unsafe.ID, target)
 	}
@@ -588,10 +602,15 @@ func (o *Object) roll(ctx Context, skills map[string]bool, target string, precom
 			skill.Name = name
 		}
 		use, _ := action.use(o.Unsafe.ID, &skill)
-		if use.rolled {
+		before, first := use.uses(), !use.rolled
+		use.rolled = true
+		use.charge += charge
+		// The first roll is itself one use, in the state update below.
+		extra := use.uses() - max(1, before)
+		if !first {
+			o.Unsafe.Skills[name] = skill.tired(ctx, extra)
 			continue
 		}
-		use.rolled = true
 
 		// Apply learning BEFORE updating LastUsedAt (learning uses time since last use)
 		// Recovery always happens (compensates for forgetting decay)
@@ -608,7 +627,7 @@ func (o *Object) roll(ctx Context, skills map[string]bool, target string, precom
 		skill.LastBase = float32(rechargeCoeff)
 		skill.LastUsedAt = at.Uint64()
 
-		o.Unsafe.Skills[name] = skill
+		o.Unsafe.Skills[name] = skill.tired(ctx, extra)
 	}
 
 	return roll
@@ -1163,6 +1182,16 @@ func (s *Skill) practicalPostForget(ctx Context) float64 {
 	permanentSkill := 0.5 * s.Theoretical
 	forgettableSkill := float64(s.Practical - permanentSkill)
 	return forgettableSkill*forgetCoeff + float64(permanentSkill)
+}
+
+// tired returns the skill as it is after that many more uses at the
+// instant of its last: each leaves it the Reuse share of what it had. A
+// skill without a recharge time does not tire.
+func (s Skill) tired(ctx Context, uses float64) Skill {
+	if sk := ctx.ServerConfig().GetSkillConfig(s.Name); uses > 0 && sk.Recharge > 0 {
+		s.LastBase *= float32(math.Pow(sk.Reuse, uses))
+	}
+	return s
 }
 
 // rechargeCoeff returns the amount of skill level useable considering recharge time.

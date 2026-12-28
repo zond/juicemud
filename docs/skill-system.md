@@ -99,16 +99,24 @@ the first roll would use the skill, and with a recharge time the second
 would find it spent.
 
 `Act(ctx)` returns an `*Action`, which is a context for one action.
-Every roll made with it belongs to the action, and in it each skill of
-each object is used once:
+Every roll made with it belongs to the action, and in it the rolls
+that name a skill share one use of it:
 
 - Every roll sees the skill as rested as it was when the action began.
 - Forgetting is applied once.
 - The first roll that names the skill updates `LastUsedAt` and
   `LastBase` and applies learning, against what that roll is up
-  against. Later rolls in the action leave the skill alone.
+  against. Later rolls in the action leave the skill alone, unless
+  they state a charge.
 - Rolls in an action must be given an rng. Without one, two rolls of
   the same skills against the same target are seeded alike.
+
+A roll can state a *charge*: how many uses it is worth in tiring its
+skills. A charge of 2 tires a skill as two uses in the same instant
+would, without the second roll finding it spent. It trains the skill
+once. In an action the charges that rolls state add up, and the skill
+tires by their sum, and at least as by one use. Combat states charges for
+[effort](combat-system.md#effort); scripts cannot state one yet.
 
 Calling `Act` on a context that is already an action returns the same
 action. An action is for one piece of work at one instant, and its
@@ -118,10 +126,6 @@ with the move before it, one action, see
 settling a distance, resolving an attack and timing the next take the
 `*Action` itself, so that whoever runs a fight hands the same one to
 all of them.
-
-The engine can make a roll inside an action count as a use of its own,
-for work that is meant to tire more. Combat does so for some
-[effort](combat-system.md#effort) rolls.
 
 ## The Check Computation
 

@@ -142,22 +142,6 @@ settle the distance before it, which can roll footwork and effort for
 both, and nothing makes a hopeless attack wait: a fist beside a sword
 tries every time it comes due.
 
-**A36. A move before a blow spends the stamina the blow needs
-(review).** The effort of moving is a use of its own, made at the same
-instant as the blow's. With the default reuse of 0 the blow's effort
-roll then finds stamina spent and costs the full penalty every time.
-The simulator hides it: its stamina has a reuse of 0.95. "Each use
-wears stamina down a little" holds only with a high reuse, and nothing
-says so. Options: say that effort skills need a high reuse, give the
-built-in stamina one, or let the move wear stamina without failing the
-next roll.
-
-**A38. An attack with only critical damage does nothing (review).** A
-blow whose written damage adds up to 0 ends before its severity is
-worked out, so its critical damage never lands. The main attack is
-picked counting critical damage, so such an attack can lead. Refuse the
-config, or work out the critical hit anyway.
-
 ## B. Results that look wrong
 
 **B2. Footwork decides a fight between weapons of different length.** A

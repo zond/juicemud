@@ -119,15 +119,14 @@ func TestExtraEffortTiresInsideAnAction(t *testing.T) {
 		attacker := fighter("a", 100, map[string]float32{"sword": 10, "stamina": 10})
 		heavy := *testSword
 		heavy.Effort, heavy.Overwork = testEffort, times
-		rolls := []float64{0.5, 0.5}
-		for range int(times) {
-			rolls = append(rolls, 0, 0.5, 0.5)
-		}
-		heavy.Resolve(Act(ctx), attacker, fighter("d", 1000, nil), Defences{}, 0, fixedRng(t, append(rolls, 0.5, 0, 0)...))
+		heavy.Resolve(Act(ctx), attacker, fighter("d", 1000, nil), Defences{}, 0, fixedRng(t, 0.5, 0.5, 0.5, 0, 0))
 		return attacker.Unsafe.Skills["stamina"].LastBase
 	}
 	if plain, worked := left(0), left(2); !near(float64(worked), float64(plain)/4) {
 		t.Errorf("stamina has %v left after a blow and %v after one with two extra efforts, want a quarter", plain, worked)
+	}
+	if plain, worked := left(0), left(0.5); !near(float64(worked), float64(plain)*math.Sqrt(0.5)) {
+		t.Errorf("stamina has %v left after a blow and %v after one with half an extra effort, want half a use less", plain, worked)
 	}
 }
 
@@ -328,5 +327,100 @@ func TestTheSpeedSkillIsInTheActionOfTheBlow(t *testing.T) {
 	}
 	if got := force(func(*Action) *Action { return Act(ctx) }); got > 0.01 {
 		t.Errorf("as an action of its own after the move the blow has force %v, want next to nothing from a spent skill", got)
+	}
+}
+
+// A fresh fighter who moves and strikes pays for neither effort, even with
+// stamina that one use spends: both rolls see it as it was.
+func TestTheMoveDoesNotSpendTheStaminaOfTheBlow(t *testing.T) {
+	ctx := newTestContext(tiringConfig("stamina"), time.Unix(1000, 0))
+	attacker := fighter("a", 100, map[string]float32{"sword": 20, "stamina": 30})
+	defender := fighter("d", 1000, nil)
+	heavy := *testSword
+	heavy.Effort = Requirement{Challenge: Challenge{Skills: map[string]bool{"stamina": true}, Level: 10}, Penalty: 10}
+	rng := fixedRng(t, 0.5, 0.1, 0.5, 0.1, 0.5, 0, 0)
+	act := Act(ctx)
+	Approach(act, attacker, defender, Footing{Distance: 1, Time: ample, Effort: heavy.Effort}, Footing{}, 3, rng)
+	if got := heavy.Resolve(act, attacker, defender, Defences{}, 0, rng).Force; !near(got, 50) {
+		t.Errorf("after a move the blow has force %v, want the full 50", got)
+	}
+}
+
+// A roll that states no charge shares the use of one that does: a skill
+// named for the effort and for the attack is used once by a blow.
+func TestAStatedChargeCountsTheUseOfTheAction(t *testing.T) {
+	config := testConfig()
+	config.SetSkillConfig("sword", SkillConfig{Recharge: 600, Reuse: 0.5})
+	ctx := newTestContext(config, time.Unix(1000, 0))
+	attacker := fighter("a", 100, map[string]float32{"sword": 20})
+	heavy := *testSword
+	heavy.Effort = Requirement{Challenge: Challenge{Skills: map[string]bool{"sword": true}}, Penalty: 10}
+	heavy.Resolve(Act(ctx), attacker, fighter("d", 1000, nil), Defences{}, 0, fixedRng(t, 0.5, 0.5, 0.5, 0, 0))
+	if got := attacker.Unsafe.Skills["sword"].LastBase; got != 1 {
+		t.Errorf("the skill has %v left after one blow, want the 1 of one use", got)
+	}
+}
+
+// A defender who struggles over the distance and then wards off the blow
+// has done two pieces of work.
+func TestADefenderWhoStrugglesAndDefendsTiresTwice(t *testing.T) {
+	config := testConfig()
+	config.SetSkillConfig("stamina", SkillConfig{Recharge: 600, Reuse: 0.5})
+	ctx := newTestContext(config, time.Unix(1000, 0))
+	left := func(theirs Footing) float32 {
+		attacker := fighter("a", 100, map[string]float32{"sword": 10, "footwork": 10})
+		defender := fighter("d", 1000, map[string]float32{"footwork": 10, "dodge": 10, "stamina": 10})
+		defences := Defences{Dodge: testDodge.Dodge, Effort: testEffort}
+		mine := Footing{Skills: testFootwork, Distance: 1, Time: ample, Reach: inReach}
+		rng := fixedRng(t, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5)
+		act := Act(ctx)
+		Approach(act, attacker, defender, mine, theirs, 2, rng)
+		testSword.Resolve(act, attacker, defender, defences, 0, rng)
+		return defender.Unsafe.Skills["stamina"].LastBase
+	}
+	contesting := Footing{Skills: testFootwork, Distance: 3, Time: ample, Effort: testEffort, Reach: inReach}
+	if stood, struggled := left(Footing{}), left(contesting); stood != 1 || struggled != 0.5 {
+		t.Errorf("stamina has %v left after a defence and %v after a struggle and a defence, want 1 and 0.5", stood, struggled)
+	}
+}
+
+// A roll that states no charge does not add to one that does, whichever
+// comes first: a handicap that names stamina is rolled before the effort.
+func TestAnUnstatedRollBeforeAChargeIsStillOneUse(t *testing.T) {
+	config := testConfig()
+	config.SetSkillConfig("stamina", SkillConfig{Recharge: 600, Reuse: 0.5})
+	ctx := newTestContext(config, time.Unix(1000, 0))
+	attacker := fighter("a", 100, map[string]float32{"sword": 10, "stamina": 10})
+	heavy := *testSword
+	heavy.Effort = testEffort
+	heavy.Handicaps = []Requirement{testEffort}
+	heavy.Resolve(Act(ctx), attacker, fighter("d", 1000, nil), Defences{}, 0, fixedRng(t, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5))
+	if got := attacker.Unsafe.Skills["stamina"].LastBase; got != 1 {
+		t.Errorf("stamina has %v left after one blow, want the 1 of one use", got)
+	}
+}
+
+// Charges below one use add up like any others.
+func TestSmallChargesAddUp(t *testing.T) {
+	config := testConfig()
+	config.SetSkillConfig("stamina", SkillConfig{Recharge: 600, Reuse: 0.5})
+	ctx := newTestContext(config, time.Unix(1000, 0))
+	o := fighter("a", 100, map[string]float32{"stamina": 10})
+	act := Act(ctx)
+	for _, charge := range []float64{0.5, 0.5, 0.5} {
+		testEffort.cost(act, o, "d", charge, fixedRng(t, 0.5, 0.5))
+	}
+	if got := o.Unsafe.Skills["stamina"].LastBase; !near(float64(got), math.Sqrt(0.5)) {
+		t.Errorf("stamina has %v left after three charges of a half, want the %v of one use and a half", got, math.Sqrt(0.5))
+	}
+}
+
+// A skill without a recharge time has nothing to tire.
+func TestAChargeLeavesASkillWithoutRechargeAlone(t *testing.T) {
+	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
+	o := fighter("a", 100, map[string]float32{"stamina": 10})
+	testEffort.cost(ctx, o, "d", 3, fixedRng(t, 0.5, 0.5))
+	if got := o.Unsafe.Skills["stamina"].LastBase; got != 1 {
+		t.Errorf("a skill without recharge has %v left after a charge of 3, want 1", got)
 	}
 }

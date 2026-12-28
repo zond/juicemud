@@ -178,9 +178,7 @@ against, however many defences the blow gets through, and once by each of
 the two every time they [struggle over the distance or move to change
 it](#distance). A step back out of a fight is one of those. What it costs
 comes off the roll it belongs to. Timing the
-next attack takes none. Moving and striking are both work, so the
-effort of a move is a use of stamina of its own, though the move and
-the blow are one [action](#timing). Striking is at least as much
+next attack takes none. Striking is at least as much
 work as warding off, so a defender does not tire three times as fast as
 the one attacking them.
 
@@ -191,17 +189,22 @@ being worn out can cost at most.
 - A worse one lowers the attack, every defence against that blow, or the
   footwork roll, by more the worse it is, up to the penalty.
 
-Stamina is an ordinary skill with a long recharge time. A rested fighter
+Each effort roll states a [charge](skill-system.md#actions) of 1: it is
+work of its own. The move and the blow are one [action](#timing), and in
+it their charges add up, so a fighter who moves and strikes tires as by
+two uses of stamina, and both rolls see the stamina they began with.
+
+Stamina is an ordinary skill with a long recharge time, and a reuse near
+1, so that one use takes little of it. A rested fighter
 with trained stamina almost never rolls below even. Each use wears stamina
 down a little, and when it has sunk to the level of the challenge half the
 rolls cost something. So tiring does nothing for a while and then weighs on
 every attack and defence, and a higher stamina level lasts longer.
 
 A weapon held in fewer parts than it wants is more work: each attack, parry
-or block with it rolls the effort one extra time for each
-[missing part](#holding), after the roll that counts. The extra rolls
-change nothing now, but each wears stamina down, so the fighter tires
-sooner. Half a missing part is an even chance of one extra roll.
+or block with it adds 1 to the charge for each [missing part](#holding),
+and half a missing part adds a half. It makes no roll harder now, but
+wears stamina down, so the fighter tires sooner.
 
 Stamina is kept out of the skill lists of the attack and the defences.
 Skills rolled together are averaged, which would make stamina count as
@@ -482,7 +485,8 @@ pebble never opens an artery. The *severity*, from 0 to 1, is how far above
 the mark the blow came.
 
 An attack with a critical share also has *critical damage*, per damage
-type. A critical hit does its ordinary damage plus the critical damage times
+type. It comes on top of written damage: an attack with none does
+nothing. A critical hit does its ordinary damage plus the critical damage times
 the severity. The total is applied as any hit: the part is disabled if its
 health runs out, the wound bleeds by the damage, and the part comes off if
 the overkill is enough. So a pen knife with 1 damage and 8 critical damage
@@ -527,7 +531,7 @@ the weapon skill can be rolled for the force of a blow and again for its
 power, and a body that dodges with its footwork skill has it for the
 dodge after a struggle over the distance.
 
-Some [effort](#effort) rolls are the exception.
+[Effort](#effort) rolls add up in an action: each is work of its own.
 
 Two attacks in the same instant are two actions. With two weapons, the
 second finds every skill the first used spent, if the skill has a
@@ -1143,6 +1147,7 @@ line on what its simulation showed and what changed because of it, under
 | 30 | Actions: every roll of one attack uses a skill once | Does anything change but fights with skills that tire? | accepted |
 | 31 | Fixes from the review before steps 25 to 29 were accepted | Does any fight change? | accepted |
 | 32 | The move before an attack, and a whole step back, belong to the action | Does any fight change? | accepted |
+| 33 | Charge: a roll says how many uses it is worth | Does any fight change? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -2681,3 +2686,20 @@ A first version let the move and the blow share one use of stamina. It
 moved fights with a shield by 3 to 7 points towards the heavier side and
 undid step 19, where the struggle over the distance tires both.
 Accepted.
+
+### Step 33: charge
+
+A roll can state a charge: how many uses it is worth in tiring its
+skills. Every effort roll states 1, and in an action the charges add
+up. So a move and a blow are one use of stamina worth two, and a
+missing hand adds to the charge where it was an extra roll. No roll in
+an action steps outside it any more. 2,000 fights each.
+
+- 47 lines of the table changed at all. One moved by more than 2
+  points: with effort the only difference, a sword in one hand against
+  the same sword in two wins 43%, where it was 45%.
+- A fresh fighter with stamina that one use spends no longer pays the
+  full effort penalty for striking after a move.
+- Stamina is trained once by an action, where each extra roll trained
+  it before.
+- Not accepted yet.
