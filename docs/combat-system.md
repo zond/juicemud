@@ -132,12 +132,12 @@ Rolls are made at the moment of the action they affect:
 | Roll | When |
 |---|---|
 | Attack | Once per attack |
-| Footwork | Once each per attack while either fighter is [pressed](#distance), unless both have the distance they want, both want to move it the same way, neither has had time to move, or the target does not contest it. One who [flees](#fleeing) rolls the body's retreat skills in its place |
+| Footwork | Once each per attack while either fighter is [pressed](#distance), unless both have the distance they want, neither has had time to move, or the target does not contest it. Two who want to move it the same way first run, and roll if that leaves one of them with time and the distance they want inside a reach. One who [flees](#fleeing) rolls the body's retreat skills in its place |
 | Parry, dodge, block | Once each per attack that reaches them |
-| Effort | Once per attack made, once per attack defended against, and once each time a fighter struggles over the distance or moves to change it, if the body has an effort challenge. Each attack, parry or block with a weapon in too few hands counts for more |
+| Effort | Once per attack made, once per attack defended against, and once each time a fighter struggles over the distance or moves to change it, so twice for a run that ends in a struggle, if the body has an effort challenge. Each attack, parry or block with a weapon in too few hands counts for more |
 | Power | Once per blow that gets through, if the attack names power skills |
 | Speed | Once per attack or step back, to time the next one, and once when a fighter takes up a weapon or a target |
-| Movement speed | Once each time a fighter moves to change the distance |
+| Movement speed | Once each time a fighter runs, and once when they move after winning a struggle |
 | Armour use | Once per layer, per hit that reaches it with a damage type the layer protects against |
 | Multi wielding | Once per attack, except the main one, made while attacking with more than one part |
 | Multi targeting | Once per attack, except the main one, made while aiming at more than one target |
@@ -218,8 +218,7 @@ Each attack has a *best distance* in metres: about 0.6 for a dagger, 1.2 for
 a sword, 2.5 for a long spear. Two fighters who target each other have a distance
 between them. A fight starts with the two 3 metres apart, unless whoever
 starts it says otherwise: people who meet are a few steps apart whatever
-they hold. Before the first blow both walk in, as far as the best
-distance of the longer weapon.
+they hold.
 
 Every attack starts by settling the distance. Each of the two wants the
 best distance of their own attack.
@@ -232,8 +231,7 @@ best distance of their own attack.
   change it, at their *speed*, and nothing is rolled for footwork. A
   weapon is only in the way of someone its holder wants to keep off.
   Where the first of them has what they want, inside a weapon's reach,
-  they stop: going on is for footwork, the next time the distance is
-  settled.
+  footwork decides what the time they have left is good for.
 - A fighter is *pressed* while inside the [reach](#distance) of a weapon
   the opponent holds, unless it is a [missile](#missiles). If the two
   want different things and either is pressed, footwork decides. Both roll their footwork skills.
@@ -1158,6 +1156,7 @@ line on what its simulation showed and what changed because of it, under
 | 32 | The move before an attack, and a whole step back, belong to the action | Does any fight change? | accepted |
 | 33 | Charge: a roll says how many uses it is worth | Does any fight change? | accepted |
 | 34 | Fights start 3 m apart | Who gains when nobody starts at their own distance? | accepted |
+| 35 | Footwork gets the time left after a run in | Does the longer weapon lose its free first distance? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -2753,3 +2752,29 @@ it gives another. 2,000 fights each; 32 moved by more than 3 points.
 - Spear against sword is at the top of what the research on reach
   suggested. The spear's numbers may want a trim.
 - Accepted.
+
+### Step 35: footwork gets the time left after a run in
+
+From 3 m both fighters ran in until the one with the longer weapon had
+its best distance, and the rest of their time was dropped. So the first
+blow of every fight came at the longer weapon's distance, with no
+struggle, from any start distance. Now footwork decides what the time
+left is good for. 2,000 fights each.
+
+| Fight | A wins | Step 34 | Step 33 |
+|---|---|---|---|
+| spear against sword | 70% | 74% | 69% |
+| spear against short spear | 75% | 80% | 75% |
+| short spear against sword | 51% | 56% | 52% |
+| greatsword against sword | 62% | 62% | 59% |
+| dagger, 5 better footwork, against sword | 51% | 47% | 53% |
+| fist, 5 better, against sword | 25% | 20% | 25% |
+| spear against sword with 5 better footwork | 7% | 12% | 7% |
+
+- The reach fights are back near step 33, where a fight began at the
+  longer weapon's distance with a struggle.
+- Fleeing keeps what step 34 gave it: 35% get away from a sword.
+- The run in and the struggle after it are two pieces of work. A
+  fighter 8 better at everything, with stamina, still beats 12 of a
+  line of 20.
+- Not accepted yet.

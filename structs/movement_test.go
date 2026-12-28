@@ -45,12 +45,62 @@ func TestPressedIsInsideTheReach(t *testing.T) {
 		t.Errorf("inside the reach, even footwork ended at %v m, want 2.5", got)
 	}
 	// From further off both want to be nearer, so nothing is in the way
-	// until the weapon's holder is where they want to be. There the two
-	// stop, inside the reach, however much time there is.
+	// until the weapon's holder is where they want to be. From there on
+	// it is footwork: a roll of 0.75 against 0.25 wins half of the 2 m
+	// left, and closing inside a reach gets 80% of that.
 	for _, from := range []float64{3, 10} {
-		if got := settle(from); got != 2.5 {
-			t.Errorf("a run at a weapon from %v m ended at %v m, want the 2.5 its holder wants", from, got)
+		if got := settle(from, 0.75, 0.25); !near(got, 1.7) {
+			t.Errorf("a run at a weapon from %v m ended at %v m, want 1.7", from, got)
 		}
+	}
+}
+
+func TestFootworkDecidesTheTimeLeftAfterARun(t *testing.T) {
+	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
+	// A sword that wants 1.2 m comes at a spear that wants 2.5 and
+	// reaches 3, from 3 m. Both move at 8 m/s and close the half metre
+	// they agree on in 31.25 ms.
+	settle := func(each time.Duration, rolls ...float64) Settled {
+		a := fighter("a", 100, map[string]float32{"footwork": 10})
+		d := fighter("d", 100, map[string]float32{"footwork": 10})
+		mine := Footing{Skills: testFootwork, Distance: 1.2, Time: each, Reach: 3}
+		theirs := Footing{Skills: testFootwork, Distance: 2.5, Time: each}
+		return Approach(Act(ctx), a, d, mine, theirs, 3, fixedRng(t, rolls...))
+	}
+	// A roll of 0.75 against 0.25 wins half the way, and closing inside
+	// a reach gets 80% of that: 0.52 m further in.
+	if got := settle(ample, 0.75, 0.25); !near(got.Distance, 1.98) || !near(got.Attacker, 0.77) || !near(got.Defender, 0.25) {
+		t.Errorf("with time enough the sword won its way to %+v, want 1.98 m, having moved 0.77 and the spear 0.25", got)
+	}
+	// The spear has what it wants, and winning keeps it.
+	if got := settle(ample, 0.25, 0.75).Distance; !near(got, 2.5) {
+		t.Errorf("when the spear won they ended at %v m, want 2.5", got)
+	}
+	// With 50 ms each, 18.75 ms are left after the run: 0.15 m.
+	if got := settle(50*time.Millisecond, 0.75, 0.25).Distance; !near(got, 2.35) {
+		t.Errorf("with 18.75 ms left the sword won its way to %v m, want 2.35", got)
+	}
+	// With no time left nothing is rolled.
+	if got := settle(31250 * time.Microsecond).Distance; !near(got, 2.5) {
+		t.Errorf("with no time left they ended at %v m, want 2.5", got)
+	}
+
+	// The same with the sword defending: it wins the 0.15 m its time
+	// left is good for, and each has also run 0.25 m.
+	spear, sword := fighter("a", 100, map[string]float32{"footwork": 10}), fighter("d", 100, map[string]float32{"footwork": 10})
+	mine := Footing{Skills: testFootwork, Distance: 2.5, Time: 50 * time.Millisecond}
+	theirs := Footing{Skills: testFootwork, Distance: 1.2, Time: 50 * time.Millisecond, Reach: 3}
+	got := Approach(Act(ctx), spear, sword, mine, theirs, 3, fixedRng(t, 0.25, 0.75))
+	if !near(got.Distance, 2.35) || !near(got.Attacker, 0.25) || !near(got.Defender, 0.4) {
+		t.Errorf("the defending sword won its way to %+v, want 2.35 m, having moved 0.4 and the spear 0.25", got)
+	}
+
+	// Two who are nearer than both want back off together, to where the
+	// sword has its 1.2 m. The spear then wins half of the 1.3 m more
+	// that it wants.
+	theirs.Time, mine.Time = ample, ample
+	if got := Approach(Act(ctx), spear, sword, mine, theirs, 0.5, fixedRng(t, 0.75, 0.25)).Distance; !near(got, 1.85) {
+		t.Errorf("after backing off together the spear won its way to %v m, want 1.85", got)
 	}
 }
 

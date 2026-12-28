@@ -61,12 +61,14 @@ func TestTwoWhoAgreeMoveInsideAReach(t *testing.T) {
 	if got := Approach(Act(ctx), a, d, mine, theirs, 4, fixedRng(t)).Distance; !near(got, 2.4) {
 		t.Errorf("two who both want to be nearer ended at %v m, want 2.4", got)
 	}
-	// With time enough they stop where the first has what they want,
-	// since the other, who wants to go on, is inside a reach there.
+	// With time enough they run to where the first has what they want.
+	// The other, who wants to go on, has a weapon that reaches there,
+	// so the rest is footwork: a roll of 0.75 against 0.25 wins half of
+	// the half metre left.
 	mine.Time, theirs.Time = ample, ample
 	mine.Reach = 0
-	if got := Approach(Act(ctx), a, d, mine, theirs, 4, fixedRng(t)).Distance; got != 1 {
-		t.Errorf("with time enough they ended at %v m, want the 1 m where they stop agreeing", got)
+	if got := Approach(Act(ctx), a, d, mine, theirs, 4, fixedRng(t, 0.75, 0.25)).Distance; !near(got, 0.75) {
+		t.Errorf("with time enough they ended at %v m, want 0.75", got)
 	}
 }
 

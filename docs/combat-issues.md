@@ -186,17 +186,15 @@ of reach, and run from there?
 behind, so only a clearly better speed roll does it. The 20 m are a
 guess, and a shorter distance lets more away.
 
-**B34. The walk in before the first blow ends at the longer weapon's
-distance (review).** Both run until the one with the longer weapon has
-what they want, and the time left over is dropped. So the start
-distance changes nothing but effort, and the longer weapon gets its
-distance for the first blow without a struggle. Letting footwork use
-the time left in the same settling would give the shorter weapon its
-try.
-
 **B23. Running up to the edge of a weapon's reach is free.** Nothing is
 rolled until the next settling, and the time left over when a runner
-stops at the edge is lost.
+stops at the edge is lost. Two who run the same way no longer lose
+theirs: footwork gets it. The chase should work the same way.
+
+**B35. A pursuer who wins a struggle can move away (review).** One who
+flees from 0.3 m wants 2.3, and the spear after them wants 2.5. They
+run to 2.3 and struggle. If the spear wins, it takes the distance
+towards its own 2.5, which helps the one fleeing.
 
 **B24. A simulated archer has two tactics only.** They stand, or they
 stand until the runner is nearer than 15 m and then back away. Others

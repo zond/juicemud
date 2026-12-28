@@ -667,8 +667,8 @@ func (o *Object) Speed(ctx Context, targetID string, effort Requirement, rng *ra
 type Settled struct {
 	// Distance is the new distance between the two, in metres.
 	Distance float64
-	// Attacker and Defender are the metres each moved. The loser of a
-	// struggle over footwork counts as not having moved.
+	// Attacker and Defender are the metres each moved. A struggle over
+	// footwork moves only its winner.
 	Attacker float64
 	Defender float64
 }
@@ -683,7 +683,8 @@ type Settled struct {
 //
 // While the distance is further or nearer than both want, or if neither
 // is pressed, see Footing.Reach, nothing is in anybody's way and both
-// run: see run.
+// run: see run. If that takes them to where one has what they want,
+// inside a reach, footwork decides for the time they have left.
 //
 // Otherwise footwork decides. Both roll, and the better roll moves the
 // distance towards what that fighter wants: not at all on an even result,
@@ -715,15 +716,24 @@ func Approach(act *Action, attacker, defender *Object, mine, theirs Footing, dis
 	// A weapon is only in the way of someone its holder wants to keep
 	// off. While the two agree which way to go, they just go.
 	agree := (mine.Distance-distance)*(theirs.Distance-distance) > 0
+	var ran Settled
 	if agree || !mine.pressed(distance) && !theirs.pressed(distance) {
-		var m Settled
+		var left float64
 		if mine.Distance <= theirs.Distance {
-			m = run(act, attacker, defender, mine, theirs, distance, rng)
+			ran, left = run(act, attacker, defender, mine, theirs, distance, rng)
 		} else {
-			m = run(act, defender, attacker, theirs, mine, distance, rng)
-			m.Attacker, m.Defender = m.Defender, m.Attacker
+			ran, left = run(act, defender, attacker, theirs, mine, distance, rng)
+			ran.Attacker, ran.Defender = ran.Defender, ran.Attacker
 		}
-		return m
+		if left == 0 {
+			return ran
+		}
+		// They ran until one of them had what they wanted, inside a
+		// reach. Footwork decides what the rest of their time is good
+		// for.
+		distance = ran.Distance
+		mine.Time = time.Duration(float64(mine.Time) * left)
+		theirs.Time = time.Duration(float64(theirs.Time) * left)
 	}
 	myLevel := attacker.EffectiveSkills(act, mine.Skills) - mine.Effort.cost(act, attacker, defender.Unsafe.ID, 1, rng)
 	theirLevel := defender.EffectiveSkills(act, theirs.Skills) - theirs.Effort.cost(act, defender, attacker.Unsafe.ID, 1, rng)
@@ -734,10 +744,10 @@ func Approach(act *Action, attacker, defender *Object, mine, theirs Footing, dis
 	mine.Effort, theirs.Effort = Requirement{}, Requirement{}
 	if margin < 0 {
 		to := theirs.gain(act, defender, attacker.Unsafe.ID, distance, -margin, rng)
-		return Settled{Distance: to, Defender: math.Abs(to - distance)}
+		return Settled{Distance: to, Attacker: ran.Attacker, Defender: ran.Defender + math.Abs(to-distance)}
 	}
 	to := mine.gain(act, attacker, defender.Unsafe.ID, distance, margin, rng)
-	return Settled{Distance: to, Attacker: math.Abs(to - distance)}
+	return Settled{Distance: to, Attacker: ran.Attacker + math.Abs(to-distance), Defender: ran.Defender}
 }
 
 // gain is where the distance ends when the fighter has won a struggle
@@ -755,11 +765,12 @@ func (f Footing) gain(ctx Context, who *Object, targetID string, distance, margi
 // move to change it. Once it is between what the two want, the first
 // closes and the other backs off, and the quicker gains on the slower. It
 // never passes what either wants. Where they stop agreeing inside a
-// weapon's reach they stop, and the one who closes stops at the edge of
-// the other's reach: getting further in is for footwork, next time. In a
-// chase both keep moving for all the time they have had, also when
-// neither gains.
-func run(ctx Context, closer, backer *Object, closing, backing Footing, distance float64, rng *rand.Rand) Settled {
+// weapon's reach they stop, and the share of their time they have left
+// is returned too: getting further is for footwork. One who closes
+// stops at the edge of the other's reach, and getting further in is for
+// footwork, next time. In a chase both keep moving for all the time
+// they have had, also when neither gains.
+func run(ctx Context, closer, backer *Object, closing, backing Footing, distance float64, rng *rand.Rand) (Settled, float64) {
 	in := closing.stride(ctx, closer, backer.Unsafe.ID, rng)
 	out := backing.stride(ctx, backer, closer.Unsafe.ID, rng)
 	// While the two agree which way to go, agreed is how far the distance
@@ -769,26 +780,27 @@ func run(ctx Context, closer, backer *Object, closing, backing Footing, distance
 	if distance < closing.Distance {
 		stepIn, stepOut, agreed, meet = -in*closing.backing(ctx), -out*backing.backing(ctx), distance-closing.Distance, closing.Distance
 	}
-	m := Settled{Distance: distance}
+	m, left := Settled{Distance: distance}, 0.0
 	if together := stepIn + stepOut; agreed*together > 0 {
 		share := min(1, agreed/together)
 		m.Attacker, m.Defender = share*math.Abs(stepIn), share*math.Abs(stepOut)
 		if share == 1 {
 			m.Distance -= together
-			return m
+			return m, 0
 		}
-		m.Distance, in, out = meet, in*(1-share), out*(1-share)
-	}
-	if closing.pressed(m.Distance) || backing.pressed(m.Distance) {
-		return m
+		left = 1 - share
+		m.Distance, in, out = meet, in*left, out*left
 	}
 	if m.Distance < closing.Distance || m.Distance > backing.Distance || closing.Distance == backing.Distance {
-		return m
+		return m, 0
+	}
+	if closing.pressed(m.Distance) || backing.pressed(m.Distance) {
+		return m, left
 	}
 	out *= backing.backing(ctx)
 	m.Attacker, m.Defender = m.Attacker+in, m.Defender+out
 	m.Distance = max(closing.Distance, closing.Reach, min(backing.Distance, m.Distance+out-in))
-	return m
+	return m, 0
 }
 
 // offDistance is how wrong distance is for the attack: 0 at its best
