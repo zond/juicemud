@@ -79,8 +79,9 @@ type Attack struct {
 	// CombatRules.DefencePenalty. An arrow is very hard to parry, and
 	// hard to dodge or block.
 	DefencePenalty map[string]float64 `json:",omitempty"`
-	// Missile says the attack leaves the weapon, so that it is not in
-	// the way of someone walking into it: see Reach.
+	// Missile says the attack leaves the weapon. It is then not in the
+	// way of someone walking into it, see Reach, a parry of it opens
+	// nobody, and warding it off is one use of effort, see Resolve.
 	Missile bool
 	// MovePenalty is the levels the attack loses for each metre the
 	// attacker has moved since their last attack: a bow shoots badly on
@@ -1105,7 +1106,8 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 	// The blow was work for the time it took, and warding it off took as
 	// long. A missile is in the air for no time of the defender's, and
 	// the time is the shooter's own to reload: warding it off is one use.
-	work, warding := rules.uses(result.Next), rules.uses(result.Next)
+	work := rules.uses(result.Next)
+	warding := work
 	if a.Missile {
 		warding = 1
 	}

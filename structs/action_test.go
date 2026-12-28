@@ -421,7 +421,7 @@ func TestADefenderWhoStrugglesAndDefendsTiresTwice(t *testing.T) {
 
 // A roll adds nothing to the charge stated for its skills: a handicap
 // that names stamina is rolled before the effort, and the blow is still
-// the work of its pace.
+// the work of the time it took.
 func TestARollAddsNothingToAStatedCharge(t *testing.T) {
 	config := testConfig()
 	config.SetSkillConfig("stamina", SkillConfig{Recharge: 600, Reuse: 0.5})

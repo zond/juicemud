@@ -199,7 +199,7 @@ type CombatRules struct {
 	// work for the time until the attacker can strike again, a move for
 	// the time it takes, and a struggle over the distance for the time
 	// the fighter had for it. 0 makes each of them that takes any time
-	// one use.
+	// one use. Warding off a missile is one use whatever this is.
 	UseTime float64
 }
 

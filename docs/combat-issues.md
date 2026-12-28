@@ -10,8 +10,8 @@ and simple and logical comes first.
 
 None of them is decided.
 
-The whole rule system was last reviewed on 2026-12-28, before steps 36
-and 37 were accepted. What the reviews found and was not fixed at once is
+The whole rule system was last reviewed on 2026-12-28, before step 38
+was accepted. What the reviews found and was not fixed at once is
 below, marked (review).
 
 ## What to fix together
@@ -20,11 +20,12 @@ Many of the issues below are one problem seen from several sides. Each
 group here could be settled by one decision. The issues keep their own
 text further down.
 
-1. **Each second of work is paid once.** A45, A46, A48, A51, B25, B27,
-   and the entry in C on a backing pace of 0. A struggle, a blow, a
-   blow warded off and a move with a second opponent can all charge
-   the same seconds. One clock for each fighter, which every piece of
-   work draws from, would settle them.
+1. **What a second of work costs.** A45, A46, A48, A51, B25, B27, and
+   the entry in C on a backing pace of 0. A struggle, a blow, a blow
+   warded off and a move with a second opponent can all charge the
+   same seconds, and each piece of work has its own rule for what its
+   time is. One clock for each fighter, which every piece of work
+   draws from, would settle most of them.
 2. **An attack that cannot reach.** A35. Decide whether it is tried at
    all, and everything it rolls and trains goes with it.
 3. **Breaking contact.** B20, B22, B26, B32, B35, B36. What a struggle
@@ -54,8 +55,9 @@ text further down.
     B19, and the numbers in C. Worth one pass when the rules above
     have stopped moving, not before.
 
-On their own: A3, A19, A20, A24, A26, A42, A44, B24, the two entries in
-F on other documents, and sections D and E.
+On their own: A3, A19, A20, A24, A26, A42, A44, B24, the entries in C
+that are not numbers, the two entries in F on other documents, and
+sections D and E.
 
 ## A. How a roll becomes an effect
 
@@ -83,7 +85,9 @@ Recommendation: decide whether recovery should be counted per item.
 but not footwork. A parried fist keeps its full parry, where a parried
 weapon does not. A fighter who changes target has their next attack timed
 afresh, so it can come while they are still open, and then it loses the
-levels too. The marks on items are never removed, only overwritten.
+levels too. They have then also paid effort for seconds of the last
+blow that never passed. The marks on items are never removed, only
+overwritten.
 
 **A17. Bad condition lowers attack, parry and block but not speed,
 power or aim (review).** Too few hands lowers all six. Decided so, with no reason
@@ -179,8 +183,9 @@ two settle the distance before it, which can roll footwork and effort
 for both. Its handicaps are rolled, which trains their skills: multi
 wielding trains from a fist that never strikes. Should a side roll
 train its skill at all? A handicap that names
-an effort skill tires it by a whole use if nobody moved, and by the
-move's seconds if someone did. And nothing makes a hopeless attack
+an effort skill tires it by nothing if nobody moved, by the move's
+seconds if someone did, and by a whole use if no distance was settled
+before it. And nothing makes a hopeless attack
 wait: a fist beside a sword tries every time it comes due.
 
 **A42. A run that ends in a struggle is rolled twice (review).** Each
@@ -402,7 +407,7 @@ cost the leading attack too?
   retreat skills but no retreat pace steps back at once. Out of reach
   either one hangs the fight: no time passes, so nobody moves (review,
   seen with the retreat). A blow with no pace is also no work, even in
-  too few hands, and neither is warding it off. Give them a default, or refuse them, before the server
+  too few hands, and neither is warding it off, unless it is a missile. Give them a default, or refuse them, before the server
   is wired.
 - Damage, critical damage and critical share of weapons were set for
   unarmoured fighters.
