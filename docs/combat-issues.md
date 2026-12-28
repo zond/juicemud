@@ -10,7 +10,7 @@ and simple and logical comes first.
 
 Few of them are decided: an entry says so when it is.
 
-The whole rule system was last reviewed on 2026-12-28, before step 40
+The whole rule system was last reviewed on 2026-12-28, before step 41
 was accepted. What the reviews found and was not fixed at once is
 below, marked (review).
 
@@ -23,11 +23,8 @@ text further down.
 1. **The time a fighter has had to move in.** A45, A54, B25, B27.
    It is kept for each pair of fighters and handed in by the caller,
    so it can hold a rest, and the same seconds are moved in once for
-   each opponent. One clock for each fighter was tried after step 40
-   and dropped: one who fled from two got their time against the first
-   only, and never got away, where 5% do. A step should change the
-   distance to everyone, which needs positions and not only distances
-   for each pair.
+   each opponent. One clock for each fighter was tried and dropped,
+   see step 41 in the design.
 2. **An attack that cannot reach.** A35. Decide whether it is tried at
    all, and everything it rolls and trains goes with it.
 3. **Breaking contact.** B20, B22, B26, B32, B35, B36. What a struggle
@@ -58,8 +55,8 @@ text further down.
     have stopped moving, not before.
 
 On their own: A3, A19, A20, A24, A26, A42, A44, A46, A52, A53, A55,
-A56, B24, the entries in C that are not numbers, the two entries
-in F on other documents, and sections D and E.
+A56, A57, B24, the entries in C that are not numbers, the entry in F
+on challenges, and sections D and E.
 
 ## A. How a roll becomes an effect
 
@@ -226,7 +223,17 @@ time that it has paid up to, so all time before it counts as paid. One
 who wards off a blow of 2 s and, in the same instant, is found to have
 run for 5 s before it pays 7 uses if the run is settled first and 2 if
 the blow is. With two opponents the distances are settled per pair,
-see B27, so the order of the attackers decides.
+see B27, so the order of the attackers decides. Since step 41 the
+seconds of work told late also count as rest: moves of 1 s and 5 s in
+one action leave 0.03 of a skill told the long one first, and 0.5 the
+other way.
+
+**A57. Work is not rest for effort skills only (review).** Only the
+effort skills are told how long work took. A running or footwork skill
+with a recharge time of its own comes back during the seconds it is
+used: with 3 s of recharge, runs of 3 s back to back find it rested
+every time, where stamina set alike sinks to nothing. No reason is
+written for the difference.
 
 **A55. Warding off a missile is a second of work (review).** A blow
 warded off is work for the time the blow took, but an arrow
@@ -475,4 +482,3 @@ cost the leading attack too?
   hands have no attack there, and it copies the built-in types into
   storage once, so later improvements never reach an existing server:
   its person has no dodge and no effort. Both belong to server wiring.
-- `docs/architecture.md` still calls the combat design an early draft.

@@ -412,7 +412,8 @@ func (c *Challenge) CheckWithDetails(ctx Context, challenger *Object, targetID s
 	// Generate RNG once, use for both check and blame
 	rng := multiSkillRng(ctx, c.Skills, challenger.Unsafe.ID, targetID)
 
-	score := c.Check(ctx, challenger, targetID, rng)
+	act := Act(ctx)
+	score := c.Check(act, challenger, targetID, rng)
 	if score > 0 {
 		return score, ""
 	}
@@ -430,6 +431,10 @@ func (c *Challenge) CheckWithDetails(ctx Context, challenger *Object, targetID s
 	modifiers := challenger.skillModifiers(ctx)
 	for _, name := range slices.Sorted(maps.Keys(c.Skills)) {
 		skill := challenger.Unsafe.Skills[name]
+		skill.Name = name
+		// The level the skill was rolled at: the roll has tired it since.
+		use := act.use(challenger.Unsafe.ID, &skill)
+		skill.LastUsedAt, skill.LastBase = use.lastUsedAt, use.lastBase
 		effective := skill.chargedPracticalLevel(ctx, Stamp(ctx.Now()), 0) + modifiers[name]
 		// Use inverse of effective as weight (clamped to avoid division by zero/negative)
 		weight := 1.0 / math.Max(1, effective)
@@ -672,7 +677,7 @@ func (o *Object) roll(ctx Context, skills map[string]bool, target string, precom
 		// Apply learning BEFORE updating LastUsedAt (learning uses time since last use)
 		// Recovery always happens (compensates for forgetting decay)
 		// Growth only happens if Learning is enabled
-		recovery, growth := skill.learningGains(ctx, use.restedAt(ctx), opposingEffective)
+		recovery, growth := skill.learningGains(ctx, use.restedAt(ctx), recoveryTime, opposingEffective)
 		skill.Practical += float32(recovery)
 		if o.Unsafe.Learning {
 			skill.Practical += float32(growth)
@@ -1194,9 +1199,9 @@ func (s *Skill) specificRecharge(at Timestamp, recharge SkillDuration) float64 {
 // Returns (recoveryGain, growthGain). Caller should:
 // - Add recoveryGain to Practical
 // - Add growthGain to both Practical and Theoretical
-func (s *Skill) learningGains(ctx Context, at Timestamp, challengeLevel float64) (recoveryGain, growthGain float64) {
+func (s *Skill) learningGains(ctx Context, at Timestamp, recovery SkillDuration, challengeLevel float64) (recoveryGain, growthGain float64) {
 	// Use same recharge calculation as skill use (includes cumulative Reuse penalty)
-	rechargeCoeff := s.rechargeCoeff(ctx, at, 0)
+	rechargeCoeff := s.rechargeCoeff(ctx, at, recovery)
 
 	// Part 1: Recovery (Practical → Theoretical)
 	// Recover proportional to gap, modified by recharge

@@ -1040,3 +1040,45 @@ func TestCheckWithDetailsBlameIsRepeatable(t *testing.T) {
 		}
 	}
 }
+
+// The blame for a failed check goes by the levels the skills were rolled
+// at, not by what the roll left of them: a skill with a recharge time is
+// spent right after it.
+func TestCheckWithDetailsBlamesByTheLevelsRolled(t *testing.T) {
+	config := &ServerConfig{}
+	config.SetSkillConfig("strong", SkillConfig{Recharge: 60})
+	challenge := &Challenge{Skills: map[string]bool{"strong": true, "weak": true}, Level: 40}
+	blamed := map[string]int{}
+	for i := range 500 {
+		challenger := &Object{Unsafe: &ObjectDO{ID: "c", Skills: map[string]Skill{
+			"strong": {Name: "strong", Practical: 30, Theoretical: 30},
+			"weak":   {Name: "weak", Practical: 5, Theoretical: 5},
+		}}}
+		ctx := newTestContext(config, time.Unix(int64(1000+i*100), 0))
+		if _, name := challenge.CheckWithDetails(ctx, challenger, "target"); name != "" {
+			blamed[name]++
+		}
+	}
+	if blamed["weak"] <= 2*blamed["strong"] || blamed["weak"] == 0 {
+		t.Errorf("the weak skill was blamed %v times and the strong one %v, want the weak one far more often", blamed["weak"], blamed["strong"])
+	}
+}
+
+// A skill used again before what it is used with has recovered is rolled
+// weak, and trains as little as it would if the time were its own.
+func TestLearningCountsTheRecoveryTimeOfTheUse(t *testing.T) {
+	now := time.Unix(1000, 0)
+	gained := func(config *ServerConfig, recovery SkillDuration) float32 {
+		o := &Object{Unsafe: &ObjectDO{ID: "o", Learning: true, Skills: map[string]Skill{
+			"parry": {Name: "parry", Practical: 5, Theoretical: 10, LastUsedAt: Stamp(now.Add(-time.Second)).Uint64()},
+		}}}
+		o.roll(newTestContext(config, now), map[string]bool{"parry": true}, "t", 5, 5, recovery, fixedRng(t, 0.5))
+		return o.Unsafe.Skills["parry"].Practical - 5
+	}
+	own := &ServerConfig{}
+	own.SetSkillConfig("parry", SkillConfig{Recharge: 10})
+	rested, hurried, configured := gained(&ServerConfig{}, 0), gained(&ServerConfig{}, 10), gained(own, 0)
+	if hurried <= 0 || hurried >= rested/10 || hurried != configured {
+		t.Errorf("a skill gained %v rested, %v hurried by its weapon and %v hurried by its own recharge time, want the last two alike and far less", rested, hurried, configured)
+	}
+}

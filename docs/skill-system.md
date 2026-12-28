@@ -84,7 +84,7 @@ Generates a uniform roll and handles side effects. Returns a value for compariso
 1. **RNG**: Use provided RNG or seed deterministically on user, target, time, and comma-sorted skill names
 2. **Result**: Generate from `Uniform(0, 10^(precomputedEffective / 10))`, floored to `MinValue` (1e-9)
 3. **Learn**: Apply recovery, and if `object.Learning` is enabled also growth (see Learning section)
-4. **Update state**: Set `LastBase = rechargeCoeff * Reuse`, and `LastUsedAt = now`, or the end of the [work](#actions) the skill has paid for if that is later
+4. **Update state**: Set `LastBase = rechargeCoeff * Reuse`, or `Reuse` to the power of the uses when [work](#actions) is said, and `LastUsedAt = now`, or the end of the [work](#actions) the skill has paid for if that is later
 
 **Important**: `EffectiveSkills` and `Roll` must be called in tight sequence because:
 - `EffectiveSkills` persists forgetting to Practical
@@ -139,7 +139,7 @@ Combat says it for [effort](combat-system.md#effort); scripts cannot
 say it yet.
 
 Calling `Act` on a context that is already an action returns the same
-action. An action is for one piece of work at one instant, and its
+action. An action is for one thing done in one go, at one instant, and its
 context must not be shared between goroutines. Combat makes each attack,
 with the move before it, one action, see
 [combat-system.md](combat-system.md#timing). The engine's calls for
@@ -196,12 +196,18 @@ combat defences do this so far, see
 If there is a recharge time:
 
 ```
-nanosSinceLastUse = max(0, now - skill.LastUsedAt)
+nanosSinceLastUse = max(0, restedAt - skill.LastUsedAt)
 rechargeFraction = nanosSinceLastUse / max(skillConfig.Recharge, recovery of this use)
 baseRecharge = min(1, rechargeFraction^2)
 
 rechargeCoeff = skill.LastBase + (1 - skill.LastBase) * baseRecharge
 ```
+
+`restedAt` is now, or when the [work](#actions) the roll is for began if
+that was earlier: work is not rest. Forgetting goes by now all the
+same, so the seconds of a move fade a skill and the seconds of a blow
+paid for ahead do not. With forgetting times of days it cannot be seen.
+Learning uses this same coefficient, with the same recovery time.
 
 `LastBase` is what the last use left of the skill, so the skill comes
 back from there to all of it.
@@ -282,7 +288,7 @@ Success if `score > 0`.
 After the check (handled by `Roll`):
 
 ```go
-skill.LastBase = rechargeCoeff * Reuse // What this use left of the skill
+skill.LastBase = rechargeCoeff * Reuse // What this use left of the skill; Reuse^uses when work is said
 skill.LastUsedAt = now              // Or the end of work paid for ahead, see Actions
 ```
 

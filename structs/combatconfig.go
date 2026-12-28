@@ -373,8 +373,8 @@ type WeaponConfig struct {
 	HandPenalty float64
 
 	// Parry and Block are how the weapon does each. One without skills
-	// cannot. Their Gear and Recovery are overwritten for whoever uses the
-	// weapon.
+	// cannot. Their Gear, Recovery and Overwork are overwritten for
+	// whoever uses the weapon.
 	Parry Defence
 	Block Defence
 

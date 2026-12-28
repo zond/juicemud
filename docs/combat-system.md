@@ -213,7 +213,8 @@ A blow is paid for ahead: one who strikes and then stops has paid for
 the time until they could have struck again. Stamina does not come back
 during work: not until a blow that is paid for has ended, and not in
 the seconds of a move, which is rolled for as rested as the fighter
-was when it began.
+was when it began. That holds for the effort skills only, and for
+work told in the order it was done.
 
 The time of a move is what the caller says the fighter had, which must
 leave out time they were not fighting. And a fighter remembers only
@@ -1199,7 +1200,7 @@ line on what its simulation showed and what changed because of it, under
 | 38 | A blow and warding it off are work for the time the blow took | Does striking still cost less than warding off? | accepted |
 | 39 | Each second of work is paid once: work is the time since the fighter last worked, and a second is one use | Does anything but the pace of tiring move? | accepted |
 | 40 | Work covers a stretch of time, and each stretch is paid once | Does anything move? | accepted |
-| 41 | A move starts from how rested the fighter was when it began | Does anything move? | simulated |
+| 41 | A move starts from how rested the fighter was when it began | Does anything move? | accepted |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -2991,9 +2992,17 @@ finds the skill as rested as it was when that work began.
 - Only fights where a fighter with stamina flees moved by more than
   0.2 points, and none by more than 1.1. With stamina's 600 seconds of
   recharge, a few seconds of rest are next to nothing.
-- It shows with a short recharge time, which no simulated fight has.
+- It shows with a short recharge time on an effort skill, which no
+  simulated fight has.
   Measured apart, with a recharge of 10 seconds and a reuse of 0.97:
   twenty moves of 3 seconds left half of a skill before this step,
   where twenty blows of 3 seconds left 0.16. Now both leave 0.16.
-- Training goes by the same time: a skill is trained as rested as it
-  is rolled.
+- Training goes by the same time and the same recovery time: a skill
+  is trained as rested as it is rolled. Before, a parry hurried by a
+  slow weapon rolled weak and trained as if rested.
+- One clock for moving for each fighter, in place of one for each pair,
+  was tried before this step and dropped. One who fled from two swords
+  got their time against the first only and never got away, where 5%
+  do. A step should change the distance to everyone, which needs
+  positions and not only a distance for each pair.
+- Accepted.
