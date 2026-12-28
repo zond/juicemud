@@ -218,8 +218,8 @@ func footwork(edge float32) func(*side) {
 const daggerParry = -3
 
 // staminaReuse is what is left of stamina after each second of work,
-// before any rest. Fights are far shorter than its recharge time, so
-// nothing comes back during one.
+// before any rest. The gaps between uses in a fight are far shorter than
+// its recharge time, so next to nothing comes back during one.
 const staminaReuse = 0.97
 
 // winded makes fighting an effort for people: stamina against level 0 with

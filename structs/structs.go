@@ -134,7 +134,8 @@ func (a *Action) use(object string, skill *Skill) *skillUse {
 //
 // A skill keeps only that end, so all time before it counts as paid.
 // Work must be said in the order it was done: a stretch that ends before
-// one already said is free.
+// one already said is free. And it only counts if the action also rolls
+// the skill.
 //
 // overwork is how many times more work than plain work it was, on top:
 // that much of the stretch is added, whatever of it was paid already.
@@ -173,9 +174,10 @@ func (a *Action) work(who *Object, skills map[string]bool, from, to time.Duratio
 // that roll is up against. Without it, a skill with a
 // recharge time is spent by the first roll and fails the second.
 //
-// The action can say how long the work it is rolled for took, see
-// Action.work, and a skill then tires as by one use for each second. If
-// nothing is said the action is one use of the skill.
+// The action can say which stretch of time the work it is rolled for
+// covers, see Action.work, and a skill then tires as by one use for each
+// second of it not paid for already. If nothing is said the action is
+// one use of the skill.
 //
 // Inside an action, that action is returned, also when ctx only wraps
 // one: what the wrapper changes is then lost. An Action must not be used
@@ -1138,7 +1140,8 @@ type SkillConfig struct {
 	Recharge SkillDuration
 	// Multiplier for success chance when immediately reused.
 	Reuse float64
-	// Time for skill to be forgotten down to 50% of theoretical level.
+	// Time for the skill to lose half of what can be forgotten: half
+	// the theoretical level never is.
 	Forget SkillDuration
 }
 

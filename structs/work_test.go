@@ -106,8 +106,9 @@ func TestWorkPaidAheadLastsUntilItsEnd(t *testing.T) {
 	}
 }
 
-// A skill that was never used has worked for as long as the action took.
-func TestWorkOfASkillNeverUsedIsTheTimeOfTheAction(t *testing.T) {
+// A skill that was never used has paid for nothing: it pays for the whole
+// stretch.
+func TestASkillNeverUsedPaysForTheWholeStretch(t *testing.T) {
 	config := testConfig()
 	config.SetSkillConfig("stamina", SkillConfig{Recharge: 600, Reuse: 0.5})
 	o := fighter("a", 100, map[string]float32{"stamina": 10})
@@ -234,8 +235,9 @@ func TestASlowedBlowCanBeMoreWork(t *testing.T) {
 	}
 }
 
-// A weapon in too few hands is that many times more work: for the one who
-// strikes with it, and for the one who wards off with it, counting each
+// A weapon in too few hands adds that share of the time of the blow to
+// the work: for the one who strikes with it, and for the one who wards
+// off with it, counting each
 // parry or block the blow gets to. It is as much work to stop a blow
 // outright.
 func TestTooFewHandsAreMoreWork(t *testing.T) {

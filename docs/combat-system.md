@@ -206,8 +206,8 @@ So a fighter in the thick of it tires by the clock, whatever they do in
 those seconds. A move between two blows is paid for with the blows, and
 so are an arrow between them and a second blow in the same instant.
 Many opponents wear a fighter down by making the fight long and leaving
-no pause in it, not by each costing more. A rest between blows is
-never counted: no blow covers it.
+no pause in it, not by each costing more. No blow counts a rest before
+it. A move can, if the caller hands the rest in as time to move in.
 
 A blow is paid for ahead: one who strikes and then stops has paid for
 the time until they could have struck again. And stamina does not start
@@ -1196,7 +1196,7 @@ line on what its simulation showed and what changed because of it, under
 | 37 | Work tires by the time it takes | Who tires faster, and does a short move still cost a whole use? | accepted |
 | 38 | A blow and warding it off are work for the time the blow took | Does striking still cost less than warding off? | accepted |
 | 39 | Each second of work is paid once: work is the time since the fighter last worked, and a second is one use | Does anything but the pace of tiring move? | accepted |
-| 40 | Work covers a stretch of time, and each stretch is paid once | Does anything move? | simulated |
+| 40 | Work covers a stretch of time, and each stretch is paid once | Does anything move? | accepted |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -2973,4 +2973,4 @@ time, and a fighter pays for the part not paid for already.
   paid.
 - No simulated fight has an arrow between two blows with stamina: the
   case that started this is in the unit tests only.
-
+- Accepted.

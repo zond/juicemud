@@ -157,8 +157,9 @@ returns the defaults: `Recharge` 0, `Reuse` 0, `Forget` 5184000 (60 days).
 - `Recharge`: seconds until the skill is fully ready after use.
 - `Reuse`: how much of the skill is available when used again immediately,
   from 0 to 1.
-- `Forget`: seconds without use until the practical level has dropped to half
-  the theoretical level.
+- `Forget`: seconds without use until the practical level has lost half of
+  what can be forgotten. Half the theoretical level is never forgotten, so a
+  skill at 20 of 20 is at 15 after this time.
 
 ### `setSkillConfig(name, config)`
 

@@ -107,7 +107,7 @@ that name a skill share one use of it:
 - The first roll that names the skill updates `LastUsedAt` and
   `LastBase` and applies learning, against what that roll is up
   against. Later rolls in the action leave the skill alone. Saying
-  how long the work took, see below, changes `LastBase`.
+  which time the work covers, see below, changes both.
 - Rolls in an action must be given an rng. Without one, two rolls of
   the same skills against the same target are seeded alike.
 
@@ -128,9 +128,9 @@ the whole stretch is added on top. It trains the skill once.
 - A stretch of no time takes nothing of the skill, though a roll still
   counts as a use of it.
 - An action in which nothing is said for a skill is one use of it.
-- It only shows on a skill with a recharge time and a reuse above 0: a
-  skill without a recharge time of its own is used once whatever is
-  said, and without a reuse any use spends it.
+- A skill without a recharge time of its own is used once whatever is
+  said, but its `LastUsedAt` moves like any other's. Without a reuse,
+  any work that takes time spends the skill.
 
 Combat says it for [effort](combat-system.md#effort); scripts cannot
 say it yet.
@@ -468,7 +468,7 @@ skill.Theoretical += growthGain
 type SkillConfig struct {
     Recharge SkillDuration  // Time to fully recover between uses (0 = no cooldown)
     Reuse    float64        // Effectiveness retained on immediate reuse (0-1)
-    Forget   SkillDuration  // Time to decay to 50% of theoretical (0 = no decay)
+    Forget   SkillDuration  // Time to lose half of what can be forgotten, see Forgetting (0 = no decay)
 }
 ```
 

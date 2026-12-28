@@ -8,9 +8,9 @@ Every issue and every fix is held to the two tests in the
 [design goals](combat-system.md#design-goals): every rule serves a purpose,
 and simple and logical comes first.
 
-None of them is decided.
+Few of them are decided: an entry says so when it is.
 
-The whole rule system was last reviewed on 2026-12-28, before step 39
+The whole rule system was last reviewed on 2026-12-28, before step 40
 was accepted. What the reviews found and was not fixed at once is
 below, marked (review).
 
@@ -20,17 +20,16 @@ Many of the issues below are one problem seen from several sides. Each
 group here could be settled by one decision. The issues keep their own
 text further down.
 
-1. **The time a fighter has had to move in.** A45, B25, B27. It is
-   kept for each pair of fighters and handed in by the caller, so it
-   can hold a rest, and the same seconds are moved in once for each
-   opponent. Step 39 took the cost in effort out of these, all but
-   A45.
+1. **The time a fighter has had to move in.** A45, A54, A57, B25, B27.
+   It is kept for each pair of fighters and handed in by the caller,
+   so it can hold a rest, the same seconds are moved in once for each
+   opponent, and a move is told after it was made.
 2. **An attack that cannot reach.** A35. Decide whether it is tried at
    all, and everything it rolls and trains goes with it.
 3. **Breaking contact.** B20, B22, B26, B32, B35, B36. What a struggle
    wins, how far one must get to be away, and what a caught runner can
    still do are one question: how does a fighter get out of reach?
-4. **One fighter, several opponents.** A31, A33, B27 again, and the
+4. **One fighter, several opponents.** A31, A33, A54 and B27 again, and the
    last lines of A32. Distances are kept for each pair, so moving,
    reach and the move penalty are counted once per opponent.
 5. **What trains a skill.** A50, the question in A35, the "first roll
@@ -54,8 +53,8 @@ text further down.
     B19, and the numbers in C. Worth one pass when the rules above
     have stopped moving, not before.
 
-On their own: A3, A19, A20, A24, A26, A42, A44, A46, A52, A53, A54,
-A55, A56, B24, the entries in C that are not numbers, the two entries
+On their own: A3, A19, A20, A24, A26, A42, A44, A46, A52, A53, A55,
+A56, B24, the entries in C that are not numbers, the two entries
 in F on other documents, and sections D and E.
 
 ## A. How a roll becomes an effect
@@ -214,7 +213,8 @@ already: a second blow in the same instant is free.
 **A56. A skill's last use can be in the future (review).** Since step
 40 it is the end of the work the skill has paid for. The wizard's
 `/skills` table shows it as "last used", scripts that read a skill
-see it, and a skill named for effort
+see it, and a skill named for effort, with or without a recharge time
+of its own,
 and for a defence is busy for the defence until then.
 
 **A54. Work told out of order is free (review).** A skill keeps one
@@ -224,8 +224,15 @@ run for 5 s before it pays 7 uses if the run is settled first and 2 if
 the blow is. With two opponents the distances are settled per pair,
 see B27, so the order of the attackers decides.
 
+**A57. A move is paid for as work and counted as rest (review).** A
+blow is paid for ahead, and nothing comes back until it has ended. A
+move is told after it was made, so the roll for it finds the skill
+rested for the seconds of the move. With stamina's 600 s of recharge
+it cannot be seen. With 10 s, twenty moves of 3 s leave 0.50 of a
+skill where twenty blows of 3 s leave 0.16.
+
 **A55. Warding off a missile is a second of work (review).** A blow
-warded off is work for at most the time the blow took, but an arrow
+warded off is work for the time the blow took, but an arrow
 has no such time: the shooter's is for reloading. So it is at most a
 second, a number of its own.
 
@@ -274,9 +281,9 @@ still does better against a sword, 64% to 53%.
 **B17. The short spear is not clearly the better choice beside a shield
 (review).** Step 23 asked for that. Short spear and shield against sword
 and shield is even, above the guess of 40% to 45% for the spear, and
-51% for the short spear with stamina. The guess is opinion, so this
+50% for the short spear with stamina. The guess is opinion, so this
 may not matter. With stamina a lone dagger wins 43% against short spear
-and shield but 8% against sword and shield.
+and shield but 9% against sword and shield.
 
 **B4. The dagger gains more from gradual impairment than heavy weapons
 do**, because many light wounds now each slow the opponent. Not verified:
@@ -319,14 +326,15 @@ are not simulated.
 full strength.**
 
 **B27. A fighter with two opponents moves once for each (review).**
-Distances are kept per pair, so the same seconds are run, and paid for
-once per opponent. Since step 39 they are paid for in effort once.
+Distances are kept per pair, so the same seconds are run once per
+opponent. Since step 39 they are paid for in effort once.
 Effort for moving is still rolled per settling.
 
 **B25. In a chase both count as moving for all the time they have had.**
 A pursuer who has caught up, and one who backs to a distance they then
 hold, are counted as moving after that too. It matters for attacks that are
-worse on the move.
+worse on the move, and both pay effort for all of that time unless a
+blow has paid for it.
 
 **B7. Aiming at what armour leaves bare pays only for a trained aimer.**
 Against a mail shirt, where not aiming wins 36%, aiming at the head wins
@@ -365,8 +373,8 @@ cost the leading attack too?
 - A reuse below 0 is not refused when a skill is configured, and with
   work that is not a whole number of seconds it stores a skill that is
   not a number (review).
-- No simulated fight has a skill with a recharge time named for both
-  moving and fighting, so step 32 is tested by unit tests only (review).
+- No simulated fight has a skill with a recharge time, other than for
+  effort, named for both moving and fighting, so step 32 is tested by unit tests only (review).
   A nimble sword against a spear would do it.
 - The bands: half a metre of reach beyond the best distance for every
   test weapon and the built-in fist, the inner band of each weapon, and
