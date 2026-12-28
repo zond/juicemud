@@ -106,26 +106,31 @@ that name a skill share one use of it:
 - Forgetting is applied once.
 - The first roll that names the skill updates `LastUsedAt` and
   `LastBase` and applies learning, against what that roll is up
-  against. Later rolls in the action leave the skill alone, unless
-  a charge is stated.
+  against. Later rolls in the action leave the skill alone. Saying
+  how long the work took, see below, changes `LastBase`.
 - Rolls in an action must be given an rng. Without one, two rolls of
   the same skills against the same target are seeded alike.
 
-The work a skill is rolled for in an action can state a *charge*: how
-many uses it is worth in tiring the skill. A charge of 2 tires a skill
-as two uses in the same instant would, without the second roll finding
-it spent, and a charge of a half as half a use: it leaves the square
-root of `Reuse`. It trains the skill once. The charge is stated apart
-from the rolls, before or after them, so that it can wait for how the
-work turns out. In an action the stated charges add up, and the skill
-tires by their sum. A charge of 0 says there was no work, and takes
-nothing of the skill, though a roll still counts as its last use. An
-action in which nothing is stated for a skill
-is one use of it. A charge only shows on a skill with a
-recharge time and a reuse above 0: a skill without a recharge time of
-its own is used once whatever is stated, and without a reuse any use
-spends it. Combat states charges for
-[effort](combat-system.md#effort); scripts cannot state one yet.
+An action can say how long the work it is rolled for took. A skill then
+tires as by one use for each second since it was last used, and no more
+seconds than the work took: three seconds leave `Reuse` three times
+over, half a second its square root. Work can also be said to be
+overwork: that share of the time it took is added on top. It trains
+the skill once.
+
+- It is said apart from the rolls, before or after them, so that it can
+  wait for how the work turns out.
+- Several pieces of work in one action are done in the same seconds:
+  the longest of them counts. The overwork of each is added.
+- Work that took no time takes nothing of the skill, though a roll
+  still counts as its last use.
+- An action in which nothing is said for a skill is one use of it.
+- It only shows on a skill with a recharge time and a reuse above 0: a
+  skill without a recharge time of its own is used once whatever is
+  said, and without a reuse any use spends it.
+
+Combat says it for [effort](combat-system.md#effort); scripts cannot
+say it yet.
 
 Calling `Act` on a context that is already an action returns the same
 action. An action is for one piece of work at one instant, and its

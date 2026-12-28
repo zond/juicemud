@@ -20,12 +20,11 @@ Many of the issues below are one problem seen from several sides. Each
 group here could be settled by one decision. The issues keep their own
 text further down.
 
-1. **What a second of work costs.** A45, A46, A48, A51, B25, B27, and
-   the entry in C on a backing pace of 0. A struggle, a blow, a blow
-   warded off and a move with a second opponent can all charge the
-   same seconds, and each piece of work has its own rule for what its
-   time is. One clock for each fighter, which every piece of work
-   draws from, would settle most of them.
+1. **The time a fighter has had to move in.** A45, B25, B27. It is
+   kept for each pair of fighters and handed in by the caller, so it
+   can hold a rest, and the same seconds are moved in once for each
+   opponent. Step 39 took the cost in effort out of these, all but
+   A45.
 2. **An attack that cannot reach.** A35. Decide whether it is tried at
    all, and everything it rolls and trains goes with it.
 3. **Breaking contact.** B20, B22, B26, B32, B35, B36. What a struggle
@@ -55,9 +54,9 @@ text further down.
     B19, and the numbers in C. Worth one pass when the rules above
     have stopped moving, not before.
 
-On their own: A3, A19, A20, A24, A26, A42, A44, B24, the entries in C
-that are not numbers, the two entries in F on other documents, and
-sections D and E.
+On their own: A3, A19, A20, A24, A26, A42, A44, A46, A52, A53, A54,
+A55, B24, the entries in C that are not numbers, the two entries in F
+on other documents, and sections D and E.
 
 ## A. How a roll becomes an effect
 
@@ -85,9 +84,7 @@ Recommendation: decide whether recovery should be counted per item.
 but not footwork. A parried fist keeps its full parry, where a parried
 weapon does not. A fighter who changes target has their next attack timed
 afresh, so it can come while they are still open, and then it loses the
-levels too. They have then also paid effort for seconds of the last
-blow that never passed. The marks on items are never removed, only
-overwritten.
+levels too. The marks on items are never removed, only overwritten.
 
 **A17. Bad condition lowers attack, parry and block but not speed,
 power or aim (review).** Too few hands lowers all six. Decided so, with no reason
@@ -183,15 +180,15 @@ two settle the distance before it, which can roll footwork and effort
 for both. Its handicaps are rolled, which trains their skills: multi
 wielding trains from a fist that never strikes. Should a side roll
 train its skill at all? A handicap that names
-an effort skill tires it by nothing if nobody moved, by the move's
-seconds if someone did, and by a whole use if no distance was settled
-before it. And nothing makes a hopeless attack
+an effort skill tires it by nothing if nobody moved, by the seconds
+since it was last used if they moved, and by a whole use if no
+distance was settled before it. And nothing makes a hopeless attack
 wait: a fist beside a sword tries every time it comes due.
 
 **A42. A run that ends in a struggle is rolled twice (review).** Each
 fighter rolls effort for the run and again for the struggle after it,
 and the winner of the struggle also rolls their speed a second time.
-Each part states its own seconds, so the stamina it costs is right.
+The seconds are paid for once, so the stamina it costs is right.
 One effort roll and one speed roll for each fighter in a settling
 would be cheaper.
 
@@ -199,41 +196,58 @@ would be cheaper.
 skill has come back grows with the square of the time since its last
 use. So a use of a hundredth, halfway through a rest, leaves less at
 the end of the rest than no use would: 0.72 where it would have been
-1, from 0.5. A roll whose work is stated as none does the same. Work
+1, from 0.5. A roll for work that took no time does the same. Work
 that tires by its seconds makes small uses common.
 
-**A45. A struggle is work for all the time since the last settling
-(review).** Two who last settled a minute ago and struggle over 1 mm
-pay 20 uses each, where a walk of 1 mm costs next to nothing. The
-caller must leave out time the two were not fighting, see A32, and the
-simulator settles at every attack.
+**A45. A move after a rest is work for the whole rest (review).** A
+move or a struggle is work for the time since the fighter last worked,
+at most the time they had to move in. Two who last settled a minute ago,
+and then move 1 mm, pay a minute of work each. A blow has its own time
+as a limit; a move has only what the caller hands in. The caller must
+leave out time the two were not fighting, see A32, and the simulator
+settles at every attack.
 
-**A46. A skill named for the effort and for the attack tires by the
-effort's charge only (review).** A sword skill with its own recharge
-time is one use a blow. Named in the effort too, it is the two thirds
-of a use that a blow of 2 s states. More work, less tiring.
+**A46. A skill named for the effort and for the attack can tire less
+(review).** A sword skill with its own recharge time is one use a
+blow. Named in the effort too, it tires by the seconds since it was
+last used: a second blow in the same instant is free.
 
-**A48. The same second can be paid for several times (review).** A
-struggle is work for all the time since the last settling, the blow
-after it for the time it took, and each blow warded off for the time
-that blow took. Either doing two things
-at once is twice the work, and the design should say so, or the pieces
-should share the time.
+**A54. Work by the clock is not exact (review).** A blow pays the time
+since the fighter last worked, at most the time until they can strike
+again. So the first blow after a rest is paid for ahead, and the next
+pays for some of the same seconds: 3 uses in the first second of a
+fight with a sword. And a slow blow followed by a quick one is paid
+for less than it took: a lone attacker who never moves pays about 0.93
+uses a second.
+
+**A55. Warding off a missile is no work (review).** It presses nobody,
+and its time is the shooter's own. So one who stands under arrows and
+dodges them never tires. With step 39; before it was one use.
 
 **A49. Two ways to be twice the work (review).** A load of 1 makes the
 effort roll 3 levels harder and tires the skill no faster. A missing
-hand doubles the charge and makes the roll no harder. The design calls
+hand adds the time of the blow in uses and makes the roll no harder. The design calls
 both "twice the work".
 
-**A51. Warding off a missile is one use (review).** A blow warded off
-is work for the time the blow took, but an arrow has no such time: the
-shooter's 5 seconds are for reloading. So it is one use, a rule of its
-own beside "work tires by the time it takes".
+**A52. A roll that says nothing of its time is a second of work
+(review).** Combat says how long its work took. Every other roll of a
+skill is one use, which since step 39 is what a second of work costs:
+a script that rolls stamina for an hour's march tires it as a second
+of fighting does. Scripts cannot say how long their work took: that
+comes with the server wiring.
+
+**A53. Many at once tire a fighter no faster than one (review).**
+Since step 39 a fighter pays for the seconds they work, not for each
+blow they ward off. Three attackers at once kill sooner through their
+blows, and a line wears a fighter down by leaving no pause, but
+warding off three blows in a second is one second of work. Decided
+with step 39; here in case it plays wrong.
 
 **A50. Training does not go by the second (review).** A skill is
-trained once in an action, whatever charge is stated. A dagger blow of
-half a use trains stamina as much as a greatsword blow of one and a
-half, and a fighter with no time in a struggle trains it for no work.
+trained once in an action, however long the work. A dagger blow of a
+second and a half trains stamina as much as a greatsword blow of four
+and a half, and a fighter with no time in a struggle trains it for no
+work.
 
 ## B. Results that look wrong
 
@@ -255,8 +269,8 @@ still does better against a sword, 64% to 53%.
 (review).** Step 23 asked for that. Short spear and shield against sword
 and shield is even, above the guess of 40% to 45% for the spear, and
 51% for the short spear with stamina. The guess is opinion, so this
-may not matter. With stamina a lone dagger wins 44% against short spear
-and shield but 9% against sword and shield.
+may not matter. With stamina a lone dagger wins 43% against short spear
+and shield but 8% against sword and shield.
 
 **B4. The dagger gains more from gradual impairment than heavy weapons
 do**, because many light wounds now each slow the opponent. Not verified:
@@ -300,13 +314,13 @@ full strength.**
 
 **B27. A fighter with two opponents moves once for each (review).**
 Distances are kept per pair, so the same seconds are run, and paid for
-in effort, once per opponent. Effort for moving is also rolled per
-settling, though it is paid by the second.
+once per opponent. Since step 39 they are paid for in effort once.
+Effort for moving is still rolled per settling.
 
 **B25. In a chase both count as moving for all the time they have had.**
 A pursuer who has caught up, and one who backs to a distance they then
 hold, are counted as moving after that too. It matters for attacks that are
-worse on the move, and both pay effort for all of that time.
+worse on the move.
 
 **B7. Aiming at what armour leaves bare pays only for a trained aimer.**
 Against a mail shirt, where not aiming wins 36%, aiming at the head wins
@@ -334,21 +348,17 @@ cost the leading attack too?
 
 ## C. Numbers to look at again
 
+- Stamina's reuse in the simulations, 0.97 for a second of work, was
+  set so that fighters tire as fast as before step 39. Small changes
+  count: at 0.98 a fighter lasts half as long again.
 - The built-in person's multi-wielding and multi-targeting: level 15,
   penalty 8. Set to stay near earlier results, not from any source.
-- The simulator takes one even sword fight to be 12 uses of stamina,
-  for its fighters who come "straight from" one or three fights. Since
-  step 37 such a fight is 8 uses at the median and 9 on average, so
-  those fighters arrive a third more tired than the name says (review).
 - The wizard's `/skills` table shows a skill's "Base" as what its last
   use left of it. With no reuse set that is 0 after any use, which says
   little (review).
 - A reuse below 0 is not refused when a skill is configured, and with
-  a charge that is not a whole number it stores a skill that is not a
-  number (review).
-- A fighter who cannot back away, with a backing pace of 0, pays for
-  all their time when they walk and for none of it when they run
-  (review).
+  work that is not a whole number of seconds it stores a skill that is
+  not a number (review).
 - No simulated fight has a skill with a recharge time named for both
   moving and fighting, so step 32 is tested by unit tests only (review).
   A nimble sword against a spear would do it.
@@ -407,7 +417,7 @@ cost the leading attack too?
   retreat skills but no retreat pace steps back at once. Out of reach
   either one hangs the fight: no time passes, so nobody moves (review,
   seen with the retreat). A blow with no pace is also no work, even in
-  too few hands, and neither is warding it off, unless it is a missile. Give them a default, or refuse them, before the server
+  too few hands, and neither is warding it off. Give them a default, or refuse them, before the server
   is wired.
 - Damage, critical damage and critical share of weapons were set for
   unarmoured fighters.

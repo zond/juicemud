@@ -189,33 +189,38 @@ being worn out can cost at most.
 - A worse one lowers the attack, every defence against that blow, or the
   footwork roll, by more the worse it is, up to the penalty.
 
-Work tires by the time it takes. Each piece of work states a
-[charge](skill-system.md#actions) for the effort skills, and the *use
-time* rule says how many seconds of work are one use: 3.
+Work tires by the time it takes. When a fighter works, they have worked
+since they last did: the time since their effort skills were last used.
+A second of work is one [use](skill-system.md#actions) of those skills.
 
-- A blow is work for the time it took: the time until the fighter can
-  strike again, as [rolled](#timing) for that blow. A sword blow at an
-  even 3 seconds is one use, a dagger blow at 1.5 seconds half a use,
-  and a slow blow is more.
-- Warding off a blow is work for as long as the blow, however many
-  defences it gets to. So the two tire alike from it unless one holds
-  a weapon in too few hands, also when the attacker is slow, and a
-  fighter who is attacked by many tires faster. Warding off a
-  [missile](#missiles) is one use: the time is the shooter's own.
-- An attack that cannot reach is not made, and no effort is rolled for
-  the blow. Settling the distance before it is work like any other.
-- A move is work for the seconds the fighter moved.
-- A struggle over the distance is work for all the time the fighter
-  had for it: the time since the two last settled their distance, or
-  what a run in left of it. Whoever wins, both were at it.
+No work is longer than what it was for:
 
-The move and the blow are one [action](#timing), and in it their charges
-add up, and every roll sees the stamina the fighter began with. With a
-use time of 0, each blow, each blow warded off, and each move and
-struggle that takes any time is one use, however long it takes.
+- A blow is at most the time it took: the time until the fighter can
+  strike again, as [rolled](#timing) for that blow.
+- Warding off a blow is at most as long as the blow. Warding off a
+  [missile](#missiles) is no work of its own: it presses nobody, and
+  the time is the shooter's own.
+- A move or a struggle over the distance is at most the time the
+  fighter had for it: the time since the two last settled their
+  distance. Standing at the distance one wants is no work.
+
+So a fighter in the thick of it tires about by the clock, whatever they
+do in those seconds: a move and the blow it is made for are the same
+seconds, and so are two blows warded off in one instant. Many opponents
+wear a fighter down by making the fight long and leaving no pause in
+it, not by each costing more. The first blow after a rest costs the one
+who strikes it and the one who wards it off the same.
+
+It is not exact. The first blow after a rest is paid for ahead, and a
+slow blow followed by a quick one is paid for less than it took. And
+the limit of a move is what the caller says the fighter had, which
+must leave out time they were not fighting.
+
+An attack that cannot reach is not made, and no effort is rolled for the
+blow. Settling the distance before it is work like any other.
 
 Stamina is an ordinary skill with a long recharge time, and a reuse near
-1, so that one use takes little of it. With the reuse of 0 that a skill
+1, so that a second of work takes little of it. With the reuse of 0 that a skill
 has when none is set, any work spends it all. A rested fighter
 with trained stamina almost never rolls below even. Each use wears stamina
 down a little, and when it has sunk to the level of the challenge half the
@@ -223,10 +228,11 @@ rolls cost something. So tiring does nothing for a while and then weighs on
 every attack and defence, and a higher stamina level lasts longer.
 
 A weapon held in fewer parts than it wants is more work: with one
-[missing part](#holding) an attack is twice the work it would be, with
-two three times, and with half a part half as much again. Warding
-off with it is as many times the work, counting each parry or block the
-blow gets to. It makes no roll harder
+[missing part](#holding) the time of the blow is added once more, with
+two twice, and with half a part by half. That is on top of the seconds
+the fighter pays for anyway, so it costs the same whatever else they
+did in them. Warding off with it adds the time of the blow in the same
+way, for each parry or block the blow gets to. It makes no roll harder
 now, but wears stamina down, so the fighter tires sooner.
 
 Stamina is kept out of the skill lists of the attack and the defences.
@@ -318,8 +324,8 @@ and with no outer band it reaches anywhere.
 The edge penalty, the two default band numbers, the closing pace, the
 backing pace, the defence penalty, the
 [opening after a parry](#phases), the [recovery](#timing) share, the
-two [stretch](#rolls) numbers, the start distance and the
-[use time](#effort) are the server's *combat rules*: a wizard
+two [stretch](#rolls) numbers and the start distance are the server's
+*combat rules*: a wizard
 can set them, and a server that sets none gets these values.
 
 A fighter contests the distance with one opponent only, their target.
@@ -351,8 +357,8 @@ each can be used alone:
 - **It is a missile.** It presses nobody, so an opponent simply runs at
   it, see [Distance](#distance), or runs from it: an archer holds
   nobody in a fight, and can only shoot at their back. A parry of it
-  [opens](#phases) nobody, and warding it off is one use of
-  [effort](#effort).
+  [opens](#phases) nobody, and warding it off is no
+  [work](#effort).
 - **It is worse on the move.** The attack loses a number of levels for
   each metre the attacker has moved since their last attack. So an archer
   does best standing still, and lets the opponent choose the distance.
@@ -558,8 +564,8 @@ the weapon skill can be rolled for the force of a blow and again for its
 power, and a body that dodges with its footwork skill has it for the
 dodge after a struggle over the distance.
 
-The [charges](#effort) that work states add up in an action: each
-piece of work is its own.
+The [work](#effort) in an action is done in the same seconds, and is
+paid for once.
 
 Two attacks in the same instant are two actions. With two weapons, the
 second finds every skill the first used spent, if the skill has a
@@ -1180,12 +1186,13 @@ line on what its simulation showed and what changed because of it, under
 | 30 | Actions: every roll of one attack uses a skill once | Does anything change but fights with skills that tire? | accepted |
 | 31 | Fixes from the review before steps 25 to 29 were accepted | Does any fight change? | accepted |
 | 32 | The move before an attack, and a whole step back, belong to the action | Does any fight change? | accepted |
-| 33 | Charge: a roll says how many uses it is worth. Step 37 made it the work that says | Does any fight change? | accepted |
+| 33 | Charge: a roll says how many uses it is worth. Replaced by step 39 | Does any fight change? | accepted |
 | 34 | Fights start 3 m apart | Who gains when nobody starts at their own distance? | accepted |
 | 35 | Footwork gets the time left after a run in | Does the longer weapon lose its free first distance? | accepted |
 | 36 | Footwork gets the time left after a chase to a reach | Does any fight change? | accepted |
 | 37 | Work tires by the time it takes | Who tires faster, and does a short move still cost a whole use? | accepted |
 | 38 | A blow and warding it off are work for the time the blow took | Does striking still cost less than warding off? | accepted |
+| 39 | Each second of work is paid once: work is the time since the fighter last worked, and a second is one use | Does anything but the pace of tiring move? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -2889,3 +2896,46 @@ the attacker can strike again. 2,000 fights each, with stamina.
 - An archer is not in the table: warding off a missile is one use, as
   before.
 - Accepted.
+
+### Step 39: each second of work is paid once
+
+Until now each piece of work said how long it took: a move, a struggle,
+a blow, each blow warded off. They overlapped, so a fighter in an even
+sword fight paid for about 1.8 seconds a second, and each piece needed
+its own rule for what its time was. Now work is the time since the
+fighter last worked, at most the time of what it was for, and a second
+of it is one use. The use time rule is gone: how fast a skill tires is
+its own reuse. Stamina in the simulations has a reuse of 0.97, where
+it had 0.95 for each use of 3 seconds, to tire about as fast as before.
+
+2,000 fights each, with stamina.
+
+| Fight | Step 39 | Step 38 |
+|---|---|---|
+| even sword fight: A wins | 49% | 48% |
+| 8 better at everything against a line of 20: opponents beaten | 15.0 | 15.6 |
+| the same: A wins | 4% | 12% |
+| 5 better at everything against a line of 20: opponents beaten | 7.7 | 8.0 |
+| spear against sword and shield: A wins | 54% | 56% |
+| one hand against two hands, effort only: A wins | 41% | 44% |
+| flee from a sword: escaped | 36% | 36% |
+| flee in mail from a sword: escaped | 68% | 58% |
+| the same in weightless mail: escaped | 82% | 75% |
+
+- Without stamina nothing moved.
+- Fleeing in armour is about 10 points easier. One who fled paid for
+  running and again for each blow warded off, and so tired faster than
+  the pursuer. Now both pay for the same seconds. A load still counts.
+- Against the line of 20 the fighter who is 8 better beats about as
+  many as before, but beats all twenty less often. The reuse was set
+  to match the number beaten. With the reuse left at what a use of 3
+  seconds had cost, that fighter beat 18.5.
+- A fighter attacked by many pays for the seconds, not for each blow:
+  see A53 in [the issues](combat-issues.md).
+- Fighters who come "straight from" one fight or three have now worked
+  for 15 or 45 seconds: an even sword fight takes 15 at the median.
+  That is less tired than before, so those fights are not compared
+  here. Straight from three fights a sword in mail now wins 54%
+  against a fresh one and flees 4% of the time.
+- Warding off a missile is no work, and a weapon in too few hands adds
+  the time of the blow on top of the seconds paid anyway.

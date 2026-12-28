@@ -217,10 +217,10 @@ func footwork(edge float32) func(*side) {
 // guard and little leverage stops a blow worse than a sword does.
 const daggerParry = -3
 
-// staminaReuse is what is left of stamina each time it is used, before any
-// rest. Fights are far shorter than its recharge time, so nothing comes
-// back during one.
-const staminaReuse = 0.95
+// staminaReuse is what is left of stamina after each second of work,
+// before any rest. Fights are far shorter than its recharge time, so
+// nothing comes back during one.
+const staminaReuse = 0.97
 
 // winded makes fighting an effort for people: stamina against level 0 with
 // nothing wielded or worn, and more under a load.
@@ -238,11 +238,11 @@ func winded(sc scenario) scenario {
 	})
 }
 
-// after returns a change that makes a side arrive having used its stamina
-// that many times. 12 stands for one even sword fight: see
-// docs/combat-issues.md for how good that number is.
-func after(uses float64) func(*side) {
-	return func(s *side) { s.Spent = map[string]float32{"stamina": float32(math.Pow(staminaReuse, uses))} }
+// after returns a change that makes a side arrive having worked for that
+// many seconds. 15 stands for one fight: what an even sword fight takes
+// at the median.
+func after(seconds float64) func(*side) {
+	return func(s *side) { s.Spent = map[string]float32{"stamina": float32(math.Pow(staminaReuse, seconds))} }
 }
 
 // noParry gives a side a sword that cannot parry and hands that cannot
@@ -380,12 +380,12 @@ func scenarios() []scenario {
 		all = append(all, winded(sc))
 	}
 	for _, spent := range []struct {
-		name string
-		uses float64
-	}{{"one fight", 12}, {"three fights", 36}} {
+		name    string
+		seconds float64
+	}{{"one fight", 15}, {"three fights", 45}} {
 		sc := winded(duel)
 		sc.Name = "stamina: A fresh, B straight from " + spent.name
-		sc.B = with(sc.B, after(spent.uses))
+		sc.B = with(sc.B, after(spent.seconds))
 		all = append(all, sc)
 	}
 	for _, edge := range []float32{3, 5, 8} {
@@ -461,9 +461,9 @@ func scenarios() []scenario {
 		weightless := worn.armour
 		weightless.Load = 0
 		all = append(all,
-			winded(scenario{Name: "sword in weightless " + worn.name + ", from three fights, against fresh sword", A: p("A", 10, suit(weightless, worn.health), after(36)), B: p("B", 10)}),
+			winded(scenario{Name: "sword in weightless " + worn.name + ", from three fights, against fresh sword", A: p("A", 10, suit(weightless, worn.health), after(45)), B: p("B", 10)}),
 			winded(scenario{Name: "sword in " + worn.name + " against sword", A: p("A", 10, suit(worn.armour, worn.health)), B: p("B", 10)}),
-			winded(scenario{Name: "sword in " + worn.name + ", from three fights, against fresh sword", A: p("A", 10, suit(worn.armour, worn.health), after(36)), B: p("B", 10)}),
+			winded(scenario{Name: "sword in " + worn.name + ", from three fights, against fresh sword", A: p("A", 10, suit(worn.armour, worn.health), after(45)), B: p("B", 10)}),
 			winded(scenario{Name: "sword in " + worn.name + ", 5 better, against a line of 20", A: p("A", 15, suit(worn.armour, worn.health)), B: p("B", 10), Line: 20}),
 		)
 	}
@@ -605,9 +605,9 @@ func scenarios() []scenario {
 	all = append(all,
 		scenario{Name: "flee: from a sword", A: p("A", 10, fleeAt(1)), B: p("B", 10)},
 		winded(scenario{Name: "flee: from a sword", A: p("A", 10, fleeAt(1)), B: p("B", 10)}),
-		winded(scenario{Name: "flee: from a sword, straight from three fights", A: p("A", 10, after(36), fleeAt(1)), B: p("B", 10)}),
-		winded(scenario{Name: "flee: in mail from a sword, straight from three fights", A: p("A", 10, suit(mail, 200), after(36), fleeAt(1)), B: p("B", 10)}),
-		winded(scenario{Name: "flee: in weightless mail from a sword, straight from three fights", A: p("A", 10, suit(weightlessMail, 200), after(36), fleeAt(1)), B: p("B", 10)}),
+		winded(scenario{Name: "flee: from a sword, straight from three fights", A: p("A", 10, after(45), fleeAt(1)), B: p("B", 10)}),
+		winded(scenario{Name: "flee: in mail from a sword, straight from three fights", A: p("A", 10, suit(mail, 200), after(45), fleeAt(1)), B: p("B", 10)}),
+		winded(scenario{Name: "flee: in weightless mail from a sword, straight from three fights", A: p("A", 10, suit(weightlessMail, 200), after(45), fleeAt(1)), B: p("B", 10)}),
 		scenario{Name: "flee: from a sword, 5 better footwork", A: p("A", 10, fleeAt(1), footwork(5)), B: p("B", 10)},
 		scenario{Name: "flee: from a sword, 5 worse footwork", A: p("A", 10, fleeAt(1), footwork(-5)), B: p("B", 10)},
 		scenario{Name: "flee: from a dagger", A: p("A", 10, fleeAt(1)), B: p("B", 10, holding("", "dagger"))},
@@ -681,8 +681,8 @@ func scenarios() []scenario {
 		scenario{Name: "A bow, B sword, met in a room", A: p("A", 10, holding("bow", "bow")), B: p("B", 10)},
 		winded(scenario{Name: "flee: in mail from a sword", A: p("A", 10, suit(mail, 200), fleeAt(1)), B: p("B", 10)}),
 		winded(scenario{Name: "flee: in weightless mail from a sword", A: p("A", 10, suit(weightlessMail, 200), fleeAt(1)), B: p("B", 10)}),
-		winded(scenario{Name: "flee: in mail from a sword, straight from one fight", A: p("A", 10, suit(mail, 200), after(12), fleeAt(1)), B: p("B", 10)}),
-		winded(scenario{Name: "flee: in weightless mail from a sword, straight from one fight", A: p("A", 10, suit(weightlessMail, 200), after(12), fleeAt(1)), B: p("B", 10)}),
+		winded(scenario{Name: "flee: in mail from a sword, straight from one fight", A: p("A", 10, suit(mail, 200), after(15), fleeAt(1)), B: p("B", 10)}),
+		winded(scenario{Name: "flee: in weightless mail from a sword, straight from one fight", A: p("A", 10, suit(weightlessMail, 200), after(15), fleeAt(1)), B: p("B", 10)}),
 	)
 	return all
 }

@@ -568,10 +568,9 @@ func TestResolveDefendingAgainstOneBlowIsOneEffort(t *testing.T) {
 	if !near(got.Removed[ParryPhase], 0.5) || !near(got.Removed[DodgePhase], 0.5) {
 		t.Errorf("parry removed %v and dodge %v, want 0.5 each", got.Removed[ParryPhase], got.Removed[DodgePhase])
 	}
-	// Warding off is work once, for the 2 s the blow took: two thirds
-	// of a use.
-	if base, want := float64(defender.Unsafe.Skills["stamina"].LastBase), math.Pow(0.5, 2.0/3); !near(base, want) {
-		t.Errorf("stamina left at %v, want %v: the blow was not warded off once", base, want)
+	// Warding off is work once, for the 2 s the blow took.
+	if base := defender.Unsafe.Skills["stamina"].LastBase; base != 0.25 {
+		t.Errorf("stamina left at %v, want 0.25: the blow was not warded off once", base)
 	}
 
 	// A blow from out of reach is not defended against, and takes no effort.

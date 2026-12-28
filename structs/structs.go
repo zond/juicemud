@@ -72,9 +72,11 @@ type skillUse struct {
 	// coeff is the recharge coefficient that roll found it at.
 	rolled bool
 	coeff  float64
-	// charge is the sum of the charges stated so far, if stated says
-	// any was.
-	charge float64
+	// uses is how many uses the time worked in the action is worth, and
+	// extra how many more its overwork is, if stated says any work was
+	// stated: see Action.work.
+	uses   float64
+	extra  float64
 	stated bool
 }
 
@@ -85,7 +87,7 @@ type skillUse struct {
 func (u *skillUse) left(sk SkillConfig) float32 {
 	uses := 1.0
 	if u.stated && sk.Recharge > 0 {
-		uses = u.charge
+		uses = u.uses + u.extra
 	}
 	return float32(u.coeff * math.Pow(sk.Reuse, uses))
 }
@@ -124,17 +126,30 @@ func (a *Action) use(object string, skill *Skill) *skillUse {
 	return fresh
 }
 
-// charge states a charge for skills of who in the action: how many uses
-// the work they are rolled for is worth in tiring them. It may come
-// before or after the rolls that name them, and a charge of 0 says the
-// work was none.
+// work says that who did work in the action that these skills are rolled
+// for: for the time since each was last used, at most limit. A second of
+// work is one use. Several pieces of work in one action are done in the
+// same seconds, so the longest of them counts.
+//
+// overwork is how many times more work than plain work it was, on top:
+// that much of limit is added for each piece, whatever else the fighter
+// did in those seconds.
+//
+// It may come before or after the rolls that name the skills. A limit of
+// 0 says the work took no time, and a roll for it then tires nothing.
 // Caller must hold write access to who.
-func (a *Action) charge(who *Object, skills map[string]bool, charge float64) {
+func (a *Action) work(who *Object, skills map[string]bool, limit time.Duration, overwork float64) {
+	now := Stamp(a.Now())
 	for name := range skills {
 		skill := who.Unsafe.Skills[name]
 		skill.Name = name
 		use := a.use(who.Unsafe.ID, &skill)
-		use.charge += charge
+		worked := limit
+		if use.lastUsedAt != 0 {
+			worked = min(worked, time.Duration(now.Nanoseconds()-Timestamp(use.lastUsedAt).Nanoseconds()))
+		}
+		use.uses = max(use.uses, worked.Seconds())
+		use.extra += limit.Seconds() * overwork
 		use.stated = true
 		if use.rolled {
 			skill.LastBase = use.left(a.ServerConfig().GetSkillConfig(name))
@@ -152,9 +167,9 @@ func (a *Action) charge(who *Object, skills map[string]bool, charge float64) {
 // that roll is up against. Without it, a skill with a
 // recharge time is spent by the first roll and fails the second.
 //
-// Work in an action can state a charge, see Action.charge: how many uses
-// it is worth. The stated charges add up, and the skill tires by their
-// sum. If none is stated the action is one use of the skill.
+// The action can say how long the work it is rolled for took, see
+// Action.work, and a skill then tires as by one use for each second. If
+// nothing is said the action is one use of the skill.
 //
 // Inside an action, that action is returned, also when ctx only wraps
 // one: what the wrapper changes is then lost. An Action must not be used

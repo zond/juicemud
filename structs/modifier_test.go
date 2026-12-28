@@ -130,8 +130,9 @@ func TestOverworkSpendsEffortWithoutMakingTheRollHarder(t *testing.T) {
 	effort := Requirement{Challenge: Challenge{Skills: map[string]bool{"stamina": true}, Level: 10}, Penalty: 10}
 	// A fresh fighter 20 levels above the challenge does not lose the
 	// roll, however much the work tires them after it.
-	// The sword's pace is 2 s, two thirds of a use.
-	for times, want := range map[float64]float64{0: math.Pow(0.5, 2.0/3), 0.5: 0.5, 2: 0.25} {
+	// The blow takes the sword's pace of 2 s: two uses for a rested
+	// fighter.
+	for times, want := range map[float64]float64{0: 0.25, 0.5: 0.125, 2: 1.0 / 64} {
 		ctx := newTestContext(config, time.Unix(1000, 0))
 		tiring := *testSword
 		tiring.Effort, tiring.Overwork = effort, times
@@ -147,7 +148,7 @@ func TestOverworkSpendsEffortWithoutMakingTheRollHarder(t *testing.T) {
 
 	// A defence in too few hands is that many times more work than
 	// warding off the blow, which is the 2 s the blow took.
-	for times, want := range map[float64]float64{0: math.Pow(0.5, 2.0/3), 0.5: 0.5, 1: math.Pow(0.5, 4.0/3), 2: 0.25} {
+	for times, want := range map[float64]float64{0: 0.25, 0.5: 0.125, 1: 1.0 / 16, 2: 1.0 / 64} {
 		ctx := newTestContext(config, time.Unix(1000, 0))
 		defender := fighter("d", 100, map[string]float32{"parry": defended, "stamina": 30})
 		defences := Defences{Parry: Defence{Skills: map[string]bool{"parry": true}, Overwork: times}, Effort: effort}
