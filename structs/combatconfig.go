@@ -186,6 +186,12 @@ type CombatRules struct {
 	// blow home counts for far more than the weight behind it, and at
 	// 100 strength was hardly worth training.
 	PowerStretch float64
+
+	// Start is how far apart, in metres, two fighters are when a fight
+	// begins, if whoever starts it knows no better. 0 starts them on
+	// top of each other. The engine does not read it. It is here so
+	// that every caller starts fights the same way.
+	Start float64
 }
 
 // stretch is what a quantity that grows with skill is multiplied by for a
@@ -214,7 +220,7 @@ func (r *CombatRules) UnmarshalJSON(data []byte) error {
 
 // DefaultCombatRules returns the combat rules of a server that has set none.
 func DefaultCombatRules() CombatRules {
-	return CombatRules{DefencePenalty: 3, EdgePenalty: 6, Outer: 0.5, Inner: 1.2, ClosingPace: 0.8, BackingPace: 0.7, Opening: 3, Recovery: 2.0 / 3, Stretch: 100, PowerStretch: 40}
+	return CombatRules{DefencePenalty: 3, EdgePenalty: 6, Outer: 0.5, Inner: 1.2, ClosingPace: 0.8, BackingPace: 0.7, Opening: 3, Recovery: 2.0 / 3, Stretch: 100, PowerStretch: 40, Start: 3}
 }
 
 // DefaultBodyConfigs returns the built-in body configurations.

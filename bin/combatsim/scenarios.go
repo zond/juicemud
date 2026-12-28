@@ -676,6 +676,7 @@ func scenarios() []scenario {
 		winded(scenario{Name: "effort only: two hands, 8 better, against a line of 20", A: p("A", 18, holding("bastard", "bastard")), B: p("B", 10, swordsman), Line: 20}),
 		winded(scenario{Name: "effort only: one hand, 8 better, against a line of 20", A: p("A", 18, holding("", "bastard")), B: p("B", 10, swordsman), Line: 20}),
 		scenario{Name: "legs: spear held against sword", A: p("A", 10, holding("spear", "spear")), B: p("B", 10, swordsman)},
+		scenario{Name: "A bow, B sword, met in a room", A: archer, B: p("B", 10)},
 	)
 	return all
 }

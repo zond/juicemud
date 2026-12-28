@@ -158,19 +158,18 @@ rolled. Skip the roll, or write down why a stance is different.
 ## B. Results that look wrong
 
 **B2. Footwork decides a fight between weapons of different length.** A
-long spear beats a sword 69% of the time, and 6% when the sword has 5
-levels more footwork. A dagger goes from 15% to 49% against a sword with
+long spear beats a sword 74% of the time, and 12% when the sword has 5
+levels more footwork. A dagger goes from 14% to 47% against a sword with
 5 levels more footwork. Three levels are a doubling, so some of this is
 right, but no source says how much.
 
-**B14. Sword against dagger is 85%, above the guess of 75% to 80%.** The
+**B14. Sword against dagger is 86%, above the guess of 75% to 80%.** The
 test dagger's parry is 3 levels worse than the sword's; at 2 it was near
 the guess, and with the bands it gives 19%.
 
-**B15. Step 24 misses three of its four guesses by a little.** Long spear
-against sword is 69% for a guess of 70% to 75%, sword against dagger 85%
-for 75% to 80%, short spear and shield against sword and shield 47% for
-40% to 45%. The guesses are opinion, so this may not matter.
+**B15. Step 24 misses two of its four guesses by a little.** Sword
+against dagger is 86% for a guess of 75% to 80%, short spear and shield
+against sword and shield 50% for 40% to 45%. The guesses are opinion, so this may not matter.
 
 **B16. The invariant on the two spears does not single out the band.**
 The long spear also hits harder and is longer. With the same damage it
@@ -194,7 +193,7 @@ several metres while the loser stands, where one who flees gets a stride
 of 2 m. Two rules for breaking contact. Could both want to be just out
 of reach, and run from there?
 
-**B22. Fleeing is hard: 31% get away from an equal swordsman.** It was
+**B22. Fleeing is hard: 35% get away from an equal swordsman.** It was
 70%. The one fleeing must open 20 m on a pursuer who starts a step
 behind, so only a clearly better speed roll does it. The 20 m are a
 guess, and a shorter distance lets more away.
@@ -241,11 +240,6 @@ The closing pace scales the won share of the gap, before the limit of
 speed and time. The backing pace scales the metres. With 0.1 s to move,
 closing covered 0.85 m and backing 0.59 m. It matters only for moves
 of a fraction of a second.
-
-**B33. Where a fight starts predates missiles (review).** "The longer
-of the two best distances" puts an archer 15 m from someone in the same
-room. From there the bow, with no arrow drawn, wins 14% against a
-sword.
 
 **B13. A fighter cannot choose their main attack.** It is the one they
 can expect the most damage from. With two equal weapons the left hand

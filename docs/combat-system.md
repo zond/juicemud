@@ -214,14 +214,15 @@ much as the weapon skill at all times.
 
 Each attack has a *best distance* in metres: about 0.6 for a dagger, 1.2 for
 a sword, 2.5 for a long spear. Two fighters who target each other have a distance
-between them. It starts at the longer of their two best distances, so the
-longer weapon gets the first say.
+between them. A fight starts with the two 3 metres apart, unless whoever
+starts it says otherwise: people who meet are a few steps apart whatever
+they hold, and getting to the distance they want is part of the fight.
 
 Every attack starts by settling the distance. Each of the two wants the
 best distance of their own attack.
 
 - If both already have the distance they want, nothing is rolled. Two
-  swordsmen never spend effort on distance.
+  swordsmen spend effort on distance only to get to each other.
 - If the target is not contesting the distance with this attacker, the
   attacker goes where they want.
 - While the distance is further or nearer than both want, both move to
@@ -294,8 +295,8 @@ and with no outer band it reaches anywhere.
 
 The edge penalty, the two default band numbers, the closing pace, the
 backing pace, the defence penalty, the
-[opening after a parry](#phases), the [recovery](#timing) share and the
-two [stretch](#rolls) numbers are the server's *combat rules*: a wizard
+[opening after a parry](#phases), the [recovery](#timing) share, the
+two [stretch](#rolls) numbers and the start distance are the server's *combat rules*: a wizard
 can set them, and a server that sets none gets these values.
 
 A fighter contests the distance with one opponent only, their target.
@@ -1150,6 +1151,7 @@ line on what its simulation showed and what changed because of it, under
 | 31 | Fixes from the review before steps 25 to 29 were accepted | Does any fight change? | accepted |
 | 32 | The move before an attack, and a whole step back, belong to the action | Does any fight change? | accepted |
 | 33 | Charge: a roll says how many uses it is worth | Does any fight change? | accepted |
+| 34 | Fights start 3 m apart | Who gains when nobody starts at their own distance? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -2705,3 +2707,37 @@ an action steps outside it any more. 2,000 fights each.
 - Stamina is trained once by an action, where each extra roll trained
   it before.
 - Accepted.
+
+### Step 34: fights start 3 m apart
+
+A fight started at the best distance of the longer weapon. Now it
+starts at 3 metres, a number in the combat rules, unless whoever starts
+it gives another. 2,000 fights each; 32 moved by more than 3 points.
+
+| Fight | A wins | Step 33 |
+|---|---|---|
+| spear against sword | 74% | 69% |
+| spear against short spear | 80% | 75% |
+| short spear against sword | 56% | 52% |
+| greatsword against sword | 62% | 59% |
+| dagger, 5 better footwork, against sword | 47% | 53% |
+| fist, 5 better, against sword | 20% | 25% |
+
+| Fleeing | Gets away | Step 33 |
+|---|---|---|
+| from a sword | 35% | 28% |
+| from a dagger | 30% | 21% |
+
+- The longer weapon gains 4 to 6 points: the shorter has to come in
+  through its reach from the start.
+- Fleeing is easier, since the one who flees starts further off.
+- Walking in is work. A fighter 8 better at everything, with stamina,
+  beats 12 of a line of 20 where it was 14: every new opponent is a
+  walk. Without stamina nothing changed.
+- An archer who meets a sword at 3 m wins 29%, between the 26% from
+  2 m and the 39% from 10 m.
+- Equal fights stay even, and fights that name their own start
+  distance, as the bow fights do, did not change.
+- Spear against sword is at the top of what the research on reach
+  suggested. The spear's numbers may want a trim.
+- Not accepted yet.

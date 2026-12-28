@@ -227,7 +227,7 @@ type scenario struct {
 	Line         int
 	SkillConfigs map[string]structs.SkillConfig
 	// Start is how far apart, in metres, the two sides are when the fight
-	// begins. Zero is as far as the longer weapon wants.
+	// begins. Zero is CombatRules.Start.
 	Start float64
 	// NoOpening turns off CombatRules.Opening for the scenario.
 	NoOpening bool
@@ -595,13 +595,12 @@ func (b *battle) finished() bool {
 }
 
 // distance is how far apart two fighters are. Before they have fought it is
-// as far as the scenario says, or else as far as the longer weapon wants:
-// it gets the first say, and the shorter has to work its way in.
+// as far as the scenario says, or else CombatRules.Start.
 func (b *battle) distance(x, y *fighter) float64 {
 	if distance, found := b.distances[pair(x, y)]; found {
 		return distance
 	}
-	return cmp.Or(b.sc.Start, max(x.weaponDistance(), y.weaponDistance()))
+	return cmp.Or(b.sc.Start, b.ctx.config.GetCombatRules().Start)
 }
 
 // approach settles the distance between mover and other, and returns it.
@@ -625,10 +624,6 @@ func (b *battle) approach(act *structs.Action, mover, other *fighter) float64 {
 	mover.moved += moved.Attacker
 	other.moved += moved.Defender
 	return moved.Distance
-}
-
-func (f *fighter) weaponDistance() float64 {
-	return f.attacks[f.main].Distance
 }
 
 // stepBack is one step of a fleeing fighter away from everyone awake who

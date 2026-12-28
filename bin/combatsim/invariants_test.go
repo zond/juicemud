@@ -3,6 +3,8 @@ package main
 import (
 	"io"
 	"testing"
+
+	"github.com/zond/juicemud/structs"
 )
 
 // The fights are random but seeded, so each result is the same every run.
@@ -13,7 +15,7 @@ import (
 // Every claim about real fights names what it rests on. Nobody has measured
 // win rates between different weapons, so a source here supports the
 // direction of a claim, never its size, unless the source measured one.
-const invariantFights = 400
+const invariantFights = 800
 
 type measure func(*summary) float64
 
@@ -253,4 +255,17 @@ func TestAimingIsATrade(t *testing.T) {
 		{"aiming at a bare part pays against armour", goal, "aim: head 5 against a mail shirt, aim 5 better", "aim: none against a mail shirt", 0.03, aWins},
 		{"aiming at armour does not pay", goal, "aim: none against a mail shirt", "aim: torso 5 against a mail shirt", 0.05, aWins},
 	})
+}
+
+func TestAFightStartsAtTheRulesDistanceUnlessTheScenarioSaysOtherwise(t *testing.T) {
+	config := structs.NewServerConfig()
+	x, y := &fighter{}, &fighter{}
+	b := &battle{ctx: &simContext{config: config}, distances: map[[2]*fighter]float64{}}
+	if got, want := b.distance(x, y), structs.DefaultCombatRules().Start; got != want {
+		t.Errorf("a fight started at %v m, want the %v of the combat rules", got, want)
+	}
+	b.sc.Start = 30
+	if got := b.distance(x, y); got != 30 {
+		t.Errorf("a fight in a scenario that starts at 30 m started at %v m", got)
+	}
 }
