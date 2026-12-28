@@ -60,9 +60,9 @@ type Attack struct {
 	// stamina against how much work fighting is for them. No challenge
 	// means the attack takes no effort.
 	Effort Requirement
-	// Overwork is how many times more work the attack is than its pace
-	// says, for a weapon held in fewer parts than it wants: at 1 the
-	// blow states twice the charge, see CombatRules.UseTime.
+	// Overwork is how many times more work the attack is than the time
+	// it takes, for a weapon held in fewer parts than it wants: at 1
+	// the blow states twice the charge, see CombatRules.UseTime.
 	Overwork float64
 	// Distance is how far away, in metres, the attack works best.
 	Distance float64
@@ -119,8 +119,8 @@ type Defence struct {
 	// a fast one or against two opponents.
 	// The recharge time of a skill counts instead if it is longer.
 	Recovery SkillDuration
-	// Overwork is like Attack.Overwork: that many more uses of the
-	// skills of Defences.Effort each time this defence is used.
+	// Overwork is like Attack.Overwork: warding off a blow is that many
+	// times more work when this defence is used for it.
 	Overwork float64
 	// Gear is the item the defence is made with. A block wears it by the
 	// damage it stopped. A parry costs it nothing.
@@ -1041,9 +1041,9 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 	}
 	// Defending against one blow is one effort, however many defences it
 	// takes. It is set below, with the defender's other rolls.
-	tired := 0.0
+	tired, overworked := 0.0, 0.0
 	level := func(p phase) float64 {
-		act.charge(defender, defences.Effort.Challenge.Skills, p.Overwork)
+		overworked += p.Overwork
 		open := 0.0
 		if p.name == DodgePhase && awake {
 			open = defender.opening(act)
@@ -1058,7 +1058,6 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 	handicapped := a.handicap(act, attacker, defender.Unsafe.ID, rng)
 	attackLevel := attacker.EffectiveSkills(act, a.Skills) - a.distancePenalty(rules, distance) - a.MovePenalty*a.Moved - a.Penalty - a.Weapon.penalty(act) - handicapped - a.Effort.cost(act, attacker, defender.Unsafe.ID, rng) +
 		a.Stance.attack(act, attacker, defender.Unsafe.ID, rng)
-	act.charge(attacker, a.Effort.Challenge.Skills, rules.uses(a.Pace.Duration())*(1+a.Overwork))
 	aimed, aimCost := aim.roll(act, attacker, defender.Unsafe.ID, a.Handling+a.Penalty, rng)
 	attackLevel -= aimCost
 	// A stance that changes none of the defences the defender has is
@@ -1069,7 +1068,6 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 	var protected float64
 	protected, protectCost = defences.Protect.roll(act, defender, attacker.Unsafe.ID, 0, rng)
 	tired = defences.Effort.cost(act, defender, attacker.Unsafe.ID, rng)
-	act.charge(defender, defences.Effort.Challenge.Skills, 1)
 	shifts := map[string]float64{}
 	aim.shifts(shifts, aimed)
 	defences.Protect.shifts(shifts, -protected)
@@ -1104,6 +1102,15 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 	}
 
 	result.Next = a.interval(act, attacker, defender.Unsafe.ID, handicapped, rng)
+	// The blow was work for the time it took, and warding it off took as
+	// long. A missile is in the air for no time of the defender's, and
+	// the time is the shooter's own to reload: warding it off is one use.
+	work, warding := rules.uses(result.Next), rules.uses(result.Next)
+	if a.Missile {
+		warding = 1
+	}
+	act.charge(attacker, a.Effort.Challenge.Skills, work*(1+a.Overwork))
+	act.charge(defender, defences.Effort.Challenge.Skills, warding*(1+overworked))
 	// A parry opens the attacker by knocking the weapon they hold out of
 	// line. A missile has left their hands.
 	if result.StoppedBy == ParryPhase && !a.Missile {

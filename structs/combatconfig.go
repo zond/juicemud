@@ -195,11 +195,11 @@ type CombatRules struct {
 	Start float64
 
 	// UseTime is how many seconds of work tire a fighter as one use of
-	// their effort skills does, see Act. A blow is work for the pace of
-	// its attack, a move for the time it takes, and a struggle over
-	// the distance for the time the fighter had for it. 0 makes each of
-	// them that takes any time one use. Warding off a blow is one use
-	// whatever this is: it has no time of its own.
+	// their effort skills does, see Act. A blow, and warding it off, is
+	// work for the time until the attacker can strike again, a move for
+	// the time it takes, and a struggle over the distance for the time
+	// the fighter had for it. 0 makes each of them that takes any time
+	// one use.
 	UseTime float64
 }
 

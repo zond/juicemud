@@ -193,15 +193,20 @@ Work tires by the time it takes. Each piece of work states a
 [charge](skill-system.md#actions) for the effort skills, and the *use
 time* rule says how many seconds of work are one use: 3.
 
-- A blow is work for the pace of its attack, however long the wait for
-  the next one turns out. A sword blow at a pace of 3 seconds is one
-  use, a dagger blow at 1.5 seconds half a use.
+- A blow is work for the time it took: the time until the fighter can
+  strike again, as [rolled](#timing) for that blow. A sword blow at an
+  even 3 seconds is one use, a dagger blow at 1.5 seconds half a use,
+  and a slow blow is more.
+- Warding off a blow is work for as long as the blow, whatever the
+  defences. So the two tire alike from it, also when the attacker is
+  slow, and a fighter who is attacked by many tires faster. Warding
+  off a [missile](#missiles) is one use: the time is the shooter's own.
+- An attack that cannot reach is not made, and no effort is rolled for
+  it.
 - A move is work for the seconds the fighter moved.
 - A struggle over the distance is work for all the time the fighter
   had for it: the time since the two last settled their distance, or
   what a run in left of it. Whoever wins, both were at it.
-- Warding off a blow is one use, whatever the defences. It has no time
-  of its own, so a fighter who is attacked by many tires faster.
 
 The move and the blow are one [action](#timing), and in it their charges
 add up, and every roll sees the stamina the fighter began with. With a
@@ -218,8 +223,9 @@ every attack and defence, and a higher stamina level lasts longer.
 
 A weapon held in fewer parts than it wants is more work: with one
 [missing part](#holding) an attack is twice the work it would be, with
-two three times, and with half a part half as much again. A parry or
-block with it adds 1 use for each missing part. It makes no roll harder
+two three times, and with half a part half as much again. Warding
+off with it is as many times the work, counting each parry or block the
+blow gets to. It makes no roll harder
 now, but wears stamina down, so the fighter tires sooner.
 
 Stamina is kept out of the skill lists of the attack and the defences.
@@ -1176,6 +1182,7 @@ line on what its simulation showed and what changed because of it, under
 | 35 | Footwork gets the time left after a run in | Does the longer weapon lose its free first distance? | accepted |
 | 36 | Footwork gets the time left after a chase to a reach | Does any fight change? | accepted |
 | 37 | Work tires by the time it takes | Who tires faster, and does a short move still cost a whole use? | accepted |
+| 38 | A blow and warding it off are work for the time the blow took | Does striking still cost less than warding off? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -2848,3 +2855,29 @@ stamina.
   59%: more than the 36% without armour, since mail keeps the one
   fleeing alive for longer.
 - Accepted.
+
+### Step 38: a blow and warding it off are work for the time the blow took
+
+A blow was work for the pace of its weapon, and warding one off was one
+use whatever the blow. So a dagger blow cost half a use to strike and a
+whole one to ward off, and a fighter slowed down paid less for every
+second. Now both are work for the time the blow took: the time until
+the attacker can strike again. 2,000 fights each, with stamina.
+
+| Fight | Step 38 | Step 37 |
+|---|---|---|
+| 8 better at everything against a line of 20: beaten | 15.6 | 14.7 |
+| 8 better at everything against a line of 20: A wins | 12% | 4% |
+| 5 better at everything against a line of 20: beaten | 8.0 | 7.7 |
+| dagger against short spear and shield: A wins | 44% | 49% |
+| dagger against sword: A wins | 19% | 20% |
+| flee from a sword: escaped | 36% | 36% |
+
+- Three fights moved by more than 2.5 points, all with stamina.
+  Without stamina nothing moved.
+- The one against the line lasts a little longer. Being better they
+  strike again sooner than the pace of their weapon, so each of their
+  blows is less work than it was. No trial has set that apart from the
+  other effects.
+- An archer is not in the table: warding off a missile is one use, as
+  before.

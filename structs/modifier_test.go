@@ -145,9 +145,9 @@ func TestOverworkSpendsEffortWithoutMakingTheRollHarder(t *testing.T) {
 		}
 	}
 
-	// A defence in too few hands is extra work each time it is used:
-	// that many uses more than the one of warding off a blow.
-	for times, want := range map[float64]float64{0: 0.5, 0.5: math.Pow(0.5, 1.5), 1: 0.25, 2: 0.125} {
+	// A defence in too few hands is that many times more work than
+	// warding off the blow, which is the 2 s the blow took.
+	for times, want := range map[float64]float64{0: math.Pow(0.5, 2.0/3), 0.5: 0.5, 1: math.Pow(0.5, 4.0/3), 2: 0.25} {
 		ctx := newTestContext(config, time.Unix(1000, 0))
 		defender := fighter("d", 100, map[string]float32{"parry": defended, "stamina": 30})
 		defences := Defences{Parry: Defence{Skills: map[string]bool{"parry": true}, Overwork: times}, Effort: effort}

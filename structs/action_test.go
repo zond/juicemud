@@ -410,10 +410,12 @@ func TestADefenderWhoStrugglesAndDefendsTiresTwice(t *testing.T) {
 		testSword.Resolve(act, attacker, defender, defences, 0, rng)
 		return defender.Unsafe.Skills["stamina"].LastBase
 	}
-	// The struggle is work for the 3 s the defender had for it.
+	// Warding off is work for the 2 s the blow took, two thirds of a
+	// use, and the struggle for the 3 s the defender had for it.
 	contesting := Footing{Skills: testFootwork, Distance: 3, Time: 3 * time.Second, Effort: testEffort, Reach: inReach}
-	if stood, struggled := left(Footing{}), left(contesting); stood != 0.5 || struggled != 0.25 {
-		t.Errorf("stamina has %v left after a defence and %v after a struggle and a defence, want 0.5 and 0.25", stood, struggled)
+	want := math.Pow(0.5, 2.0/3)
+	if stood, struggled := float64(left(Footing{})), float64(left(contesting)); !near(stood, want) || !near(struggled, want/2) {
+		t.Errorf("stamina has %v left after a defence and %v after a struggle and a defence, want %v and %v", stood, struggled, want, want/2)
 	}
 }
 
@@ -695,5 +697,132 @@ func TestTheUseTimeSetsWhatWorkCosts(t *testing.T) {
 	heavy.Resolve(Act(ctx), attacker, fighter("d", 1000, nil), Defences{}, 0, fixedRng(t, 0.5, 0.5, 0.5, 0, 0))
 	if got := attacker.Unsafe.Skills["stamina"].LastBase; got != 0.25 {
 		t.Errorf("stamina has %v left after a blow of 2 s at 1 s to a use, want 0.25", got)
+	}
+}
+
+// A blow is work for the time until the attacker can strike again, as
+// rolled, and warding it off for as long. A slow blow tires both more.
+func TestABlowIsWorkForTheTimeItTook(t *testing.T) {
+	config := testConfig()
+	config.SetSkillConfig("stamina", SkillConfig{Recharge: 600, Reuse: 0.5})
+	ctx := newTestContext(config, time.Unix(1000, 0))
+	left := func(speed float32) (time.Duration, float64, float64) {
+		attacker := fighter("a", 100, map[string]float32{"sword": 10, "speed": speed, "stamina": 10})
+		defender := fighter("d", 1000, map[string]float32{"dodge": 10, "stamina": 10})
+		timed := *testSword
+		timed.Effort, timed.Speed, timed.Handling = testEffort, map[string]bool{"speed": true}, 10
+		got := timed.Resolve(Act(ctx), attacker, defender, Defences{Dodge: testDodge.Dodge, Effort: testEffort}, 0, fixedRng(t, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5))
+		return got.Next, float64(attacker.Unsafe.Skills["stamina"].LastBase), float64(defender.Unsafe.Skills["stamina"].LastBase)
+	}
+	for _, speed := range []float32{10, 0} {
+		next, a, d := left(speed)
+		want := math.Pow(0.5, next.Seconds()/3)
+		if !near(a, want) || !near(d, want) {
+			t.Errorf("after a blow that took %v the attacker has %v and the defender %v left, want %v for both", next, a, d, want)
+		}
+	}
+	if quick, _, _ := left(10); quick != 2*time.Second {
+		t.Errorf("an even speed roll took %v, want the pace of 2s", quick)
+	}
+	if slow, _, _ := left(0); slow <= 2*time.Second {
+		t.Errorf("a speed roll 10 levels short took %v, want longer than the pace", slow)
+	}
+}
+
+// An attack that cannot reach is not made, and adds no work to what the
+// action has stated.
+func TestAnAttackOutOfReachIsNoWork(t *testing.T) {
+	config := testConfig()
+	config.SetSkillConfig("stamina", SkillConfig{Recharge: 600, Reuse: 0.5})
+	ctx := newTestContext(config, time.Unix(1000, 0))
+	attacker := fighter("a", 100, map[string]float32{"sword": 10, "stamina": 10})
+	defender := fighter("d", 1000, map[string]float32{"dodge": 10, "stamina": 10})
+	heavy := *testSword
+	heavy.Effort, heavy.Outer = testEffort, 1
+	act := Act(ctx)
+	for _, who := range []*Object{attacker, defender} {
+		testEffort.cost(act, who, "x", fixedRng(t, 0.5, 0.5))
+		act.charge(who, testEffort.Challenge.Skills, 1)
+	}
+	if got := heavy.Resolve(act, attacker, defender, Defences{Dodge: testDodge.Dodge, Effort: testEffort}, 5, fixedRng(t)); !got.OutOfReach {
+		t.Fatalf("an attack from 5 m reached: %+v", got)
+	}
+	for _, who := range []*Object{attacker, defender} {
+		if got := who.Unsafe.Skills["stamina"].LastBase; got != 0.5 {
+			t.Errorf("%v has %v of their stamina left after an attack out of reach, want the 0.5 from before it", who.Unsafe.ID, got)
+		}
+	}
+}
+
+// Warding off is the work of the blow's time once for the blow, and as
+// much again for each missing hand of each parry or block the blow gets
+// to. It is as much work when the blow is stopped outright.
+func TestWardingOffIsMoreWorkForEachOverworkedDefenceReached(t *testing.T) {
+	config := testConfig()
+	config.SetSkillConfig("stamina", SkillConfig{Recharge: 600, Reuse: 0.5})
+	ctx := newTestContext(config, time.Unix(1000, 0))
+	left := func(parry float32) (string, float64) {
+		attacker := fighter("a", 100, map[string]float32{"sword": 30})
+		defender := fighter("d", 1000, map[string]float32{"parry": parry, "block": 0, "stamina": 30})
+		defences := Defences{
+			Parry:  Defence{Skills: map[string]bool{"parry": true}, Overwork: 1},
+			Block:  Defence{Skills: map[string]bool{"block": true}, Overwork: 2},
+			Effort: testEffort,
+		}
+		got := testSword.Resolve(Act(ctx), attacker, defender, defences, 0, fixedRng(t, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5))
+		return got.StoppedBy, float64(defender.Unsafe.Skills["stamina"].LastBase)
+	}
+	// The blow took 2 s, two thirds of a use.
+	if stopped, got := left(100); stopped != ParryPhase || !near(got, math.Pow(0.5, 2.0/3*2)) {
+		t.Errorf("a blow stopped by %q left %v, want a parry and the %v of twice the work", stopped, got, math.Pow(0.5, 2.0/3*2))
+	}
+	if stopped, got := left(0); stopped != "" || !near(got, math.Pow(0.5, 2.0/3*4)) {
+		t.Errorf("a blow stopped by %q left %v, want it through the parry and the block and the %v of four times the work", stopped, got, math.Pow(0.5, 2.0/3*4))
+	}
+}
+
+// What slows the attacker down makes the blow more work for both.
+func TestASlowedBlowIsMoreWork(t *testing.T) {
+	config := testConfig()
+	config.SetSkillConfig("stamina", SkillConfig{Recharge: 600, Reuse: 0.5})
+	ctx := newTestContext(config, time.Unix(1000, 0))
+	attacker := fighter("a", 100, map[string]float32{"sword": 30, "stamina": 30})
+	defender := fighter("d", 1000, map[string]float32{"stamina": 30})
+	clumsy := *testSword
+	clumsy.Effort = testEffort
+	clumsy.Handicaps = []Requirement{{Challenge: Challenge{Skills: map[string]bool{"juggling": true}, Level: 30}, Penalty: 10}}
+	got := clumsy.Resolve(Act(ctx), attacker, defender, Defences{Effort: testEffort}, 0, fixedRng(t, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5))
+	if got.Next <= 2*time.Second {
+		t.Fatalf("a handicapped blow took %v, want longer than the pace of 2s", got.Next)
+	}
+	want := math.Pow(0.5, got.Next.Seconds()/3)
+	for _, who := range []*Object{attacker, defender} {
+		if left := float64(who.Unsafe.Skills["stamina"].LastBase); !near(left, want) {
+			t.Errorf("%v has %v of their stamina left after a blow that took %v, want %v", who.Unsafe.ID, left, got.Next, want)
+		}
+	}
+}
+
+// With no use time, warding off a blow is one use like the blow, and
+// warding off a missile is one use whatever the use time.
+func TestWardingOffWithoutATimeIsOneUse(t *testing.T) {
+	for name, c := range map[string]struct {
+		useTime float64
+		missile bool
+	}{"no use time": {0, false}, "a missile": {3, true}} {
+		config := testConfig()
+		config.SetSkillConfig("stamina", SkillConfig{Recharge: 600, Reuse: 0.5})
+		rules := DefaultCombatRules()
+		rules.UseTime = c.useTime
+		config.SetCombatRules(rules)
+		ctx := newTestContext(config, time.Unix(1000, 0))
+		attacker := fighter("a", 100, map[string]float32{"sword": 30})
+		defender := fighter("d", 1000, map[string]float32{"stamina": 30})
+		shot := *testSword
+		shot.Missile = c.missile
+		shot.Resolve(Act(ctx), attacker, defender, Defences{Effort: testEffort}, 0, fixedRng(t, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5))
+		if got := defender.Unsafe.Skills["stamina"].LastBase; got != 0.5 {
+			t.Errorf("%s: warding off left %v, want the 0.5 of one use", name, got)
+		}
 	}
 }

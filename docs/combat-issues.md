@@ -14,6 +14,49 @@ The whole rule system was last reviewed on 2026-12-28, before steps 36
 and 37 were accepted. What the reviews found and was not fixed at once is
 below, marked (review).
 
+## What to fix together
+
+Many of the issues below are one problem seen from several sides. Each
+group here could be settled by one decision. The issues keep their own
+text further down.
+
+1. **Each second of work is paid once.** A45, A46, A48, A51, B25, B27,
+   and the entry in C on a backing pace of 0. A struggle, a blow, a
+   blow warded off and a move with a second opponent can all charge
+   the same seconds. One clock for each fighter, which every piece of
+   work draws from, would settle them.
+2. **An attack that cannot reach.** A35. Decide whether it is tried at
+   all, and everything it rolls and trains goes with it.
+3. **Breaking contact.** B20, B22, B26, B32, B35, B36. What a struggle
+   wins, how far one must get to be away, and what a caught runner can
+   still do are one question: how does a fighter get out of reach?
+4. **One fighter, several opponents.** A31, A33, B27 again, and the
+   last lines of A32. Distances are kept for each pair, so moving,
+   reach and the move penalty are counted once per opponent.
+5. **What trains a skill.** A50, the question in A35, the "first roll
+   trains" entry in C, and the entry in F on rolling a skill over and
+   over.
+6. **When a weapon is ready again.** A15, A16, and the entry in C on
+   two defences that share a skill. Recovery is kept by skill and the
+   opening by item.
+7. **Picking the best attack or defence.** A21, A22, A23, B13. One
+   rule for what a blow or a parry can be expected to do.
+8. **What lowers which roll.** A17, A49, and the entries in C on power.
+   Condition, too few hands, load and tiredness each lower a
+   different set of rolls, with no written reason.
+9. **Settings that surprise or hang.** A18, A27, A34, and in C the
+   entries on no pace, an outer band of 0, a reuse below 0 and unset
+   numbers. One pass that gives each a default or refuses it.
+10. **Server wiring.** A12, A25, A28, the rest of A32, and the entries
+    in F on what a server stores. To do when the server is wired,
+    which comes last.
+11. **Tuning against the guesses.** B2, B4, B7, B10, B14, B16, B17,
+    B19, and the numbers in C. Worth one pass when the rules above
+    have stopped moving, not before.
+
+On their own: A3, A19, A20, A24, A26, A42, A44, B24, the two entries in
+F on other documents, and sections D and E.
+
 ## A. How a roll becomes an effect
 
 [Rolls](combat-system.md#rolls) lists the seven ways a roll becomes an
@@ -23,11 +66,6 @@ effect. These are the places that do not yet fit, or raise a question.
 
 Recommendation: one function that gives the quality of a challenge, 0.5
 when there is none.
-
-**A7. A handicap rolled for an attack that is out of reach trains its
-skill.** Multi wielding trains from a fist that never strikes.
-
-Recommendation: decide whether a side roll should train the skill at all.
 
 **A12. Set values and filled-in values share one struct (review).** An
 attack holds what a wizard writes next to what the kit overwrites for the
@@ -58,7 +96,7 @@ config.
 
 **A19. A body without footwork still struggles when it attacks
 (review).** The docs say it does not contest the distance. As an attacker
-it rolls at level 0.
+it rolls at level 0. So does a fighter who stands still to shoot.
 
 **A20. Settings nothing uses (review).** The built-in way of backing out
 has no speed skills, and no scenario or test sets any. No body type sets
@@ -136,10 +174,14 @@ and the defender's spear does not slow them.
 fighters run at full speed. A stored speed setting with only a pace
 also drops the built-in skill, so everyone runs alike.
 
-**A35. An attack that cannot reach is not free (review).** The two
-settle the distance before it, which can roll footwork and effort for
-both, and nothing makes a hopeless attack wait: a fist beside a sword
-tries every time it comes due.
+**A35. An attack that cannot reach still does things (review).** The
+two settle the distance before it, which can roll footwork and effort
+for both. Its handicaps are rolled, which trains their skills: multi
+wielding trains from a fist that never strikes. Should a side roll
+train its skill at all? A handicap that names
+an effort skill tires it by a whole use if nobody moved, and by the
+move's seconds if someone did. And nothing makes a hopeless attack
+wait: a fist beside a sword tries every time it comes due.
 
 **A42. A run that ends in a struggle is rolled twice (review).** Each
 fighter rolls effort for the run and again for the struggle after it,
@@ -147,14 +189,6 @@ and the winner of the struggle also rolls their speed a second time.
 Each part states its own seconds, so the stamina it costs is right.
 One effort roll and one speed roll for each fighter in a settling
 would be cheaper.
-
-**A43. Warding off a blow is one use, whatever the blow (review).** A
-dagger blow is half a use to strike and a whole one to ward off, and a
-missing hand makes an attack that many times the work but adds whole
-uses to a defence. Both stand beside "work tires by the time it
-takes". Warding off could be work for the pace of the blow warded off:
-half a use against a dagger, one and a half against a greatsword. A
-mob would still tire its target, blow by blow.
 
 **A44. Any use restarts the rest of a skill (review).** How much of a
 skill has come back grows with the square of the time since its last
@@ -167,9 +201,7 @@ that tires by its seconds makes small uses common.
 (review).** Two who last settled a minute ago and struggle over 1 mm
 pay 20 uses each, where a walk of 1 mm costs next to nothing. The
 caller must leave out time the two were not fighting, see A32, and the
-simulator settles at every attack. A blow is charged by its pace,
-however long the wait for it was, and the struggle before it for the
-wait.
+simulator settles at every attack.
 
 **A46. A skill named for the effort and for the attack tires by the
 effort's charge only (review).** A sword skill with its own recharge
@@ -178,10 +210,9 @@ of a use that a blow of 2 s states. More work, less tiring.
 
 **A48. The same second can be paid for several times (review).** A
 struggle is work for all the time since the last settling, the blow
-after it for its whole pace, and each blow warded off is a use more. In
-an even sword fight a fighter is charged 1.8 seconds of work for every
-second, and a dagger against a sword 2.3. Either doing two things at
-once is twice the work, and the design should say so, or the pieces
+after it for the time it took, and each blow warded off for the time
+that blow took. Either doing two things
+at once is twice the work, and the design should say so, or the pieces
 should share the time.
 
 **A49. Two ways to be twice the work (review).** A load of 1 makes the
@@ -189,15 +220,15 @@ effort roll 3 levels harder and tires the skill no faster. A missing
 hand doubles the charge and makes the roll no harder. The design calls
 both "twice the work".
 
+**A51. Warding off a missile is one use (review).** A blow warded off
+is work for the time the blow took, but an arrow has no such time: the
+shooter's 5 seconds are for reloading. So it is one use, a rule of its
+own beside "work tires by the time it takes".
+
 **A50. Training does not go by the second (review).** A skill is
 trained once in an action, whatever charge is stated. A dagger blow of
 half a use trains stamina as much as a greatsword blow of one and a
 half, and a fighter with no time in a struggle trains it for no work.
-
-**A47. Effort is rolled for an attack that cannot reach (review).** If
-a handicap names an effort skill, the attack that turns out to be out
-of reach still rolls it, and states no work for it. After a move it is
-the move's seconds, and with no settling before it a whole use.
 
 ## B. Results that look wrong
 
@@ -209,11 +240,7 @@ right, but no source says how much.
 
 **B14. Sword against dagger is 83%, above the guess of 75% to 80%.** The
 test dagger's parry is 3 levels worse than the sword's; at 2 it was near
-the guess.
-
-**B15. Step 24 misses two of its four guesses by a little.** Sword
-against dagger is 83% for a guess of 75% to 80%, short spear and shield
-against sword and shield 50% for 40% to 45%. The guesses are opinion, so this may not matter.
+the guess. The guess is opinion, so this may not matter.
 
 **B16. The invariant on the two spears does not single out the band.**
 The long spear also hits harder and is longer. With the same damage it
@@ -221,9 +248,10 @@ still does better against a sword, 64% to 53%.
 
 **B17. The short spear is not clearly the better choice beside a shield
 (review).** Step 23 asked for that. Short spear and shield against sword
-and shield is even, and 51% for the short spear with stamina. With
-stamina a lone dagger wins 49% against short spear and shield but 12%
-against sword and shield.
+and shield is even, above the guess of 40% to 45% for the spear, and
+51% for the short spear with stamina. The guess is opinion, so this
+may not matter. With stamina a lone dagger wins 44% against short spear
+and shield but 9% against sword and shield.
 
 **B4. The dagger gains more from gradual impairment than heavy weapons
 do**, because many light wounds now each slow the opponent. Not verified:
@@ -275,9 +303,6 @@ A pursuer who has caught up, and one who backs to a distance they then
 hold, are counted as moving after that too. It matters for attacks that are
 worse on the move, and both pay effort for all of that time.
 
-**B21. A fighter who stands still to shoot still rolls the struggle, at
-level 0.** It is the same oddity as A19.
-
 **B7. Aiming at what armour leaves bare pays only for a trained aimer.**
 Against a mail shirt, where not aiming wins 36%, aiming at the head wins
 43% for an aimer 5 better and 34% for one of equal skill. Aiming at head
@@ -322,7 +347,6 @@ cost the leading attack too?
 - No simulated fight has a skill with a recharge time named for both
   moving and fighting, so step 32 is tested by unit tests only (review).
   A nimble sword against a spear would do it.
-- The test dagger's parry, 3 levels worse than the sword's: see B14.
 - The bands: half a metre of reach beyond the best distance for every
   test weapon and the built-in fist, the inner band of each weapon, and
   the edge penalty of 6 levels. Set to meet guesses, not from any
@@ -378,7 +402,7 @@ cost the leading attack too?
   retreat skills but no retreat pace steps back at once. Out of reach
   either one hangs the fight: no time passes, so nobody moves (review,
   seen with the retreat). A blow with no pace is also no work, even in
-  too few hands. Give them a default, or refuse them, before the server
+  too few hands, and neither is warding it off. Give them a default, or refuse them, before the server
   is wired.
 - Damage, critical damage and critical share of weapons were set for
   unarmoured fighters.
@@ -423,9 +447,6 @@ cost the leading attack too?
   neither holds: 100 rolls in one instant raised a skill from 10 to 10.83.
 - The server stores body and damage types but no weapon types, so bare
   hands have no attack there, and it copies the built-in types into
-  storage once, so later improvements never reach an existing server.
-  Both belong to server wiring.
+  storage once, so later improvements never reach an existing server:
+  its person has no dodge and no effort. Both belong to server wiring.
 - `docs/architecture.md` still calls the combat design an early draft.
-- A server stores the built-in person on first start, so an existing
-  server's person has no dodge and no effort. Part of the same server
-  wiring problem.
