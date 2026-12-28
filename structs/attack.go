@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"math"
 	"math/rand/v2"
+	"slices"
 	"time"
 )
 
@@ -175,8 +176,8 @@ func overwork(ctx Context, effort Requirement, uses float64, who *Object) {
 type Stance struct {
 	Attack, Parry, Dodge, Block float64
 	// Challenge is rolled once for every attack the fighter makes and
-	// once for every attack made on them. Without one the modifiers
-	// apply as written.
+	// once for every attack made on them, if the stance changes the
+	// attack or a defence they have. Without one the modifiers apply as written.
 	Challenge Challenge
 	// Time is how long, in seconds, the stance takes to get into on an
 	// even roll of the challenge.
@@ -189,6 +190,15 @@ func (s Stance) hold(ctx Context, who *Object, targetID string, rng *rand.Rand) 
 		return 0.5
 	}
 	return Quality(s.Challenge.Check(ctx, who, targetID, rng))
+}
+
+// attack is the levels the stance changes an attack by this time. A stance
+// that does not change attacks is not rolled for one.
+func (s Stance) attack(ctx Context, who *Object, targetID string, rng *rand.Rand) float64 {
+	if s.Attack == 0 {
+		return 0
+	}
+	return modifier(s.Attack, s.hold(ctx, who, targetID, rng))
 }
 
 // modifier scales a stance modifier by how well the stance is held: a bonus
@@ -372,7 +382,8 @@ type Armour struct {
 	// against.
 	Protection map[string]float64
 	// Use is the wearer's skill against how awkward the armour is, rolled
-	// for each blow that reaches the layer. Its cost comes off the
+	// for each blow that reaches the layer with something it protects
+	// against. Its cost comes off the
 	// protection. No challenge means the armour protects at its written
 	// levels for anyone.
 	Use Requirement
@@ -387,6 +398,17 @@ type Armour struct {
 	// Gear is the worn item. It is worn by the damage it stopped and did
 	// not deflect.
 	Gear
+}
+
+// covers reports whether the layer protects against any of the damage
+// types the blow still has force in.
+func (a Armour) covers(forces map[string]float64) bool {
+	for damageType, force := range forces {
+		if _, protects := a.Protection[damageType]; protects && force > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // stops returns the force the layer takes from a blow of one damage type,
@@ -845,17 +867,10 @@ func (a *Attack) land(ctx Context, attacker, defender *Object, cfg BodyConfig, l
 		forces[damageType] = left * amount / written
 	}
 	reached := false
-	remaining := func() float64 {
-		sum := 0.0
-		for _, force := range forces {
-			sum += force
-		}
-		return sum
-	}
 	for _, layer := range layers {
-		// A layer is a phase: one the blow does not reach, or that is
-		// broken, is not rolled.
-		if layer.Broken() || remaining() <= 0 {
+		// A layer is a phase: one that is broken, or that can stop
+		// nothing of what is left of the blow, is not rolled.
+		if layer.Broken() || !layer.covers(forces) {
 			continue
 		}
 		reached = true
@@ -874,7 +889,10 @@ func (a *Attack) land(ctx Context, attacker, defender *Object, cfg BodyConfig, l
 		}
 		layer.wear(ctx, stopped, rng)
 	}
-	through := remaining()
+	through := 0.0
+	for _, force := range forces {
+		through += force
+	}
 	if reached {
 		result.Removed[ArmourPhase] = left - through
 	}
@@ -996,10 +1014,14 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 	// against, unless an earlier roll of the attacker named them.
 	handicapped := a.handicap(act, attacker, defender.Unsafe.ID, rng)
 	attackLevel := attacker.EffectiveSkills(act, a.Skills) - a.distancePenalty(rules, distance) - a.MovePenalty*a.Moved - a.Penalty - a.Weapon.penalty(act) - handicapped - a.Effort.cost(act, attacker, defender.Unsafe.ID, 1+a.Overwork, rng) +
-		modifier(a.Stance.Attack, a.Stance.hold(act, attacker, defender.Unsafe.ID, rng))
+		a.Stance.attack(act, attacker, defender.Unsafe.ID, rng)
 	aimed, aimCost := aim.roll(act, attacker, defender.Unsafe.ID, a.Handling+a.Penalty, rng)
 	attackLevel -= aimCost
-	guard = defences.Stance.hold(act, defender, attacker.Unsafe.ID, rng)
+	// A stance that changes none of the defences the defender has is
+	// not rolled for the blow.
+	if slices.ContainsFunc(phases, func(p phase) bool { return defences.Stance.defence(p.name) != 0 }) {
+		guard = defences.Stance.hold(act, defender, attacker.Unsafe.ID, rng)
+	}
 	var protected float64
 	protected, protectCost = defences.Protect.roll(act, defender, attacker.Unsafe.ID, 0, rng)
 	tired = defences.Effort.cost(act, defender, attacker.Unsafe.ID, 1, rng)

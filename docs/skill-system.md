@@ -115,7 +115,10 @@ A roll can state a *charge*: how many uses it is worth in tiring its
 skills. A charge of 2 tires a skill as two uses in the same instant
 would, without the second roll finding it spent. It trains the skill
 once. In an action the charges that rolls state add up, and the skill
-tires by their sum, and at least as by one use. Combat states charges for
+tires by their sum, and at least as by one use. A charge above 1 only
+shows on a skill with a recharge time and a reuse above 0: without a
+recharge time nothing tires the skill, and without a reuse one use
+already spends it. Combat states charges for
 [effort](combat-system.md#effort); scripts cannot state one yet.
 
 Calling `Act` on a context that is already an action returns the same

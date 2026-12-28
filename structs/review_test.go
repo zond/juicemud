@@ -184,3 +184,50 @@ func TestArmourTheBlowDoesNotReachIsNotRolled(t *testing.T) {
 		}
 	}
 }
+
+func TestArmourAgainstADamageTypeItDoesNotCoverIsNotRolled(t *testing.T) {
+	mail := plate(10)
+	mail.Use = Requirement{Challenge: Challenge{Skills: map[string]bool{"armour": true}}, Penalty: 10}
+	torch := *testSword
+	torch.Damage = map[string]float64{"fire": 20}
+	got, defender := armoured(t, &torch, map[string][]Armour{"torso": {mail}})
+	if _, found := got.Removed[ArmourPhase]; found {
+		t.Errorf("armour is in the record of a blow it does not protect against: %v", got.Removed)
+	}
+	if defender.Unsafe.Skills["armour"].LastUsedAt != 0 {
+		t.Errorf("the use skill of armour that could stop nothing was rolled")
+	}
+}
+
+func TestAStanceIsRolledOnlyForTheSideItChanges(t *testing.T) {
+	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
+	held := Challenge{Skills: map[string]bool{"stance": true}}
+	rolled := func(stance Stance) (attacking, defending bool) {
+		attacker := fighter("a", 100, map[string]float32{"sword": 10})
+		defender := fighter("d", 1000, map[string]float32{"dodge": 10})
+		swing := *testSword
+		swing.Stance = stance
+		defences := Defences{Dodge: testDodge.Dodge, Stance: stance}
+		swing.Resolve(Act(ctx), attacker, defender, defences, 0, fixedRng(t, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5))
+		return attacker.Unsafe.Skills["stance"].LastUsedAt != 0, defender.Unsafe.Skills["stance"].LastUsedAt != 0
+	}
+	parrying := func(stance Stance) bool {
+		defender := fighter("d", 1000, map[string]float32{"parry": 10, "dodge": 10})
+		defences := Defences{Parry: Defence{Skills: map[string]bool{"parry": true}}, Dodge: testDodge.Dodge, Stance: stance}
+		testSword.Resolve(Act(ctx), fighter("a", 100, map[string]float32{"sword": 10}), defender, defences, 0, fixedRng(t, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5))
+		return defender.Unsafe.Skills["stance"].LastUsedAt != 0
+	}
+	if !parrying(Stance{Parry: 3, Challenge: held}) {
+		t.Errorf("a stance for parrying only was not rolled by a defender who parries")
+	}
+	if attacking, defending := rolled(Stance{Attack: 3, Challenge: held}); !attacking || defending {
+		t.Errorf("a stance for attack only: rolled by the attacker %v and the defender %v, want only the attacker", attacking, defending)
+	}
+	if attacking, defending := rolled(Stance{Dodge: 3, Challenge: held}); attacking || !defending {
+		t.Errorf("a stance for dodging only: rolled by the attacker %v and the defender %v, want only the defender", attacking, defending)
+	}
+	// The defender dodges and has nothing to parry or block with.
+	if attacking, defending := rolled(Stance{Parry: 3, Block: 3, Challenge: held}); attacking || defending {
+		t.Errorf("a stance for parry and block only, on one who can do neither: rolled by the attacker %v and the defender %v, want neither", attacking, defending)
+	}
+}

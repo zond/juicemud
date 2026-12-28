@@ -142,21 +142,6 @@ settle the distance before it, which can roll footwork and effort for
 both, and nothing makes a hopeless attack wait: a fist beside a sword
 tries every time it comes due.
 
-**A40. Charge does nothing for a skill with a reuse of 0 (review).**
-One use already spends such a skill, so two uses' worth leave it the
-same: a missing hand and a move before a blow then cost no extra
-effort. The design says stamina has a reuse near 1, but nothing says
-charge depends on it. Say so, or let charge lengthen the recovery too.
-
-**A41. A stance is rolled for a side it does not change (review).** A
-defender in a stance that only changes attacks rolls it on every blow
-received, and an attacker in one that only changes defences on every
-attack. It trains the stance skill and changes nothing, unlike aim,
-protection and distance, where a try that can change nothing is not
-rolled. Skip the roll, or write down why a stance is different. The
-same goes for armour that protects against none of a blow's damage
-types, as mail against fire: its use skill is rolled.
-
 ## B. Results that look wrong
 
 **B2. Footwork decides a fight between weapons of different length.** A

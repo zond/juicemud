@@ -138,11 +138,11 @@ Rolls are made at the moment of the action they affect:
 | Power | Once per blow that gets through, if the attack names power skills |
 | Speed | Once per attack or step back, to time the next one, and once when a fighter takes up a weapon or a target |
 | Movement speed | Once each time a fighter moves to change the distance |
-| Armour use | Once per layer, per hit that reaches it |
+| Armour use | Once per layer, per hit that reaches it with a damage type the layer protects against |
 | Multi wielding | Once per attack, except the main one, made while attacking with more than one part |
 | Multi targeting | Once per attack, except the main one, made while aiming at more than one target |
 | Healing | Once per hit taken |
-| Stance | Once per attack made or received, and once when the stance is taken |
+| Stance | Once per attack made if the stance changes attacks, once per attack received if it changes a defence the fighter has, and once when the stance is taken |
 | Aim | Once per attack made while aiming at parts |
 | Protect | Once per attack received while protecting parts |
 
@@ -195,7 +195,9 @@ it their charges add up, so a fighter who moves and strikes tires as by
 two uses of stamina, and both rolls see the stamina they began with.
 
 Stamina is an ordinary skill with a long recharge time, and a reuse near
-1, so that one use takes little of it. A rested fighter
+1, so that one use takes little of it. With the reuse of 0 that a skill
+has when none is set, one use spends it all, and a charge above 1 can
+take no more. A rested fighter
 with trained stamina almost never rolls below even. Each use wears stamina
 down a little, and when it has sunk to the level of the challenge half the
 rolls cost something. So tiring does nothing for a while and then weighs on
@@ -411,7 +413,8 @@ An armour type has:
 - a [load](#effort): how much work it is to fight in,
 - a deflection share, from 0 to 1.
 
-When the force reaches a layer, the wearer rolls the use requirement. Each
+When the force reaches a layer that protects against any of its damage
+types, the wearer rolls the use requirement. Each
 protection level is lowered by what it costs, by the
 armour's [condition penalty](#condition), and by the attack's penetration for
 that damage type (a number of levels written on the attack).
@@ -1019,7 +1022,9 @@ A stance has modifiers, in skill levels, for attack, parry, dodge and block,
 and a challenge. Each stance has its own skill, so a fighter learns the
 stances that suit them. The challenge is rolled once per attack for each side: the
 attacker's roll scales their attack modifier, the defender's scales their
-defence modifiers. Bonuses are multiplied by twice the quality, and
+defence modifiers. A side the stance does not change does not roll: a
+stance for attack only on a blow received, or one for parrying only on
+a fighter with nothing to parry with. Bonuses are multiplied by twice the quality, and
 penalties by twice (1 − quality), so a penalty never becomes a bonus.
 
 Taking a stance takes time, and the same challenge is rolled once to decide
