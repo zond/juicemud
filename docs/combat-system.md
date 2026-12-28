@@ -188,32 +188,35 @@ being worn out can cost at most.
 - A worse one lowers the attack, every defence against that blow, or the
   footwork roll, by more the worse it is, up to the penalty.
 
-Work tires by the time it takes. When a fighter works, they have worked
-since they last did: the time since their effort skills were last used.
-A second of work is one [use](skill-system.md#actions) of those skills.
+Work tires by the time it takes. Each piece of work covers a stretch of
+time, and a fighter pays for the part of it they have not paid for
+already. A second of it is one [use](skill-system.md#actions) of the
+effort skills.
 
-No work is longer than what it was for:
+| Work | The stretch it covers |
+|---|---|
+| A blow, for the attacker | From the blow until they can strike again, as [rolled](#timing) for that blow |
+| Warding off a blow | The same stretch as the blow |
+| Warding off a [missile](#missiles) | A second from the shot, or the time of the shot if that is less: it presses nobody, and the time is the shooter's own |
+| A move or a struggle over the distance | The time the fighter had for it, up to now: the time since the two last settled their distance |
 
-- A blow is at most the time it took: the time until the fighter can
-  strike again, as [rolled](#timing) for that blow.
-- Warding off a blow is at most as long as the blow. Warding off a
-  [missile](#missiles) is at most a second: it presses nobody, and
-  the time is the shooter's own.
-- A move or a struggle over the distance is at most the time the
-  fighter had for it: the time since the two last settled their
-  distance. Standing at the distance one wants is no work.
+Standing at the distance one wants is no work.
 
-So a fighter in the thick of it tires about by the clock, whatever they
-do in those seconds: a move and the blow it is made for are the same
-seconds, and so are two blows warded off in one instant. Many opponents
-wear a fighter down by making the fight long and leaving no pause in
-it, not by each costing more. The first blow after a rest costs the one
-who strikes it and the one who wards it off the same.
+So a fighter in the thick of it tires by the clock, whatever they do in
+those seconds. A move between two blows is paid for with the blows, and
+so are an arrow between them and a second blow in the same instant.
+Many opponents wear a fighter down by making the fight long and leaving
+no pause in it, not by each costing more. A rest between blows is
+never counted: no blow covers it.
 
-It is not exact. The first blow after a rest is paid for ahead, and a
-slow blow followed by a quick one is paid for less than it took. And
-the limit of a move is what the caller says the fighter had, which
-must leave out time they were not fighting.
+A blow is paid for ahead: one who strikes and then stops has paid for
+the time until they could have struck again. And stamina does not start
+to come back until the work that is paid for has ended.
+
+The time of a move is what the caller says the fighter had, which must
+leave out time they were not fighting. And a fighter remembers only
+the time they have paid up to, so work must be told in the order it was
+done: a move that ended before a blow already paid for is free.
 
 An attack that cannot reach is not made, and no effort is rolled for the
 blow. Settling the distance before it is work like any other.
@@ -564,8 +567,8 @@ the weapon skill can be rolled for the force of a blow and again for its
 power, and a body that dodges with its footwork skill has it for the
 dodge after a struggle over the distance.
 
-The [work](#effort) in an action is done in the same seconds, and is
-paid for once.
+The [work](#effort) in an action is paid for once: each piece pays for
+what the ones before it left unpaid.
 
 Two attacks in the same instant are two actions. With two weapons, the
 second finds every skill the first used spent, if the skill has a
@@ -1193,6 +1196,7 @@ line on what its simulation showed and what changed because of it, under
 | 37 | Work tires by the time it takes | Who tires faster, and does a short move still cost a whole use? | accepted |
 | 38 | A blow and warding it off are work for the time the blow took | Does striking still cost less than warding off? | accepted |
 | 39 | Each second of work is paid once: work is the time since the fighter last worked, and a second is one use | Does anything but the pace of tiring move? | accepted |
+| 40 | Work covers a stretch of time, and each stretch is paid once | Does anything move? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -2942,3 +2946,31 @@ it had 0.95 for each use of 3 seconds, to tire about as fast as before.
   anyway. No simulated fight has an archer and stamina: unit tests
   only.
 - Accepted.
+
+### Step 40: each stretch of work is paid once
+
+Step 39 let a piece of work pay for the time since the fighter last
+worked, at most its own length, and then started the clock again. A
+short piece between two long ones wrote the rest off: one who warded
+off blows of 4.5 seconds for 18 seconds paid 18 uses, and 13 with an
+arrow between each two. Now each piece of work covers a stretch of
+time, and a fighter pays for the part not paid for already.
+
+2,000 fights each, with stamina.
+
+| Fight | Step 40 | Step 39 |
+|---|---|---|
+| even sword fight: A wins | 49% | 49% |
+| 8 better at everything against a line of 20: opponents beaten | 14.5 | 15.0 |
+| 5 better at everything against a line of 20: opponents beaten | 7.5 | 7.7 |
+| spear against sword and shield: A wins | 54% | 54% |
+| flee in mail from a sword: escaped | 66% | 68% |
+| sword in mail, from three fights, against fresh sword: A wins | 50% | 54% |
+
+- One fight moved by more than 2.5 points, the last in the table.
+  Without stamina nothing moved.
+- Fighters tire a little faster: seconds that were written off are
+  paid.
+- No simulated fight has an arrow between two blows with stamina: the
+  case that started this is in the unit tests only.
+

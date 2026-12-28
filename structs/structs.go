@@ -72,12 +72,12 @@ type skillUse struct {
 	// coeff is the recharge coefficient that roll found it at.
 	rolled bool
 	coeff  float64
-	// uses is how many uses the time worked in the action is worth, and
-	// extra how many more its overwork is, if stated says any work was
-	// stated: see Action.work.
+	// uses is how many uses the work in the action is worth, if stated
+	// says any work was stated, and until is the time the skill's work
+	// is paid for up to: see Action.work.
 	uses   float64
-	extra  float64
 	stated bool
+	until  int64
 }
 
 // left is the share of the skill that is left right after the action so
@@ -87,7 +87,7 @@ type skillUse struct {
 func (u *skillUse) left(sk SkillConfig) float32 {
 	uses := 1.0
 	if u.stated && sk.Recharge > 0 {
-		uses = u.uses + u.extra
+		uses = u.uses
 	}
 	return float32(u.coeff * math.Pow(sk.Reuse, uses))
 }
@@ -114,7 +114,7 @@ func actionOf(ctx Context) *Action {
 // use returns the object's use of the skill in the action. A nil action
 // sees every use as the first.
 func (a *Action) use(object string, skill *Skill) *skillUse {
-	fresh := &skillUse{lastUsedAt: skill.LastUsedAt, lastBase: skill.LastBase}
+	fresh := &skillUse{lastUsedAt: skill.LastUsedAt, lastBase: skill.LastBase, until: Timestamp(skill.LastUsedAt).Nanoseconds()}
 	if a == nil {
 		return fresh
 	}
@@ -127,32 +127,38 @@ func (a *Action) use(object string, skill *Skill) *skillUse {
 }
 
 // work says that who did work in the action that these skills are rolled
-// for: for the time since each was last used, at most limit. A second of
-// work is one use. Several pieces of work in one action are done in the
-// same seconds, so the longest of them counts.
+// for, over the stretch of time between from and to, counted from now.
+// The skills pay for the part of the stretch they have not paid for
+// already: a second of it is one use. A skill's LastUsedAt is then the
+// end of the work it has paid for, which can be after now.
+//
+// A skill keeps only that end, so all time before it counts as paid.
+// Work must be said in the order it was done: a stretch that ends before
+// one already said is free.
 //
 // overwork is how many times more work than plain work it was, on top:
-// that much of limit is added for each piece, whatever else the fighter
-// did in those seconds.
+// that much of the stretch is added, whatever of it was paid already.
 //
-// It may come before or after the rolls that name the skills. A limit of
-// 0 says the work took no time, and a roll for it then tires nothing.
+// It may come before or after the rolls that name the skills. A stretch
+// of no time says there was no work, and a roll for it then tires
+// nothing.
 // Caller must hold write access to who.
-func (a *Action) work(who *Object, skills map[string]bool, limit time.Duration, overwork float64) {
-	now := Stamp(a.Now())
+func (a *Action) work(who *Object, skills map[string]bool, from, to time.Duration, overwork float64) {
+	now := Stamp(a.Now()).Nanoseconds()
 	for name := range skills {
 		skill := who.Unsafe.Skills[name]
 		skill.Name = name
 		use := a.use(who.Unsafe.ID, &skill)
-		worked := limit
-		if use.lastUsedAt != 0 {
-			worked = min(worked, time.Duration(now.Nanoseconds()-Timestamp(use.lastUsedAt).Nanoseconds()))
+		start, end := max(now+from.Nanoseconds(), use.until), now+to.Nanoseconds()
+		if end > start {
+			use.uses += time.Duration(end - start).Seconds()
+			use.until = end
 		}
-		use.uses = max(use.uses, worked.Seconds())
-		use.extra += limit.Seconds() * overwork
+		use.uses += (to - from).Seconds() * overwork
 		use.stated = true
 		if use.rolled {
 			skill.LastBase = use.left(a.ServerConfig().GetSkillConfig(name))
+			skill.LastUsedAt = uint64(max(now, use.until))
 			who.Unsafe.Skills[name] = skill
 		}
 	}
@@ -655,7 +661,7 @@ func (o *Object) roll(ctx Context, skills map[string]bool, target string, precom
 		// Update state after learning
 		use.coeff = skill.rechargeCoeff(ctx, recoveryTime)
 		skill.LastBase = use.left(ctx.ServerConfig().GetSkillConfig(name))
-		skill.LastUsedAt = at.Uint64()
+		skill.LastUsedAt = uint64(max(at.Nanoseconds(), use.until))
 
 		o.Unsafe.Skills[name] = skill
 	}
@@ -1136,10 +1142,16 @@ type SkillConfig struct {
 	Forget SkillDuration
 }
 
+// sinceLastUse is the nanoseconds since the skill was last used. Work
+// that is paid for ahead has not ended yet, see Action.work: until it
+// has, no time has passed.
+func (s *Skill) sinceLastUse(at Timestamp) int64 {
+	return max(0, at.Nanoseconds()-Timestamp(s.LastUsedAt).Nanoseconds())
+}
+
 // specificRecharge computes the base recharge coefficient (0-1) using a square curve.
 func (s *Skill) specificRecharge(at Timestamp, recharge SkillDuration) float64 {
-	nanosSinceLastUse := at.Nanoseconds() - Timestamp(s.LastUsedAt).Nanoseconds()
-	rechargeFraction := float64(nanosSinceLastUse) / float64(recharge.Nanoseconds())
+	rechargeFraction := float64(s.sinceLastUse(at)) / float64(recharge.Nanoseconds())
 	// Square curve: recharges fast at the end, at 0.5 gives 0.25, at 1.0 gives 1.0
 	return math.Min(1, rechargeFraction*rechargeFraction)
 }
@@ -1202,9 +1214,7 @@ func (s *Skill) practicalPostForget(ctx Context) float64 {
 	if config.Forget == 0 {
 		return float64(s.Practical)
 	}
-	at := Stamp(ctx.Now())
-	nanosSinceLastUse := at.Nanoseconds() - Timestamp(s.LastUsedAt).Nanoseconds()
-	forgetFraction := float64(nanosSinceLastUse) / float64(config.Forget.Nanoseconds())
+	forgetFraction := float64(s.sinceLastUse(Stamp(ctx.Now()))) / float64(config.Forget.Nanoseconds())
 	forgetCoeff := 1 + (-1 / (1 + math.Exp(8-8*forgetFraction))) + (1 / math.Exp(8))
 	permanentSkill := 0.5 * s.Theoretical
 	forgettableSkill := float64(s.Practical - permanentSkill)

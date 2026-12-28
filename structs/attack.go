@@ -586,12 +586,12 @@ type Footing struct {
 
 // stride is how many metres the fighter covers in the time they have had.
 // Their speed and effort are rolled only if they have had any, and it is
-// then work for no longer than that.
+// then work for that time.
 func (f Footing) stride(act *Action, who *Object, targetID string, rng *rand.Rand) float64 {
 	if f.Time <= 0 {
 		return 0
 	}
-	act.work(who, f.Effort.Challenge.Skills, f.Time, 0)
+	act.work(who, f.Effort.Challenge.Skills, -f.Time, 0, 0)
 	return who.Speed(act, targetID, f.Effort, rng) * f.Time.Seconds()
 }
 
@@ -694,7 +694,7 @@ type Settled struct {
 //
 // Moving and struggling are work: each fighter who does either rolls their
 // effort, and what it costs comes off their roll. It tires them for the
-// time since they last worked, at most the time they had, see
+// time they had, as far as they have not paid for it already, see
 // Action.work.
 //
 // Each fighter has had Footing.Time to move in.
@@ -705,8 +705,8 @@ type Settled struct {
 // Caller must hold write access to both objects. rng must not be nil.
 func Approach(act *Action, attacker, defender *Object, mine, theirs Footing, distance float64, rng *rand.Rand) Settled {
 	// Settling is no work of its own: moving and struggling are.
-	act.work(attacker, mine.Effort.Challenge.Skills, 0, 0)
-	act.work(defender, theirs.Effort.Challenge.Skills, 0, 0)
+	act.work(attacker, mine.Effort.Challenge.Skills, 0, 0, 0)
+	act.work(defender, theirs.Effort.Challenge.Skills, 0, 0, 0)
 	if len(theirs.Skills) == 0 {
 		to := mine.walk(act, attacker, defender.Unsafe.ID, distance, mine.Distance, rng)
 		return Settled{Distance: to, Attacker: math.Abs(to - distance)}
@@ -737,8 +737,8 @@ func Approach(act *Action, attacker, defender *Object, mine, theirs Footing, dis
 		mine.Time = time.Duration(float64(mine.Time) * left)
 		theirs.Time = time.Duration(float64(theirs.Time) * left)
 	}
-	act.work(attacker, mine.Effort.Challenge.Skills, mine.Time, 0)
-	act.work(defender, theirs.Effort.Challenge.Skills, theirs.Time, 0)
+	act.work(attacker, mine.Effort.Challenge.Skills, -mine.Time, 0, 0)
+	act.work(defender, theirs.Effort.Challenge.Skills, -theirs.Time, 0, 0)
 	myLevel := attacker.EffectiveSkills(act, mine.Skills) - mine.Effort.cost(act, attacker, defender.Unsafe.ID, rng)
 	theirLevel := defender.EffectiveSkills(act, theirs.Skills) - theirs.Effort.cost(act, defender, attacker.Unsafe.ID, rng)
 	myRoll := attacker.Roll(act, mine.Skills, defender.Unsafe.ID, myLevel, theirLevel, rng)
@@ -1080,16 +1080,16 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 	}
 
 	result.Next = a.interval(act, attacker, defender.Unsafe.ID, handicapped, rng)
-	// Neither has worked for longer than the blow took. A missile
-	// presses nobody, and the time is the shooter's own to reload:
-	// warding it off is the work of a moment, no more than the second
-	// of a roll that says nothing.
+	// The blow keeps both at work until the attacker can strike again.
+	// A missile presses nobody, and the time is the shooter's own to
+	// reload: warding it off is the work of a moment, no more than the
+	// second of a roll that says nothing.
 	warding := result.Next
 	if a.Missile {
 		warding = min(warding, time.Second)
 	}
-	act.work(attacker, a.Effort.Challenge.Skills, result.Next, a.Overwork)
-	act.work(defender, defences.Effort.Challenge.Skills, warding, overworked)
+	act.work(attacker, a.Effort.Challenge.Skills, 0, result.Next, a.Overwork)
+	act.work(defender, defences.Effort.Challenge.Skills, 0, warding, overworked)
 	// A parry opens the attacker by knocking the weapon they hold out of
 	// line. A missile has left their hands.
 	if result.StoppedBy == ParryPhase && !a.Missile {

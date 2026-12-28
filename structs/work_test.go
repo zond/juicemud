@@ -23,28 +23,32 @@ func worked(t *testing.T, after time.Duration, work func(act *Action, o *Object)
 	return float64(o.Unsafe.Skills["stamina"].LastBase), found
 }
 
-// Work is the time since the skill was last used, at most what the action
-// took, and a second of it is one use.
-func TestWorkIsTheTimeSinceTheSkillWasLastUsed(t *testing.T) {
+// Work covers a stretch of time, and a skill pays for the part of it that
+// it has not paid for already: a second of it is one use. The skill was
+// last used 3 s before the action.
+func TestWorkIsTheStretchNotPaidForAlready(t *testing.T) {
+	const s = time.Second
 	roll := func(act *Action, o *Object) { testEffort.cost(act, o, "d", fixedRng(t, 0.5, 0.5)) }
-	work := func(limit time.Duration, overwork float64) func(act *Action, o *Object) {
-		return func(act *Action, o *Object) { act.work(o, testEffort.Challenge.Skills, limit, overwork) }
+	work := func(from, to time.Duration, overwork float64) func(act *Action, o *Object) {
+		return func(act *Action, o *Object) { act.work(o, testEffort.Challenge.Skills, from, to, overwork) }
 	}
 	for name, c := range map[string]struct {
 		work []func(act *Action, o *Object)
 		uses float64
 	}{
 		"a roll alone is one use":             {[]func(*Action, *Object){roll}, 1},
-		"3 s since the last use":              {[]func(*Action, *Object){roll, work(10*time.Second, 0)}, 3},
-		"no longer than the action took":      {[]func(*Action, *Object){roll, work(2*time.Second, 0)}, 2},
-		"stated before the roll":              {[]func(*Action, *Object){work(2*time.Second, 0), roll}, 2},
-		"the same seconds are paid once":      {[]func(*Action, *Object){work(time.Second, 0), roll, work(2*time.Second, 0), work(time.Second, 0)}, 2},
-		"an action that took no time is none": {[]func(*Action, *Object){roll, work(0, 0)}, 0},
-		"overwork adds its share of the time": {[]func(*Action, *Object){roll, work(2*time.Second, 1.5)}, 5},
-		"of all the time, also what is paid":  {[]func(*Action, *Object){roll, work(10*time.Second, 1)}, 13},
-		"and for each piece of work":          {[]func(*Action, *Object){roll, work(3*time.Second, 0), work(time.Second, 1), work(2*time.Second, 0.5)}, 5},
+		"back to the last use and no further": {[]func(*Action, *Object){roll, work(-10*s, 0, 0)}, 3},
+		"the stretch that led up to now":      {[]func(*Action, *Object){roll, work(-2*s, 0, 0)}, 2},
+		"a stretch ahead":                     {[]func(*Action, *Object){roll, work(0, 2*s, 0)}, 2},
+		"stated before the roll":              {[]func(*Action, *Object){work(0, 2*s, 0), roll}, 2},
+		"the same seconds are paid once":      {[]func(*Action, *Object){work(0, s, 0), roll, work(0, 2*s, 0), work(0, s, 0)}, 2},
+		"a move and then a blow add up":       {[]func(*Action, *Object){roll, work(-2*s, 0, 0), work(0, 2*s, 0)}, 4},
+		"a stretch of no time is no work":     {[]func(*Action, *Object){roll, work(0, 0, 0)}, 0},
+		"overwork adds its share of the time": {[]func(*Action, *Object){roll, work(0, 2*s, 1.5)}, 5},
+		"also of time that is paid already":   {[]func(*Action, *Object){roll, work(-10*s, 0, 1)}, 13},
+		"and for each piece of work":          {[]func(*Action, *Object){roll, work(0, 2*s, 0), work(0, 2*s, 1), work(0, s, 0.5)}, 4.5},
 	} {
-		left, found := worked(t, 3*time.Second, func(act *Action, o *Object) {
+		left, found := worked(t, 3*s, func(act *Action, o *Object) {
 			for _, work := range c.work {
 				work(act, o)
 			}
@@ -55,8 +59,50 @@ func TestWorkIsTheTimeSinceTheSkillWasLastUsed(t *testing.T) {
 	}
 
 	// Work without a roll leaves the skill as it was.
-	if left, _ := worked(t, 3*time.Second, work(2*time.Second, 0)); left != 0.5 {
+	if left, _ := worked(t, 3*s, work(0, 2*s, 0)); left != 0.5 {
 		t.Errorf("work without a roll left %v of the stamina, want the 0.5 from before", left)
+	}
+}
+
+// Work that is paid for ahead has not ended: until it has, the skill does
+// not come back, more work in that time is paid for already, and another
+// roll does not bring the end closer.
+func TestWorkPaidAheadLastsUntilItsEnd(t *testing.T) {
+	config := testConfig()
+	config.SetSkillConfig("stamina", SkillConfig{Recharge: 10, Reuse: 0.5})
+	start := time.Unix(1000, 0)
+	o := fighter("a", 100, map[string]float32{"stamina": 10})
+	at := func(after time.Duration, work func(act *Action)) (left, found float64) {
+		ctx := newTestContext(config, start.Add(after))
+		skill := o.Unsafe.Skills["stamina"]
+		found = skill.rechargeCoeff(ctx, 0)
+		act := Act(ctx)
+		testEffort.cost(act, o, "d", fixedRng(t, 0.5, 0.5))
+		work(act)
+		return float64(o.Unsafe.Skills["stamina"].LastBase), found
+	}
+	at(0, func(act *Action) { act.work(o, testEffort.Challenge.Skills, 0, 4*time.Second, 0) })
+	if got, want := o.Unsafe.Skills["stamina"].LastUsedAt, Stamp(start.Add(4*time.Second)).Uint64(); got != want {
+		t.Fatalf("work for 4 s was last used at %v, want its end at %v", got, want)
+	}
+	// 2 s in, nothing has come back, and a stretch inside the 4 s is paid.
+	left, found := at(2*time.Second, func(act *Action) { act.work(o, testEffort.Challenge.Skills, -time.Second, time.Second, 0) })
+	if !near(found, 1.0/16) || !near(left, found) {
+		t.Errorf("2 s into work of 4 s the stamina was at %v and then %v, want 1/16 for both", found, left)
+	}
+	// A plain roll in that time says nothing of its time, so it is one
+	// use, and leaves the end.
+	if left, found := at(3*time.Second, func(*Action) {}); !near(left, found/2) {
+		t.Errorf("a plain roll 3 s in left %v of %v, want half: it says nothing of its time", left, found)
+	}
+	if got, want := o.Unsafe.Skills["stamina"].LastUsedAt, Stamp(start.Add(4*time.Second)).Uint64(); got != want {
+		t.Errorf("a roll 3 s into work of 4 s moved its end to %v, want %v", got, want)
+	}
+	// It comes back from the end of the work, not from the last roll.
+	skill := o.Unsafe.Skills["stamina"]
+	base := float64(skill.LastBase)
+	if got, want := skill.rechargeCoeff(newTestContext(config, start.Add(9*time.Second)), 0), base+(1-base)*0.25; !near(got, want) {
+		t.Errorf("5 s after the end of the work the stamina is at %v, want %v", got, want)
 	}
 }
 
@@ -67,7 +113,7 @@ func TestWorkOfASkillNeverUsedIsTheTimeOfTheAction(t *testing.T) {
 	o := fighter("a", 100, map[string]float32{"stamina": 10})
 	act := Act(newTestContext(config, time.Unix(1000, 0)))
 	testEffort.cost(act, o, "d", fixedRng(t, 0.5, 0.5))
-	act.work(o, testEffort.Challenge.Skills, 3*time.Second, 0)
+	act.work(o, testEffort.Challenge.Skills, 0, 3*time.Second, 0)
 	if got := o.Unsafe.Skills["stamina"].LastBase; got != 0.125 {
 		t.Errorf("3 s of work left %v of a fresh skill, want 0.125", got)
 	}
@@ -84,7 +130,7 @@ func TestWorkBeforeTheRollLeavesForgettingToTheRoll(t *testing.T) {
 		testEffort.cost(newTestContext(config, start), o, "d", fixedRng(t, 0.5, 0.5))
 		act := Act(newTestContext(config, start.Add(10000*time.Second)))
 		if early {
-			act.work(o, testEffort.Challenge.Skills, time.Second, 0)
+			act.work(o, testEffort.Challenge.Skills, 0, time.Second, 0)
 		}
 		testEffort.cost(act, o, "d", fixedRng(t, 0.5, 0.5))
 		return o.Unsafe.Skills["stamina"].Practical
@@ -103,7 +149,7 @@ func TestWorkLeavesASkillWithoutRechargeAtOneUse(t *testing.T) {
 		o := fighter("a", 100, map[string]float32{"stamina": 10})
 		act := Act(newTestContext(config, time.Unix(1000, 0)))
 		testEffort.cost(act, o, "d", fixedRng(t, 0.5, 0.5))
-		act.work(o, testEffort.Challenge.Skills, limit, 0)
+		act.work(o, testEffort.Challenge.Skills, 0, limit, 0)
 		if got := o.Unsafe.Skills["stamina"].LastBase; got != 0.5 {
 			t.Errorf("a skill without recharge has %v left after %v of work, want the 0.5 of one use", got, limit)
 		}
@@ -152,9 +198,9 @@ func uses(share float64) float64 {
 	return -math.Log2(share)
 }
 
-// Each of the two in a blow pays for the seconds since they last worked,
-// once, and never for more than the blow took.
-func TestABlowIsWorkForTheTimeSinceTheLast(t *testing.T) {
+// A blow keeps both at work until the attacker can strike again, and
+// each pays for the part of that they have not paid for.
+func TestABlowIsWorkUntilTheNextCanCome(t *testing.T) {
 	e := newExchange(t)
 	// The first blow of rested fighters is the work of the 2 s it takes.
 	if a, d, _ := e.blow(0); !near(uses(a), 2) || !near(uses(d), 2) {
@@ -214,24 +260,30 @@ func TestTooFewHandsAreMoreWork(t *testing.T) {
 	}
 }
 
-// A move and the blow it is made for are done in the same seconds.
-func TestAMoveAndABlowAreTheSameSeconds(t *testing.T) {
-	left := func(distance float64) float64 {
-		e := newExchange(t)
-		ctx := newTestContext(e.config, time.Unix(1000, 0))
+// A move in the seconds that a blow has paid for is no more work, and a
+// move before the first blow is.
+func TestAMoveIsPaidOnceWithTheBlows(t *testing.T) {
+	e := newExchange(t)
+	strike := func(at time.Duration, distance float64) float64 {
+		ctx := newTestContext(e.config, time.Unix(1000, 0).Add(at))
+		skill := e.attacker.Unsafe.Skills["stamina"]
+		found := skill.rechargeCoeff(ctx, 0)
 		act := Act(ctx)
 		rng := fixedRng(t, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5)
 		Approach(act, e.attacker, e.defender, Footing{Distance: 1, Time: time.Second, Effort: testEffort}, Footing{}, distance, rng)
 		e.attack.Resolve(act, e.attacker, e.defender, e.defences, 0, rng)
-		return float64(e.attacker.Unsafe.Skills["stamina"].LastBase)
+		return uses(float64(e.attacker.Unsafe.Skills["stamina"].LastBase) / found)
 	}
-	if still, moved := left(1), left(3); still != 0.25 || moved != 0.25 {
-		t.Errorf("stamina has %v left after a blow and %v after a move and a blow, want the 0.25 of 2 s for both", still, moved)
+	if got := strike(0, 3); !near(got, 3) {
+		t.Errorf("a move of 1 s and a first blow of 2 s were %v uses, want 3", got)
+	}
+	if got := strike(2*time.Second, 3); !near(got, 2) {
+		t.Errorf("a move in the time of the last blow, and a blow of 2 s, were %v uses, want 2", got)
 	}
 }
 
-// Moving with no blow is work for the time since the fighter last worked,
-// at most the time they had, for both who move.
+// Moving with no blow is work for the time the fighter had, as far as it
+// is not paid for, for both who move.
 func TestMovingIsWorkForTheTimeTheFighterHad(t *testing.T) {
 	config := testConfig()
 	config.SetSkillConfig("stamina", SkillConfig{Recharge: 600, Reuse: 0.5})
@@ -267,12 +319,52 @@ func TestStandingStillIsNoWork(t *testing.T) {
 		other := fighter("d", 100, map[string]float32{"stamina": 10})
 		at := Footing{Skills: testFootwork, Distance: 1, Time: 3 * time.Second, Effort: testEffort}
 		Approach(act, o, other, at, at, 1, fixedRng(t))
-		Approach(act, other, o, at, at, 1, fixedRng(t))
 		Approach(act, o, other, Footing{Distance: 1, Time: 3 * time.Second, Effort: testEffort}, Footing{}, 1, fixedRng(t))
 		testEffort.cost(act, o, "d", fixedRng(t, 0.5, 0.5))
 	})
 	if !near(left, found) {
 		t.Errorf("%v of the stamina is left after standing for 3 s, want all of the %v", left, found)
+	}
+	// The same for the one who is approached.
+	left, found = worked(t, 3*time.Second, func(act *Action, o *Object) {
+		other := fighter("d", 100, map[string]float32{"stamina": 10})
+		at := Footing{Skills: testFootwork, Distance: 1, Time: 3 * time.Second, Effort: testEffort}
+		Approach(act, other, o, at, at, 1, fixedRng(t))
+		testEffort.cost(act, o, "d", fixedRng(t, 0.5, 0.5))
+	})
+	if !near(left, found) {
+		t.Errorf("%v of the stamina of the one approached is left after standing for 3 s, want all of the %v", left, found)
+	}
+}
+
+// A roll for work of no time is still the skill's last use.
+func TestARollForNoWorkIsStillTheLastUse(t *testing.T) {
+	config := testConfig()
+	config.SetSkillConfig("stamina", SkillConfig{Recharge: 600, Reuse: 0.5})
+	o := fighter("a", 100, map[string]float32{"stamina": 10})
+	testEffort.cost(newTestContext(config, time.Unix(1000, 0)), o, "d", fixedRng(t, 0.5, 0.5))
+	now := time.Unix(1003, 0)
+	act := Act(newTestContext(config, now))
+	testEffort.cost(act, o, "d", fixedRng(t, 0.5, 0.5))
+	act.work(o, testEffort.Challenge.Skills, 0, 0, 0)
+	if got := o.Unsafe.Skills["stamina"].LastUsedAt; got != Stamp(now).Uint64() {
+		t.Errorf("the skill was last used at %v, want now at %v", got, Stamp(now).Uint64())
+	}
+}
+
+// Work that is paid for ahead is not time away from a skill: it is not
+// forgotten backwards.
+func TestWorkPaidAheadDoesNotUnforget(t *testing.T) {
+	config := testConfig()
+	config.SetSkillConfig("stamina", SkillConfig{Recharge: 600, Reuse: 0.5, Forget: 60})
+	o := fighter("a", 100, map[string]float32{"stamina": 10})
+	for i := range 100 {
+		act := Act(newTestContext(config, time.Unix(1000+int64(i), 0)))
+		testEffort.cost(act, o, "d", fixedRng(t, 0.5, 0.5))
+		act.work(o, testEffort.Challenge.Skills, 0, 50*time.Second, 0)
+	}
+	if got := o.Unsafe.Skills["stamina"].Practical; got > 10.0001 {
+		t.Errorf("stamina of 10 is at %v after work paid ahead, want no more than it was", got)
 	}
 }
 
@@ -284,7 +376,7 @@ func TestAnAttackOutOfReachIsNoWork(t *testing.T) {
 	act := Act(newTestContext(e.config, time.Unix(1000, 0)))
 	for _, who := range []*Object{e.attacker, e.defender} {
 		testEffort.cost(act, who, "x", fixedRng(t, 0.5, 0.5))
-		act.work(who, testEffort.Challenge.Skills, time.Second, 0)
+		act.work(who, testEffort.Challenge.Skills, 0, time.Second, 0)
 	}
 	if got := e.attack.Resolve(act, e.attacker, e.defender, e.defences, 5, fixedRng(t)); !got.OutOfReach {
 		t.Fatalf("an attack from 5 m reached: %+v", got)
@@ -313,6 +405,12 @@ func TestAStruggleIsWorkForTheTimeEachHad(t *testing.T) {
 	}
 	if got := d.Unsafe.Skills["stamina"].LastBase; got != 0.125 {
 		t.Errorf("a struggle of 3 s left the other %v, want 0.125", got)
+	}
+	// The struggle is behind them: it ended now.
+	for _, who := range []*Object{a, d} {
+		if got, want := who.Unsafe.Skills["stamina"].LastUsedAt, Stamp(time.Unix(1000, 0)).Uint64(); got != want {
+			t.Errorf("%v's struggle ended at %v, want now at %v", who.Unsafe.ID, got, want)
+		}
 	}
 }
 
@@ -359,5 +457,36 @@ func TestOverworkDoesNotDependOnWhatCameBefore(t *testing.T) {
 	e.blow(0)
 	if a, _, _ := e.blow(100 * time.Millisecond); !near(uses(a), 2.1) {
 		t.Errorf("a blow of 2 s in a hand too few, 0.1 s after the last work, was %v uses, want 2.1", uses(a))
+	}
+}
+
+// A short piece of work between two long ones writes nothing off: an
+// arrow between two blows is paid for with the blows.
+func TestWorkBetweenTwoBlowsIsPaidWithThem(t *testing.T) {
+	e := newExchange(t)
+	arrow := newExchange(t)
+	arrow.attack.Missile = true
+	arrow.defender = e.defender
+	total := 0.0
+	for _, at := range []time.Duration{0, 2 * time.Second, 4 * time.Second} {
+		_, d, _ := e.blow(at)
+		total += uses(d)
+		_, d, _ = arrow.blow(at + time.Second)
+		total += uses(d)
+	}
+	if !near(total, 6) {
+		t.Errorf("warding off three blows of 2 s with an arrow after each was %v uses, want 6", total)
+	}
+}
+
+// A slow blow and then a quick one are each paid for the time they took.
+func TestASlowBlowThenAQuickOneAreBothPaid(t *testing.T) {
+	e := newExchange(t)
+	e.attack.Pace = 3
+	a, _, _ := e.blow(0)
+	e.attack.Pace = 1
+	b, _, _ := e.blow(3 * time.Second)
+	if !near(uses(a), 3) || !near(uses(b), 1) {
+		t.Errorf("a blow of 3 s and then one of 1 s were %v and %v uses, want 3 and 1", uses(a), uses(b))
 	}
 }

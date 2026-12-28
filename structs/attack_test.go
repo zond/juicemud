@@ -503,10 +503,12 @@ func TestResolveLostEffortRollWeakensTheAttack(t *testing.T) {
 	now := time.Unix(1000, 0)
 	tiring := *testSword
 	tiring.Effort = testEffort
+	var result AttackResult
 	force := func(stamina, effort float64) (float64, *Object) {
 		ctx := newTestContext(testConfig(), now)
 		attacker := fighter("a", 100, map[string]float32{"sword": 20, "stamina": 0})
-		return tiring.Resolve(Act(ctx), attacker, fighter("d", 100, nil), Defences{}, 0, fixedRng(t, stamina, effort, 0.5, 0, 0)).Force, attacker
+		result = tiring.Resolve(Act(ctx), attacker, fighter("d", 100, nil), Defences{}, 0, fixedRng(t, stamina, effort, 0.5, 0, 0))
+		return result.Force, attacker
 	}
 
 	// Stamina rolls a fifth of what the effort does: a quality of a
@@ -515,7 +517,8 @@ func TestResolveLostEffortRollWeakensTheAttack(t *testing.T) {
 	if !near(got, 5) {
 		t.Errorf("lost effort roll: got force %v, want 5", got)
 	}
-	if attacker.Unsafe.Skills["stamina"].LastUsedAt != Stamp(now).Uint64() {
+	// The blow is paid for until the attacker can strike again.
+	if attacker.Unsafe.Skills["stamina"].LastUsedAt != Stamp(now.Add(result.Next)).Uint64() {
 		t.Errorf("stamina was not used by the attack")
 	}
 	if got, _ := force(0.5, 0.1); !near(got, 50) {

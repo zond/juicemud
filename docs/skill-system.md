@@ -52,7 +52,7 @@ A skill represents a character's ability in a specific area. Each skill has:
 
 - **Practical**: Current usable level (float32). This is what you can actually do right now.
 - **Theoretical**: Maximum level achieved (float32). Your "muscle memory" ceiling - what you've proven capable of.
-- **LastUsedAt**: Timestamp of last use. Used for recharge and forgetting calculations.
+- **LastUsedAt**: Timestamp of last use, or the end of the [work](#actions) it has paid for if that is later. Used for recharge and forgetting calculations.
 - **LastBase**: The share of the skill that was left right after its last use: the recharge coefficient that use found, times `Reuse` for each use it was worth. Enables cumulative fatigue tracking across rapid uses.
 
 ### Challenges
@@ -84,7 +84,7 @@ Generates a uniform roll and handles side effects. Returns a value for compariso
 1. **RNG**: Use provided RNG or seed deterministically on user, target, time, and comma-sorted skill names
 2. **Result**: Generate from `Uniform(0, 10^(precomputedEffective / 10))`, floored to `MinValue` (1e-9)
 3. **Learn**: Apply recovery, and if `object.Learning` is enabled also growth (see Learning section)
-4. **Update state**: Set `LastBase = rechargeCoeff * Reuse`, `LastUsedAt = now`
+4. **Update state**: Set `LastBase = rechargeCoeff * Reuse`, and `LastUsedAt = now`, or the end of the [work](#actions) the skill has paid for if that is later
 
 **Important**: `EffectiveSkills` and `Roll` must be called in tight sequence because:
 - `EffectiveSkills` persists forgetting to Practical
@@ -111,19 +111,22 @@ that name a skill share one use of it:
 - Rolls in an action must be given an rng. Without one, two rolls of
   the same skills against the same target are seeded alike.
 
-An action can say how long the work it is rolled for took. A skill then
-tires as by one use for each second since it was last used, and no more
-seconds than the work took: three seconds leave `Reuse` three times
-over, half a second its square root. Work can also be said to be
-overwork: that share of the time it took is added on top. It trains
-the skill once.
+An action can say which stretch of time the work it is rolled for
+covers: from when to when, counted from now. A skill then tires as by
+one use for each second of the stretch that it has not paid for
+already: three seconds leave `Reuse` three times over, half a second
+its square root. Work can also be said to be overwork: that share of
+the whole stretch is added on top. It trains the skill once.
 
+- The skill's `LastUsedAt` becomes the end of the work it has paid for,
+  which can be after now. Until then it does not recharge, and more
+  work in that time is paid for already.
 - It is said apart from the rolls, before or after them, so that it can
   wait for how the work turns out.
-- Several pieces of work in one action are done in the same seconds:
-  the longest of them counts. The overwork of each is added.
-- Work that took no time takes nothing of the skill, though a roll
-  still counts as its last use.
+- Several pieces of work in one action each pay for what the ones
+  before left unpaid. The overwork of each is added.
+- A stretch of no time takes nothing of the skill, though a roll still
+  counts as a use of it.
 - An action in which nothing is said for a skill is one use of it.
 - It only shows on a skill with a recharge time and a reuse above 0: a
   skill without a recharge time of its own is used once whatever is
@@ -152,7 +155,7 @@ The effective skill level accounts for both forgetting AND fatigue:
 If the skill has a `Forget` duration configured:
 
 ```
-nanosSinceLastUse = now - skill.LastUsedAt
+nanosSinceLastUse = max(0, now - skill.LastUsedAt)
 forgetFraction = nanosSinceLastUse / skillConfig.Forget
 forgetCoeff = 1 + (-1 / (1 + e^(8 - 8*forgetFraction))) + (1 / e^8)
 
@@ -190,7 +193,7 @@ combat defences do this so far, see
 If there is a recharge time:
 
 ```
-nanosSinceLastUse = now - skill.LastUsedAt
+nanosSinceLastUse = max(0, now - skill.LastUsedAt)
 rechargeFraction = nanosSinceLastUse / max(skillConfig.Recharge, recovery of this use)
 baseRecharge = min(1, rechargeFraction^2)
 
@@ -277,7 +280,7 @@ After the check (handled by `Roll`):
 
 ```go
 skill.LastBase = rechargeCoeff * Reuse // What this use left of the skill
-skill.LastUsedAt = now              // Mark usage time
+skill.LastUsedAt = now              // Or the end of work paid for ahead, see Actions
 ```
 
 If learning is enabled, recovery and growth are also applied (see Learning section).

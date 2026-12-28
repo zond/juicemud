@@ -55,8 +55,8 @@ text further down.
     have stopped moving, not before.
 
 On their own: A3, A19, A20, A24, A26, A42, A44, A46, A52, A53, A54,
-A55, B24, the entries in C that are not numbers, the two entries in F
-on other documents, and sections D and E.
+A55, A56, B24, the entries in C that are not numbers, the two entries
+in F on other documents, and sections D and E.
 
 ## A. How a roll becomes an effect
 
@@ -180,9 +180,9 @@ two settle the distance before it, which can roll footwork and effort
 for both. Its handicaps are rolled, which trains their skills: multi
 wielding trains from a fist that never strikes. Should a side roll
 train its skill at all? A handicap that names
-an effort skill tires it by nothing if nobody moved, by the seconds
-since it was last used if they moved, and by a whole use if no
-distance was settled before it. And nothing makes a hopeless attack
+an effort skill tires it by nothing if nobody moved, by the time of
+the move if they moved, and by a whole use if no distance was settled
+before it. And nothing makes a hopeless attack
 wait: a fist beside a sword tries every time it comes due.
 
 **A42. A run that ends in a struggle is rolled twice (review).** Each
@@ -200,27 +200,29 @@ the end of the rest than no use would: 0.72 where it would have been
 that tires by its seconds makes small uses common.
 
 **A45. A move after a rest is work for the whole rest (review).** A
-move or a struggle is work for the time since the fighter last worked,
-at most the time they had to move in. Two who last settled a minute ago,
-and then move 1 mm, pay a minute of work each. A blow has its own time
-as a limit; a move has only what the caller hands in. The caller must
-leave out time the two were not fighting, see A32, and the simulator
-settles at every attack.
+move or a struggle covers the time the fighter had to move in, as the
+caller hands it in. Two who last settled a minute ago, and then move
+1 mm, pay a minute of work each. The caller must leave out time the
+two were not fighting, see A32, and the simulator settles at every
+attack.
 
 **A46. A skill named for the effort and for the attack can tire less
 (review).** A sword skill with its own recharge time is one use a
-blow. Named in the effort too, it tires by the seconds since it was
-last used: a second blow in the same instant is free.
+blow. Named in the effort too, it tires by the seconds not paid for
+already: a second blow in the same instant is free.
 
-**A54. Work by the clock is not exact (review).** A blow pays the time
-since the fighter last worked, at most the time until they can strike
-again. So the first blow after a rest is paid for ahead, and the next
-pays for some of the same seconds: 3 uses in the first second of a
-fight with a sword. And a slow blow followed by a quick one is paid
-for less than it took: a lone attacker who never moves pays about 0.93
-uses a second. Any short piece of work between two long ones does the
-same, so more attackers can cost less: one who wards off blows of 4.5
-s for 18 s pays 18 uses, and 13 with an arrow between each two.
+**A56. A skill's last use can be in the future (review).** Since step
+40 it is the end of the work the skill has paid for. The wizard's
+`/skills` table shows it as "last used", scripts that read a skill
+see it, and a skill named for effort
+and for a defence is busy for the defence until then.
+
+**A54. Work told out of order is free (review).** A skill keeps one
+time that it has paid up to, so all time before it counts as paid. One
+who wards off a blow of 2 s and, in the same instant, is found to have
+run for 5 s before it pays 7 uses if the run is settled first and 2 if
+the blow is. With two opponents the distances are settled per pair,
+see B27, so the order of the attackers decides.
 
 **A55. Warding off a missile is a second of work (review).** A blow
 warded off is work for at most the time the blow took, but an arrow
@@ -236,8 +238,9 @@ Both are called more work.
 (review).** Combat says how long its work took. Every other roll of a
 skill is one use, which since step 39 is what a second of work costs:
 a script that rolls stamina for an hour's march tires it as a second
-of fighting does. Scripts cannot say how long their work took: that
-comes with the server wiring.
+of fighting does, also in time that work has paid for ahead. Scripts
+cannot say how long their work took: that comes with the server
+wiring.
 
 **A53. Many at once tire a fighter no faster than one (review).**
 Since step 39 a fighter pays for the seconds they work, not for each
