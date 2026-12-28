@@ -513,12 +513,12 @@ func interval(ctx Context, who *Object, targetID string, speed Challenge, pace S
 	return time.Duration(float64(pace.Duration()) / stretch(score-cost, ctx.ServerConfig().GetCombatRules().Stretch))
 }
 
-// Retreat is how a body backs out of a fight: step by step, each a contest
-// over the distance to everyone who is after it.
+// Retreat is how a body backs out of a fight: step by step, each settling
+// the distance to everyone who is after it, see Approach.
 type Retreat struct {
-	// Skills are rolled together against a pursuer's footwork while the
-	// body is inside the reach of their weapon. If empty the body cannot
-	// back out.
+	// Skills are rolled together against a pursuer's footwork when it
+	// comes to a struggle, inside the reach of their weapon. If empty
+	// the body cannot back out.
 	Skills map[string]bool
 	// Stride is how many metres further away one step inside that reach
 	// can take the body, if it wins the contest outright. Out of reach

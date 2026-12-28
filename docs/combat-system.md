@@ -861,8 +861,9 @@ Getting away is done in steps, each timed like an attack. A step settles
 the [distance](#distance) with each pursuer in turn.
 
 - Inside the reach of the pursuer's weapon, the one fleeing backs away.
-  They want to be one *stride* further off, 2 metres for a person, and
-  roll the body type's retreat skills against the pursuer's footwork.
+  They want to be one *stride* further off, 2 metres for a person. If
+  it comes to footwork, they roll the body type's retreat skills
+  against the pursuer's footwork.
 - Out of reach they turn and run. It is then a race: both roll their
   speed, and the one fleeing is not slowed as one who backs away is.
   They never run towards a pursuer who is already further off than they
@@ -1156,7 +1157,7 @@ line on what its simulation showed and what changed because of it, under
 | 32 | The move before an attack, and a whole step back, belong to the action | Does any fight change? | accepted |
 | 33 | Charge: a roll says how many uses it is worth | Does any fight change? | accepted |
 | 34 | Fights start 3 m apart | Who gains when nobody starts at their own distance? | accepted |
-| 35 | Footwork gets the time left after a run in | Does the longer weapon lose its free first distance? | simulated |
+| 35 | Footwork gets the time left after a run in | Does the longer weapon lose its free first distance? | accepted |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -2777,4 +2778,4 @@ left is good for. 2,000 fights each.
 - The run in and the struggle after it are two pieces of work. A
   fighter 8 better at everything, with stamina, still beats 12 of a
   line of 20.
-- Not accepted yet.
+- Accepted.

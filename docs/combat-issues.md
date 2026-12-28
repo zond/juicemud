@@ -10,7 +10,7 @@ and simple and logical comes first.
 
 None of them is decided.
 
-The whole rule system was last reviewed on 2026-12-28, before step 34
+The whole rule system was last reviewed on 2026-12-28, before step 35
 was accepted. What the reviews found and was not fixed at once is
 below, marked (review).
 
@@ -142,11 +142,20 @@ settle the distance before it, which can roll footwork and effort for
 both, and nothing makes a hopeless attack wait: a fist beside a sword
 tries every time it comes due.
 
+**A42. A run that ends in a struggle is paid and paced twice
+(review).** Each fighter rolls effort for the run and again for the
+struggle after it, so running 0.01 mm before a struggle costs as much
+stamina as running several metres, and a settling that crosses from
+running to struggling costs twice what one on either side does. The
+winner of the struggle also rolls their speed a second time for the
+same seconds. One effort roll and one speed roll for each fighter in a
+settling would be simpler and cheaper.
+
 ## B. Results that look wrong
 
 **B2. Footwork decides a fight between weapons of different length.** A
-long spear beats a sword 74% of the time, and 12% when the sword has 5
-levels more footwork. A dagger goes from 14% to 47% against a sword with
+long spear beats a sword 70% of the time, and 7% when the sword has 5
+levels more footwork. A dagger goes from 17% to 51% against a sword with
 5 levels more footwork. Three levels are a doubling, so some of this is
 right, but no source says how much.
 
