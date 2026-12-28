@@ -20,10 +20,14 @@ Many of the issues below are one problem seen from several sides. Each
 group here could be settled by one decision. The issues keep their own
 text further down.
 
-1. **The time a fighter has had to move in.** A45, A54, A57, B25, B27.
+1. **The time a fighter has had to move in.** A45, A54, B25, B27.
    It is kept for each pair of fighters and handed in by the caller,
-   so it can hold a rest, the same seconds are moved in once for each
-   opponent, and a move is told after it was made.
+   so it can hold a rest, and the same seconds are moved in once for
+   each opponent. One clock for each fighter was tried after step 40
+   and dropped: one who fled from two got their time against the first
+   only, and never got away, where 5% do. A step should change the
+   distance to everyone, which needs positions and not only distances
+   for each pair.
 2. **An attack that cannot reach.** A35. Decide whether it is tried at
    all, and everything it rolls and trains goes with it.
 3. **Breaking contact.** B20, B22, B26, B32, B35, B36. What a struggle
@@ -201,9 +205,9 @@ that tires by its seconds makes small uses common.
 **A45. A move after a rest is work for the whole rest (review).** A
 move or a struggle covers the time the fighter had to move in, as the
 caller hands it in. Two who last settled a minute ago, and then move
-1 mm, pay a minute of work each. The caller must leave out time the
-two were not fighting, see A32, and the simulator settles at every
-attack.
+1 mm, pay a minute of work each, and since step 41 they have not
+rested in it either. The caller must leave out time the two were not
+fighting, see A32, and the simulator settles at every attack.
 
 **A46. A skill named for the effort and for the attack can tire less
 (review).** A sword skill with its own recharge time is one use a
@@ -223,13 +227,6 @@ who wards off a blow of 2 s and, in the same instant, is found to have
 run for 5 s before it pays 7 uses if the run is settled first and 2 if
 the blow is. With two opponents the distances are settled per pair,
 see B27, so the order of the attackers decides.
-
-**A57. A move is paid for as work and counted as rest (review).** A
-blow is paid for ahead, and nothing comes back until it has ended. A
-move is told after it was made, so the roll for it finds the skill
-rested for the seconds of the move. With stamina's 600 s of recharge
-it cannot be seen. With 10 s, twenty moves of 3 s leave 0.50 of a
-skill where twenty blows of 3 s leave 0.16.
 
 **A55. Warding off a missile is a second of work (review).** A blow
 warded off is work for the time the blow took, but an arrow

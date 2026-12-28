@@ -18,7 +18,7 @@ func worked(t *testing.T, after time.Duration, work func(act *Action, o *Object)
 	testEffort.cost(newTestContext(config, start), o, "d", fixedRng(t, 0.5, 0.5))
 	ctx := newTestContext(config, start.Add(after))
 	skill := o.Unsafe.Skills["stamina"]
-	found = skill.rechargeCoeff(ctx, 0)
+	found = skill.rechargeCoeff(ctx, Stamp(ctx.Now()), 0)
 	work(Act(ctx), o)
 	return float64(o.Unsafe.Skills["stamina"].LastBase), found
 }
@@ -75,7 +75,7 @@ func TestWorkPaidAheadLastsUntilItsEnd(t *testing.T) {
 	at := func(after time.Duration, work func(act *Action)) (left, found float64) {
 		ctx := newTestContext(config, start.Add(after))
 		skill := o.Unsafe.Skills["stamina"]
-		found = skill.rechargeCoeff(ctx, 0)
+		found = skill.rechargeCoeff(ctx, Stamp(ctx.Now()), 0)
 		act := Act(ctx)
 		testEffort.cost(act, o, "d", fixedRng(t, 0.5, 0.5))
 		work(act)
@@ -101,7 +101,7 @@ func TestWorkPaidAheadLastsUntilItsEnd(t *testing.T) {
 	// It comes back from the end of the work, not from the last roll.
 	skill := o.Unsafe.Skills["stamina"]
 	base := float64(skill.LastBase)
-	if got, want := skill.rechargeCoeff(newTestContext(config, start.Add(9*time.Second)), 0), base+(1-base)*0.25; !near(got, want) {
+	if got, want := skill.rechargeCoeff(newTestContext(config, start.Add(9*time.Second)), Stamp(newTestContext(config, start.Add(9*time.Second)).Now()), 0), base+(1-base)*0.25; !near(got, want) {
 		t.Errorf("5 s after the end of the work the stamina is at %v, want %v", got, want)
 	}
 }
@@ -187,7 +187,7 @@ func (e *exchange) blow(at time.Duration) (attacker, defender float64, result At
 	ctx := newTestContext(e.config, time.Unix(1000, 0).Add(at))
 	found := func(o *Object) float64 {
 		skill := o.Unsafe.Skills["stamina"]
-		return skill.rechargeCoeff(ctx, 0)
+		return skill.rechargeCoeff(ctx, Stamp(ctx.Now()), 0)
 	}
 	a, d := found(e.attacker), found(e.defender)
 	result = e.attack.Resolve(Act(ctx), e.attacker, e.defender, e.defences, 0, fixedRng(e.t, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5))
@@ -269,7 +269,7 @@ func TestAMoveIsPaidOnceWithTheBlows(t *testing.T) {
 	strike := func(at time.Duration, distance float64) float64 {
 		ctx := newTestContext(e.config, time.Unix(1000, 0).Add(at))
 		skill := e.attacker.Unsafe.Skills["stamina"]
-		found := skill.rechargeCoeff(ctx, 0)
+		found := skill.rechargeCoeff(ctx, Stamp(ctx.Now()), 0)
 		act := Act(ctx)
 		rng := fixedRng(t, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5)
 		Approach(act, e.attacker, e.defender, Footing{Distance: 1, Time: time.Second, Effort: testEffort}, Footing{}, distance, rng)
@@ -308,7 +308,8 @@ func TestMovingIsWorkForTheTimeTheFighterHad(t *testing.T) {
 	// Half a second later, each pays half a second, whatever time they
 	// are said to have had.
 	before := a.Unsafe.Skills["stamina"]
-	found := before.rechargeCoeff(newTestContext(config, time.Unix(1000, 0).Add(500*time.Millisecond)), 0)
+	later := newTestContext(config, time.Unix(1000, 0).Add(500*time.Millisecond))
+	found := before.rechargeCoeff(later, Stamp(later.Now()), 0)
 	settle(500*time.Millisecond, 3*time.Second, 3*time.Second)
 	if got, want := float64(a.Unsafe.Skills["stamina"].LastBase), found*math.Sqrt(0.5); !near(got, want) {
 		t.Errorf("half a second later the closer has %v, want %v", got, want)
@@ -490,5 +491,97 @@ func TestASlowBlowThenAQuickOneAreBothPaid(t *testing.T) {
 	b, _, _ := e.blow(3 * time.Second)
 	if !near(uses(a), 3) || !near(uses(b), 1) {
 		t.Errorf("a blow of 3 s and then one of 1 s were %v and %v uses, want 3 and 1", uses(a), uses(b))
+	}
+}
+
+// A move is not rest: the roll for it finds the skill as rested as it was
+// when the move began, like the roll for a blow that is paid for ahead.
+func TestWorkThatLedUpToNowIsNotRest(t *testing.T) {
+	config := testConfig()
+	config.SetSkillConfig("stamina", SkillConfig{Recharge: 10, Reuse: 0.5})
+	start := time.Unix(1000, 0)
+	left := func(from, to time.Duration) float64 {
+		o := fighter("a", 100, map[string]float32{"stamina": 10})
+		testEffort.cost(newTestContext(config, start), o, "d", fixedRng(t, 0.5, 0.5))
+		act := Act(newTestContext(config, start.Add(5*time.Second)))
+		act.work(o, testEffort.Challenge.Skills, from, to, 0)
+		testEffort.cost(act, o, "d", fixedRng(t, 0.5, 0.5))
+		return float64(o.Unsafe.Skills["stamina"].LastBase)
+	}
+	// After 5 s of rest the skill is at 0.5 + 0.5/4, and 2 s of work
+	// leave a quarter of that.
+	if got, want := left(0, 2*time.Second), 0.625/4; !near(got, want) {
+		t.Errorf("2 s of work after 5 s of rest left %v, want %v", got, want)
+	}
+	// Work for the last 2 s of the 5 began after 3 s of rest.
+	if got, want := left(-2*time.Second, 0), (0.5+0.5*0.09)/4; !near(got, want) {
+		t.Errorf("2 s of work that led up to now, after 3 s of rest, left %v, want %v", got, want)
+	}
+	// Work for all of the 5 s and more began with no rest at all.
+	if got, want := left(-8*time.Second, 0), 0.5/32; !near(got, want) {
+		t.Errorf("5 s of work with no rest before it left %v, want %v", got, want)
+	}
+}
+
+// A walk and a struggle are rolled for as rested as the fighter was when
+// they began: 5 s of moving after a use 5 s ago is no rest at all.
+func TestMovingIsRolledForAsRestedAsWhenItBegan(t *testing.T) {
+	config := testConfig()
+	config.SetSkillConfig("stamina", SkillConfig{Recharge: 10, Reuse: 0.5})
+	now := time.Unix(1000, 0)
+	spent := func(id string, ago time.Duration) *Object {
+		o := fighter(id, 100, map[string]float32{"stamina": 0, "footwork": 10})
+		o.Unsafe.Skills["stamina"] = Skill{Name: "stamina", LastBase: 0.5, LastUsedAt: Stamp(now.Add(-ago)).Uint64()}
+		return o
+	}
+	moving := Footing{Distance: 1, Time: 5 * time.Second, Effort: testEffort}
+	walk := func(ago time.Duration) (float64, float32) {
+		o := spent("a", ago)
+		got := Approach(Act(newTestContext(config, now)), o, spent("d", 0), moving, Footing{}, 100, fixedRng(t, 0.5, 0.5, 0.5, 0.5))
+		return got.Distance, o.Unsafe.Skills["stamina"].LastBase
+	}
+	// One who has moved since their last use walks as far as one who
+	// used the skill this instant: neither has rested.
+	moved, left := walk(5 * time.Second)
+	if still, _ := walk(0); moved != still || moved == 100 {
+		t.Errorf("one who moved for all of 5 s got to %v and one with no rest to %v, want the same", moved, still)
+	}
+	if want := float32(0.5 / 32); left != want {
+		t.Errorf("5 s of walking with no rest left %v of the stamina, want %v", left, want)
+	}
+	// One who rested for 5 s before the 5 s of walking gets further.
+	if rested, _ := walk(10 * time.Second); rested >= moved {
+		t.Errorf("one who rested first got to %v, want nearer than the %v of one who did not", rested, moved)
+	}
+
+	a, d := spent("a", 5*time.Second), spent("d", 5*time.Second)
+	struggling := Footing{Skills: testFootwork, Distance: 1, Reach: 3, Time: 5 * time.Second, Effort: testEffort}
+	backing := struggling
+	backing.Distance = 2.5
+	Approach(Act(newTestContext(config, now)), a, d, struggling, backing, 2, fixedRng(t, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5))
+	for _, who := range []*Object{a, d} {
+		if got, want := who.Unsafe.Skills["stamina"].LastBase, float32(0.5/32); got != want {
+			t.Errorf("5 s of struggling with no rest left %v %v of the stamina, want %v", who.Unsafe.ID, got, want)
+		}
+	}
+}
+
+// A skill is trained as rested as it is rolled: work that led up to now
+// is no rest for learning either.
+func TestWorkThatLedUpToNowIsNoRestForLearning(t *testing.T) {
+	config := testConfig()
+	config.SetSkillConfig("stamina", SkillConfig{Recharge: 10, Reuse: 0.5})
+	now := time.Unix(1000, 0)
+	gained := func(from time.Duration) float32 {
+		o := fighter("a", 100, nil)
+		o.Unsafe.Learning = true
+		o.Unsafe.Skills["stamina"] = Skill{Name: "stamina", Practical: 5, Theoretical: 10, LastBase: 0.1, LastUsedAt: Stamp(now.Add(-10 * time.Second)).Uint64()}
+		act := Act(newTestContext(config, now))
+		act.work(o, testEffort.Challenge.Skills, from, 0, 0)
+		testEffort.cost(act, o, "d", fixedRng(t, 0.5, 0.5))
+		return o.Unsafe.Skills["stamina"].Practical - 5
+	}
+	if rested, worked := gained(0), gained(-10*time.Second); worked <= 0 || !near(float64(worked), float64(rested)/10) {
+		t.Errorf("a skill gained %v after 10 s of rest and %v after 10 s of work, want a tenth as much", rested, worked)
 	}
 }

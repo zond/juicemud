@@ -210,8 +210,10 @@ no pause in it, not by each costing more. No blow counts a rest before
 it. A move can, if the caller hands the rest in as time to move in.
 
 A blow is paid for ahead: one who strikes and then stops has paid for
-the time until they could have struck again. And stamina does not start
-to come back until the work that is paid for has ended.
+the time until they could have struck again. Stamina does not come back
+during work: not until a blow that is paid for has ended, and not in
+the seconds of a move, which is rolled for as rested as the fighter
+was when it began.
 
 The time of a move is what the caller says the fighter had, which must
 leave out time they were not fighting. And a fighter remembers only
@@ -1197,6 +1199,7 @@ line on what its simulation showed and what changed because of it, under
 | 38 | A blow and warding it off are work for the time the blow took | Does striking still cost less than warding off? | accepted |
 | 39 | Each second of work is paid once: work is the time since the fighter last worked, and a second is one use | Does anything but the pace of tiring move? | accepted |
 | 40 | Work covers a stretch of time, and each stretch is paid once | Does anything move? | accepted |
+| 41 | A move starts from how rested the fighter was when it began | Does anything move? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -2974,3 +2977,23 @@ time, and a fighter pays for the part not paid for already.
 - No simulated fight has an arrow between two blows with stamina: the
   case that started this is in the unit tests only.
 - Accepted.
+
+### Step 41: a move is not rest
+
+A blow is paid for ahead, and nothing comes back until it has ended. A
+move is told after it was made, so the roll for it found the skill
+rested for the seconds of the move: the same seconds were paid for as
+work and counted as rest. Now a roll made for work that led up to now
+finds the skill as rested as it was when that work began.
+
+2,000 fights each.
+
+- Only fights where a fighter with stamina flees moved by more than
+  0.2 points, and none by more than 1.1. With stamina's 600 seconds of
+  recharge, a few seconds of rest are next to nothing.
+- It shows with a short recharge time, which no simulated fight has.
+  Measured apart, with a recharge of 10 seconds and a reuse of 0.97:
+  twenty moves of 3 seconds left half of a skill before this step,
+  where twenty blows of 3 seconds left 0.16. Now both leave 0.16.
+- Training goes by the same time: a skill is trained as rested as it
+  is rolled.

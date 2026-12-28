@@ -326,10 +326,10 @@ func TestASkillComesBackFromWhatAUseLeftOfIt(t *testing.T) {
 	o := fighter("a", 100, map[string]float32{"stamina": 10})
 	testEffort.cost(ctx, o, "d", fixedRng(t, 0.5, 0.5))
 	skill := o.Unsafe.Skills["stamina"]
-	if got := skill.rechargeCoeff(ctx, 0); !near(got, 0.25) {
+	if got := skill.rechargeCoeff(ctx, Stamp(ctx.Now()), 0); !near(got, 0.25) {
 		t.Errorf("right after a use %v of the skill is there, want 0.25", got)
 	}
-	if got := skill.rechargeCoeff(newTestContext(config, now.Add(600*time.Second)), 0); !near(got, 1) {
+	if got := skill.rechargeCoeff(newTestContext(config, now.Add(600*time.Second)), Stamp(newTestContext(config, now.Add(600*time.Second)).Now()), 0); !near(got, 1) {
 		t.Errorf("a recharge time after a use %v of the skill is there, want all of it", got)
 	}
 }

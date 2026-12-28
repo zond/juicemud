@@ -649,7 +649,8 @@ func DefaultSpeed() Speed {
 // Speed rolls how fast the object moves right now, in metres per second.
 // effort is rolled too, and what it costs comes off the speed roll:
 // hurrying is work. The caller says for how long, see Action.work: the
-// roll cannot know.
+// roll cannot know. It says so before this roll, which then finds the
+// object as rested as when the hurry began.
 // Caller must hold write access to the object. rng must not be nil.
 func (o *Object) Speed(ctx Context, targetID string, effort Requirement, rng *rand.Rand) float64 {
 	speed := ctx.ServerConfig().GetSpeed()

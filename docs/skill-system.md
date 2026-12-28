@@ -102,7 +102,8 @@ would find it spent.
 Every roll made with it belongs to the action, and in it the rolls
 that name a skill share one use of it:
 
-- Every roll sees the skill as rested as it was when the action began.
+- Every roll sees the skill as rested as it was when the action began,
+  or when its work began if that was earlier, see below.
 - Forgetting is applied once.
 - The first roll that names the skill updates `LastUsedAt` and
   `LastBase` and applies learning, against what that roll is up
@@ -122,7 +123,9 @@ the whole stretch is added on top. It trains the skill once.
   which can be after now. Until then it does not recharge, and more
   work in that time is paid for already.
 - It is said apart from the rolls, before or after them, so that it can
-  wait for how the work turns out.
+  wait for how the work turns out. Work that began before now is said
+  before the rolls: they then find the skill as rested as it was when
+  the work began, since work is not rest.
 - Several pieces of work in one action each pay for what the ones
   before left unpaid. The overwork of each is added.
 - A stretch of no time takes nothing of the skill, though a roll still
