@@ -10,7 +10,7 @@ and simple and logical comes first.
 
 None of them is decided.
 
-The whole rule system was last reviewed on 2026-12-28, before step 38
+The whole rule system was last reviewed on 2026-12-28, before step 39
 was accepted. What the reviews found and was not fixed at once is
 below, marked (review).
 
@@ -218,16 +218,19 @@ again. So the first blow after a rest is paid for ahead, and the next
 pays for some of the same seconds: 3 uses in the first second of a
 fight with a sword. And a slow blow followed by a quick one is paid
 for less than it took: a lone attacker who never moves pays about 0.93
-uses a second.
+uses a second. Any short piece of work between two long ones does the
+same, so more attackers can cost less: one who wards off blows of 4.5
+s for 18 s pays 18 uses, and 13 with an arrow between each two.
 
-**A55. Warding off a missile is no work (review).** It presses nobody,
-and its time is the shooter's own. So one who stands under arrows and
-dodges them never tires. With step 39; before it was one use.
+**A55. Warding off a missile is a second of work (review).** A blow
+warded off is work for at most the time the blow took, but an arrow
+has no such time: the shooter's is for reloading. So it is at most a
+second, a number of its own.
 
-**A49. Two ways to be twice the work (review).** A load of 1 makes the
+**A49. Two ways to be more work (review).** A load of 1 makes the
 effort roll 3 levels harder and tires the skill no faster. A missing
-hand adds the time of the blow in uses and makes the roll no harder. The design calls
-both "twice the work".
+hand adds the time of the blow in uses and makes the roll no harder.
+Both are called more work.
 
 **A52. A roll that says nothing of its time is a second of work
 (review).** Combat says how long its work took. Every other roll of a

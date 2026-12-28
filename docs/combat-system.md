@@ -179,8 +179,7 @@ the two every time they [struggle over the distance or move to change
 it](#distance). A step back out of a fight is one of those. What it costs
 comes off the roll it belongs to. Timing the
 next attack takes none. One roll covers all the defences against a
-blow, so a defender does not tire three times as fast as the one
-attacking them.
+blow: warding it off is one piece of work.
 
 It is a [requirement](#rolls), with a written penalty: how many levels
 being worn out can cost at most.
@@ -198,7 +197,7 @@ No work is longer than what it was for:
 - A blow is at most the time it took: the time until the fighter can
   strike again, as [rolled](#timing) for that blow.
 - Warding off a blow is at most as long as the blow. Warding off a
-  [missile](#missiles) is no work of its own: it presses nobody, and
+  [missile](#missiles) is at most a second: it presses nobody, and
   the time is the shooter's own.
 - A move or a struggle over the distance is at most the time the
   fighter had for it: the time since the two last settled their
@@ -232,7 +231,8 @@ A weapon held in fewer parts than it wants is more work: with one
 two twice, and with half a part by half. That is on top of the seconds
 the fighter pays for anyway, so it costs the same whatever else they
 did in them. Warding off with it adds the time of the blow in the same
-way, for each parry or block the blow gets to. It makes no roll harder
+way, for each parry or block the blow gets to: for a missile, its
+second. It makes no roll harder
 now, but wears stamina down, so the fighter tires sooner.
 
 Stamina is kept out of the skill lists of the attack and the defences.
@@ -357,7 +357,7 @@ each can be used alone:
 - **It is a missile.** It presses nobody, so an opponent simply runs at
   it, see [Distance](#distance), or runs from it: an archer holds
   nobody in a fight, and can only shoot at their back. A parry of it
-  [opens](#phases) nobody, and warding it off is no
+  [opens](#phases) nobody, and warding it off is at most a second of
   [work](#effort).
 - **It is worse on the move.** The attack loses a number of levels for
   each metre the attacker has moved since their last attack. So an archer
@@ -1192,7 +1192,7 @@ line on what its simulation showed and what changed because of it, under
 | 36 | Footwork gets the time left after a chase to a reach | Does any fight change? | accepted |
 | 37 | Work tires by the time it takes | Who tires faster, and does a short move still cost a whole use? | accepted |
 | 38 | A blow and warding it off are work for the time the blow took | Does striking still cost less than warding off? | accepted |
-| 39 | Each second of work is paid once: work is the time since the fighter last worked, and a second is one use | Does anything but the pace of tiring move? | simulated |
+| 39 | Each second of work is paid once: work is the time since the fighter last worked, and a second is one use | Does anything but the pace of tiring move? | accepted |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -2937,5 +2937,8 @@ it had 0.95 for each use of 3 seconds, to tire about as fast as before.
   That is less tired than before, so those fights are not compared
   here. Straight from three fights a sword in mail now wins 54%
   against a fresh one and flees 4% of the time.
-- Warding off a missile is no work, and a weapon in too few hands adds
-  the time of the blow on top of the seconds paid anyway.
+- Warding off a missile is at most a second of work, and a weapon in
+  too few hands adds the time of the blow on top of the seconds paid
+  anyway. No simulated fight has an archer and stamina: unit tests
+  only.
+- Accepted.

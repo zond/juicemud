@@ -60,9 +60,9 @@ type Attack struct {
 	// stamina against how much work fighting is for them. No challenge
 	// means the attack takes no effort.
 	Effort Requirement
-	// Overwork is how many times more work the attack is than the time
-	// it takes, for a weapon held in fewer parts than it wants: at 1
-	// the blow is twice the work, see Action.work.
+	// Overwork is how much of the time the attack takes is added to its
+	// work, for a weapon held in fewer parts than it wants: at 1 the
+	// time of the blow is added once, see Action.work.
 	Overwork float64
 	// Distance is how far away, in metres, the attack works best.
 	Distance float64
@@ -81,7 +81,8 @@ type Attack struct {
 	DefencePenalty map[string]float64 `json:",omitempty"`
 	// Missile says the attack leaves the weapon. It is then not in the
 	// way of someone walking into it, see Reach, a parry of it opens
-	// nobody, and warding it off is no work, see Resolve.
+	// nobody, and warding it off is at most a second of work, see
+	// Resolve.
 	Missile bool
 	// MovePenalty is the levels the attack loses for each metre the
 	// attacker has moved since their last attack: a bow shoots badly on
@@ -120,8 +121,9 @@ type Defence struct {
 	// a fast one or against two opponents.
 	// The recharge time of a skill counts instead if it is longer.
 	Recovery SkillDuration
-	// Overwork is like Attack.Overwork: warding off a blow is that many
-	// times more work when this defence is used for it.
+	// Overwork is like Attack.Overwork: that much of the time of a blow
+	// is added to the work of warding it off when this defence is used
+	// for it.
 	Overwork float64
 	// Gear is the item the defence is made with. A block wears it by the
 	// damage it stopped. A parry costs it nothing.
@@ -576,9 +578,9 @@ type Footing struct {
 	// Time is how long the fighter has had to move since the distance to
 	// the opponent was last settled. They get no further than their
 	// speed takes them in that time, so with none they stay where they
-	// are. A struggle is work for all of it, see Approach, so whoever
-	// runs the fight sets it, and leaves out any time the two were not
-	// fighting.
+	// are. Moving or struggling can be work for all of it, see
+	// Approach, so whoever runs the fight sets it, and leaves out any
+	// time the two were not fighting.
 	Time time.Duration
 }
 
@@ -1079,11 +1081,12 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 
 	result.Next = a.interval(act, attacker, defender.Unsafe.ID, handicapped, rng)
 	// Neither has worked for longer than the blow took. A missile
-	// presses nobody: the time is the shooter's own, and warding it off
-	// is no work beyond what else the defender does.
+	// presses nobody, and the time is the shooter's own to reload:
+	// warding it off is the work of a moment, no more than the second
+	// of a roll that says nothing.
 	warding := result.Next
 	if a.Missile {
-		warding = 0
+		warding = min(warding, time.Second)
 	}
 	act.work(attacker, a.Effort.Challenge.Skills, result.Next, a.Overwork)
 	act.work(defender, defences.Effort.Challenge.Skills, warding, overworked)

@@ -267,6 +267,7 @@ func TestStandingStillIsNoWork(t *testing.T) {
 		other := fighter("d", 100, map[string]float32{"stamina": 10})
 		at := Footing{Skills: testFootwork, Distance: 1, Time: 3 * time.Second, Effort: testEffort}
 		Approach(act, o, other, at, at, 1, fixedRng(t))
+		Approach(act, other, o, at, at, 1, fixedRng(t))
 		Approach(act, o, other, Footing{Distance: 1, Time: 3 * time.Second, Effort: testEffort}, Footing{}, 1, fixedRng(t))
 		testEffort.cost(act, o, "d", fixedRng(t, 0.5, 0.5))
 	})
@@ -315,13 +316,38 @@ func TestAStruggleIsWorkForTheTimeEachHad(t *testing.T) {
 	}
 }
 
-// A missile presses nobody: warding it off is no work, though the one
-// who shoots it works for the time it takes them.
-func TestWardingOffAMissileIsNoWork(t *testing.T) {
+// A missile presses nobody, and its time is the shooter's own: warding
+// it off is at most a second of work, and none on top of work the
+// defender did in that second.
+func TestWardingOffAMissileIsAtMostASecondOfWork(t *testing.T) {
 	e := newExchange(t)
 	e.attack.Missile = true
-	if a, d, _ := e.blow(0); !near(uses(a), 2) || !near(uses(d), 0) {
-		t.Errorf("a missile was %v uses for the shooter and %v for the target, want 2 and none", uses(a), uses(d))
+	if a, d, _ := e.blow(0); !near(uses(a), 2) || !near(uses(d), 1) {
+		t.Errorf("a missile was %v uses for the shooter and %v for the target, want 2 and 1", uses(a), uses(d))
+	}
+	if _, d, _ := e.blow(500 * time.Millisecond); !near(uses(d), 0.5) {
+		t.Errorf("a missile half a second after the last was %v uses for the target, want 0.5", uses(d))
+	}
+	if _, d, _ := e.blow(time.Minute); !near(uses(d), 1) {
+		t.Errorf("a missile after a rest was %v uses for the target, want 1", uses(d))
+	}
+
+	// A slower missile is no more work to ward off, and a quicker one
+	// than a second is less.
+	for pace, want := range map[float32]float64{5: 1, 0.5: 0.5} {
+		e := newExchange(t)
+		e.attack.Missile, e.attack.Pace = true, SkillDuration(pace)
+		if a, d, _ := e.blow(0); !near(uses(a), float64(pace)) || !near(uses(d), want) {
+			t.Errorf("a missile with a pace of %v s was %v uses for the shooter and %v for the target, want %v and %v", pace, uses(a), uses(d), pace, want)
+		}
+	}
+
+	// A defence in too few hands adds that second once more.
+	e = newExchange(t)
+	e.attack.Missile = true
+	e.defences.Parry = Defence{Skills: map[string]bool{"parry": true}, Overwork: 1}
+	if _, d, _ := e.blow(0); !near(uses(d), 2) {
+		t.Errorf("a missile warded off in a hand too few was %v uses, want 2", uses(d))
 	}
 }
 
