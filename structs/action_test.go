@@ -122,11 +122,15 @@ func TestExtraEffortTiresInsideAnAction(t *testing.T) {
 		heavy.Resolve(Act(ctx), attacker, fighter("d", 1000, nil), Defences{}, 0, fixedRng(t, 0.5, 0.5, 0.5, 0, 0))
 		return attacker.Unsafe.Skills["stamina"].LastBase
 	}
-	if plain, worked := left(0), left(2); !near(float64(worked), float64(plain)/4) {
-		t.Errorf("stamina has %v left after a blow and %v after one with two extra efforts, want a quarter", plain, worked)
+	// The sword's pace is 2 s, two thirds of a use.
+	if plain := left(0); !near(float64(plain), math.Pow(0.5, 2.0/3)) {
+		t.Errorf("stamina has %v left after a blow of 2 s, want the %v of two thirds of a use", plain, math.Pow(0.5, 2.0/3))
 	}
-	if plain, worked := left(0), left(0.5); !near(float64(worked), float64(plain)*math.Sqrt(0.5)) {
-		t.Errorf("stamina has %v left after a blow and %v after one with half an extra effort, want half a use less", plain, worked)
+	if worked := left(2); !near(float64(worked), 0.25) {
+		t.Errorf("stamina has %v left after a blow that is three times the work, want the 0.25 of two uses", worked)
+	}
+	if worked := left(0.5); !near(float64(worked), 0.5) {
+		t.Errorf("stamina has %v left after a blow that is half as much work again, want the 0.5 of one use", worked)
 	}
 }
 
@@ -249,31 +253,59 @@ func TestTheMoveBeforeAnAttackCanJoinItsAction(t *testing.T) {
 	}
 }
 
-// Moving under load is work of its own: the effort of a move, or of a
-// struggle over the distance, tires the fighter once more than the blow it
-// is made for.
+// Moving under load is work of its own: a move tires the fighter for the
+// time they moved, and a struggle over the distance for the time they
+// had for it, on top of the blow it is made for.
 func TestMovingTiresOnItsOwnInsideAnAction(t *testing.T) {
 	config := testConfig()
 	config.SetSkillConfig("stamina", SkillConfig{Recharge: 600, Reuse: 0.5})
 	ctx := newTestContext(config, time.Unix(1000, 0))
-	left := func(distance float64, theirs Footing, moving ...float64) float32 {
+	left := func(distance float64, mine, theirs Footing, moving ...float64) float64 {
 		attacker := fighter("a", 100, map[string]float32{"sword": 10, "stamina": 10})
 		defender := fighter("d", 1000, nil)
 		heavy := *testSword
 		heavy.Effort = testEffort
 		rng := fixedRng(t, append(moving, 0.5, 0.5, 0.5, 0, 0)...)
 		act := Act(ctx)
-		Approach(act, attacker, defender, Footing{Skills: testFootwork, Distance: 1, Time: ample, Effort: testEffort, Reach: inReach}, theirs, distance, rng)
+		mine.Skills, mine.Effort, mine.Reach = testFootwork, testEffort, inReach
+		Approach(act, attacker, defender, mine, theirs, distance, rng)
 		heavy.Resolve(act, attacker, defender, Defences{}, 0, rng)
-		return attacker.Unsafe.Skills["stamina"].LastBase
+		return float64(attacker.Unsafe.Skills["stamina"].LastBase)
 	}
-	still := float64(left(1, Footing{}))
-	if moved := left(3, Footing{}, 0.5); !near(float64(moved), still/2) {
-		t.Errorf("stamina has %v left after a blow and %v after a move and a blow, want half", still, moved)
+	still := left(1, Footing{Distance: 1, Time: ample}, Footing{})
+	// 2 m at 8 m/s are a quarter of a second, a twelfth of a use.
+	if moved := left(3, Footing{Distance: 1, Time: ample}, Footing{}, 0.5); !near(moved, still*math.Pow(0.5, 1.0/12)) {
+		t.Errorf("stamina has %v left after a blow and %v after a move of 0.25 s and a blow, want a twelfth of a use less", still, moved)
 	}
+	// One who does not get there in a quarter of a second has moved
+	// for all of it.
+	if moved := left(30, Footing{Distance: 1, Time: 250 * time.Millisecond}, Footing{}, 0.5); !near(moved, still*math.Pow(0.5, 1.0/12)) {
+		t.Errorf("stamina has %v left after a blow and %v after moving for all of 0.25 s and a blow, want a twelfth of a use less", still, moved)
+	}
+	// A struggle is work for the 1.5 s the fighter had for it, whoever
+	// wins it.
 	contesting := Footing{Skills: testFootwork, Distance: 3, Time: ample, Reach: inReach}
-	if struggled := left(2, contesting, 0.5, 0.75, 0.25); !near(float64(struggled), still/2) {
-		t.Errorf("stamina has %v left after a blow and %v after a struggle and a blow, want half", still, struggled)
+	for _, rolls := range [][]float64{{0.5, 0.75, 0.25}, {0.5, 0.25, 0.75}, {0.5, 0.5, 0.5}} {
+		if struggled := left(2, Footing{Distance: 1, Time: 1500 * time.Millisecond}, contesting, rolls...); !near(struggled, still*math.Sqrt(0.5)) {
+			t.Errorf("stamina has %v left after a blow and %v after a struggle of 1.5 s rolled %v and a blow, want half a use less", still, struggled, rolls[1:])
+		}
+	}
+}
+
+// The winner of a struggle paid their effort in it, and rolls none for
+// the move it wins them.
+func TestTheWinnerOfAStruggleRollsEffortOnce(t *testing.T) {
+	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
+	for _, rolls := range [][]float64{{0.5, 0.5, 0.5, 0.5, 0.75, 0.25}, {0.5, 0.5, 0.5, 0.5, 0.25, 0.75}} {
+		a := fighter("a", 100, map[string]float32{"footwork": 10, "stamina": 10})
+		d := fighter("d", 100, map[string]float32{"footwork": 10, "stamina": 10})
+		mine := Footing{Skills: testFootwork, Distance: 1, Time: time.Second, Effort: testEffort, Reach: inReach}
+		theirs := Footing{Skills: testFootwork, Distance: 3, Time: time.Second, Effort: testEffort, Reach: inReach}
+		// Two numbers for each effort and one for each footwork roll:
+		// one more would fail the test.
+		if got := Approach(Act(ctx), a, d, mine, theirs, 2, fixedRng(t, rolls...)); got.Distance == 2 {
+			t.Errorf("rolls of %v moved nobody", rolls[4:])
+		}
 	}
 }
 
@@ -356,8 +388,8 @@ func TestAStatedChargeCountsTheUseOfTheAction(t *testing.T) {
 	heavy := *testSword
 	heavy.Effort = Requirement{Challenge: Challenge{Skills: map[string]bool{"sword": true}}, Penalty: 10}
 	heavy.Resolve(Act(ctx), attacker, fighter("d", 1000, nil), Defences{}, 0, fixedRng(t, 0.5, 0.5, 0.5, 0, 0))
-	if got := attacker.Unsafe.Skills["sword"].LastBase; got != 1 {
-		t.Errorf("the skill has %v left after one blow, want the 1 of one use", got)
+	if got := attacker.Unsafe.Skills["sword"].LastBase; !near(float64(got), math.Pow(0.5, 2.0/3)) {
+		t.Errorf("the skill has %v left after one blow of 2 s, want the %v of two thirds of a use", got, math.Pow(0.5, 2.0/3))
 	}
 }
 
@@ -371,22 +403,24 @@ func TestADefenderWhoStrugglesAndDefendsTiresTwice(t *testing.T) {
 		attacker := fighter("a", 100, map[string]float32{"sword": 10, "footwork": 10})
 		defender := fighter("d", 1000, map[string]float32{"footwork": 10, "dodge": 10, "stamina": 10})
 		defences := Defences{Dodge: testDodge.Dodge, Effort: testEffort}
-		mine := Footing{Skills: testFootwork, Distance: 1, Time: ample, Reach: inReach}
+		mine := Footing{Skills: testFootwork, Distance: 1, Time: 3 * time.Second, Reach: inReach}
 		rng := fixedRng(t, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5)
 		act := Act(ctx)
 		Approach(act, attacker, defender, mine, theirs, 2, rng)
 		testSword.Resolve(act, attacker, defender, defences, 0, rng)
 		return defender.Unsafe.Skills["stamina"].LastBase
 	}
-	contesting := Footing{Skills: testFootwork, Distance: 3, Time: ample, Effort: testEffort, Reach: inReach}
-	if stood, struggled := left(Footing{}), left(contesting); stood != 1 || struggled != 0.5 {
-		t.Errorf("stamina has %v left after a defence and %v after a struggle and a defence, want 1 and 0.5", stood, struggled)
+	// The struggle is work for the 3 s the defender had for it.
+	contesting := Footing{Skills: testFootwork, Distance: 3, Time: 3 * time.Second, Effort: testEffort, Reach: inReach}
+	if stood, struggled := left(Footing{}), left(contesting); stood != 0.5 || struggled != 0.25 {
+		t.Errorf("stamina has %v left after a defence and %v after a struggle and a defence, want 0.5 and 0.25", stood, struggled)
 	}
 }
 
-// A roll that states no charge does not add to one that does, whichever
-// comes first: a handicap that names stamina is rolled before the effort.
-func TestAnUnstatedRollBeforeAChargeIsStillOneUse(t *testing.T) {
+// A roll adds nothing to the charge stated for its skills: a handicap
+// that names stamina is rolled before the effort, and the blow is still
+// the work of its pace.
+func TestARollAddsNothingToAStatedCharge(t *testing.T) {
 	config := testConfig()
 	config.SetSkillConfig("stamina", SkillConfig{Recharge: 600, Reuse: 0.5})
 	ctx := newTestContext(config, time.Unix(1000, 0))
@@ -395,8 +429,8 @@ func TestAnUnstatedRollBeforeAChargeIsStillOneUse(t *testing.T) {
 	heavy.Effort = testEffort
 	heavy.Handicaps = []Requirement{testEffort}
 	heavy.Resolve(Act(ctx), attacker, fighter("d", 1000, nil), Defences{}, 0, fixedRng(t, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5))
-	if got := attacker.Unsafe.Skills["stamina"].LastBase; got != 1 {
-		t.Errorf("stamina has %v left after one blow, want the 1 of one use", got)
+	if got := attacker.Unsafe.Skills["stamina"].LastBase; !near(float64(got), math.Pow(0.5, 2.0/3)) {
+		t.Errorf("stamina has %v left after one blow of 2 s, want the %v of two thirds of a use", got, math.Pow(0.5, 2.0/3))
 	}
 }
 
@@ -408,19 +442,258 @@ func TestSmallChargesAddUp(t *testing.T) {
 	o := fighter("a", 100, map[string]float32{"stamina": 10})
 	act := Act(ctx)
 	for _, charge := range []float64{0.5, 0.5, 0.5} {
-		testEffort.cost(act, o, "d", charge, fixedRng(t, 0.5, 0.5))
+		testEffort.cost(act, o, "d", fixedRng(t, 0.5, 0.5))
+		act.charge(o, testEffort.Challenge.Skills, charge)
 	}
-	if got := o.Unsafe.Skills["stamina"].LastBase; !near(float64(got), math.Sqrt(0.5)) {
-		t.Errorf("stamina has %v left after three charges of a half, want the %v of one use and a half", got, math.Sqrt(0.5))
+	if got := o.Unsafe.Skills["stamina"].LastBase; !near(float64(got), math.Pow(0.5, 1.5)) {
+		t.Errorf("stamina has %v left after three charges of a half, want the %v of one use and a half", got, math.Pow(0.5, 1.5))
 	}
 }
 
-// A skill without a recharge time has nothing to tire.
+// A skill without a recharge time of its own is used once, whatever
+// charge is stated.
 func TestAChargeLeavesASkillWithoutRechargeAlone(t *testing.T) {
-	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
+	config := testConfig()
+	config.SetSkillConfig("stamina", SkillConfig{Reuse: 0.5})
+	ctx := newTestContext(config, time.Unix(1000, 0))
+	for _, charge := range []float64{0, 0.25, 3} {
+		o := fighter("a", 100, map[string]float32{"stamina": 10})
+		act := Act(ctx)
+		testEffort.cost(act, o, "d", fixedRng(t, 0.5, 0.5))
+		act.charge(o, testEffort.Challenge.Skills, charge)
+		if got := o.Unsafe.Skills["stamina"].LastBase; got != 0.5 {
+			t.Errorf("a skill without recharge has %v left after a charge of %v, want the 0.5 of one use", got, charge)
+		}
+	}
+}
+
+// Running tires each for the share of their time they ran, also when the
+// run ends early at a reach and footwork takes over.
+func TestRunningTiresForTheTimeRun(t *testing.T) {
+	config := testConfig()
+	config.SetSkillConfig("stamina", SkillConfig{Recharge: 600, Reuse: 0.5})
+	ctx := newTestContext(config, time.Unix(1000, 0))
+	left := func(distance float64, mine, theirs Footing, rolls ...float64) (float64, float64) {
+		a := fighter("a", 100, map[string]float32{"stamina": 100})
+		d := fighter("d", 100, map[string]float32{"stamina": 100})
+		mine.Effort, theirs.Effort = testEffort, testEffort
+		Approach(Act(ctx), a, d, mine, theirs, distance, fixedRng(t, rolls...))
+		return float64(a.Unsafe.Skills["stamina"].LastBase), float64(d.Unsafe.Skills["stamina"].LastBase)
+	}
+	// A chase for all of 1.5 s is half a use for both.
+	mine := Footing{Skills: testFootwork, Distance: 1, Time: 1500 * time.Millisecond}
+	theirs := Footing{Skills: testFootwork, Distance: 100, Time: 1500 * time.Millisecond, Turned: true}
+	if a, d := left(50, mine, theirs, 0.5, 0.5, 0.5, 0.5); !near(a, math.Sqrt(0.5)) || !near(d, math.Sqrt(0.5)) {
+		t.Errorf("after a chase of 1.5 s they have %v and %v left, want the %v of half a use", a, d, math.Sqrt(0.5))
+	}
+	// Two who both want 2 m close 12 m at 8 m/s each, and get there in 0.75 s of the 3 s
+	// they have: a quarter of a use.
+	mine = Footing{Skills: testFootwork, Distance: 2, Time: 3 * time.Second}
+	theirs = Footing{Skills: testFootwork, Distance: 2, Time: 3 * time.Second}
+	if a, d := left(14, mine, theirs, 0.5, 0.5, 0.5, 0.5); !near(a, math.Pow(0.5, 0.25)) || !near(d, math.Pow(0.5, 0.25)) {
+		t.Errorf("after closing for 0.75 s they have %v and %v left, want the %v of a quarter of a use", a, d, math.Pow(0.5, 0.25))
+	}
+	// One of them has only half the time, runs half as far, and tires
+	// half as much: they meet after a second.
+	theirs.Time = 1500 * time.Millisecond
+	if a, d := left(14, mine, theirs, 0.5, 0.5, 0.5, 0.5); !near(a, math.Pow(0.5, 1.0/3)) || !near(d, math.Pow(0.5, 1.0/6)) {
+		t.Errorf("with 3 s and 1.5 s to close in they have %v and %v left, want %v and %v", a, d, math.Pow(0.5, 1.0/3), math.Pow(0.5, 1.0/6))
+	}
+}
+
+// A charge may be stated apart from the roll, before it or after it, and
+// a stated charge of nothing is no use at all.
+func TestAChargeMayBeStatedApartFromTheRoll(t *testing.T) {
+	config := testConfig()
+	config.SetSkillConfig("stamina", SkillConfig{Recharge: 600, Reuse: 0.25})
+	ctx := newTestContext(config, time.Unix(1000, 0))
+	left := func(work func(act *Action, o *Object)) float64 {
+		o := fighter("a", 100, map[string]float32{"stamina": 10})
+		work(Act(ctx), o)
+		return float64(o.Unsafe.Skills["stamina"].LastBase)
+	}
+	roll := func(act *Action, o *Object) { testEffort.cost(act, o, "d", fixedRng(t, 0.5, 0.5)) }
+	state := func(charge float64) func(act *Action, o *Object) {
+		return func(act *Action, o *Object) { act.charge(o, testEffort.Challenge.Skills, charge) }
+	}
+	for name, c := range map[string]struct {
+		work []func(act *Action, o *Object)
+		want float64
+	}{
+		"a roll alone":                  {[]func(*Action, *Object){roll}, 0.25},
+		"half a use after the roll":     {[]func(*Action, *Object){roll, state(0.5)}, 0.5},
+		"half a use before the roll":    {[]func(*Action, *Object){state(0.5), roll}, 0.5},
+		"two halves around the roll":    {[]func(*Action, *Object){state(0.5), roll, state(0.5)}, 0.25},
+		"nothing stated after the roll": {[]func(*Action, *Object){roll, state(0)}, 1},
+		"a charge and no roll":          {[]func(*Action, *Object){state(2)}, 0},
+	} {
+		got := left(func(act *Action, o *Object) {
+			for _, work := range c.work {
+				work(act, o)
+			}
+		})
+		if !near(got, c.want) {
+			t.Errorf("%s: stamina has %v left, want %v", name, got, c.want)
+		}
+	}
+}
+
+// With no time to a use, each piece of work is one use however long it
+// takes.
+func TestWithoutAUseTimeEachPieceOfWorkIsOneUse(t *testing.T) {
+	config := testConfig()
+	config.SetSkillConfig("stamina", SkillConfig{Recharge: 600, Reuse: 0.5})
+	rules := DefaultCombatRules()
+	rules.UseTime = 0
+	config.SetCombatRules(rules)
+	ctx := newTestContext(config, time.Unix(1000, 0))
+	left := func(distance float64, rolls ...float64) float32 {
+		attacker := fighter("a", 100, map[string]float32{"sword": 10, "stamina": 10})
+		defender := fighter("d", 1000, nil)
+		heavy := *testSword
+		heavy.Effort = testEffort
+		rng := fixedRng(t, append(rolls, 0.5, 0.5, 0.5, 0, 0)...)
+		act := Act(ctx)
+		Approach(act, attacker, defender, Footing{Distance: 1, Time: ample, Effort: testEffort}, Footing{}, distance, rng)
+		heavy.Resolve(act, attacker, defender, Defences{}, 0, rng)
+		return attacker.Unsafe.Skills["stamina"].LastBase
+	}
+	if still, moved := left(1), left(3, 0.5); still != 0.5 || moved != 0.25 {
+		t.Errorf("stamina has %v left after a blow and %v after a move and a blow, want 0.5 and 0.25", still, moved)
+	}
+}
+
+// A skill is as spent right after a use as its reuse says, and comes back
+// from there.
+func TestASkillComesBackFromWhatAUseLeftOfIt(t *testing.T) {
+	config := testConfig()
+	config.SetSkillConfig("stamina", SkillConfig{Recharge: 600, Reuse: 0.25})
+	now := time.Unix(1000, 0)
+	ctx := newTestContext(config, now)
 	o := fighter("a", 100, map[string]float32{"stamina": 10})
-	testEffort.cost(ctx, o, "d", 3, fixedRng(t, 0.5, 0.5))
-	if got := o.Unsafe.Skills["stamina"].LastBase; got != 1 {
-		t.Errorf("a skill without recharge has %v left after a charge of 3, want 1", got)
+	testEffort.cost(ctx, o, "d", fixedRng(t, 0.5, 0.5))
+	skill := o.Unsafe.Skills["stamina"]
+	if got := skill.rechargeCoeff(ctx, 0); !near(got, 0.25) {
+		t.Errorf("right after a use %v of the skill is there, want 0.25", got)
+	}
+	if got := skill.rechargeCoeff(newTestContext(config, now.Add(600*time.Second)), 0); !near(got, 1) {
+		t.Errorf("a recharge time after a use %v of the skill is there, want all of it", got)
+	}
+}
+
+// A charge stated before the roll does not stand in for it: the skill is
+// still forgotten when it is rolled, and one that is never rolled is
+// left as it was.
+func TestAChargeBeforeTheRollLeavesTheSkillToTheRoll(t *testing.T) {
+	config := testConfig()
+	config.SetSkillConfig("stamina", SkillConfig{Recharge: 600, Reuse: 0.5, Forget: 3600})
+	start := time.Unix(1000, 0)
+	practical := func(charged bool) float32 {
+		o := fighter("a", 100, map[string]float32{"stamina": 10})
+		testEffort.cost(newTestContext(config, start), o, "d", fixedRng(t, 0.5, 0.5))
+		act := Act(newTestContext(config, start.Add(10000*time.Second)))
+		if charged {
+			act.charge(o, testEffort.Challenge.Skills, 1)
+		}
+		testEffort.cost(act, o, "d", fixedRng(t, 0.5, 0.5))
+		return o.Unsafe.Skills["stamina"].Practical
+	}
+	if rolled, charged := practical(false), practical(true); rolled >= 10 || charged != rolled {
+		t.Errorf("the skill is at %v after a roll and %v after a charge and a roll, want the same, forgotten", rolled, charged)
+	}
+
+	o := fighter("a", 100, map[string]float32{"stamina": 10})
+	testEffort.cost(newTestContext(config, start), o, "d", fixedRng(t, 0.5, 0.5))
+	before := o.Unsafe.Skills["stamina"]
+	if before.LastBase != 0.5 {
+		t.Fatalf("one use left %v, want 0.5", before.LastBase)
+	}
+	Act(newTestContext(config, start)).charge(o, testEffort.Challenge.Skills, 2)
+	if got := o.Unsafe.Skills["stamina"]; got != before {
+		t.Errorf("a charge without a roll left the skill as %+v, want %+v", got, before)
+	}
+}
+
+// What a use leaves of a skill counts from what the use found, also when
+// only the recovery time of the use tires the skill.
+func TestAUseWithARecoveryTimeLeavesItsShare(t *testing.T) {
+	config := testConfig()
+	config.SetSkillConfig("parry", SkillConfig{Reuse: 0.5})
+	start := time.Unix(1000, 0)
+	o := fighter("d", 100, map[string]float32{"parry": 10})
+	skills := map[string]bool{"parry": true}
+	o.roll(newTestContext(config, start), skills, "a", 10, 0, 2, fixedRng(t, 0.5))
+	if got := o.Unsafe.Skills["parry"].LastBase; got != 0.5 {
+		t.Errorf("a first use left %v, want 0.5", got)
+	}
+	// Half the recovery time later a quarter of the rest is back:
+	// 0.625, and the use leaves half of that.
+	o.roll(newTestContext(config, start.Add(time.Second)), skills, "a", 10, 0, 2, fixedRng(t, 0.5))
+	if got := o.Unsafe.Skills["parry"].LastBase; !near(float64(got), 0.3125) {
+		t.Errorf("a second use after half the recovery time left %v, want 0.3125", got)
+	}
+}
+
+// Each of two who struggle pays for the time they had themselves, and one
+// who had none pays nothing.
+func TestAStruggleTiresEachForTheirOwnTime(t *testing.T) {
+	config := testConfig()
+	config.SetSkillConfig("stamina", SkillConfig{Recharge: 600, Reuse: 0.5})
+	ctx := newTestContext(config, time.Unix(1000, 0))
+	left := func(mine, theirs time.Duration) (float32, float32) {
+		a := fighter("a", 100, map[string]float32{"footwork": 10, "stamina": 100})
+		d := fighter("d", 100, map[string]float32{"footwork": 10, "stamina": 100})
+		Approach(Act(ctx), a, d,
+			Footing{Skills: testFootwork, Distance: 1, Time: mine, Effort: testEffort, Reach: inReach},
+			Footing{Skills: testFootwork, Distance: 3, Time: theirs, Effort: testEffort, Reach: inReach},
+			2, fixedRng(t, 0.5, 0.5, 0.5, 0.5, 0.75, 0.25))
+		return a.Unsafe.Skills["stamina"].LastBase, d.Unsafe.Skills["stamina"].LastBase
+	}
+	if a, d := left(3*time.Second, 6*time.Second); a != 0.5 || d != 0.25 {
+		t.Errorf("after 3 s and 6 s of struggle they have %v and %v left, want 0.5 and 0.25", a, d)
+	}
+	if a, d := left(3*time.Second, 0); a != 0.5 || d != 1 {
+		t.Errorf("after 3 s and no time of struggle they have %v and %v left, want 0.5 and 1", a, d)
+	}
+}
+
+// Settling a distance that nobody moves for is no work, whichever way it
+// comes about: a skill the effort names, rolled for something else in
+// the action, is then not tired.
+func TestSettlingWithoutMovingIsNoWork(t *testing.T) {
+	config := testConfig()
+	config.SetSkillConfig("stamina", SkillConfig{Recharge: 600, Reuse: 0.5})
+	ctx := newTestContext(config, time.Unix(1000, 0))
+	for name, theirs := range map[string]Footing{
+		"against one who does not contest":      {},
+		"when both have the distance they want": {Skills: testFootwork, Distance: 2, Time: time.Second, Effort: testEffort},
+		"when neither has had time":             {Skills: testFootwork, Distance: 3, Effort: testEffort},
+	} {
+		a := fighter("a", 100, map[string]float32{"stamina": 10})
+		d := fighter("d", 100, map[string]float32{"stamina": 10})
+		mine := Footing{Skills: testFootwork, Distance: 2, Time: theirs.Time, Effort: testEffort}
+		act := Act(ctx)
+		Approach(act, a, d, mine, theirs, 2, fixedRng(t))
+		testEffort.cost(act, a, "d", fixedRng(t, 0.5, 0.5))
+		if got := a.Unsafe.Skills["stamina"].LastBase; got != 1 {
+			t.Errorf("%s: stamina has %v left, want all of it", name, got)
+		}
+	}
+}
+
+// The use time is the seconds of work to a use.
+func TestTheUseTimeSetsWhatWorkCosts(t *testing.T) {
+	config := testConfig()
+	config.SetSkillConfig("stamina", SkillConfig{Recharge: 600, Reuse: 0.5})
+	rules := DefaultCombatRules()
+	rules.UseTime = 1
+	config.SetCombatRules(rules)
+	ctx := newTestContext(config, time.Unix(1000, 0))
+	attacker := fighter("a", 100, map[string]float32{"sword": 10, "stamina": 10})
+	heavy := *testSword
+	heavy.Effort = testEffort
+	heavy.Resolve(Act(ctx), attacker, fighter("d", 1000, nil), Defences{}, 0, fixedRng(t, 0.5, 0.5, 0.5, 0, 0))
+	if got := attacker.Unsafe.Skills["stamina"].LastBase; got != 0.25 {
+		t.Errorf("stamina has %v left after a blow of 2 s at 1 s to a use, want 0.25", got)
 	}
 }

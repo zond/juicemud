@@ -130,27 +130,31 @@ func TestOverworkSpendsEffortWithoutMakingTheRollHarder(t *testing.T) {
 	effort := Requirement{Challenge: Challenge{Skills: map[string]bool{"stamina": true}, Level: 10}, Penalty: 10}
 	// A fresh fighter 20 levels above the challenge does not lose the
 	// roll, however much the work tires them after it.
-	for times, want := range map[int]float32{0: 1, 1: 0.5, 2: 0.25} {
+	// The sword's pace is 2 s, two thirds of a use.
+	for times, want := range map[float64]float64{0: math.Pow(0.5, 2.0/3), 0.5: 0.5, 2: 0.25} {
 		ctx := newTestContext(config, time.Unix(1000, 0))
 		tiring := *testSword
-		tiring.Effort, tiring.Overwork = effort, float64(times)
+		tiring.Effort, tiring.Overwork = effort, times
 		attacker := fighter("a", 100, map[string]float32{"sword": 20, "stamina": 30})
 		got := tiring.Resolve(Act(ctx), attacker, fighter("d", 100, nil), Defences{}, 0, fixedRng(t, 0.5, 0.1, 0.5, 0, 0))
 		if !near(got.Force, 50) {
 			t.Errorf("overwork %v: force %v, want the full 50", times, got.Force)
 		}
-		if base := attacker.Unsafe.Skills["stamina"].LastBase; base != want {
+		if base := attacker.Unsafe.Skills["stamina"].LastBase; !near(float64(base), want) {
 			t.Errorf("overwork %v: stamina left at %v, want %v", times, base, want)
 		}
 	}
 
-	// A defence in too few hands is extra work each time it is used.
-	ctx := newTestContext(config, time.Unix(1000, 0))
-	defender := fighter("d", 100, map[string]float32{"parry": defended, "stamina": 30})
-	defences := Defences{Parry: Defence{Skills: map[string]bool{"parry": true}, Overwork: 1}, Effort: effort}
-	testSword.Resolve(Act(ctx), fighter("a", 100, map[string]float32{"sword": 20}), defender, defences, 0, fixedRng(t, 0.5, 0.1, 0.9, 0.5, 0, 0))
-	if base := defender.Unsafe.Skills["stamina"].LastBase; base != 0.5 {
-		t.Errorf("overworked parry: stamina left at %v, want 0.5", base)
+	// A defence in too few hands is extra work each time it is used:
+	// that many uses more than the one of warding off a blow.
+	for times, want := range map[float64]float64{0: 0.5, 0.5: math.Pow(0.5, 1.5), 1: 0.25, 2: 0.125} {
+		ctx := newTestContext(config, time.Unix(1000, 0))
+		defender := fighter("d", 100, map[string]float32{"parry": defended, "stamina": 30})
+		defences := Defences{Parry: Defence{Skills: map[string]bool{"parry": true}, Overwork: times}, Effort: effort}
+		testSword.Resolve(Act(ctx), fighter("a", 100, map[string]float32{"sword": 20}), defender, defences, 0, fixedRng(t, 0.5, 0.1, 0.9, 0.5, 0, 0))
+		if base := defender.Unsafe.Skills["stamina"].LastBase; !near(float64(base), want) {
+			t.Errorf("parry overworked %v: stamina left at %v, want %v", times, base, want)
+		}
 	}
 
 	// No effort means nothing to tire.

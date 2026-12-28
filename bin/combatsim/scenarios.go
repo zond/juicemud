@@ -218,8 +218,8 @@ func footwork(edge float32) func(*side) {
 const daggerParry = -3
 
 // staminaReuse is what is left of stamina each time it is used, before any
-// rest. Fights are far shorter than its recharge time, so this alone sets
-// how fast fighters tire.
+// rest. Fights are far shorter than its recharge time, so nothing comes
+// back during one.
 const staminaReuse = 0.95
 
 // winded makes fighting an effort for people: stamina against level 0 with
@@ -239,7 +239,8 @@ func winded(sc scenario) scenario {
 }
 
 // after returns a change that makes a side arrive having used its stamina
-// that many times, about 12 for one even sword fight.
+// that many times. 12 stands for one even sword fight: see
+// docs/combat-issues.md for how good that number is.
 func after(uses float64) func(*side) {
 	return func(s *side) { s.Spent = map[string]float32{"stamina": float32(math.Pow(staminaReuse, uses))} }
 }
@@ -678,6 +679,10 @@ func scenarios() []scenario {
 		scenario{Name: "legs: spear held against sword", A: p("A", 10, holding("spear", "spear")), B: p("B", 10, swordsman)},
 		scenario{Name: "A bow with an arrow on the string, B sword, met in a room", A: archer, B: p("B", 10)},
 		scenario{Name: "A bow, B sword, met in a room", A: p("A", 10, holding("bow", "bow")), B: p("B", 10)},
+		winded(scenario{Name: "flee: in mail from a sword", A: p("A", 10, suit(mail, 200), fleeAt(1)), B: p("B", 10)}),
+		winded(scenario{Name: "flee: in weightless mail from a sword", A: p("A", 10, suit(weightlessMail, 200), fleeAt(1)), B: p("B", 10)}),
+		winded(scenario{Name: "flee: in mail from a sword, straight from one fight", A: p("A", 10, suit(mail, 200), after(12), fleeAt(1)), B: p("B", 10)}),
+		winded(scenario{Name: "flee: in weightless mail from a sword, straight from one fight", A: p("A", 10, suit(weightlessMail, 200), after(12), fleeAt(1)), B: p("B", 10)}),
 	)
 	return all
 }

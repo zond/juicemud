@@ -66,18 +66,28 @@ type skillUse struct {
 	// lastUsedAt and lastBase are the skill's before the action.
 	lastUsedAt uint64
 	lastBase   float32
-	// rolled is whether a roll has tired and trained the skill.
+	// forgot is whether the skill has been levelled, which forgets it.
+	forgot bool
+	// rolled is whether a roll has tired and trained the skill, and
+	// coeff is the recharge coefficient that roll found it at.
 	rolled bool
-	// charge is the sum of the charges stated by rolls so far.
+	coeff  float64
+	// charge is the sum of the charges stated so far, if stated says
+	// any was.
 	charge float64
+	stated bool
 }
 
-// uses is how many uses the skill is tired by in the action so far.
-func (u *skillUse) uses() float64 {
-	if !u.rolled {
-		return 0
+// left is the share of the skill that is left right after the action so
+// far: each use leaves the Reuse share of what it had. A skill without a
+// recharge time of its own is used once, whatever is stated: only the
+// recovery time of what it is used with can tire it.
+func (u *skillUse) left(sk SkillConfig) float32 {
+	uses := 1.0
+	if u.stated && sk.Recharge > 0 {
+		uses = u.charge
 	}
-	return max(1, u.charge)
+	return float32(u.coeff * math.Pow(sk.Reuse, uses))
 }
 
 type usedSkill struct {
@@ -99,20 +109,38 @@ func actionOf(ctx Context) *Action {
 	return a
 }
 
-// use returns the object's use of the skill in the action, and whether
-// this is the first the action sees of it. A nil action sees every use as
-// the first.
-func (a *Action) use(object string, skill *Skill) (*skillUse, bool) {
+// use returns the object's use of the skill in the action. A nil action
+// sees every use as the first.
+func (a *Action) use(object string, skill *Skill) *skillUse {
 	fresh := &skillUse{lastUsedAt: skill.LastUsedAt, lastBase: skill.LastBase}
 	if a == nil {
-		return fresh, true
+		return fresh
 	}
 	key := usedSkill{object, skill.Name}
 	if use, found := a.used[key]; found {
-		return use, false
+		return use
 	}
 	a.used[key] = fresh
-	return fresh, true
+	return fresh
+}
+
+// charge states a charge for skills of who in the action: how many uses
+// the work they are rolled for is worth in tiring them. It may come
+// before or after the rolls that name them, and a charge of 0 says the
+// work was none.
+// Caller must hold write access to who.
+func (a *Action) charge(who *Object, skills map[string]bool, charge float64) {
+	for name := range skills {
+		skill := who.Unsafe.Skills[name]
+		skill.Name = name
+		use := a.use(who.Unsafe.ID, &skill)
+		use.charge += charge
+		use.stated = true
+		if use.rolled {
+			skill.LastBase = use.left(a.ServerConfig().GetSkillConfig(name))
+			who.Unsafe.Skills[name] = skill
+		}
+	}
 }
 
 // Act returns a context for one action: something done in one go that
@@ -124,9 +152,9 @@ func (a *Action) use(object string, skill *Skill) (*skillUse, bool) {
 // that roll is up against. Without it, a skill with a
 // recharge time is spent by the first roll and fails the second.
 //
-// A roll that states a charge is work of its own, worth that many uses:
-// in an action the stated charges add up, and the skill tires by their
-// sum, and at least as by one use.
+// Work in an action can state a charge, see Action.charge: how many uses
+// it is worth. The stated charges add up, and the skill tires by their
+// sum. If none is stated the action is one use of the skill.
 //
 // Inside an action, that action is returned, also when ctx only wraps
 // one: what the wrapper changes is then lost. An Action must not be used
@@ -313,11 +341,6 @@ func (e *Event) CreateKey() {
 // Updates skill state (LastUsedAt, LastBase) and applies learning if enabled.
 // IMPORTANT: Caller must hold write access to the challenger (modifies Skills).
 func (c *Challenge) Check(ctx Context, challenger *Object, targetID string, rng *rand.Rand) float64 {
-	return c.check(ctx, challenger, targetID, 0, rng)
-}
-
-// check is Check for a roll that states a charge, see roll.
-func (c *Challenge) check(ctx Context, challenger *Object, targetID string, charge float64, rng *rand.Rand) float64 {
 	if !c.HasChallenge() {
 		return 1 // No challenge means automatic success (positive score)
 	}
@@ -331,7 +354,7 @@ func (c *Challenge) check(ctx Context, challenger *Object, targetID string, char
 	}
 
 	// Your roll (also applies side effects: learning, state updates)
-	yourRoll := challenger.roll(ctx, c.Skills, targetID, effective, float64(c.Level), 0, charge, rng)
+	yourRoll := challenger.roll(ctx, c.Skills, targetID, effective, float64(c.Level), 0, rng)
 
 	// Challenge roll from same RNG sequence
 	challengeMax := math.Pow(10, float64(c.Level)/10)
@@ -525,8 +548,9 @@ func (o *Object) effectiveSkills(ctx Context, skills map[string]bool, recovery S
 		// Forgetting is worked out from the last use and written to
 		// Practical, so doing it again before a roll has moved the last
 		// use would forget the same time twice.
-		use, first := action.use(o.Unsafe.ID, &skill)
-		if first {
+		use := action.use(o.Unsafe.ID, &skill)
+		if !use.forgot {
+			use.forgot = true
 			skill.Practical = float32(skill.practicalPostForget(ctx))
 			o.Unsafe.Skills[name] = skill
 		}
@@ -577,15 +601,11 @@ func (o *Object) skillModifiers(ctx Context) map[string]float64 {
 // If rng is provided, uses it (for static challenges needing multiple rolls from same sequence).
 // IMPORTANT: Caller must hold write access to the object (modifies Skills).
 func (o *Object) Roll(ctx Context, skills map[string]bool, target string, precomputedEffective, opposingEffective float64, rng *rand.Rand) float64 {
-	return o.roll(ctx, skills, target, precomputedEffective, opposingEffective, 0, 0, rng)
+	return o.roll(ctx, skills, target, precomputedEffective, opposingEffective, 0, rng)
 }
 
-// roll is Roll for a use with its own recovery time, see Skill.rechargeCoeff,
-// and its own charge: how many uses the roll is worth in tiring the
-// skills. A charge of 0 states none: the roll is one use, or in an action
-// a part of the use the action makes of each skill. See Act for how
-// stated charges add up.
-func (o *Object) roll(ctx Context, skills map[string]bool, target string, precomputedEffective, opposingEffective float64, recoveryTime SkillDuration, charge float64, rng *rand.Rand) float64 {
+// roll is Roll for a use with its own recovery time, see Skill.rechargeCoeff.
+func (o *Object) roll(ctx Context, skills map[string]bool, target string, precomputedEffective, opposingEffective float64, recoveryTime SkillDuration, rng *rand.Rand) float64 {
 	if rng == nil {
 		rng = multiSkillRng(ctx, skills, o.Unsafe.ID, target)
 	}
@@ -601,16 +621,11 @@ func (o *Object) roll(ctx Context, skills map[string]bool, target string, precom
 		if skill.Name == "" {
 			skill.Name = name
 		}
-		use, _ := action.use(o.Unsafe.ID, &skill)
-		before, first := use.uses(), !use.rolled
-		use.rolled = true
-		use.charge += charge
-		// The first roll is itself one use, in the state update below.
-		extra := use.uses() - max(1, before)
-		if !first {
-			o.Unsafe.Skills[name] = skill.tired(ctx, extra)
+		use := action.use(o.Unsafe.ID, &skill)
+		if use.rolled {
 			continue
 		}
+		use.rolled = true
 
 		// Apply learning BEFORE updating LastUsedAt (learning uses time since last use)
 		// Recovery always happens (compensates for forgetting decay)
@@ -623,11 +638,11 @@ func (o *Object) roll(ctx Context, skills map[string]bool, target string, precom
 		}
 
 		// Update state after learning
-		rechargeCoeff := skill.rechargeCoeff(ctx, recoveryTime)
-		skill.LastBase = float32(rechargeCoeff)
+		use.coeff = skill.rechargeCoeff(ctx, recoveryTime)
+		skill.LastBase = use.left(ctx.ServerConfig().GetSkillConfig(name))
 		skill.LastUsedAt = at.Uint64()
 
-		o.Unsafe.Skills[name] = skill.tired(ctx, extra)
+		o.Unsafe.Skills[name] = skill
 	}
 
 	return roll
@@ -1184,16 +1199,6 @@ func (s *Skill) practicalPostForget(ctx Context) float64 {
 	return forgettableSkill*forgetCoeff + float64(permanentSkill)
 }
 
-// tired returns the skill as it is after that many more uses at the
-// instant of its last: each leaves it the Reuse share of what it had. A
-// skill without a recharge time does not tire.
-func (s Skill) tired(ctx Context, uses float64) Skill {
-	if sk := ctx.ServerConfig().GetSkillConfig(s.Name); uses > 0 && sk.Recharge > 0 {
-		s.LastBase *= float32(math.Pow(sk.Reuse, uses))
-	}
-	return s
-}
-
 // rechargeCoeff returns the amount of skill level useable considering recharge time.
 // If Recharge is 0 (no cooldown), returns 1.0 (fully available).
 //
@@ -1215,8 +1220,7 @@ func (s *Skill) rechargeCoeff(ctx Context, recovery SkillDuration) float64 {
 	}
 	at := Stamp(ctx.Now())
 	rechargeCoeff := s.specificRecharge(at, recovery)
-	cumulativeReuse := float64(s.LastBase) * sk.Reuse
-	return cumulativeReuse + (1-cumulativeReuse)*rechargeCoeff
+	return float64(s.LastBase) + (1-float64(s.LastBase))*rechargeCoeff
 }
 
 // chargedPracticalLevel returns the skill's practical level with recharge penalty applied.

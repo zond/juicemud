@@ -60,9 +60,9 @@ type Attack struct {
 	// stamina against how much work fighting is for them. No challenge
 	// means the attack takes no effort.
 	Effort Requirement
-	// Overwork is how many more uses of the effort skills an attack is
-	// worth, for a weapon held in fewer parts than it wants. It adds to
-	// the charge of the effort roll, see Act.
+	// Overwork is how many times more work the attack is than its pace
+	// says, for a weapon held in fewer parts than it wants: at 1 the
+	// effort roll states twice the charge, see CombatRules.UseTime.
 	Overwork float64
 	// Distance is how far away, in metres, the attack works best.
 	Distance float64
@@ -119,8 +119,8 @@ type Defence struct {
 	// a fast one or against two opponents.
 	// The recharge time of a skill counts instead if it is longer.
 	Recovery SkillDuration
-	// Overwork is like Attack.Overwork: more uses of the skills of
-	// Defences.Effort each time this defence is used.
+	// Overwork is like Attack.Overwork: that many more uses of the
+	// skills of Defences.Effort each time this defence is used.
 	Overwork float64
 	// Gear is the item the defence is made with. A block wears it by the
 	// damage it stopped. A parry costs it nothing.
@@ -141,12 +141,11 @@ type Requirement struct {
 }
 
 // cost rolls the requirement and returns the levels it costs this time.
-// charge is the charge the roll states, see Act, and 0 for none.
-func (r Requirement) cost(ctx Context, who *Object, targetID string, charge float64, rng *rand.Rand) float64 {
+func (r Requirement) cost(ctx Context, who *Object, targetID string, rng *rand.Rand) float64 {
 	if !r.Challenge.HasChallenge() {
 		return 0
 	}
-	return r.at(Quality(r.Challenge.check(ctx, who, targetID, charge, rng)))
+	return r.at(Quality(r.Challenge.Check(ctx, who, targetID, rng)))
 }
 
 // at is what a roll of the given quality costs.
@@ -158,16 +157,6 @@ func (r Requirement) at(quality float64) float64 {
 // roll or better to 1 at the worst. It is the mirror of mastery.
 func clumsiness(quality float64) float64 {
 	return math.Max(0, 1-2*quality)
-}
-
-// overwork tires the skills of an effort requirement as by that many
-// more uses, for work that was not known when the effort was rolled. It
-// must come after that roll: the roll sets how tired the skills are, and
-// would undo it.
-func overwork(ctx Context, effort Requirement, uses float64, who *Object) {
-	for name := range effort.Challenge.Skills {
-		who.Unsafe.Skills[name] = who.Unsafe.Skills[name].tired(ctx, uses)
-	}
 }
 
 // Stance is a way of standing in a fight that trades one thing for another.
@@ -298,7 +287,7 @@ func (f Focus) shifts(into map[string]float64, levels float64) {
 func (a *Attack) handicap(ctx Context, attacker *Object, targetID string, rng *rand.Rand) float64 {
 	lost := 0.0
 	for _, handicap := range a.Handicaps {
-		lost += handicap.cost(ctx, attacker, targetID, 0, rng)
+		lost += handicap.cost(ctx, attacker, targetID, rng)
 	}
 	return lost
 }
@@ -586,17 +575,31 @@ type Footing struct {
 	// Time is how long the fighter has had to move since the distance to
 	// the opponent was last settled. They get no further than their
 	// speed takes them in that time, so with none they stay where they
-	// are. Whoever runs the fight sets it.
+	// are. A struggle is work for all of it, see Approach, so whoever
+	// runs the fight sets it, and leaves out any time the two were not
+	// fighting.
 	Time time.Duration
 }
 
 // stride is how many metres the fighter covers in the time they have had.
-// Their speed and effort are rolled only if they have had any.
+// Their speed and effort are rolled only if they have had any. Whoever
+// knows how much of the stride was taken states its charge, see spend.
 func (f Footing) stride(ctx Context, who *Object, targetID string, rng *rand.Rand) float64 {
 	if f.Time <= 0 {
 		return 0
 	}
 	return who.Speed(ctx, targetID, f.Effort, rng) * f.Time.Seconds()
+}
+
+// spend states the charge of moving or struggling for that long, see
+// CombatRules.UseTime.
+func (f Footing) spend(act *Action, who *Object, work time.Duration) {
+	act.charge(who, f.Effort.Challenge.Skills, act.ServerConfig().GetCombatRules().uses(work))
+}
+
+// part is that share of the time the fighter has had.
+func (f Footing) part(share float64) time.Duration {
+	return time.Duration(share * float64(f.Time))
 }
 
 // backing is the share of their stride the fighter covers when moving away
@@ -615,20 +618,21 @@ func (f Footing) pressed(distance float64) bool {
 }
 
 // walk is where a fighter who sets out from one distance for another gets
-// in the time they have had. One who arrives is at exactly that distance,
-// so that they do not set out again for a rounding error.
-func (f Footing) walk(ctx Context, who *Object, targetID string, from, to float64, rng *rand.Rand) float64 {
+// in the time they have had, and how long they moved for. One who arrives
+// is at exactly that distance, so that they do not set out again for a
+// rounding error.
+func (f Footing) walk(ctx Context, who *Object, targetID string, from, to float64, rng *rand.Rand) (float64, time.Duration) {
 	if to == from {
-		return from
+		return from, 0
 	}
 	stride := f.stride(ctx, who, targetID, rng)
 	if to > from {
 		stride *= f.backing(ctx)
 	}
 	if stride >= math.Abs(to-from) {
-		return to
+		return to, f.part(math.Abs(to-from) / stride)
 	}
-	return from + math.Copysign(stride, to-from)
+	return from + math.Copysign(stride, to-from), f.part(1)
 }
 
 // Speed is how fast bodies move under their own power. It is one server
@@ -651,12 +655,13 @@ func DefaultSpeed() Speed {
 }
 
 // Speed rolls how fast the object moves right now, in metres per second.
-// effort is rolled too, with a charge of 1, and what it costs comes off
-// the speed roll: hurrying is work.
+// effort is rolled too, and what it costs comes off the speed roll:
+// hurrying is work. The roll states no charge, since it cannot know how
+// long the hurry lasts.
 // Caller must hold write access to the object. rng must not be nil.
 func (o *Object) Speed(ctx Context, targetID string, effort Requirement, rng *rand.Rand) float64 {
 	speed := ctx.ServerConfig().GetSpeed()
-	score := -effort.cost(ctx, o, targetID, 1, rng)
+	score := -effort.cost(ctx, o, targetID, rng)
 	if speed.HasChallenge() {
 		score += speed.Check(ctx, o, targetID, rng)
 	}
@@ -696,8 +701,9 @@ type Settled struct {
 // does not give control of the distance.
 //
 // Moving and struggling are work: each fighter who does either rolls their
-// effort, and what it costs comes off their roll. That roll states a
-// charge of 1, see Act: a move and a blow tire more than a blow.
+// effort, and what it costs comes off their roll. Its charge is the time
+// they moved for, and for a struggle all the time they had for it, see
+// CombatRules.UseTime and Act: a move and a blow tire more than a blow.
 //
 // Each fighter has had Footing.Time to move in.
 //
@@ -707,12 +713,16 @@ type Settled struct {
 // Caller must hold write access to both objects. rng must not be nil.
 func Approach(act *Action, attacker, defender *Object, mine, theirs Footing, distance float64, rng *rand.Rand) Settled {
 	if len(theirs.Skills) == 0 {
-		to := mine.walk(act, attacker, defender.Unsafe.ID, distance, mine.Distance, rng)
+		to, work := mine.walk(act, attacker, defender.Unsafe.ID, distance, mine.Distance, rng)
+		mine.spend(act, attacker, work)
 		return Settled{Distance: to, Attacker: math.Abs(to - distance)}
 	}
 	// Nobody struggles over a distance that neither has time to change.
 	untimed := mine.Time <= 0 && theirs.Time <= 0
 	if untimed || distance == mine.Distance && distance == theirs.Distance {
+		// Like a walk that goes nowhere, this is no work.
+		mine.spend(act, attacker, 0)
+		theirs.spend(act, defender, 0)
 		return Settled{Distance: distance}
 	}
 	// A weapon is only in the way of someone its holder wants to keep
@@ -733,11 +743,14 @@ func Approach(act *Action, attacker, defender *Object, mine, theirs Footing, dis
 		// They ran until a reach was in the way of one of them. Footwork
 		// decides what the rest of their time is good for.
 		distance = ran.Distance
-		mine.Time = time.Duration(float64(mine.Time) * left)
-		theirs.Time = time.Duration(float64(theirs.Time) * left)
+		mine.Time, theirs.Time = mine.part(left), theirs.part(left)
 	}
-	myLevel := attacker.EffectiveSkills(act, mine.Skills) - mine.Effort.cost(act, attacker, defender.Unsafe.ID, 1, rng)
-	theirLevel := defender.EffectiveSkills(act, theirs.Skills) - theirs.Effort.cost(act, defender, attacker.Unsafe.ID, 1, rng)
+	myLevel := attacker.EffectiveSkills(act, mine.Skills) - mine.Effort.cost(act, attacker, defender.Unsafe.ID, rng)
+	theirLevel := defender.EffectiveSkills(act, theirs.Skills) - theirs.Effort.cost(act, defender, attacker.Unsafe.ID, rng)
+	// Each struggles for all the time they have, also the one who then
+	// gets where they want in less.
+	mine.spend(act, attacker, mine.part(1))
+	theirs.spend(act, defender, theirs.part(1))
 	myRoll := attacker.Roll(act, mine.Skills, defender.Unsafe.ID, myLevel, theirLevel, rng)
 	theirRoll := defender.Roll(act, theirs.Skills, attacker.Unsafe.ID, theirLevel, myLevel, rng)
 	margin := (myRoll - theirRoll) / (myRoll + theirRoll)
@@ -757,7 +770,8 @@ func (f Footing) gain(ctx Context, who *Object, targetID string, distance, margi
 	if f.pressed(distance) && f.Distance < distance {
 		margin *= ctx.ServerConfig().GetCombatRules().ClosingPace
 	}
-	return f.walk(ctx, who, targetID, distance, distance+(f.Distance-distance)*margin, rng)
+	to, _ := f.walk(ctx, who, targetID, distance, distance+(f.Distance-distance)*margin, rng)
+	return to
 }
 
 // run settles the distance when nothing but speed decides it, between one
@@ -770,45 +784,54 @@ func (f Footing) gain(ctx Context, who *Object, targetID string, distance, margi
 // the other's reach. The share of their time they have left is then
 // returned too: getting further is for footwork. Otherwise both keep
 // moving for all the time they have had, also when neither gains.
-func run(ctx Context, closer, backer *Object, closing, backing Footing, distance float64, rng *rand.Rand) (Settled, float64) {
-	in := closing.stride(ctx, closer, backer.Unsafe.ID, rng)
-	out := backing.stride(ctx, backer, closer.Unsafe.ID, rng)
+func run(act *Action, closer, backer *Object, closing, backing Footing, distance float64, rng *rand.Rand) (Settled, float64) {
+	in := closing.stride(act, closer, backer.Unsafe.ID, rng)
+	out := backing.stride(act, backer, closer.Unsafe.ID, rng)
 	// While the two agree which way to go, agreed is how far the distance
 	// is from where they stop agreeing, and the steps are how far each
 	// would take it.
 	stepIn, stepOut, agreed, meet := in, out, distance-backing.Distance, backing.Distance
 	if distance < closing.Distance {
-		stepIn, stepOut, agreed, meet = -in*closing.backing(ctx), -out*backing.backing(ctx), distance-closing.Distance, closing.Distance
+		stepIn, stepOut, agreed, meet = -in*closing.backing(act), -out*backing.backing(act), distance-closing.Distance, closing.Distance
 	}
-	m, left := Settled{Distance: distance}, 0.0
-	if together := stepIn + stepOut; agreed*together > 0 {
-		share := min(1, agreed/together)
-		m.Attacker, m.Defender = share*math.Abs(stepIn), share*math.Abs(stepOut)
-		if share == 1 {
-			m.Distance -= together
-			return m, 0
+	// used is the share of their time the two have moved for. It is what
+	// moving costs them, and the rest is what footwork gets.
+	m, used := Settled{Distance: distance}, 0.0
+	done := func(struggle bool) (Settled, float64) {
+		closing.spend(act, closer, closing.part(used))
+		backing.spend(act, backer, backing.part(used))
+		if struggle {
+			return m, 1 - used
 		}
-		left = 1 - share
-		m.Distance, in, out = meet, in*left, out*left
-	}
-	if m.Distance < closing.Distance || m.Distance > backing.Distance || closing.Distance == backing.Distance {
 		return m, 0
 	}
-	if closing.pressed(m.Distance) || backing.pressed(m.Distance) {
-		return m, left
+	if together := stepIn + stepOut; agreed*together > 0 {
+		used = min(1, agreed/together)
+		m.Attacker, m.Defender = used*math.Abs(stepIn), used*math.Abs(stepOut)
+		if used == 1 {
+			m.Distance -= together
+			return done(false)
+		}
+		m.Distance, in, out = meet, in*(1-used), out*(1-used)
 	}
-	out *= backing.backing(ctx)
+	if m.Distance < closing.Distance || m.Distance > backing.Distance || closing.Distance == backing.Distance {
+		return done(false)
+	}
+	if closing.pressed(m.Distance) || backing.pressed(m.Distance) {
+		return done(true)
+	}
+	out *= backing.backing(act)
 	if gain := in - out; closing.Reach > closing.Distance && gain > m.Distance-closing.Reach {
-		used := (m.Distance - closing.Reach) / gain
-		m.Attacker, m.Defender = m.Attacker+used*in, m.Defender+used*out
+		chased := (m.Distance - closing.Reach) / gain
+		m.Attacker, m.Defender = m.Attacker+chased*in, m.Defender+chased*out
 		m.Distance = closing.Reach
-		// left is 0 if they never agreed, and then all of their time
-		// was for the chase.
-		return m, cmp.Or(left, 1) * (1 - used)
+		used += (1 - used) * chased
+		return done(true)
 	}
 	m.Attacker, m.Defender = m.Attacker+in, m.Defender+out
 	m.Distance = max(closing.Distance, min(backing.Distance, m.Distance+out-in))
-	return m, 0
+	used = 1
+	return done(false)
 }
 
 // offDistance is how wrong distance is for the attack: 0 at its best
@@ -1020,7 +1043,7 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 	// takes. It is set below, with the defender's other rolls.
 	tired := 0.0
 	level := func(p phase) float64 {
-		overwork(act, defences.Effort, p.Overwork, defender)
+		act.charge(defender, defences.Effort.Challenge.Skills, p.Overwork)
 		open := 0.0
 		if p.name == DodgePhase && awake {
 			open = defender.opening(act)
@@ -1033,8 +1056,9 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 	// always reached, and its level is what the attack skills learn
 	// against, unless an earlier roll of the attacker named them.
 	handicapped := a.handicap(act, attacker, defender.Unsafe.ID, rng)
-	attackLevel := attacker.EffectiveSkills(act, a.Skills) - a.distancePenalty(rules, distance) - a.MovePenalty*a.Moved - a.Penalty - a.Weapon.penalty(act) - handicapped - a.Effort.cost(act, attacker, defender.Unsafe.ID, 1+a.Overwork, rng) +
+	attackLevel := attacker.EffectiveSkills(act, a.Skills) - a.distancePenalty(rules, distance) - a.MovePenalty*a.Moved - a.Penalty - a.Weapon.penalty(act) - handicapped - a.Effort.cost(act, attacker, defender.Unsafe.ID, rng) +
 		a.Stance.attack(act, attacker, defender.Unsafe.ID, rng)
+	act.charge(attacker, a.Effort.Challenge.Skills, rules.uses(a.Pace.Duration())*(1+a.Overwork))
 	aimed, aimCost := aim.roll(act, attacker, defender.Unsafe.ID, a.Handling+a.Penalty, rng)
 	attackLevel -= aimCost
 	// A stance that changes none of the defences the defender has is
@@ -1044,7 +1068,8 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 	}
 	var protected float64
 	protected, protectCost = defences.Protect.roll(act, defender, attacker.Unsafe.ID, 0, rng)
-	tired = defences.Effort.cost(act, defender, attacker.Unsafe.ID, 1, rng)
+	tired = defences.Effort.cost(act, defender, attacker.Unsafe.ID, rng)
+	act.charge(defender, defences.Effort.Challenge.Skills, 1)
 	shifts := map[string]float64{}
 	aim.shifts(shifts, aimed)
 	defences.Protect.shifts(shifts, -protected)
@@ -1060,7 +1085,7 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 		if i > 0 {
 			phaseLevel = level(phase)
 		}
-		removed := math.Min(left, defender.roll(act, phase.Skills, attacker.Unsafe.ID, phaseLevel, attackLevel, phase.Recovery, 0, rng))
+		removed := math.Min(left, defender.roll(act, phase.Skills, attacker.Unsafe.ID, phaseLevel, attackLevel, phase.Recovery, rng))
 		result.Removed[phase.name] = removed
 		if phase.name == BlockPhase {
 			phase.wear(act, scaled(a.Damage, removed/result.Force), rng)

@@ -142,14 +142,45 @@ settle the distance before it, which can roll footwork and effort for
 both, and nothing makes a hopeless attack wait: a fist beside a sword
 tries every time it comes due.
 
-**A42. A run that ends in a struggle is paid and paced twice
-(review).** Each fighter rolls effort for the run and again for the
-struggle after it, so running 0.01 mm before a struggle costs as much
-stamina as running several metres, and a settling that crosses from
-running to struggling costs twice what one on either side does. The
-winner of the struggle also rolls their speed a second time for the
-same seconds. One effort roll and one speed roll for each fighter in a
-settling would be simpler and cheaper.
+**A42. A run that ends in a struggle is rolled twice (review).** Each
+fighter rolls effort for the run and again for the struggle after it,
+and the winner of the struggle also rolls their speed a second time.
+Each part states its own seconds, so the stamina it costs is right.
+One effort roll and one speed roll for each fighter in a settling
+would be cheaper.
+
+**A43. Warding off a blow is one use, whatever the blow (review).** A
+dagger blow is half a use to strike and a whole one to ward off, and a
+missing hand makes an attack that many times the work but adds whole
+uses to a defence. Both stand beside "work tires by the time it
+takes". Warding off could be work for the pace of the blow warded off:
+half a use against a dagger, one and a half against a greatsword. A
+mob would still tire its target, blow by blow.
+
+**A44. Any use restarts the rest of a skill (review).** How much of a
+skill has come back grows with the square of the time since its last
+use. So a use of a hundredth, halfway through a rest, leaves less at
+the end of the rest than no use would: 0.72 where it would have been
+1, from 0.5. A roll whose work is stated as none does the same. Work
+that tires by its seconds makes small uses common.
+
+**A45. A struggle is work for all the time since the last settling
+(review).** Two who last settled a minute ago and struggle over 1 mm
+pay 20 uses each, where a walk of 1 mm costs next to nothing. The
+caller must leave out time the two were not fighting, see A32, and the
+simulator settles at every attack. A blow is charged by its pace,
+however long the wait for it was, and the struggle before it for the
+wait.
+
+**A46. A skill named for the effort and for the attack tires by the
+effort's charge only (review).** A sword skill with its own recharge
+time is one use a blow. Named in the effort too, it is the two thirds
+of a use that a blow of 2 s states. More work, less tiring.
+
+**A47. Effort is rolled for an attack that cannot reach (review).** If
+a handicap names an effort skill, the attack that turns out to be out
+of reach still rolls it, and states no work for it. After a move it is
+the move's seconds, and with no settling before it a whole use.
 
 ## B. Results that look wrong
 
@@ -220,12 +251,12 @@ full strength.**
 **B27. A fighter with two opponents moves once for each (review).**
 Distances are kept per pair, so the same seconds are run, and paid for
 in effort, once per opponent. Effort for moving is also rolled per
-settling, not per second or metre.
+settling, though it is paid by the second.
 
 **B25. In a chase both count as moving for all the time they have had.**
 A pursuer who has caught up, and one who backs to a distance they then
-hold, are counted as moving after that too. It only matters for attacks
-that are worse on the move.
+hold, are counted as moving after that too. It matters for attacks that are
+worse on the move, and both pay effort for all of that time.
 
 **B21. A fighter who stands still to shoot still rolls the struggle, at
 level 0.** It is the same oddity as A19.
@@ -258,6 +289,19 @@ cost the leading attack too?
 
 - The built-in person's multi-wielding and multi-targeting: level 15,
   penalty 8. Set to stay near earlier results, not from any source.
+- The simulator takes one even sword fight to be 12 uses of stamina,
+  for its fighters who come "straight from" one or three fights. That
+  was measured when every blow, move and defence was a whole use, and
+  has not been measured since step 37 (review).
+- The wizard's `/skills` table shows a skill's "Base" as what its last
+  use left of it. With no reuse set that is 0 after any use, which says
+  little (review).
+- A reuse below 0 is not refused when a skill is configured, and with
+  a charge that is not a whole number it stores a skill that is not a
+  number (review).
+- A fighter who cannot back away, with a backing pace of 0, pays for
+  all their time when they walk and for none of it when they run
+  (review).
 - No simulated fight has a skill with a recharge time named for both
   moving and fighting, so step 32 is tested by unit tests only (review).
   A nimble sword against a spear would do it.

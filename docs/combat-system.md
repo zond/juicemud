@@ -178,9 +178,9 @@ against, however many defences the blow gets through, and once by each of
 the two every time they [struggle over the distance or move to change
 it](#distance). A step back out of a fight is one of those. What it costs
 comes off the roll it belongs to. Timing the
-next attack takes none. Striking is at least as much
-work as warding off, so a defender does not tire three times as fast as
-the one attacking them.
+next attack takes none. One roll covers all the defences against a
+blow, so a defender does not tire three times as fast as the one
+attacking them.
 
 It is a [requirement](#rolls), with a written penalty: how many levels
 being worn out can cost at most.
@@ -189,24 +189,38 @@ being worn out can cost at most.
 - A worse one lowers the attack, every defence against that blow, or the
   footwork roll, by more the worse it is, up to the penalty.
 
-Each effort roll states a [charge](skill-system.md#actions) of 1: it is
-work of its own. The move and the blow are one [action](#timing), and in
-it their charges add up, so a fighter who moves and strikes tires as by
-two uses of stamina, and both rolls see the stamina they began with.
+Work tires by the time it takes. Each piece of work states a
+[charge](skill-system.md#actions) for the effort skills, and the *use
+time* rule says how many seconds of work are one use: 3.
+
+- A blow is work for the pace of its attack, however long the wait for
+  the next one turns out. A sword blow at a pace of 3 seconds is one
+  use, a dagger blow at 1.5 seconds half a use.
+- A move is work for the seconds the fighter moved.
+- A struggle over the distance is work for all the time the fighter
+  had for it: the time since the two last settled their distance, or
+  what a run in left of it. Whoever wins, both were at it.
+- Warding off a blow is one use, whatever the defences. It has no time
+  of its own, so a fighter who is attacked by many tires faster.
+
+The move and the blow are one [action](#timing), and in it their charges
+add up, and every roll sees the stamina the fighter began with. With a
+use time of 0, each blow, move and struggle that takes any time is one
+use, however long it takes.
 
 Stamina is an ordinary skill with a long recharge time, and a reuse near
 1, so that one use takes little of it. With the reuse of 0 that a skill
-has when none is set, one use spends it all, and a charge above 1 can
-take no more. A rested fighter
+has when none is set, any work spends it all. A rested fighter
 with trained stamina almost never rolls below even. Each use wears stamina
 down a little, and when it has sunk to the level of the challenge half the
 rolls cost something. So tiring does nothing for a while and then weighs on
 every attack and defence, and a higher stamina level lasts longer.
 
-A weapon held in fewer parts than it wants is more work: each attack, parry
-or block with it adds 1 to the charge for each [missing part](#holding),
-and half a missing part adds a half. It makes no roll harder now, but
-wears stamina down, so the fighter tires sooner.
+A weapon held in fewer parts than it wants is more work: with one
+[missing part](#holding) an attack is twice the work it would be, with
+two three times, and with half a part half as much again. A parry or
+block with it adds 1 use for each missing part. It makes no roll harder
+now, but wears stamina down, so the fighter tires sooner.
 
 Stamina is kept out of the skill lists of the attack and the defences.
 Skills rolled together are averaged, which would make stamina count as
@@ -297,7 +311,8 @@ and with no outer band it reaches anywhere.
 The edge penalty, the two default band numbers, the closing pace, the
 backing pace, the defence penalty, the
 [opening after a parry](#phases), the [recovery](#timing) share, the
-two [stretch](#rolls) numbers and the start distance are the server's *combat rules*: a wizard
+two [stretch](#rolls) numbers, the start distance and the
+[use time](#effort) are the server's *combat rules*: a wizard
 can set them, and a server that sets none gets these values.
 
 A fighter contests the distance with one opponent only, their target.
@@ -534,7 +549,8 @@ the weapon skill can be rolled for the force of a blow and again for its
 power, and a body that dodges with its footwork skill has it for the
 dodge after a struggle over the distance.
 
-[Effort](#effort) rolls add up in an action: each is work of its own.
+The [charges](#effort) that work states add up in an action: each
+piece of work is its own.
 
 Two attacks in the same instant are two actions. With two weapons, the
 second finds every skill the first used spent, if the skill has a
@@ -1159,6 +1175,7 @@ line on what its simulation showed and what changed because of it, under
 | 34 | Fights start 3 m apart | Who gains when nobody starts at their own distance? | accepted |
 | 35 | Footwork gets the time left after a run in | Does the longer weapon lose its free first distance? | accepted |
 | 36 | Footwork gets the time left after a chase to a reach | Does any fight change? | simulated |
+| 37 | Work tires by the time it takes | Who tires faster, and does a short move still cost a whole use? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -2794,3 +2811,38 @@ what that time is good for, as in step 35. 2,000 fights each.
   with their weapon, and a missile has no reach. It takes a fighter who
   backs away while they threaten with a weapon in hand, which no
   simulated tactic does. Unit tests cover it.
+
+### Step 37: work tires by the time it takes
+
+Every blow, move and struggle was one use of stamina, however long it
+took, and anything a fighter did was at least one use. So a hair of
+running before a struggle cost as much as several metres, and a dagger
+fighter who struck twice as often tired twice as fast. Now work states
+its seconds, at 3 seconds to a use: a blow the pace of its attack, a
+move the time moved, and a struggle all the time the fighter had for
+it. Warding off a blow is still one use. 2,000 fights each, with
+stamina.
+
+| Fight | Step 37 | Step 35 |
+|---|---|---|
+| 8 better at everything against a line of 20: beaten | 14.7 | 12.2 |
+| 5 better at everything against a line of 20: beaten | 7.7 | 6.7 |
+| spear against sword and shield: A wins | 55% | 59% |
+| sword in weightless mail, from three fights, against fresh sword: A wins | 51% | 47% |
+| flee from a sword: escaped | 36% | 36% |
+| flee in mail from a sword, straight from three fights: escaped | 0.1% | 14% |
+| the same in weightless mail: escaped | 1.7% | 26% |
+
+- Of the 245 fights of step 35, 6 moved by more than 2.5 points, all with
+  stamina. Without stamina nothing moved.
+- The line of 20 lasts longer. A small shuffle to the next opponent
+  costs its fraction of a second, where it was a whole use.
+- A tired fighter no longer gets away from a fresh one. Before, the
+  pursuer paid a whole use for every step and wore down to the level of
+  the one fleeing. Now both tire alike by the second, and the one who
+  started tired stays behind. A fresh fighter gets away as often as
+  before.
+- A load still makes it harder to get away. Straight from one fight,
+  49% get away in weightless mail and 21% in mail. Fresh, it is 76% and
+  59%: more than the 36% without armour, since mail keeps the one
+  fleeing alive for longer.

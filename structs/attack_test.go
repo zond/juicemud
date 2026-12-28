@@ -569,8 +569,8 @@ func TestResolveDefendingAgainstOneBlowIsOneEffort(t *testing.T) {
 		t.Errorf("parry removed %v and dodge %v, want 0.5 each", got.Removed[ParryPhase], got.Removed[DodgePhase])
 	}
 	// Used once, stamina is as spent as one use leaves it.
-	if base := defender.Unsafe.Skills["stamina"].LastBase; base != 1 {
-		t.Errorf("stamina left at %v, want 1: it was used more than once", base)
+	if base := defender.Unsafe.Skills["stamina"].LastBase; base != 0.5 {
+		t.Errorf("stamina left at %v, want 0.5: it was used more than once", base)
 	}
 
 	// A blow from out of reach is not defended against, and takes no effort.

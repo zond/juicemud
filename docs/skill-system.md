@@ -53,7 +53,7 @@ A skill represents a character's ability in a specific area. Each skill has:
 - **Practical**: Current usable level (float32). This is what you can actually do right now.
 - **Theoretical**: Maximum level achieved (float32). Your "muscle memory" ceiling - what you've proven capable of.
 - **LastUsedAt**: Timestamp of last use. Used for recharge and forgetting calculations.
-- **LastBase**: The recharge coefficient at last use. Enables cumulative fatigue tracking across rapid uses.
+- **LastBase**: The share of the skill that was left right after its last use: the recharge coefficient that use found, times `Reuse` for each use it was worth. Enables cumulative fatigue tracking across rapid uses.
 
 ### Challenges
 
@@ -84,7 +84,7 @@ Generates a uniform roll and handles side effects. Returns a value for compariso
 1. **RNG**: Use provided RNG or seed deterministically on user, target, time, and comma-sorted skill names
 2. **Result**: Generate from `Uniform(0, 10^(precomputedEffective / 10))`, floored to `MinValue` (1e-9)
 3. **Learn**: Apply recovery, and if `object.Learning` is enabled also growth (see Learning section)
-4. **Update state**: Set `LastBase = rechargeCoeff`, `LastUsedAt = now`
+4. **Update state**: Set `LastBase = rechargeCoeff * Reuse`, `LastUsedAt = now`
 
 **Important**: `EffectiveSkills` and `Roll` must be called in tight sequence because:
 - `EffectiveSkills` persists forgetting to Practical
@@ -107,18 +107,24 @@ that name a skill share one use of it:
 - The first roll that names the skill updates `LastUsedAt` and
   `LastBase` and applies learning, against what that roll is up
   against. Later rolls in the action leave the skill alone, unless
-  they state a charge.
+  a charge is stated.
 - Rolls in an action must be given an rng. Without one, two rolls of
   the same skills against the same target are seeded alike.
 
-A roll can state a *charge*: how many uses it is worth in tiring its
-skills. A charge of 2 tires a skill as two uses in the same instant
-would, without the second roll finding it spent. It trains the skill
-once. In an action the charges that rolls state add up, and the skill
-tires by their sum, and at least as by one use. A charge above 1 only
-shows on a skill with a recharge time and a reuse above 0: without a
-recharge time nothing tires the skill, and without a reuse one use
-already spends it. Combat states charges for
+The work a skill is rolled for in an action can state a *charge*: how
+many uses it is worth in tiring the skill. A charge of 2 tires a skill
+as two uses in the same instant would, without the second roll finding
+it spent, and a charge of a half as half a use: it leaves the square
+root of `Reuse`. It trains the skill once. The charge is stated apart
+from the rolls, before or after them, so that it can wait for how the
+work turns out. In an action the stated charges add up, and the skill
+tires by their sum. A charge of 0 says there was no work, and takes
+nothing of the skill, though a roll still counts as its last use. An
+action in which nothing is stated for a skill
+is one use of it. A charge only shows on a skill with a
+recharge time and a reuse above 0: a skill without a recharge time of
+its own is used once whatever is stated, and without a reuse any use
+spends it. Combat states charges for
 [effort](combat-system.md#effort); scripts cannot state one yet.
 
 Calling `Act` on a context that is already an action returns the same
@@ -183,9 +189,11 @@ nanosSinceLastUse = now - skill.LastUsedAt
 rechargeFraction = nanosSinceLastUse / max(skillConfig.Recharge, recovery of this use)
 baseRecharge = min(1, rechargeFraction^2)
 
-cumulativeReuse = skill.LastBase * skillConfig.Reuse
-rechargeCoeff = cumulativeReuse + (1 - cumulativeReuse) * baseRecharge
+rechargeCoeff = skill.LastBase + (1 - skill.LastBase) * baseRecharge
 ```
+
+`LastBase` is what the last use left of the skill, so the skill comes
+back from there to all of it.
 
 **Formula analysis - baseRecharge (square curve):**
 - **Range**: [0, 1]
@@ -196,13 +204,13 @@ rechargeCoeff = cumulativeReuse + (1 - cumulativeReuse) * baseRecharge
 - **At rechargeFraction = 1** (fully recharged): `baseRecharge = 1`
 - **Why square curve?** Encourages waiting for fuller recovery. Using a skill at 50% recharge gives only 25% effectiveness.
 
-**Formula analysis - cumulativeReuse:**
-- **Range**: [0, `skillConfig.Reuse`] where Reuse is typically 0-1
+**Formula analysis - LastBase:**
+- **Range**: [0, `skillConfig.Reuse`] after one use, where Reuse is typically 0-1
 - **Purpose**: Prevents "timer reset" exploits from brief rests between uses.
 - **Example**: With `Reuse = 0.5` and `Recharge = 1min`:
-  - First swing: `rechargeCoeff = 1.0`, `LastBase = 1.0`
-  - Wait 30s, swing again: `baseRecharge = 0.25`, `cumulativeReuse = 0.5`, so `rechargeCoeff ≈ 0.625`
-  - Wait 30s, swing again: `cumulativeReuse = 0.3125`, so `rechargeCoeff ≈ 0.48`
+  - First swing: `rechargeCoeff = 1.0`, `LastBase = 0.5`
+  - Wait 30s, swing again: `baseRecharge = 0.25`, so `rechargeCoeff ≈ 0.625` and `LastBase ≈ 0.3125`
+  - Wait 30s, swing again: `rechargeCoeff ≈ 0.48`
   - Each brief rest doesn't reset the timer - fatigue accumulates
 
 If no `Recharge` is configured, `rechargeCoeff = 1.0`.
@@ -263,7 +271,7 @@ Success if `score > 0`.
 After the check (handled by `Roll`):
 
 ```go
-skill.LastBase = rechargeCoeff      // Remember fatigue level
+skill.LastBase = rechargeCoeff * Reuse // What this use left of the skill
 skill.LastUsedAt = now              // Mark usage time
 ```
 
