@@ -125,7 +125,7 @@ func (o *Object) weaponSources(ctx Context, cfg BodyConfig, held map[string]*Obj
 // the body's own level is for fighting bare.
 //
 // A weapon held in fewer parts than it wants works at a penalty, and each
-// use of it takes one more effort roll for each part it lacks. A wounded
+// use of it is one more use of the effort skills for each part it lacks. A wounded
 // part counts as part of one, by the share of health it has left. A
 // disabled or severed part holds and attacks with nothing, so a fighter who
 // loses a hand keeps a two-handed sword in the other, at that penalty.

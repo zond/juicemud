@@ -132,9 +132,9 @@ Rolls are made at the moment of the action they affect:
 | Roll | When |
 |---|---|
 | Attack | Once per attack |
-| Footwork | Once each per attack while either fighter is [pressed](#distance), unless both have the distance they want, both want to move it the same way, or the target does not contest it. One who [flees](#fleeing) rolls the body's retreat skills in its place |
+| Footwork | Once each per attack while either fighter is [pressed](#distance), unless both have the distance they want, both want to move it the same way, neither has had time to move, or the target does not contest it. One who [flees](#fleeing) rolls the body's retreat skills in its place |
 | Parry, dodge, block | Once each per attack that reaches them |
-| Effort | Once per attack made, once per attack defended against, and once each time a fighter struggles over the distance or moves to change it, if the body has an effort challenge. More often with a weapon in too few hands |
+| Effort | Once per attack made, once per attack defended against, and once each time a fighter struggles over the distance or moves to change it, if the body has an effort challenge. Each attack, parry or block with a weapon in too few hands counts for more |
 | Power | Once per blow that gets through, if the attack names power skills |
 | Speed | Once per attack or step back, to time the next one, and once when a fighter takes up a weapon or a target |
 | Movement speed | Once each time a fighter moves to change the distance |
@@ -868,7 +868,9 @@ the [distance](#distance) with each pursuer in turn.
 A pursuer takes part only if the one fleeing is their target.
 
 A fighter who flees does not attack, and contests the distance with
-everybody, not one opponent. They still parry, dodge and block. Pursuers
+everybody, not one opponent. They still parry, dodge and block, and a
+[stance](#stances) that pays for defence with attack costs them
+nothing: guarding yourself is what one who runs does. Pursuers
 attack as usual, and each of their attacks settles the distance again,
 so they can close in again. An attack from out of reach strikes no blow.
 
@@ -1147,7 +1149,7 @@ line on what its simulation showed and what changed because of it, under
 | 30 | Actions: every roll of one attack uses a skill once | Does anything change but fights with skills that tire? | accepted |
 | 31 | Fixes from the review before steps 25 to 29 were accepted | Does any fight change? | accepted |
 | 32 | The move before an attack, and a whole step back, belong to the action | Does any fight change? | accepted |
-| 33 | Charge: a roll says how many uses it is worth | Does any fight change? | simulated |
+| 33 | Charge: a roll says how many uses it is worth | Does any fight change? | accepted |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -2702,4 +2704,4 @@ an action steps outside it any more. 2,000 fights each.
   full effort penalty for striking after a move.
 - Stamina is trained once by an action, where each extra roll trained
   it before.
-- Not accepted yet.
+- Accepted.

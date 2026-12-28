@@ -844,7 +844,19 @@ func (a *Attack) land(ctx Context, attacker, defender *Object, cfg BodyConfig, l
 	for damageType, amount := range a.Damage {
 		forces[damageType] = left * amount / written
 	}
+	remaining := func() float64 {
+		sum := 0.0
+		for _, force := range forces {
+			sum += force
+		}
+		return sum
+	}
 	for _, layer := range layers {
+		// A layer is a phase: one the blow does not reach, or that is
+		// broken, is not rolled.
+		if layer.Broken() || remaining() <= 0 {
+			continue
+		}
 		// Using armour well is turning to meet the blow with it, which
 		// nobody does unconscious.
 		quality := 0.0
@@ -860,10 +872,7 @@ func (a *Attack) land(ctx Context, attacker, defender *Object, cfg BodyConfig, l
 		}
 		layer.wear(ctx, stopped, rng)
 	}
-	through := 0.0
-	for _, force := range forces {
-		through += force
-	}
+	through := remaining()
 	if len(layers) > 0 {
 		result.Removed[ArmourPhase] = left - through
 	}

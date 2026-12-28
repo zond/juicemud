@@ -10,8 +10,8 @@ and simple and logical comes first.
 
 None of them is decided.
 
-The whole rule system was last reviewed on 2026-12-27, before steps 30 to
-32 were accepted. What the reviews found and was not fixed at once is
+The whole rule system was last reviewed on 2026-12-28, before step 33
+was accepted. What the reviews found and was not fixed at once is
 below, marked (review).
 
 ## A. How a roll becomes an effect
@@ -142,6 +142,19 @@ settle the distance before it, which can roll footwork and effort for
 both, and nothing makes a hopeless attack wait: a fist beside a sword
 tries every time it comes due.
 
+**A40. Charge does nothing for a skill with a reuse of 0 (review).**
+One use already spends such a skill, so two uses' worth leave it the
+same: a missing hand and a move before a blow then cost no extra
+effort. The design says stamina has a reuse near 1, but nothing says
+charge depends on it. Say so, or let charge lengthen the recovery too.
+
+**A41. A stance is rolled for a side it does not change (review).** A
+defender in a stance that only changes attacks rolls it on every blow
+received, and an attacker in one that only changes defences on every
+attack. It trains the stance skill and changes nothing, unlike aim,
+protection and distance, where a try that can change nothing is not
+rolled. Skip the roll, or write down why a stance is different.
+
 ## B. Results that look wrong
 
 **B2. Footwork decides a fight between weapons of different length.** A
@@ -222,10 +235,6 @@ mostly on hands and forearms, are found on 38% to 61% of people killed
 with blades, in forensic studies from Quebec and Istanbul. The two numbers do not measure the same thing, but ours may
 be low. Part of the real number comes from warding off blows with the
 arms, which we do not model.
-
-**B30. A defensive stance is free for one who flees (review).** Its
-price is on the attack, which they do not make. Getting away rises from
-28% to 55%.
 
 **B32. Closing is faster than backing when time is short (review).**
 The closing pace scales the won share of the gap, before the limit of

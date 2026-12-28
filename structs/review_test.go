@@ -165,3 +165,22 @@ func TestNobodyStrugglesWithoutTimeToMove(t *testing.T) {
 		t.Errorf("with no time to move, footwork or stamina was used")
 	}
 }
+
+func TestArmourTheBlowDoesNotReachIsNotRolled(t *testing.T) {
+	used := func(skill string) Armour {
+		layer := plate(10)
+		layer.Use = Requirement{Challenge: Challenge{Skills: map[string]bool{skill: true}}, Penalty: 10}
+		return layer
+	}
+	broken := used("outer")
+	broken.Gear = Gear{Item: item(0)}
+	got, defender := armoured(t, testSword, map[string][]Armour{"torso": {broken, plate(30), used("inner")}})
+	if got.StoppedBy != ArmourPhase {
+		t.Fatalf("stopped by %q, want the armour", got.StoppedBy)
+	}
+	for _, skill := range []string{"outer", "inner"} {
+		if defender.Unsafe.Skills[skill].LastUsedAt != 0 {
+			t.Errorf("the use skill of the %s layer was rolled, though the layer did nothing", skill)
+		}
+	}
+}
