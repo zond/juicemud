@@ -62,7 +62,7 @@ type Attack struct {
 	Effort Requirement
 	// Overwork is how many times more work the attack is than its pace
 	// says, for a weapon held in fewer parts than it wants: at 1 the
-	// effort roll states twice the charge, see CombatRules.UseTime.
+	// blow states twice the charge, see CombatRules.UseTime.
 	Overwork float64
 	// Distance is how far away, in metres, the attack works best.
 	Distance float64

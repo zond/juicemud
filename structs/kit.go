@@ -124,8 +124,8 @@ func (o *Object) weaponSources(ctx Context, cfg BodyConfig, held map[string]*Obj
 // counted once and whether broken or not. Natural attacks have no load:
 // the body's own level is for fighting bare.
 //
-// A weapon held in fewer parts than it wants works at a penalty, and each
-// use of it is one more use of the effort skills for each part it lacks. A wounded
+// A weapon held in fewer parts than it wants works at a penalty, and is
+// that many times more work for each part it lacks, see Attack.Overwork. A wounded
 // part counts as part of one, by the share of health it has left. A
 // disabled or severed part holds and attacks with nothing, so a fighter who
 // loses a hand keeps a two-handed sword in the other, at that penalty.

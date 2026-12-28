@@ -1123,9 +1123,6 @@ type SkillConfig struct {
 
 // specificRecharge computes the base recharge coefficient (0-1) using a square curve.
 func (s *Skill) specificRecharge(at Timestamp, recharge SkillDuration) float64 {
-	if s.LastUsedAt == 0 {
-		return 1.0 // Never used = fully recharged
-	}
 	nanosSinceLastUse := at.Nanoseconds() - Timestamp(s.LastUsedAt).Nanoseconds()
 	rechargeFraction := float64(nanosSinceLastUse) / float64(recharge.Nanoseconds())
 	// Square curve: recharges fast at the end, at 0.5 gives 0.25, at 1.0 gives 1.0

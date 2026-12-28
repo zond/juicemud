@@ -10,8 +10,8 @@ and simple and logical comes first.
 
 None of them is decided.
 
-The whole rule system was last reviewed on 2026-12-28, before step 35
-was accepted. What the reviews found and was not fixed at once is
+The whole rule system was last reviewed on 2026-12-28, before steps 36
+and 37 were accepted. What the reviews found and was not fixed at once is
 below, marked (review).
 
 ## A. How a roll becomes an effect
@@ -73,8 +73,7 @@ wrong attack.
 
 **A22. A hurt hand can move the lead (review).** The main attack leaves
 out wear and tiredness so that the lead holds still, but a hurt hand
-raises the penalty for too few hands, which is counted. The code comment
-says hurt parts are left out.
+raises the penalty for too few hands, which is counted.
 
 **A23. Two ways to pick the best (review).** The main attack is picked by
 learnt skill and ignores condition and the opening. The weapon to parry
@@ -177,6 +176,24 @@ effort's charge only (review).** A sword skill with its own recharge
 time is one use a blow. Named in the effort too, it is the two thirds
 of a use that a blow of 2 s states. More work, less tiring.
 
+**A48. The same second can be paid for several times (review).** A
+struggle is work for all the time since the last settling, the blow
+after it for its whole pace, and each blow warded off is a use more. In
+an even sword fight a fighter is charged 1.8 seconds of work for every
+second, and a dagger against a sword 2.3. Either doing two things at
+once is twice the work, and the design should say so, or the pieces
+should share the time.
+
+**A49. Two ways to be twice the work (review).** A load of 1 makes the
+effort roll 3 levels harder and tires the skill no faster. A missing
+hand doubles the charge and makes the roll no harder. The design calls
+both "twice the work".
+
+**A50. Training does not go by the second (review).** A skill is
+trained once in an action, whatever charge is stated. A dagger blow of
+half a use trains stamina as much as a greatsword blow of one and a
+half, and a fighter with no time in a struggle trains it for no work.
+
 **A47. Effort is rolled for an attack that cannot reach (review).** If
 a handicap names an effort skill, the attack that turns out to be out
 of reach still rolls it, and states no work for it. After a move it is
@@ -190,12 +207,12 @@ levels more footwork. A dagger goes from 17% to 51% against a sword with
 5 levels more footwork. Three levels are a doubling, so some of this is
 right, but no source says how much.
 
-**B14. Sword against dagger is 86%, above the guess of 75% to 80%.** The
+**B14. Sword against dagger is 83%, above the guess of 75% to 80%.** The
 test dagger's parry is 3 levels worse than the sword's; at 2 it was near
-the guess, and with the bands it gives 19%.
+the guess.
 
 **B15. Step 24 misses two of its four guesses by a little.** Sword
-against dagger is 86% for a guess of 75% to 80%, short spear and shield
+against dagger is 83% for a guess of 75% to 80%, short spear and shield
 against sword and shield 50% for 40% to 45%. The guesses are opinion, so this may not matter.
 
 **B16. The invariant on the two spears does not single out the band.**
@@ -204,8 +221,8 @@ still does better against a sword, 64% to 53%.
 
 **B17. The short spear is not clearly the better choice beside a shield
 (review).** Step 23 asked for that. Short spear and shield against sword
-and shield is even, and 55% for the short spear with stamina. With
-stamina a lone dagger wins 47% against short spear and shield but 11%
+and shield is even, and 51% for the short spear with stamina. With
+stamina a lone dagger wins 49% against short spear and shield but 12%
 against sword and shield.
 
 **B4. The dagger gains more from gradual impairment than heavy weapons
@@ -263,7 +280,7 @@ level 0.** It is the same oddity as A19.
 
 **B7. Aiming at what armour leaves bare pays only for a trained aimer.**
 Against a mail shirt, where not aiming wins 36%, aiming at the head wins
-44% for an aimer 5 better and 35% for one of equal skill. Aiming at head
+43% for an aimer 5 better and 34% for one of equal skill. Aiming at head
 and legs together loses. In the mass graves of Visby (1361) and Towton
 (1461) the wounds are on heads and limbs where the torso was armoured.
 Looked at in step 22 and left: it is a trade that takes training.
@@ -290,9 +307,9 @@ cost the leading attack too?
 - The built-in person's multi-wielding and multi-targeting: level 15,
   penalty 8. Set to stay near earlier results, not from any source.
 - The simulator takes one even sword fight to be 12 uses of stamina,
-  for its fighters who come "straight from" one or three fights. That
-  was measured when every blow, move and defence was a whole use, and
-  has not been measured since step 37 (review).
+  for its fighters who come "straight from" one or three fights. Since
+  step 37 such a fight is 8 uses at the median and 9 on average, so
+  those fighters arrive a third more tired than the name says (review).
 - The wizard's `/skills` table shows a skill's "Base" as what its last
   use left of it. With no reuse set that is 0 after any use, which says
   little (review).
@@ -343,9 +360,6 @@ cost the leading attack too?
   shield that blocks (review).
 - The built-in fist names no power skills.
 - Nothing tells a script or the fight text how much power a blow had.
-- "It is harder to flee when tired" asked for 30 points and now asks for
-  20. Since step 26 about 31% of the fresh got away, against 0% of the
-  tired, which held with no room. Step 27 made it 29% to 30%.
 - Movement speed has no top below ten times the pace: 90 levels better
   than the challenge runs at 42 m/s.
 - The test bow: every number, and the arrow's penalties above all, were
@@ -363,8 +377,9 @@ cost the leading attack too?
 - A weapon type with no pace attacks again at once, and a body with
   retreat skills but no retreat pace steps back at once. Out of reach
   either one hangs the fight: no time passes, so nobody moves (review,
-  seen with the retreat). Give them a default, or refuse them, before
-  the server is wired.
+  seen with the retreat). A blow with no pace is also no work, even in
+  too few hands. Give them a default, or refuse them, before the server
+  is wired.
 - Damage, critical damage and critical share of weapons were set for
   unarmoured fighters.
 - A default outer band of 0 is documented as turning that side off. It

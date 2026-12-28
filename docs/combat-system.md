@@ -132,7 +132,7 @@ Rolls are made at the moment of the action they affect:
 | Roll | When |
 |---|---|
 | Attack | Once per attack |
-| Footwork | Once each per attack while either fighter is [pressed](#distance), unless both have the distance they want, neither has had time to move, or the target does not contest it. Two who want to move it the same way first run, and roll if that leaves one of them with time and the distance they want inside a reach. One who [flees](#fleeing) rolls the body's retreat skills in its place |
+| Footwork | Once each per attack while either fighter is [pressed](#distance), unless both have the distance they want, neither has had time to move, or the target does not contest it. Two who want to move it the same way first run, and roll if that leaves one of them with time and the distance they want inside a reach. So does one who chases the other to the edge of their reach with time left. One who [flees](#fleeing) rolls the body's retreat skills in its place |
 | Parry, dodge, block | Once each per attack that reaches them |
 | Effort | Once per attack made, once per attack defended against, and once each time a fighter struggles over the distance or moves to change it, so twice for a run that ends in a struggle, if the body has an effort challenge. Each attack, parry or block with a weapon in too few hands counts for more |
 | Power | Once per blow that gets through, if the attack names power skills |
@@ -1171,11 +1171,11 @@ line on what its simulation showed and what changed because of it, under
 | 30 | Actions: every roll of one attack uses a skill once | Does anything change but fights with skills that tire? | accepted |
 | 31 | Fixes from the review before steps 25 to 29 were accepted | Does any fight change? | accepted |
 | 32 | The move before an attack, and a whole step back, belong to the action | Does any fight change? | accepted |
-| 33 | Charge: a roll says how many uses it is worth | Does any fight change? | accepted |
+| 33 | Charge: a roll says how many uses it is worth. Step 37 made it the work that says | Does any fight change? | accepted |
 | 34 | Fights start 3 m apart | Who gains when nobody starts at their own distance? | accepted |
 | 35 | Footwork gets the time left after a run in | Does the longer weapon lose its free first distance? | accepted |
-| 36 | Footwork gets the time left after a chase to a reach | Does any fight change? | simulated |
-| 37 | Work tires by the time it takes | Who tires faster, and does a short move still cost a whole use? | simulated |
+| 36 | Footwork gets the time left after a chase to a reach | Does any fight change? | accepted |
+| 37 | Work tires by the time it takes | Who tires faster, and does a short move still cost a whole use? | accepted |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -2811,6 +2811,7 @@ what that time is good for, as in step 35. 2,000 fights each.
   with their weapon, and a missile has no reach. It takes a fighter who
   backs away while they threaten with a weapon in hand, which no
   simulated tactic does. Unit tests cover it.
+- Accepted.
 
 ### Step 37: work tires by the time it takes
 
@@ -2846,3 +2847,4 @@ stamina.
   49% get away in weightless mail and 21% in mail. Fresh, it is 76% and
   59%: more than the 36% without armour, since mail keeps the one
   fleeing alive for longer.
+- Accepted.
