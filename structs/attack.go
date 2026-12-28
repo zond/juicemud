@@ -683,8 +683,10 @@ type Settled struct {
 //
 // While the distance is further or nearer than both want, or if neither
 // is pressed, see Footing.Reach, nothing is in anybody's way and both
-// run: see run. If that takes them to where one has what they want,
-// inside a reach, footwork decides for the time they have left.
+// run: see run. If they stop agreeing inside a reach, or one runs up to
+// the edge of a reach that the other backs away behind, footwork decides
+// for the time they have left. One who catches up to the distance they
+// want keeps it for the rest of their time: the quicker keeps up.
 //
 // Otherwise footwork decides. Both roll, and the better roll moves the
 // distance towards what that fighter wants: not at all on an even result,
@@ -728,9 +730,8 @@ func Approach(act *Action, attacker, defender *Object, mine, theirs Footing, dis
 		if left == 0 {
 			return ran
 		}
-		// They ran until one of them had what they wanted, inside a
-		// reach. Footwork decides what the rest of their time is good
-		// for.
+		// They ran until a reach was in the way of one of them. Footwork
+		// decides what the rest of their time is good for.
 		distance = ran.Distance
 		mine.Time = time.Duration(float64(mine.Time) * left)
 		theirs.Time = time.Duration(float64(theirs.Time) * left)
@@ -765,11 +766,10 @@ func (f Footing) gain(ctx Context, who *Object, targetID string, distance, margi
 // move to change it. Once it is between what the two want, the first
 // closes and the other backs off, and the quicker gains on the slower. It
 // never passes what either wants. Where they stop agreeing inside a
-// weapon's reach they stop, and the share of their time they have left
-// is returned too: getting further is for footwork. One who closes
-// stops at the edge of the other's reach, and getting further in is for
-// footwork, next time. In a chase both keep moving for all the time
-// they have had, also when neither gains.
+// weapon's reach they stop, and so does one who closes at the edge of
+// the other's reach. The share of their time they have left is then
+// returned too: getting further is for footwork. Otherwise both keep
+// moving for all the time they have had, also when neither gains.
 func run(ctx Context, closer, backer *Object, closing, backing Footing, distance float64, rng *rand.Rand) (Settled, float64) {
 	in := closing.stride(ctx, closer, backer.Unsafe.ID, rng)
 	out := backing.stride(ctx, backer, closer.Unsafe.ID, rng)
@@ -798,8 +798,16 @@ func run(ctx Context, closer, backer *Object, closing, backing Footing, distance
 		return m, left
 	}
 	out *= backing.backing(ctx)
+	if gain := in - out; closing.Reach > closing.Distance && gain > m.Distance-closing.Reach {
+		used := (m.Distance - closing.Reach) / gain
+		m.Attacker, m.Defender = m.Attacker+used*in, m.Defender+used*out
+		m.Distance = closing.Reach
+		// left is 0 if they never agreed, and then all of their time
+		// was for the chase.
+		return m, cmp.Or(left, 1) * (1 - used)
+	}
 	m.Attacker, m.Defender = m.Attacker+in, m.Defender+out
-	m.Distance = max(closing.Distance, closing.Reach, min(backing.Distance, m.Distance+out-in))
+	m.Distance = max(closing.Distance, min(backing.Distance, m.Distance+out-in))
 	return m, 0
 }
 

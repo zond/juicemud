@@ -188,22 +188,27 @@ plate, for a guess of 10% to 15%, which counted on a sidearm.
 gap.** An archer at 1.2 m who wants 15 m and wins the footwork can jump
 several metres while the loser stands, where one who flees gets a stride
 of 2 m. Two rules for breaking contact. Could both want to be just out
-of reach, and run from there?
+of reach, and run from there? The same jump follows a chase to the
+edge of a reach: after 2 s of chasing the two are at 3.2 m, and after
+3 s and a lost struggle at 6.5 m, the quicker closer having stood still.
 
 **B22. Fleeing is hard: 35% get away from an equal swordsman.** It was
 70%. The one fleeing must open 20 m on a pursuer who starts a step
 behind, so only a clearly better speed roll does it. The 20 m are a
 guess, and a shorter distance lets more away.
 
-**B23. Running up to the edge of a weapon's reach is free.** Nothing is
-rolled until the next settling, and the time left over when a runner
-stops at the edge is lost. Two who run the same way no longer lose
-theirs: footwork gets it. The chase should work the same way.
-
 **B35. A pursuer who wins a struggle can move away (review).** One who
 flees from 0.3 m wants 2.3, and the spear after them wants 2.5. They
 run to 2.3 and struggle. If the spear wins, it takes the distance
 towards its own 2.5, which helps the one fleeing.
+
+**B36. A closer who catches up keeps the distance for free (review).**
+One who runs down someone backing away stops at the distance they want,
+and the time left is dropped, though the one backing away is then inside
+their reach. A settling that starts there is a struggle the one backing
+away can win. Most fights where someone flees get here. It also makes a
+jump: against a reach of 3 m, a closer who wants 3.0 m holds it
+unopposed, and one who wants 2.9 m has to struggle for it.
 
 **B24. A simulated archer has two tactics only.** They stand, or they
 stand until the runner is nearer than 15 m and then back away. Others

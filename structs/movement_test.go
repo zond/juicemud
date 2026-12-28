@@ -108,13 +108,53 @@ func TestRunningStopsAtTheReachOfOneWhoBacksAway(t *testing.T) {
 	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
 	a := fighter("a", 100, nil)
 	d := fighter("d", 100, nil)
-	// The one with the weapon wants to stay at 10 m and backs off at the
-	// backing pace. The quicker closer gains, and stops at the edge of
-	// the reach.
-	mine := Footing{Skills: testFootwork, Distance: 0.5, Time: ample, Reach: 3}
-	theirs := Footing{Skills: testFootwork, Distance: 10, Time: ample}
-	if got := Approach(Act(ctx), a, d, mine, theirs, 8, fixedRng(t)).Distance; got != 3 {
-		t.Errorf("a run at one who backs away ended at %v m, want the reach of 3", got)
+	// The one with the weapon wants 10 m and backs off at 5.6 m/s. The
+	// closer runs at 8 and so gains 2.4 m/s: the 5 m to the edge of the
+	// reach take 25/12 s.
+	chase := func(each time.Duration, rolls ...float64) Settled {
+		mine := Footing{Skills: testFootwork, Distance: 0.5, Time: each, Reach: 3}
+		theirs := Footing{Skills: testFootwork, Distance: 10, Time: each}
+		return Approach(Act(ctx), a, d, mine, theirs, 8, fixedRng(t, rolls...))
+	}
+	if got := chase(time.Second).Distance; !near(got, 5.6) {
+		t.Errorf("a second of running at one who backs away ended at %v m, want 5.6", got)
+	}
+	if got := chase(2 * time.Second).Distance; !near(got, 3.2) {
+		t.Errorf("two seconds of running at one who backs away ended at %v m, want 3.2", got)
+	}
+	// With 3 s each, 11/12 s are left at the edge. A roll of 0.75
+	// against 0.25 wins half the way in, and closing inside a reach gets
+	// 80% of that: 1 m.
+	if got := chase(3*time.Second, 0.75, 0.25); !near(got.Distance, 2) || !near(got.Attacker, 8*25.0/12+1) || !near(got.Defender, 5.6*25/12) {
+		t.Errorf("with time to spare the closer won its way to %+v, want 2 m, having moved 17.67 and the other 11.67", got)
+	}
+	// The one who backs away wins half of the 7 m more they want.
+	if got := chase(3*time.Second, 0.25, 0.75); !near(got.Distance, 6.5) || !near(got.Defender, 5.6*25/12+3.5) {
+		t.Errorf("when the one backing away won they ended at %+v, want 6.5 m", got)
+	}
+	// With 0.1 s left at the edge the closer gets 0.8 of that metre.
+	if got := chase(2183333333*time.Nanosecond, 0.75, 0.25).Distance; !near(got, 2.2) {
+		t.Errorf("with 0.1 s to spare the closer won its way to %v m, want 2.2", got)
+	}
+	// From 26 m both first run in for a second, to the 10 m the one
+	// with the weapon wants. The chase and the struggle follow.
+	mine := Footing{Skills: testFootwork, Distance: 0.5, Time: 4016666667 * time.Nanosecond, Reach: 3}
+	theirs := Footing{Skills: testFootwork, Distance: 10, Time: mine.Time}
+	if got := Approach(Act(ctx), a, d, mine, theirs, 26, fixedRng(t, 0.75, 0.25)); !near(got.Distance, 2.2) || !near(got.Attacker, 8+8*35.0/12+0.8) || !near(got.Defender, 8+5.6*35/12) {
+		t.Errorf("after running in, a chase and 0.1 s of footwork they ended at %+v, want 2.2 m, having moved 32.13 and 24.33", got)
+	}
+	// A reach shorter than the distance the closer wants is not in
+	// their way.
+	mine = Footing{Skills: testFootwork, Distance: 2, Time: ample, Reach: 1}
+	theirs = Footing{Skills: testFootwork, Distance: 10, Time: ample}
+	if got := Approach(Act(ctx), a, d, mine, theirs, 8, fixedRng(t)).Distance; !near(got, 2) {
+		t.Errorf("a closer who wants 2 m from a weapon that reaches 1 ended at %v m, want 2", got)
+	}
+	// A slower closer never gets to the edge, and nothing is rolled.
+	theirs = Footing{Skills: testFootwork, Distance: 10, Time: time.Second, Turned: true}
+	mine = Footing{Skills: testFootwork, Distance: 0.5, Time: time.Second, Reach: 3}
+	if got := Approach(Act(ctx), a, d, mine, theirs, 8, fixedRng(t)).Distance; !near(got, 8) {
+		t.Errorf("a chase at the same speed ended at %v m, want 8", got)
 	}
 }
 

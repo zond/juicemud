@@ -248,7 +248,7 @@ best distance of their own attack.
   a swordsman is caught, and nobody holds off a runner by footwork from
   20 metres away. One who runs at a weapon whose holder backs away
   stops at the edge of its reach: getting inside it is for footwork,
-  the next time the distance is settled.
+  which decides for the time they have left.
 - Nobody gets further than their speed takes them in the time since the
   two last settled their distance, so with no time gone nobody moves and
   nothing is rolled.
@@ -1158,6 +1158,7 @@ line on what its simulation showed and what changed because of it, under
 | 33 | Charge: a roll says how many uses it is worth | Does any fight change? | accepted |
 | 34 | Fights start 3 m apart | Who gains when nobody starts at their own distance? | accepted |
 | 35 | Footwork gets the time left after a run in | Does the longer weapon lose its free first distance? | accepted |
+| 36 | Footwork gets the time left after a chase to a reach | Does any fight change? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -2779,3 +2780,17 @@ left is good for. 2,000 fights each.
   fighter 8 better at everything, with stamina, still beats 12 of a
   line of 20.
 - Accepted.
+
+### Step 36: footwork gets the time left after a chase to a reach
+
+One who ran at a weapon whose holder backed away stopped at the edge of
+its reach, and the rest of their time was dropped. Now footwork decides
+what that time is good for, as in step 35. 2,000 fights each.
+
+- No fight changed: all 245 scenarios came out the same to the last
+  digit, and so did four chases added for the trial, with a pursuer
+  running up to 10 levels better.
+- No simulated fight gets to the rule. One who flees does not threaten
+  with their weapon, and a missile has no reach. It takes a fighter who
+  backs away while they threaten with a weapon in hand, which no
+  simulated tactic does. Unit tests cover it.
