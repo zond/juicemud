@@ -1421,8 +1421,8 @@ func TestWornArmourProtectsLessAndBrokenArmourNotAtAll(t *testing.T) {
 	broken := plate(10)
 	broken.Gear = Gear{Item: item(0)}
 	got, _ = armoured(t, testSword, map[string][]Armour{"torso": {broken}}, 0)
-	if got.Removed[ArmourPhase] != 0 || !near(got.Damage["slashing"], 20) {
-		t.Errorf("broken armour removed %v and %v landed, want 0 and 20", got.Removed[ArmourPhase], got.Damage)
+	if _, found := got.Removed[ArmourPhase]; found || !near(got.Damage["slashing"], 20) {
+		t.Errorf("broken armour is in the record as %v and %v landed, want no armour phase and 20", got.Removed, got.Damage)
 	}
 }
 

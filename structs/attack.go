@@ -396,7 +396,7 @@ type Armour struct {
 // there: a wearer first learns to be protected and then to spare the armour.
 func (a Armour) stops(ctx Context, damageType string, quality, penetration float64) float64 {
 	level, protects := a.Protection[damageType]
-	if !protects || a.Broken() {
+	if !protects {
 		return 0
 	}
 	return math.Pow(10, (level-a.Use.at(quality)-a.penalty(ctx)-penetration)/10) / 2
@@ -844,6 +844,7 @@ func (a *Attack) land(ctx Context, attacker, defender *Object, cfg BodyConfig, l
 	for damageType, amount := range a.Damage {
 		forces[damageType] = left * amount / written
 	}
+	reached := false
 	remaining := func() float64 {
 		sum := 0.0
 		for _, force := range forces {
@@ -857,6 +858,7 @@ func (a *Attack) land(ctx Context, attacker, defender *Object, cfg BodyConfig, l
 		if layer.Broken() || remaining() <= 0 {
 			continue
 		}
+		reached = true
 		// Using armour well is turning to meet the blow with it, which
 		// nobody does unconscious.
 		quality := 0.0
@@ -873,7 +875,7 @@ func (a *Attack) land(ctx Context, attacker, defender *Object, cfg BodyConfig, l
 		layer.wear(ctx, stopped, rng)
 	}
 	through := remaining()
-	if len(layers) > 0 {
+	if reached {
 		result.Removed[ArmourPhase] = left - through
 	}
 	if through <= 0 {

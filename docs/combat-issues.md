@@ -10,7 +10,7 @@ and simple and logical comes first.
 
 None of them is decided.
 
-The whole rule system was last reviewed on 2026-12-28, before step 33
+The whole rule system was last reviewed on 2026-12-28, before step 34
 was accepted. What the reviews found and was not fixed at once is
 below, marked (review).
 
@@ -153,7 +153,9 @@ defender in a stance that only changes attacks rolls it on every blow
 received, and an attacker in one that only changes defences on every
 attack. It trains the stance skill and changes nothing, unlike aim,
 protection and distance, where a try that can change nothing is not
-rolled. Skip the roll, or write down why a stance is different.
+rolled. Skip the roll, or write down why a stance is different. The
+same goes for armour that protects against none of a blow's damage
+types, as mail against fire: its use skill is rolled.
 
 ## B. Results that look wrong
 
@@ -175,10 +177,11 @@ against sword and shield 50% for 40% to 45%. The guesses are opinion, so this ma
 The long spear also hits harder and is longer. With the same damage it
 still does better against a sword, 64% to 53%.
 
-**B17. The short spear is not the better choice beside a shield
-(review).** Step 23 asked for that. Sword and shield beats short spear
-and shield 53% to 47%, and a lone dagger wins 48% against short spear and
-shield but 13% against sword and shield.
+**B17. The short spear is not clearly the better choice beside a shield
+(review).** Step 23 asked for that. Short spear and shield against sword
+and shield is even, and 55% for the short spear with stamina. With
+stamina a lone dagger wins 47% against short spear and shield but 11%
+against sword and shield.
 
 **B4. The dagger gains more from gradual impairment than heavy weapons
 do**, because many light wounds now each slow the opponent. Not verified:
@@ -197,6 +200,14 @@ of reach, and run from there?
 70%. The one fleeing must open 20 m on a pursuer who starts a step
 behind, so only a clearly better speed roll does it. The 20 m are a
 guess, and a shorter distance lets more away.
+
+**B34. The walk in before the first blow ends at the longer weapon's
+distance (review).** Both run until the one with the longer weapon has
+what they want, and the time left over is dropped. So the start
+distance changes nothing but effort, and the longer weapon gets its
+distance for the first blow without a struggle. Letting footwork use
+the time left in the same settling would give the shorter weapon its
+try.
 
 **B23. Running up to the edge of a weapon's reach is free.** Nothing is
 rolled until the next settling, and the time left over when a runner

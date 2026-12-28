@@ -216,7 +216,8 @@ Each attack has a *best distance* in metres: about 0.6 for a dagger, 1.2 for
 a sword, 2.5 for a long spear. Two fighters who target each other have a distance
 between them. A fight starts with the two 3 metres apart, unless whoever
 starts it says otherwise: people who meet are a few steps apart whatever
-they hold, and getting to the distance they want is part of the fight.
+they hold. Before the first blow both walk in, as far as the best
+distance of the longer weapon.
 
 Every attack starts by settling the distance. Each of the two wants the
 best distance of their own attack.
@@ -1151,7 +1152,7 @@ line on what its simulation showed and what changed because of it, under
 | 31 | Fixes from the review before steps 25 to 29 were accepted | Does any fight change? | accepted |
 | 32 | The move before an attack, and a whole step back, belong to the action | Does any fight change? | accepted |
 | 33 | Charge: a roll says how many uses it is worth | Does any fight change? | accepted |
-| 34 | Fights start 3 m apart | Who gains when nobody starts at their own distance? | simulated |
+| 34 | Fights start 3 m apart | Who gains when nobody starts at their own distance? | accepted |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -2728,16 +2729,22 @@ it gives another. 2,000 fights each; 32 moved by more than 3 points.
 | from a sword | 35% | 28% |
 | from a dagger | 30% | 21% |
 
-- The longer weapon gains 4 to 6 points: the shorter has to come in
-  through its reach from the start.
+- The longer weapon gains 4 to 6 points, and how far apart they start
+  does not matter: from 2.51, 3, 6 and 10 m a spear beats a sword
+  equally often. Before the first blow both walk in to the best
+  distance of the longer weapon, and the first blow comes from there.
+  When the fight began at that distance, the first settling was a
+  struggle over footwork, so the shorter weapon has lost one try at
+  getting in.
 - Fleeing is easier, since the one who flees starts further off.
 - Walking in is work. A fighter 8 better at everything, with stamina,
   beats 12 of a line of 20 where it was 14: every new opponent is a
   walk. Without stamina nothing changed.
-- An archer who meets a sword at 3 m wins 29%, between the 26% from
-  2 m and the 39% from 10 m.
+- An archer who meets a sword at 3 m wins 29% with an arrow on the
+  string, between the 26% from 2 m and the 39% from 10 m, and 12%
+  without one.
 - Equal fights stay even, and fights that name their own start
   distance, as the bow fights do, did not change.
 - Spear against sword is at the top of what the research on reach
   suggested. The spear's numbers may want a trim.
-- Not accepted yet.
+- Accepted.
