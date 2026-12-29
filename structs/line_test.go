@@ -245,7 +245,7 @@ func TestApproachOnTheLineMovesBothTheWayTheyWent(t *testing.T) {
 	}
 }
 
-func TestTwoWhoSettledStandAtExactlyTheirDistance(t *testing.T) {
+func TestTwoWhoSettledDoNotSetOutAgainForARoundingError(t *testing.T) {
 	then := time.Unix(1000, 0)
 	ctx := newTestContext(testConfig(), then.Add(time.Minute))
 	a, d := fighter("a", 100, nil), fighter("d", 100, nil)
@@ -254,10 +254,10 @@ func TestTwoWhoSettledStandAtExactlyTheirDistance(t *testing.T) {
 	for _, at := range []float64{0.1 + 0.2, 1e3 / 3, -7.7} {
 		line := Line{"a": {At: at + 5, Moved: then}, "d": {At: at, Moved: then}}
 		line.Approach(Act(ctx), a, d, Footing{Distance: 1.2, Time: time.Minute}, Footing{}, fixedRng(t))
-		if got := line.Distance("a", "d"); got != 1.2 {
+		if got := line.Distance("a", "d"); !near(got, 1.2) {
 			t.Errorf("from %v: the two settled at 1.2 m and stand %v apart", at, got)
 		}
-		// A distance that the line cannot measure: a third of 4 m.
+		// A distance that is no round number: a third of 4 m.
 		third := 4.0 / 3
 		line.Approach(Act(ctx), a, d, Footing{Distance: third, Time: time.Minute}, Footing{}, fixedRng(t))
 		same := Footing{Skills: testFootwork, Distance: third, Time: time.Minute, Reach: inReach}
@@ -265,7 +265,7 @@ func TestTwoWhoSettledStandAtExactlyTheirDistance(t *testing.T) {
 			t.Errorf("from %v: two at the 4/3 m both want moved: %+v", at, got)
 		}
 		// One who stands at the edge of a reach of 5/3 m is inside it,
-		// though the line measures a hair more: footwork decides, and
+		// though the line may measure a hair more: footwork decides, and
 		// with even rolls nobody moves. Outside it both would run.
 		reach := 5.0 / 3
 		line.Approach(Act(ctx), a, d, Footing{Distance: reach, Time: time.Minute}, Footing{}, fixedRng(t))
@@ -273,6 +273,11 @@ func TestTwoWhoSettledStandAtExactlyTheirDistance(t *testing.T) {
 		out := Footing{Skills: testFootwork, Distance: 20, Time: time.Minute}
 		if got := line.Approach(Act(ctx), a, d, in, out, fixedRng(t, 0.4, 0.4)); got.Attacker != 0 || got.Defender != 0 {
 			t.Errorf("from %v: one at the edge of a reach of 5/3 m was not pressed: %+v", at, got)
+		}
+		// The same when it is the defender who is at the edge of one.
+		in.Reach, out.Reach = 0, reach
+		if got := line.Approach(Act(ctx), a, d, in, out, fixedRng(t, 0.4, 0.4)); got.Attacker != 0 || got.Defender != 0 {
+			t.Errorf("from %v: a defender at the edge of a reach of 5/3 m was not pressed: %+v", at, got)
 		}
 		line.Approach(Act(ctx), a, d, Footing{Distance: 1.2, Time: time.Minute}, Footing{}, fixedRng(t))
 		// Two who have what they want do not move, and roll nothing.
@@ -292,5 +297,62 @@ func TestOneWhoCannotContestKeepsTheirTimeWhenAttacked(t *testing.T) {
 	line.Approach(Act(ctx), a, d, Footing{Distance: 30, Time: time.Second}, Footing{Distance: 1, Time: time.Second}, fixedRng(t))
 	if got := line.Had(ctx, "d", "a"); got != time.Second {
 		t.Errorf("one who did not contest has %v left to move in, want the second they had", got)
+	}
+}
+
+func TestAHairsBreadthIsNoDistance(t *testing.T) {
+	ctx, defender := bodied(t)
+	attacker := fighter("a", 100, map[string]float32{"sword": 10})
+	blade := *testSword
+	blade.Distance, blade.Outer = 1, 1.0/3
+	reach := func(distance float64) bool {
+		return !blade.Resolve(Act(ctx), attacker, defender, Defences{}, distance, fixedRng(t, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5)).OutOfReach
+	}
+	if furthest := blade.Range(ctx); !reach(furthest+hair/10) || reach(furthest+hair*10) {
+		t.Errorf("a blow from a tenth of a hair beyond its range reached: %v, and from ten hairs beyond: %v", reach(furthest+hair/10), reach(furthest+hair*10))
+	}
+
+	retreat := Retreat{Distance: 20.0 / 3}
+	if !retreat.Clear(20.0/3-hair/10) || retreat.Clear(20.0/3-hair*10) {
+		t.Errorf("a tenth of a hair short of far enough is clear: %v, and ten hairs short: %v", retreat.Clear(20.0/3-hair/10), retreat.Clear(20.0/3-hair*10))
+	}
+}
+
+func TestOneWhoFleesIsPressedAHairOutsideAReach(t *testing.T) {
+	ctx, o := bodied(t)
+	reach := 5.0 / 3
+	if footing, _ := o.Retreating(ctx, reach+hair/10, reach); footing.Turned {
+		t.Errorf("one a tenth of a hair outside a reach turned to run: %+v", footing)
+	}
+	if footing, _ := o.Retreating(ctx, reach+hair*10, reach); !footing.Turned {
+		t.Errorf("one ten hairs outside a reach did not turn to run: %+v", footing)
+	}
+}
+
+func TestOneWhoStandsWhereTheyAreDoesNotStirOneWhoIsContent(t *testing.T) {
+	then := time.Unix(1000, 0)
+	ctx := newTestContext(testConfig(), then.Add(time.Minute))
+	a, d := fighter("a", 100, nil), fighter("d", 100, map[string]float32{"footwork": 10})
+	for _, at := range []float64{3, 12.34, -7.7, 1e3 / 3} {
+		line := Line{"a": {At: at + 5, Moved: then}, "d": {At: at, Moved: then}}
+		want := 4.0 / 3
+		line.Approach(Act(ctx), a, d, Footing{Distance: want, Time: time.Minute}, Footing{}, fixedRng(t))
+		// An archer who stands still wants the distance as it is
+		// measured. The other wants what they have, a hair from that,
+		// and a reach that ends there.
+		standing := Footing{Distance: line.Distance("a", "d"), Reach: want}
+		content := Footing{Skills: testFootwork, Distance: want, Reach: want, Time: time.Minute}
+		if got := line.Approach(Act(ctx), a, d, standing, content, fixedRng(t)); got.Attacker != 0 || got.Defender != 0 {
+			t.Errorf("from %v: %+v", at, got)
+		}
+		// Two wishes that are a rounding error apart are one wish.
+		other := content
+		other.Distance = 0.1 + 0.2 + want - 0.3
+		if got := line.Approach(Act(ctx), a, d, other, content, fixedRng(t)); got.Attacker != 0 || got.Defender != 0 {
+			t.Errorf("from %v, with wishes a rounding error apart: %+v", at, got)
+		}
+	}
+	if d.Unsafe.Skills["footwork"].LastUsedAt != 0 {
+		t.Errorf("footwork was rolled though nobody wanted to move")
 	}
 }

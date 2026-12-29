@@ -97,7 +97,7 @@ func (f *fighter) footing(ctx *simContext, opponent *fighter, distance float64, 
 		// target is in reach, and so lets the opponent pick the distance.
 		// One who kites stands only until the target is nearer than the
 		// attack's best distance, and then backs away.
-		if attack.MovePenalty > 0 && distance <= attack.Range(ctx) && !(f.Kites && distance < attack.Distance) {
+		if attack.MovePenalty > 0 && attack.Reaches(ctx, distance) && !(f.Kites && distance < structs.Within(attack.Distance, distance)) {
 			footing.Skills, footing.Distance, since = nil, distance, 0
 		}
 	}
@@ -640,7 +640,7 @@ func (b *battle) approach(act *structs.Action, mover, other *fighter) float64 {
 // aims at them, the nearest first: that is the one they run from. Once all
 // of them are far enough away, the fighter is gone.
 func (b *battle) stepBack(f *fighter) {
-	enough := f.retreat(b.ctx).Distance
+	retreat := f.retreat(b.ctx)
 	act := structs.Act(b.ctx)
 	var pursuers []*fighter
 	for _, enemy := range b.teams[1-f.team] {
@@ -648,9 +648,11 @@ func (b *battle) stepBack(f *fighter) {
 			pursuers = append(pursuers, enemy)
 		}
 	}
-	slices.SortStableFunc(pursuers, func(x, y *fighter) int { return cmp.Compare(b.distance(f, x), b.distance(f, y)) })
+	slices.SortStableFunc(pursuers, func(x, y *fighter) int {
+		return cmp.Compare(structs.Within(b.distance(f, x), b.distance(f, y)), b.distance(f, y))
+	})
 	for _, enemy := range pursuers {
-		if b.distance(f, enemy) < enough {
+		if !retreat.Clear(b.distance(f, enemy)) {
 			b.approach(act, f, enemy)
 		}
 	}
@@ -659,7 +661,7 @@ func (b *battle) stepBack(f *fighter) {
 	clear := true
 	fmt.Fprintf(b.out, "%7.1fs  %s backs away:", b.result.Duration.Seconds(), f.Name)
 	for _, enemy := range pursuers {
-		clear = clear && b.distance(f, enemy) >= enough
+		clear = clear && retreat.Clear(b.distance(f, enemy))
 		fmt.Fprintf(b.out, " %.2f m from %s", b.distance(f, enemy), enemy.Name)
 	}
 	if !clear {

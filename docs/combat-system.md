@@ -256,9 +256,11 @@ one number, their place in metres along it, and the distance between
 two is the difference. One step back from a swordsman is then a step
 away from the one beside him too. What a line cannot show is left out:
 there is no way round anybody, nobody is in an ally's way, and the room
-is as long as the fight needs. The line measures to a thousandth
-of a millimetre, and when a distance is settled a best distance or a
-reach is read as finely.
+is as long as the fight needs. A distance measured on the line is never quite exact, so the rules take
+two distances within a thousandth of a millimetre of each other for the
+same: nobody steps that far. That holds wherever a measured distance
+meets a limit: what a fighter wants, a reach, the range of an attack,
+and the distance at which one who flees is away.
 
 A fighter comes onto the line when they pick a target, or are picked as
 one, 3 metres from that other fighter unless whoever starts the fight
@@ -1231,6 +1233,7 @@ line on what its simulation showed and what changed because of it, under
 | 40 | Work covers a stretch of time, and each stretch is paid once | Does anything move? | accepted |
 | 41 | A move starts from how rested the fighter was when it began | Does anything move? | accepted |
 | 42 | Fighters stand on a line: one place each, and one clock for moving each | Can one flee from several, and does a duel stay as it was? | accepted |
+| 43 | Distances within a thousandth of a millimetre are the same, in the rules and not on the line | Does anything move? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -3073,3 +3076,21 @@ distance is settled, and not only how far apart.
 - A team stands together in the simulated fights because the scenario
   says so. The line knows opponents, not teams.
 - Accepted.
+
+### Step 43: a hair's breadth is no distance
+
+The rules ask whether a fighter is exactly where they want to be. A
+distance on the line is the difference of two places and so a rounding
+error off. Step 42 hid that by rounding on the line to a thousandth of
+a millimetre, which only worked for limits that are such numbers too.
+Now the line does not round, and the rules read every limit that is
+within a thousandth of a millimetre of a measured distance as that
+distance.
+
+2,000 fights each, against step 42.
+
+- No fight moved by more than 0.6 points, and 28 of 250 by anything in
+  wins or escapes. The most was a dagger with 10 better footwork
+  against a sword, from 63.9% to 63.3%; it was 63.0% before step 42.
+- A distance that is no round number, a third of 4 m for one, now
+  works as a best distance, a reach, a range and a distance to flee to.

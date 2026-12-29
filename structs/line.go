@@ -28,18 +28,12 @@ type Place struct {
 // place, and takes out one who leaves.
 type Line map[string]Place
 
-// micro rounds metres to a thousandth of a millimetre, which is how fine
-// the line measures. A distance is the difference of two places, so two
-// who have settled at 1.2 m would else stand a rounding error from it,
-// and set out again to mend it.
-func micro(metres float64) float64 {
-	return math.Round(metres*1e6) / 1e6
-}
-
-// Distance is how far apart two on the line are, in metres, to the
-// nearest thousandth of a millimetre.
+// Distance is how far apart two on the line are, in metres. It is the
+// difference of two places, so two who have settled at 1.2 m stand a
+// rounding error from it: the rules take a hair's breadth for nothing,
+// see Within.
 func (l Line) Distance(a, b string) float64 {
-	return micro(math.Abs(l[a].At - l[b].At))
+	return math.Abs(l[a].At - l[b].At)
 }
 
 // Had is how long the fighter has had to move in against other, for
@@ -94,10 +88,6 @@ func (l Line) Join(ctx Context, id, other string, distance float64) {
 // Caller must hold write access to both objects. rng must not be nil.
 func (l Line) Approach(act *Action, attacker, defender *Object, mine, theirs Footing, rng *rand.Rand) Settled {
 	a, d := l[attacker.Unsafe.ID], l[defender.Unsafe.ID]
-	// Approach asks whether a fighter is exactly where they want to be,
-	// or at the edge of a reach, so those are measured as the line is.
-	mine.Distance, mine.Reach = micro(mine.Distance), micro(mine.Reach)
-	theirs.Distance, theirs.Reach = micro(theirs.Distance), micro(theirs.Reach)
 	settled := Approach(act, attacker, defender, mine, theirs, l.Distance(attacker.Unsafe.ID, defender.Unsafe.ID), rng)
 	// away is the way from the attacker to the defender. Two at one
 	// place have none, and any will do.

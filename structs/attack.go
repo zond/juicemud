@@ -539,6 +539,12 @@ func (o *Object) Footing(ctx Context, distance float64) Footing {
 	return Footing{Skills: cfg.Footwork, Distance: distance}
 }
 
+// Clear says an opponent at distance is far enough away for the body to
+// leave.
+func (r Retreat) Clear(distance float64) bool {
+	return distance >= Within(r.Distance, distance)
+}
+
 // Retreating is how the object contests distance while it gets out of a
 // fight, from an opponent now at distance whose weapon has the given
 // reach, see Attack.Reach, and whether its body can. Inside the reach it
@@ -547,7 +553,7 @@ func (o *Object) Footing(ctx Context, distance float64) Footing {
 // leave, and never towards the opponent.
 func (o *Object) Retreating(ctx Context, distance, reach float64) (Footing, bool) {
 	cfg, _ := o.bodyConfig(ctx)
-	footing := Footing{Skills: cfg.Retreat.Skills, Reach: reach}
+	footing := Footing{Skills: cfg.Retreat.Skills, Reach: Within(reach, distance)}
 	if footing.pressed(distance) {
 		footing.Distance = distance + cfg.Retreat.Stride
 	} else {
@@ -660,6 +666,25 @@ func (o *Object) Speed(ctx Context, targetID string, effort Requirement, rng *ra
 	return cmp.Or(speed.Pace, DefaultSpeed().Pace) * stretch(score, ctx.ServerConfig().GetCombatRules().Stretch)
 }
 
+// hair is how far apart, in metres, two distances can be and still be
+// the same: a thousandth of a millimetre.
+const hair = 1e-6
+
+// Within is limit, or distance if the two are within a hair of each
+// other. The rules ask whether a fighter is exactly where they want to
+// be, or just inside a reach, and a distance that was measured is never
+// exact: the difference of two places on a Line is a rounding error off.
+// Nobody steps a hair's breadth, so whatever compares a measured distance
+// with a limit reads the limit through this first, and can then compare
+// exactly. Every limit near the distance becomes the distance, so it does
+// not matter how many there are or how close to each other.
+func Within(limit, distance float64) float64 {
+	if math.Abs(distance-limit) < hair {
+		return distance
+	}
+	return limit
+}
+
 // Settled is how settling a distance ended.
 type Settled struct {
 	// Distance is the new distance between the two, in metres.
@@ -711,6 +736,8 @@ type Settled struct {
 // goes to Resolve.
 // Caller must hold write access to both objects. rng must not be nil.
 func Approach(act *Action, attacker, defender *Object, mine, theirs Footing, distance float64, rng *rand.Rand) Settled {
+	mine.Distance, mine.Reach = Within(mine.Distance, distance), Within(mine.Reach, distance)
+	theirs.Distance, theirs.Reach = Within(theirs.Distance, distance), Within(theirs.Reach, distance)
 	// Settling is no work of its own: moving and struggling are.
 	act.work(attacker, mine.Effort.Challenge.Skills, 0, 0, 0)
 	act.work(defender, theirs.Effort.Challenge.Skills, 0, 0, 0)
@@ -863,6 +890,11 @@ func (a *Attack) Range(ctx Context) float64 {
 	return a.Distance + outer
 }
 
+// Reaches says the attack can be made from distance.
+func (a *Attack) Reaches(ctx Context, distance float64) bool {
+	return distance <= Within(a.Range(ctx), distance)
+}
+
 // Reach is how far away, in metres, the attack is in the way of someone
 // who wants to get closer: its Range, and nowhere for a missile. Getting
 // around it takes footwork: whoever runs the fight sets Footing.Reach
@@ -1004,7 +1036,7 @@ func (a *Attack) severity(share float64) float64 {
 // Caller must hold write access to both objects. rng must not be nil.
 func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defences, distance float64, rng *rand.Rand) AttackResult {
 	rules := act.ServerConfig().GetCombatRules()
-	if distance > a.Range(act) {
+	if !a.Reaches(act, distance) {
 		return AttackResult{OutOfReach: true, Next: a.Interval(act, attacker, defender.Unsafe.ID, rng)}
 	}
 	defender.SettleBody(act)
