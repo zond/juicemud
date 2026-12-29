@@ -257,10 +257,30 @@ func TestTwoWhoSettledStandAtExactlyTheirDistance(t *testing.T) {
 		if got := line.Distance("a", "d"); got != 1.2 {
 			t.Errorf("from %v: the two settled at 1.2 m and stand %v apart", at, got)
 		}
+		// A distance that is no round number of metres: three feet.
+		feet := 3 * 0.3048
+		line.Approach(Act(ctx), a, d, Footing{Distance: feet, Time: time.Minute}, Footing{}, fixedRng(t))
+		same := Footing{Skills: testFootwork, Distance: feet, Time: time.Minute, Reach: inReach}
+		if got := line.Approach(Act(ctx), a, d, same, same, fixedRng(t)); got.Attacker != 0 || got.Defender != 0 {
+			t.Errorf("from %v: two at the three feet both want moved: %+v", at, got)
+		}
+		line.Approach(Act(ctx), a, d, Footing{Distance: 1.2, Time: time.Minute}, Footing{}, fixedRng(t))
 		// Two who have what they want do not move, and roll nothing.
 		content := Footing{Skills: testFootwork, Distance: 1.2, Time: time.Minute, Reach: inReach}
 		if got := line.Approach(Act(ctx), a, d, content, content, fixedRng(t)); got.Attacker != 0 || got.Defender != 0 {
 			t.Errorf("from %v: two at the distance both want moved: %+v", at, got)
 		}
+	}
+}
+
+func TestOneWhoCannotContestKeepsTheirTimeWhenAttacked(t *testing.T) {
+	then := time.Unix(1000, 0)
+	ctx := newTestContext(testConfig(), then.Add(time.Second))
+	line := Line{"a": {At: 30, Moved: then}, "d": {Moved: then}}
+	a, d := fighter("a", 100, nil), fighter("d", 100, nil)
+	// The defender was given time, but has no footwork to contest with.
+	line.Approach(Act(ctx), a, d, Footing{Distance: 30, Time: time.Second}, Footing{Distance: 1, Time: time.Second}, fixedRng(t))
+	if got := line.Had(ctx, "d", "a"); got != time.Second {
+		t.Errorf("one who did not contest has %v left to move in, want the second they had", got)
 	}
 }

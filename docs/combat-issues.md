@@ -10,7 +10,7 @@ and simple and logical comes first.
 
 Few of them are decided: an entry says so when it is.
 
-The whole rule system was last reviewed on 2026-12-28, before step 41
+The whole rule system was last reviewed on 2026-12-29, before step 42
 was accepted. What the reviews found and was not fixed at once is
 below, marked (review).
 
@@ -28,7 +28,7 @@ text further down.
 3. **Breaking contact.** B20, B22, B26, B32, B35, B36. What a struggle
    wins, how far one must get to be away, and what a caught runner can
    still do are one question: how does a fighter get out of reach?
-4. **One fighter, several opponents.** A31, A33, A58, and the last
+4. **One fighter, several opponents.** A31, A33, A58, A59, and the last
    lines of A32. Since step 42 fighters stand on a line and move once,
    but reach and who contests a distance still go by one opponent.
 5. **What trains a skill.** A50, the question in A35, the "first roll
@@ -149,13 +149,14 @@ that scripts are planned to get for travel has no function named.
 **A31. The move penalty knows nothing of standing still (review).** It
 is per metre since the last attack. An archer who ran 10 m and then
 stood for 4 s pays for all 10 m. The metres are also cleared by the
-other hand's attack.
+other hand's attack. They are summed by the caller from each settling,
+beside the place and the clock that the line keeps: a caller who
+forgets has no move penalty.
 
 **A32. What the caller of the engine must do is not written in one
 place (review).** Not stated anywhere: `Resolve` settles only the
 defender; which weapon sets `Footing.Reach` when the opponent holds
-several, or flees, or has a missile in front; what happens to a
-distance when someone changes weapon or target; `Retreating` says
+several, or flees, or has a missile in front; `Retreating` says
 whether the body can retreat and the simulator ignores it. The
 simulator also decides things the engine or the design should own: an
 archer standing still, who counts as a pursuer, when a fighter has got
@@ -172,10 +173,19 @@ way. One who backs away from two opponents on the same side gets away
 from both at once, and three pursuers catch no better than their best
 runner and the extra blows on the way. One with opponents on both sides
 can only run at one of them, and nothing stops a fighter from passing
-another: the run is away from the nearest and may go through one
+another: a step back is away from the nearest and may go through one
 further off. The sides are those the fighters came in from, and are not
 kept up as they move. Two fights that start apart in one room stand end
 to end, so that one pair is 3 m from the other and the far ones 9 m.
+
+**A59. Anyone's attack moves the one who flees (review).** Each
+pursuer's attack settles the distance with the one fleeing, who then
+runs from that attacker with all the time they have had, also when the
+attack cannot reach, see A35, and when another pursuer is nearer on the
+other side. And a pursuer who has just come onto the line cuts the
+time the one fleeing has against them to the time since they came, and
+the rest is then gone for the other pursuers too: a stream of
+newcomers holds a runner in place.
 
 **A34. Hurt feet slow running by skill name (review).** The body lists
 `running`. If a wizard names other skills in the speed setting, lame

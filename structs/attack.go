@@ -579,8 +579,7 @@ type Footing struct {
 	// They get no further than their
 	// speed takes them in that time, so with none they stay where they
 	// are. Moving or struggling can be work for all of it, see
-	// Approach, so whoever runs the fight sets it, and leaves out any
-	// time the two were not fighting.
+	// Approach, so whoever runs the fight sets it.
 	Time time.Duration
 }
 

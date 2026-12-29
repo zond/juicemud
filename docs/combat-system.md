@@ -216,8 +216,9 @@ the seconds of a move, which is rolled for as rested as the fighter
 was when it began. That holds for the effort skills only, and for
 work told in the order it was done.
 
-The time of a move is what the caller says the fighter had, which must
-leave out time they were not fighting. And a fighter remembers only
+The time of a move is the time the fighter has had on the
+[line](#distance). It counts time they stood and did not fight, unless
+whoever runs the fight moves their time up. And a fighter remembers only
 the time they have paid up to, so work must be told in the order it was
 done: a move that ended before a blow already paid for is free.
 
@@ -272,8 +273,7 @@ Each fighter has a time they have moved up to, and has had the time
 since then to move in, but none from before the opponent came onto the
 line. One whose attack it is has used their time when the distance is
 settled, whether they moved or not. The other has used theirs if they
-were given any, which a fighter is by an opponent they contest the
-distance with. So a fighter with two opponents moves once, not once
+contested the distance. So a fighter with two opponents moves once, not once
 for each.
 
 Every attack starts by settling the distance. Each of the two wants the
@@ -1228,7 +1228,7 @@ line on what its simulation showed and what changed because of it, under
 | 39 | Each second of work is paid once: work is the time since the fighter last worked, and a second is one use | Does anything but the pace of tiring move? | accepted |
 | 40 | Work covers a stretch of time, and each stretch is paid once | Does anything move? | accepted |
 | 41 | A move starts from how rested the fighter was when it began | Does anything move? | accepted |
-| 42 | Fighters stand on a line: one place each, and one clock for moving each | Can one flee from several, and does a duel stay as it was? | simulated |
+| 42 | Fighters stand on a line: one place each, and one clock for moving each | Can one flee from several, and does a duel stay as it was? | accepted |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -1246,7 +1246,8 @@ line on what its simulation showed and what changed because of it, under
   yet: that is the last step, the server wiring.
 - `structs/combatconfig.go` has the body types, damage types, weapon
   types and combat rules, with one weapon type built in, `fist`. The
-  speed setting is in `structs/serverconfig.go`.
+  speed roll is in `structs/attack.go`, and its setting is read and
+  set in `structs/serverconfig.go`.
 - `structs/kit.go` works out a fighter's attacks, parry, dodge and block
   from their body, what their parts hold and whom each part is aimed at, with the
   handicaps for multi wielding and multi targeting. An object can store its
@@ -3056,10 +3057,11 @@ distance is settled, and not only how far apart.
 | One dagger, 3 better, against two daggers: wins | 70.7% | 69.6% |
 | 8 better against a line of 20, with stamina: opponents beaten | 14.5 | 14.4 |
 
-- Duels are as they were: no duel moved by more than 0.3 points. The
+- Duels are as they were: no duel moved by more than 0.9 points. The
   few fights that differ do so because a distance on the line is
   rounded to a thousandth of a millimetre.
-- Those are all the fights that moved by more than 1 point.
+- The fights of one against several in the table are all that moved
+  by more than 1 point.
 - One who flees from several gets away a little more often, and the
   flight is over in half the time, caught or not: 22 seconds from two
   swords, where it was 52.
@@ -3068,3 +3070,4 @@ distance is settled, and not only how far apart.
   carried the one fleeing along at the pursuer's speed.
 - A team stands together in the simulated fights because the scenario
   says so. The line knows opponents, not teams.
+- Accepted.

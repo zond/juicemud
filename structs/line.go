@@ -38,7 +38,9 @@ func (l Line) Distance(a, b string) float64 {
 
 // Had is how long the fighter has had to move in against other, for
 // Footing.Time: the time since they last moved, but none from before
-// other came onto the line. Both must be on it.
+// other came onto the line. Both must be on it. It counts time the
+// fighter stood and did not fight: whoever runs the fight moves
+// Place.Moved up for one who has rested.
 func (l Line) Had(ctx Context, id, other string) time.Duration {
 	since := l[id].Moved
 	if joined := l[other].Joined; joined.After(since) {
@@ -80,12 +82,23 @@ func (l Line) Join(ctx Context, id, other string, distance float64) {
 // Approach is the package's Approach between two on the line, from the
 // distance they are at, and moves both to where it left them. The
 // attacker has then used the time they had, whether they moved or not.
-// The defender has used theirs if their footing was given any: time a
-// defender was not given is left for their own move.
+// The defender has used theirs if they contested and their footing was
+// given any: time a defender did not have here is left for their own
+// move. Both must be on the line.
 // Caller must hold write access to both objects. rng must not be nil.
 func (l Line) Approach(act *Action, attacker, defender *Object, mine, theirs Footing, rng *rand.Rand) Settled {
 	a, d := l[attacker.Unsafe.ID], l[defender.Unsafe.ID]
-	settled := Approach(act, attacker, defender, mine, theirs, l.Distance(attacker.Unsafe.ID, defender.Unsafe.ID), rng)
+	distance := l.Distance(attacker.Unsafe.ID, defender.Unsafe.ID)
+	// Approach asks whether a fighter is exactly where they want to be,
+	// or exactly at the edge of a reach, and a number that is not a
+	// round one is not found again by rounding.
+	for _, exact := range []float64{mine.Distance, theirs.Distance, mine.Reach, theirs.Reach} {
+		if math.Abs(distance-exact) < 1e-6 {
+			distance = exact
+			break
+		}
+	}
+	settled := Approach(act, attacker, defender, mine, theirs, distance, rng)
 	// away is the way from the attacker to the defender. Two at one
 	// place have none, and any will do.
 	away := 1.0
@@ -94,7 +107,7 @@ func (l Line) Approach(act *Action, attacker, defender *Object, mine, theirs Foo
 	}
 	d.At += away * settled.Shift
 	a.At, a.Moved = d.At-away*settled.Distance, act.Now()
-	if theirs.Time > 0 {
+	if theirs.Time > 0 && len(theirs.Skills) > 0 {
 		d.Moved = act.Now()
 	}
 	l[attacker.Unsafe.ID], l[defender.Unsafe.ID] = a, d
