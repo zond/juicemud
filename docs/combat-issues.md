@@ -187,6 +187,13 @@ time the one fleeing has against them to the time since they came, and
 the rest is then gone for the other pursuers too: a stream of
 newcomers holds a runner in place.
 
+**A60. A distance finer than the line measures (review).** The line
+measures to a thousandth of a millimetre. Settling a distance reads
+what the fighters want as finely, but a range or a distance to flee to
+that is no such number, a third of 4 m for one, is compared as it is:
+one who has run exactly that far is a hair short of it for ever. The
+rules compare distances exactly, which is the cause.
+
 **A34. Hurt feet slow running by skill name (review).** The body lists
 `running`. If a wizard names other skills in the speed setting, lame
 fighters run at full speed. A stored speed setting with only a pace

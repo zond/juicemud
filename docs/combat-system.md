@@ -256,7 +256,9 @@ one number, their place in metres along it, and the distance between
 two is the difference. One step back from a swordsman is then a step
 away from the one beside him too. What a line cannot show is left out:
 there is no way round anybody, nobody is in an ally's way, and the room
-is as long as the fight needs.
+is as long as the fight needs. The line measures to a thousandth
+of a millimetre, and when a distance is settled a best distance or a
+reach is read as finely.
 
 A fighter comes onto the line when they pick a target, or are picked as
 one, 3 metres from that other fighter unless whoever starts the fight

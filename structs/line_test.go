@@ -257,12 +257,22 @@ func TestTwoWhoSettledStandAtExactlyTheirDistance(t *testing.T) {
 		if got := line.Distance("a", "d"); got != 1.2 {
 			t.Errorf("from %v: the two settled at 1.2 m and stand %v apart", at, got)
 		}
-		// A distance that is no round number of metres: three feet.
-		feet := 3 * 0.3048
-		line.Approach(Act(ctx), a, d, Footing{Distance: feet, Time: time.Minute}, Footing{}, fixedRng(t))
-		same := Footing{Skills: testFootwork, Distance: feet, Time: time.Minute, Reach: inReach}
+		// A distance that the line cannot measure: a third of 4 m.
+		third := 4.0 / 3
+		line.Approach(Act(ctx), a, d, Footing{Distance: third, Time: time.Minute}, Footing{}, fixedRng(t))
+		same := Footing{Skills: testFootwork, Distance: third, Time: time.Minute, Reach: inReach}
 		if got := line.Approach(Act(ctx), a, d, same, same, fixedRng(t)); got.Attacker != 0 || got.Defender != 0 {
-			t.Errorf("from %v: two at the three feet both want moved: %+v", at, got)
+			t.Errorf("from %v: two at the 4/3 m both want moved: %+v", at, got)
+		}
+		// One who stands at the edge of a reach of 5/3 m is inside it,
+		// though the line measures a hair more: footwork decides, and
+		// with even rolls nobody moves. Outside it both would run.
+		reach := 5.0 / 3
+		line.Approach(Act(ctx), a, d, Footing{Distance: reach, Time: time.Minute}, Footing{}, fixedRng(t))
+		in := Footing{Skills: testFootwork, Distance: 1, Time: time.Minute, Reach: reach}
+		out := Footing{Skills: testFootwork, Distance: 20, Time: time.Minute}
+		if got := line.Approach(Act(ctx), a, d, in, out, fixedRng(t, 0.4, 0.4)); got.Attacker != 0 || got.Defender != 0 {
+			t.Errorf("from %v: one at the edge of a reach of 5/3 m was not pressed: %+v", at, got)
 		}
 		line.Approach(Act(ctx), a, d, Footing{Distance: 1.2, Time: time.Minute}, Footing{}, fixedRng(t))
 		// Two who have what they want do not move, and roll nothing.
