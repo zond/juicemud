@@ -117,7 +117,7 @@ depends on what the skill is to the action.
 | buys a gain at a price | **Trade.** The gain is as written at an even roll, nothing at the worst and double at the best. The price is the other way round. | Stances, aiming, protecting |
 | can spare what it uses | **Finesse.** Nothing up to an even roll, rising towards a written share the better it is. | Weapon wear (from the force of the attack roll), armour deflection (from the same roll as armour use) |
 | sets how fast, between two ends | **Rate.** The quality picks a place between the slowest and the fastest. For healing the slowest is not at all, and for taking a stance the fastest is no time. | Healing, time to take a stance |
-| sets how fast or how much, with no top | **Stretch.** An even roll gives the written speed or damage. Each level better is worth the same share more, and each level worse the same share less: ten levels are 26%, and a hundred are ten times, which is also the most a roll can do. The hundred is one number in the combat rules, and damage has its own, 40. | Time between attacks, steps back, movement speed, damage by power |
+| sets how fast or how much, with no top | **Stretch.** An even roll gives the written speed or damage. Each level better is worth the same share more, and each level worse the same share less: ten levels are 26%, and a hundred are ten times, which is also the most a roll can do. The hundred is one number in the combat rules, and damage has its own, 40. | The time a blow takes, movement speed, damage by power |
 
 One effect is not a roll's own: a parry that stops a blow outright
 leaves the attacker [open](#phases) for a fixed number of levels. It
@@ -137,7 +137,7 @@ Rolls are made at the moment of the action they affect:
 | Effort | Once when a blow begins, once per blow defended against, and once each time a fighter's [movement](#distance) is worked out and they move or struggle, if the body has an effort challenge. Each attack, parry or block with a weapon in too few hands counts for more |
 | Power | Once per blow that gets through, if the attack names power skills |
 | Speed | Once when a blow begins, to time it |
-| Movement speed | Once each time a fighter's [movement](#distance) is worked out and they move |
+| Movement speed | Once each time a fighter's [movement](#distance) is worked out and they move, the loser of the footwork too |
 | Armour use | Once per layer, per hit that reaches it with a damage type the layer protects against |
 | Multi wielding | Once when a blow begins, except with the main attack, while attacking with more than one part |
 | Multi targeting | Once when a blow begins, except with the main attack, while aiming at more than one target |
@@ -299,8 +299,15 @@ Working out a fighter's movement rolls how they move from now on:
   do not want to go the same way and either is pressed, footwork
   decides. Both roll their footwork skills. The winner goes towards the
   distance they want: not at all on an even result, nearly all the way
-  on a much better one. The loser stands. That holds for a *step*, 1.5
-  seconds, one number in the combat rules, and then it is rolled again.
+  on a much better one. The loser gives ground against that, less the
+  more clearly they lost: as far as the distance changes if they nearly
+  held, and not at all if they lost outright. The winner goes that far
+  more. So both move, and the two end up further along the line the way
+  the winner went: one who closes follows the loser back, one who backs
+  off is followed. That holds for a *step*, 1.5 seconds, one number in
+  the combat rules, and then it is rolled again. If the step is over
+  before the distance is what the winner won, it has not changed as
+  far.
   Either can win, so a spear fighter can keep backing away from a knife
   fighter.
 - A pressed fighter who wins and closes gets 80% as far. They do it
@@ -333,7 +340,8 @@ a worse one slower, by the [stretch](#rolls) rule. Backing away goes at
 70% of it, as running backwards was measured to. The speed is rolled
 each time a fighter's movement is worked out, and holds until the next
 time. Hurrying is work: each fighter who moves rolls their
-[effort](#effort), and what it costs comes off the speed roll. Scripts
+[effort](#effort), and what it costs comes off the speed roll. After
+footwork it has come off the footwork roll, and is not taken again. Scripts
 are planned to get the same roll, for travel or sprinting.
 
 Each attack works in a band of distances around its best one. The band
@@ -447,9 +455,11 @@ For parry, dodge and block the amount is a roll of the defender's skill.
   when it is longer than the skill's. A dodge is not made with a weapon. It
   can have a recovery time of its own, which no body type sets yet.
 - A parry that stops a blow outright leaves the attacker *open*: their
-  weapon is knocked out of line and they are off balance. For as long as
-  the parried blow took to make, they lose 3 levels off their dodge
-  and off every roll made with that weapon, so its parry and block.
+  weapon is knocked out of line and they are off balance. Until their
+  next blow with that weapon lands, they lose 3 levels off their dodge
+  and off the parry and block of that weapon. That next blow is not
+  itself lowered. If none begins, the opening lasts as long as the
+  parried blow took to make.
   Anyone can use the opening, not only the one who parried. What they
   hold in the other hand is where it was, so a shield or second weapon
   is not affected, and a fighter with two weapons parries with the other
@@ -900,8 +910,8 @@ Items do not mend by themselves. Repair is a script adding health.
 
 ### Targets
 
-Each attacking part has its own target and its own next-attack time, stored
-on the fighter. A fighter attacks only with the parts they have chosen to.
+Each attacking part has its own target, and the blow it has begun if
+any, stored on the fighter. A fighter attacks only with the parts they have chosen to.
 A plain attack uses one: the main weapon. A script can switch on more parts,
 and aim one of them elsewhere. How a player chooses is not designed; it
 belongs with [stances](#stances), aiming and guarding.
@@ -987,9 +997,11 @@ is one more function of the same kind.
 
 ### Restarts
 
-Targets and times are saved on the fighters, the queue is saved, and the game
-clock resumes where it stopped. A fight carries on after a restart with no
-special code, and nobody heals or bleeds while the server is off.
+Targets and blows under way are saved on the fighters, where each is
+on the [line](#distance) is saved with the fight, the queue is saved,
+and the game clock resumes where it stopped. None of that storing is
+built: it comes with the [server wiring](#build-list). A fight then
+carries on after a restart with no special code, and nobody heals or bleeds while the server is off.
 
 After a crash, a queued attack can find that the saved fighter does not know
 about it. It is thrown away, and that part stops attacking until the fighter
@@ -1250,7 +1262,8 @@ line on what its simulation showed and what changed because of it, under
 | 42 | Fighters stand on a line: one place each, and one clock for moving each | Can one flee from several, and does a duel stay as it was? | accepted |
 | 43 | Distances within a thousandth of a millimetre are the same, in the rules and not on the line | Does anything move? | accepted |
 | 44 | An attack out of reach rolls nothing, and only the main attack moves the fighter | Does a second weapon still pay? Do chases still end? | accepted |
-| 45 | Movement is rolled forwards: fighters move along the line at a speed, a blow begins in reach and lands when its time is up | Do ordinary fights stay as they were? What does it do to fleeing and to reach? | simulated |
+| 45 | Movement is rolled forwards: fighters move along the line at a speed, a blow begins in reach and lands when its time is up | Do ordinary fights stay as they were? What does it do to fleeing and to reach? | accepted |
+| 46 | The loser of the footwork gives ground instead of standing | Does the balance hold? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -1274,7 +1287,7 @@ line on what its simulation showed and what changed because of it, under
   from their body, what their parts hold and whom each part is aimed at, with the
   handicaps for multi wielding and multi targeting. An object can store its
   weapon type and what each part holds, but nothing in the server sets them
-  yet, and targets and attack times per part are not stored.
+  yet, and targets and blows under way per part are not stored.
 - `structs/line.go` has the line the fighters are on and how they move
   along it. The caller keeps one for each fight, brings fighters onto
   it and takes them off, decides who contests a distance, and has each
@@ -3209,3 +3222,49 @@ points.
 - The time a fighter has had to move in is gone, and with it the first
   group of the issue list. Fleeing is no longer a mechanism of its own:
   one who flees wants to be far away, and moves like anybody else.
+
+### Step 46: the loser of the footwork gives ground
+
+The loser of the footwork stood where they were while the winner moved.
+Now the loser gives ground against the winner, less the more clearly
+they lost, and the winner goes that far more. The distance changes as
+it did before, unless the step is over first. What changes is where on
+the line the two end up, which matters when others are in the fight.
+
+A first trial let both move for the whole step, each at a share of
+their pace set by the roll. That took the deciding from footwork and
+gave it to speed, and was not kept: see B39 in the
+[issues](combat-issues.md).
+
+The run also holds two fixes from the review of the whole system when
+step 45 was accepted. Since step 45 the opening after a parry had
+lasted as long as the parried blow took, so it cost the attacker's own
+next blow whenever that was the quicker one. It ends when that blow
+lands again. And a blow that falls short trained its skill four times
+as much as one at an equal, and now trains like one.
+
+2,000 fights each. Chance moves a row by about 1.5 points, so among
+250 rows some move by 3 with no cause.
+
+| Fight | Step 44 | Step 45 | Now |
+|---|---|---|---|
+| Sword against sword | 49.4% | 50.4% | 51.1% |
+| Dagger against sword | 14.8% | 14.7% | 15.6% |
+| Spear against sword | 68.0% | 66.2% | 69.3% |
+| Short spear against sword | 50.5% | 45.4% | 51.9% |
+| Greatsword against sword | 61.1% | 59.0% | 56.9% |
+| Dagger with 10 better footwork against sword | 62.6% | 63.5% | 59.6% |
+| Bow that backs away against sword, from 30 m | 37.6% | 34.0% | 33.2% |
+| Flee from a sword, escapes | 35.5% | 61.6% | 61.5% |
+| Flee from a spear, escapes | 31.1% | 58.6% | 53.1% |
+| Flee from three swords, 5 better footwork, escapes | 3.0% | 19.9% | 16.9% |
+
+- Against step 45, A's wins moved by 3 points or more in 36 rows and
+  escapes in 4. Most of the 36 are rows with a spear, which are back
+  near where they were at step 44: that is the opening, which a slow
+  weapon paid for most. In a run before the two fixes, with the loser
+  giving ground at another share, wins moved that much in 2 rows.
+- Fleeing from one pursuer is as it was.
+- Why fleeing from a spear and from three is somewhat harder is not
+  known. Nobody is driven back onto another pursuer: all pursuers are
+  on one side of the one fleeing.

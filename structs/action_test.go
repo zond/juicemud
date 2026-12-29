@@ -230,8 +230,9 @@ func TestTheMoveBeforeAnAttackCanJoinItsAction(t *testing.T) {
 	}
 }
 
-// The winner of a struggle paid their effort in it, and rolls none for
-// the move it wins them.
+// The two in a struggle paid their effort in it, and neither rolls any
+// for the moving that follows: not the winner, and not the loser who
+// gives ground.
 func TestTheWinnerOfAStruggleRollsEffortOnce(t *testing.T) {
 	for _, rolls := range [][]float64{{0.5, 0.5, 0.5, 0.5, 0.75, 0.25}, {0.5, 0.5, 0.5, 0.5, 0.25, 0.75}} {
 		f := face(t, 2)

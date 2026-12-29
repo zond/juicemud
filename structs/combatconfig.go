@@ -161,9 +161,10 @@ type CombatRules struct {
 	BackingPace float64
 
 	// Opening is how many levels a fighter loses when their blow is
-	// parried, for as long as that blow took to make: off
-	// their dodge, and off every roll made with the weapon, which is
-	// knocked out of line. Whatever else they hold is where it was.
+	// parried, until their next blow with the weapon lands, and for as
+	// long as the parried blow took if none begins: off their dodge,
+	// and off the parry and block of the weapon, which is knocked out
+	// of line. Whatever else they hold is where it was.
 	// A parry is a redirection, so this belongs to the parry alone.
 	Opening float64
 
@@ -174,7 +175,7 @@ type CombatRules struct {
 	Recovery float64
 
 	// Stretch is how many levels better than even a roll has to be for
-	// ten times the speed: of moving, and of a weapon between attacks.
+	// ten times the speed: of moving, and of a blow.
 	// The same number of levels worse gives a tenth. So skill has no top
 	// to reach, and each level is worth the same share more. 0 or less
 	// means skill does not change speed. No roll changes a speed by more

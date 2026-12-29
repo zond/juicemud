@@ -516,6 +516,16 @@ func (a *Attack) Begin(act *Action, attacker *Object, targetID string, rng *rand
 	}
 	blow.Took = time.Duration(float64(a.Pace.Duration()) / stretch(score-blow.Handicap-a.Penalty, act.ServerConfig().GetCombatRules().Stretch))
 	blow.Effort = a.Effort.cost(act, attacker, targetID, rng)
+	// A weapon knocked out of line is back when its next blow lands:
+	// the opening is for what the fighter does until then, not for
+	// that blow.
+	if attacker.opening(act) > 0 && (a.Weapon.Item == nil || a.Weapon.Item.opening(act) > 0) {
+		until := Stamp(act.Now().Add(blow.Took)).Uint64()
+		attacker.Unsafe.Effects[Opened] = Effect{ExpiresAt: until}
+		if a.Weapon.Item != nil {
+			a.Weapon.Item.Unsafe.Effects[Opened] = Effect{ExpiresAt: until}
+		}
+	}
 	act.work(attacker, a.Effort.Challenge.Skills, blow.Took, a.Overwork)
 	return blow
 }
@@ -856,7 +866,9 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 	rules := act.ServerConfig().GetCombatRules()
 	if !a.Reaches(act, distance) {
 		level := attacker.EffectiveSkills(act, a.Skills) - a.Penalty - blow.Handicap - blow.Effort
-		attacker.Roll(act, a.Skills, defender.Unsafe.ID, level, level, rng)
+		// It trains as a blow at their equal would, who defends at
+		// the defence penalty.
+		attacker.Roll(act, a.Skills, defender.Unsafe.ID, level, level-rules.DefencePenalty, rng)
 		return AttackResult{OutOfReach: true}
 	}
 	// A missile presses nobody, and the time of the blow is the
@@ -955,7 +967,8 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 	// again as they say. Which of them the blow got to is known only now.
 	act.work(defender, defences.Effort.Challenge.Skills, warding, overworked)
 	// A parry opens the attacker by knocking the weapon they hold out of
-	// line, for as long as the blow took to make. A missile has left
+	// line, until their next blow with it lands, see Attack.Begin, and
+	// for as long as this blow took if none begins. A missile has left
 	// their hands.
 	if result.StoppedBy == ParryPhase && !a.Missile {
 		until := Stamp(act.Now().Add(blow.Took)).Uint64()

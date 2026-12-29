@@ -184,8 +184,10 @@ func crossing(look, now time.Time, distance, rate, limit float64) time.Time {
 // Footing.Reach, footwork decides. Both roll, and the winner goes towards
 // the distance they want: not at all on an even result, all the way on a
 // far better one. Moving closer inside the reach of a weapon gets less
-// far, by CombatRules.ClosingPace. The loser stands. That holds for
-// CombatRules.Step, so footwork is rolled no more often than that.
+// far, by CombatRules.ClosingPace. The loser gives ground against the
+// winner until the distance is what the winner won, or the time is up.
+// That holds for CombatRules.Step, so footwork is rolled no more often
+// than that.
 //
 // Otherwise nothing is in anybody's way and each moves at their speed,
 // see Object.Speed, towards the distance they want. One who has it keeps
@@ -229,11 +231,7 @@ func (l Line) Move(act *Action, a, b *Object, mine, theirs Footing, rng *rand.Ra
 		pa.Speed, pb.Speed = 0, 0
 	case (mine.Distance-distance)*(theirs.Distance-distance) <= 0 && (mine.pressed(distance) || theirs.pressed(distance)):
 		pa.Speed, pb.Speed, pa.Until, pb.Until = 0, 0, look, look
-		winner, place, goal := struggle(act, &ma, &mb, &pa, &pb, distance, step, rng)
-		if goal != distance {
-			place.Speed = winner.velocity(act, distance, goal, rng)
-			place.Until = crossing(look, now, distance, place.Speed*winner.away, goal)
-		}
+		struggle(act, &ma, &mb, &pa, &pb, distance, now, look, rng)
 		l[a.Unsafe.ID], l[b.Unsafe.ID] = pa, pb
 		return look
 	default:
@@ -267,28 +265,43 @@ func (l Line) Move(act *Action, a, b *Object, mine, theirs Footing, rng *rand.Ra
 	return look
 }
 
-// struggle rolls footwork between two for the time of a step, and
-// returns the winner, their place, and the distance the winner gets the
-// other to: the distance they are at if the rolls are even. Struggling
-// is work for both for all of the step, and that pays for the winner's
-// moving too.
-func struggle(act *Action, a, b *mover, pa, pb *Place, distance float64, step time.Duration, rng *rand.Rand) (*mover, *Place, float64) {
-	act.work(a.who, a.Effort.Challenge.Skills, step, 0)
-	act.work(b.who, b.Effort.Challenge.Skills, step, 0)
+// struggle rolls footwork between two for the time until look, and sets
+// them moving. The winner changes the distance towards what they want,
+// by as much of the way as they won by. The loser gives ground against
+// that, less the more clearly they lost: as far as the distance changes
+// if they nearly held, and not at all if they lost outright. So both
+// move, more the less even the rolls, and with even rolls nobody does.
+// If the time is up first, the distance has not changed as far. Struggling is work for both for all of
+// the time, and that pays for their moving too.
+func struggle(act *Action, a, b *mover, pa, pb *Place, distance float64, now, look time.Time, rng *rand.Rand) {
+	act.work(a.who, a.Effort.Challenge.Skills, look.Sub(now), 0)
+	act.work(b.who, b.Effort.Challenge.Skills, look.Sub(now), 0)
 	aLevel := a.who.EffectiveSkills(act, a.Skills) - a.Effort.cost(act, a.who, b.who.Unsafe.ID, rng)
 	bLevel := b.who.EffectiveSkills(act, b.Skills) - b.Effort.cost(act, b.who, a.who.Unsafe.ID, rng)
 	aRoll := a.who.Roll(act, a.Skills, b.who.Unsafe.ID, aLevel, bLevel, rng)
 	bRoll := b.who.Roll(act, b.Skills, a.who.Unsafe.ID, bLevel, aLevel, rng)
 	margin := (aRoll - bRoll) / (aRoll + bRoll)
 	a.Effort, b.Effort = Requirement{}, Requirement{}
-	winner, place := a, pa
+	winner, won, loser, lost := a, pa, b, pb
 	if margin < 0 {
-		winner, place, margin = b, pb, -margin
+		winner, won, loser, lost, margin = b, pb, a, pa, -margin
 	}
+	share := margin
 	if winner.pressed(distance) && winner.Distance < distance {
-		margin *= act.ServerConfig().GetCombatRules().ClosingPace
+		share *= act.ServerConfig().GetCombatRules().ClosingPace
 	}
-	return winner, place, Within(distance+(winner.Distance-distance)*margin, distance)
+	goal := Within(distance+(winner.Distance-distance)*share, distance)
+	if goal == distance {
+		return
+	}
+	won.Speed = winner.velocity(act, distance, goal, rng)
+	// The loser goes against the winner, away if the winner closes, and
+	// 1-margin as far as the distance changes. The winner goes that far
+	// more, so the loser's speed is this share of the winner's.
+	speed := min(math.Abs(won.Speed)*(1-margin)/(2-margin), loser.pace(act, goal < distance, rng))
+	lost.Speed = -math.Copysign(1, goal-distance) * loser.away * speed
+	until := crossing(look, now, distance, won.Speed*winner.away+lost.Speed*loser.away, goal)
+	won.Until, lost.Until = until, until
 }
 
 // When is the next time after now that two on the line are at distance

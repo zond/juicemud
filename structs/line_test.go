@@ -248,23 +248,23 @@ func TestFootworkDecidesWhenTheyWantDifferentWaysAndOneIsPressed(t *testing.T) {
 	step := DefaultCombatRules().Step.Duration()
 	closing := DefaultCombatRules().ClosingPace
 	// A roll of 0.6 against 0.2 wins half the way. Closing inside a
-	// reach gets less far, and the closer is there in 50 ms.
+	// reach gets less far. The loser backs off half as far as the
+	// distance changes, so at a third of the closer's 8 m/s.
 	f := face(t, 1.5)
 	if look := f.move(0, pressedWanting(0.5), pressedWanting(2.5), 0.6, 0.2); !look.Equal(then.Add(step)) {
 		t.Errorf("a struggle must be looked at again after %v, want the step of %v", look.Sub(then), step)
 	}
-	if got, want := f.distance(25*ms), 1.5-0.2; !near(got, want) {
+	if got, want := f.distance(25*ms), 1.5-0.025*(8-8.0/3); !near(got, want) {
 		t.Errorf("25 ms into it the winner has the other at %v m, want %v", got, want)
 	}
-	if got, want := f.distance(time.Minute), 1.5-0.5*closing; !near(got, want) || f.line["d"].Speed != 0 {
-		t.Errorf("the closer won their way to %v m, want %v, and the loser moves at %v", got, want, f.line["d"].Speed)
+	if got, want := f.distance(time.Minute), 1.5-0.5*closing; !near(got, want) {
+		t.Errorf("the closer won their way to %v m, want %v", got, want)
 	}
-	// The other wins, and backs off half of the metre they want.
+	// The other wins, and gets half of the metre more they want.
 	f = face(t, 1.5)
 	f.move(0, pressedWanting(0.5), pressedWanting(2.5), 0.2, 0.6)
-	ctx := f.ctx(time.Minute)
-	if a, d := f.line.At(ctx, "a"), f.line.At(ctx, "d"); a != 1.5 || !near(d, -0.5) {
-		t.Errorf("when the one who backs off won the two ended at %v and %v, want 1.5 and -0.5", a, d)
+	if got := f.distance(time.Minute); !near(got, 2) {
+		t.Errorf("when the one who backs off won the two ended %v m apart, want 2", got)
 	}
 	// Even rolls move nobody, and it is still a step until the next.
 	f = face(t, 1.5)
@@ -305,23 +305,150 @@ func TestFootworkDecidesWhicheverOfTheTwoIsPressed(t *testing.T) {
 	}
 }
 
-func TestAStruggleMovesTheWinnerTheWayTheyWant(t *testing.T) {
-	closing := DefaultCombatRules().ClosingPace
+// Both move in a struggle. The winner goes the way they want and the
+// loser gives ground before them, so the two go the same way along the
+// line, and the distance ends where the winner won it to.
+func TestAStruggleMovesBothTheWayTheWinnerGoes(t *testing.T) {
+	closing, backing := DefaultCombatRules().ClosingPace, DefaultCombatRules().BackingPace
 	// The first stands above the other or below, and each wins once.
+	// The winner of 0.6 against 0.2 has a margin of a half, so the loser
+	// goes half as far as the distance changes: at a third of the
+	// winner's speed.
 	for _, at := range []float64{5, 2} {
+		up := math.Copysign(1, at-3.5)
 		for _, rolls := range [][]float64{{0.6, 0.2}, {0.2, 0.6}} {
 			f := face(t, 0)
 			f.line["a"], f.line["d"] = Place{At: at, Far: at > 3.5}, Place{At: 3.5, Far: at < 3.5}
 			f.move(0, pressedWanting(0.5), pressedWanting(2.5), rolls...)
 			ctx := f.ctx(time.Minute)
-			want, loser, stood := 1.5-0.5*closing, "d", 3.5
+			// The closer wins 0.4 m at 8 m/s against the loser's backing.
+			fast := 8.0
+			want, a, d := 1.5-0.5*closing, -up*fast, -up*fast/3
 			if rolls[0] < rolls[1] {
-				want, loser, stood = 2, "a", at
+				// The one who backs off wins 0.5 m at their backing pace.
+				fast = 8 * backing
+				want, a, d = 2, -up*fast/3, -up*fast
 			}
-			if got := f.distance(time.Minute); !near(got, want) || f.line.At(ctx, loser) != stood {
-				t.Errorf("from %v with rolls %v: they ended %v m apart at %+v, want %v with %s still at %v", at, rolls, got, f.line, want, loser, stood)
+			took := math.Abs(want-1.5) / (fast - fast/3)
+			if got := f.distance(time.Minute); !near(got, want) {
+				t.Errorf("from %v with rolls %v: they ended %v m apart, want %v", at, rolls, got, want)
+			}
+			if gotA, gotD := f.line.At(ctx, "a"), f.line.At(ctx, "d"); !near(gotA, at+a*took) || !near(gotD, 3.5+d*took) {
+				t.Errorf("from %v with rolls %v: they ended at %v and %v, want %v and %v", at, rolls, gotA, gotD, at+a*took, 3.5+d*took)
+			}
+			if pa, pd := f.line["a"], f.line["d"]; !pa.Until.Equal(pd.Until) || !pa.Until.Before(then.Add(time.Second)) {
+				t.Errorf("from %v with rolls %v: they stop after %v and %v, want at the same moment within the step", at, rolls, pa.Until.Sub(then), pd.Until.Sub(then))
+			}
+			// The loser has gone half as far as the distance changed.
+			if lost, changed := math.Abs(min(math.Abs(a), math.Abs(d))*took), math.Abs(want-1.5); !near(lost, 0.5*changed) {
+				t.Errorf("from %v with rolls %v: the loser is to go %v m, want half of the %v m the distance changes", at, rolls, lost, changed)
 			}
 		}
+	}
+}
+
+// The more clearly one loses the footwork, the less ground they hold:
+// they go 1-margin as far as the distance changes, and the winner that
+// far more. So the loser's speed is that share of the winner's.
+func TestTheLoserOfAStruggleGivesGroundSlowerTheMoreClearlyTheyLost(t *testing.T) {
+	backing := DefaultCombatRules().BackingPace
+	speeds := func(mine, theirs Footing, rolls ...float64) (a, d float64) {
+		f := face(t, 1.5)
+		f.move(0, mine, theirs, rolls...)
+		return f.line["a"].Speed, f.line["d"].Speed
+	}
+	closer, backer := pressedWanting(0.5), pressedWanting(2.5)
+	for _, c := range []struct {
+		rolls  []float64
+		margin float64
+	}{{[]float64{0.6, 0.4}, 0.2}, {[]float64{0.6, 0.2}, 0.5}, {[]float64{0.999, 0.001}, 0.998}} {
+		share := (1 - c.margin) / (2 - c.margin)
+		// The closer wins and comes down the line. The loser backs off
+		// before them, the same way.
+		a, d := speeds(closer, backer, c.rolls...)
+		if want := -share * 8; a != -8 || !near(d, want) {
+			t.Errorf("won by %v: the closer goes at %v and the loser at %v, want -8 and %v", c.margin, a, d, want)
+		}
+		// The one who backs off wins. The loser comes after them.
+		a, d = speeds(closer, backer, c.rolls[1], c.rolls[0])
+		if want := -share * 8 * backing; !near(d, -8*backing) || !near(a, want) {
+			t.Errorf("lost by %v: the one backing goes at %v and the loser at %v, want %v and %v", c.margin, d, a, -8*backing, want)
+		}
+	}
+	if _, d := speeds(closer, backer, 0.999, 0.001); math.Abs(d) > 0.02 {
+		t.Errorf("one who lost outright gives ground at %v m/s, want next to none", d)
+	}
+}
+
+// A win by next to nothing moves both next to nothing, whichever of the
+// two wins: there is no jump between even rolls and nearly even ones.
+func TestAStruggleNearlyEvenMovesBothNearlyNothing(t *testing.T) {
+	for name, rolls := range map[string][]float64{"the closer": {0.5005, 0.4995}, "the one backing": {0.4995, 0.5005}} {
+		f := face(t, 1.5)
+		f.move(0, pressedWanting(0.5), pressedWanting(2.5), rolls...)
+		ctx := f.ctx(time.Minute)
+		a, d := math.Abs(f.line.At(ctx, "a")-1.5), math.Abs(f.line.At(ctx, "d"))
+		if a == 0 || d == 0 || a > 0.003 || d > 0.003 {
+			t.Errorf("%s won by a thousandth: they moved %v and %v m, want both a millimetre or two", name, a, d)
+		}
+	}
+}
+
+// The loser gives ground no faster than they can go: one whose speed
+// roll is poor holds less ground than their share.
+func TestTheLoserOfAStruggleGoesNoFasterThanTheyCan(t *testing.T) {
+	backing := DefaultCombatRules().BackingPace
+	speed := Speed{Challenge: Challenge{Skills: map[string]bool{"running": true}, Level: 10}, Pace: 8}
+	// speeds are those of a, who closes, and d, who backs, after
+	// footwork with those rolls and an even speed roll for each.
+	speeds := func(a, d float32, footwork ...float64) (float64, float64) {
+		f := face(t, 1.5)
+		f.config.SetSpeed(speed)
+		f.a.Unsafe.Skills["running"] = Skill{Name: "running", Practical: a, Theoretical: a}
+		f.d.Unsafe.Skills["running"] = Skill{Name: "running", Practical: d, Theoretical: d}
+		f.move(0, pressedWanting(0.5), pressedWanting(2.5), append(footwork, 0.5, 0.5, 0.5, 0.5)...)
+		for _, o := range []*Object{f.a, f.d} {
+			if o.Unsafe.Skills["running"].LastUsedAt == 0 {
+				t.Errorf("%v did not roll their speed in a struggle that moved them", o.Unsafe.ID)
+			}
+		}
+		return math.Abs(f.line["a"].Speed), math.Abs(f.line["d"].Speed)
+	}
+	// Won by 0.2, the loser's share of the winner's speed is 0.8/1.8.
+	const share = 0.8 / 1.8
+	// As quick as the winner, the loser goes at their share.
+	if winner, loser := speeds(10, 10, 0.6, 0.4); !near(winner, 8) || !near(loser, 8*share) {
+		t.Errorf("an equal loser goes at %v against the winner's %v, want %v and 8", loser, winner, 8*share)
+	}
+	// Far slower, they back at their own backing pace, which is less.
+	config := testConfig()
+	config.SetSpeed(speed)
+	slow := fighter("x", 100, map[string]float32{"running": -40}).Speed(newTestContext(config, then), "a", Requirement{}, fixedRng(t, 0.5, 0.5))
+	if _, loser := speeds(10, -40, 0.6, 0.4); !near(loser, slow*backing) || loser >= 8*share {
+		t.Errorf("a slow loser backs at %v, want their own backing pace of %v", loser, slow*backing)
+	}
+	// One who comes after a winner is not backing: a slow loser who can
+	// still go their share forwards goes it.
+	if loser, winner := speeds(-40, 10, 0.4, 0.6); !near(winner, 8*backing) || !near(loser, 8*backing*share) || loser <= slow*backing || loser >= slow {
+		t.Errorf("a slow loser follows at %v a winner backing at %v, want %v, which is between their backing pace of %v and their pace of %v", loser, winner, 8*backing*share, slow*backing, slow)
+	}
+}
+
+// What the winner won is how far the distance changes if there is time
+// for it. If the step is up first, it has not changed as far.
+func TestAStruggleChangesTheDistanceNoFurtherThanTheStepAllows(t *testing.T) {
+	step := DefaultCombatRules().Step.Duration()
+	f := face(t, 1.5)
+	// Half of the 28.5 m more that the one backing wants, at their
+	// backing pace of 5.6 m/s less the third of it that the loser follows
+	// at: far more than a step allows.
+	f.move(0, pressedWanting(0.5), pressedWanting(30), 0.2, 0.6)
+	gain := 8 * DefaultCombatRules().BackingPace * 2 / 3
+	if got, want := f.distance(time.Minute), 1.5+gain*step.Seconds(); !near(got, want) || got >= 1.5+28.5/2 {
+		t.Errorf("a struggle won for 14 m ended %v m apart, want the %v that the step allows", got, want)
+	}
+	if pa, pd := f.line["a"], f.line["d"]; !pa.Until.Equal(then.Add(step)) || !pd.Until.Equal(then.Add(step)) {
+		t.Errorf("they move for %v and %v, want both for the step", pa.Until.Sub(then), pd.Until.Sub(then))
 	}
 }
 

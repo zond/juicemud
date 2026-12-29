@@ -1809,6 +1809,90 @@ func TestParriedBlowOpensTheAttackerAndTheirWeaponForAsLongAsItTook(t *testing.T
 	}
 }
 
+// The opening is for what the fighter does until their next blow with
+// the weapon lands, not for that blow: it ends when that one lands,
+// whether it is quicker or slower than the one that was parried.
+func TestTheOpeningEndsWhenTheNextBlowWithTheWeaponLands(t *testing.T) {
+	now := time.Unix(1000, 0)
+	config := testConfig()
+	ctx := newTestContext(config, now)
+	skills := map[string]float32{"sword": 20, "parry": 20, "dodge": 20}
+	parry := Defences{Parry: Defence{Skills: map[string]bool{"parry": true}}}
+	item := func(id string) Gear {
+		return Gear{Item: &Object{Unsafe: &ObjectDO{ID: id, Health: 10, MaxHealth: 10}}}
+	}
+	// parried is a fighter whose blow with the attack, which took 3 s,
+	// has just been parried.
+	parried := func(with *Attack) *Object {
+		attacker := fighter("a", 100, skills)
+		if r := with.Resolve(Act(ctx), attacker, fighter("d", 100, skills), parry, Blow{Took: 3 * time.Second}, 0, fixedRng(t, 0.1, 0.9)); r.StoppedBy != ParryPhase {
+			t.Fatalf("stopped by %q, want the parry", r.StoppedBy)
+		}
+		return attacker
+	}
+	ends := func(o *Object) time.Duration {
+		return Timestamp(o.Unsafe.Effects[Opened].ExpiresAt).Time().Sub(now)
+	}
+	for _, pace := range []SkillDuration{1, 5} {
+		swing := *testSword
+		swing.Weapon = item("blade")
+		attacker := parried(&swing)
+		swing.Pace = pace
+		next := swing.Begin(Act(ctx), attacker, "d", fixedRng(t))
+		if got := ends(attacker); got != next.Took || ends(swing.Weapon.Item) != next.Took {
+			t.Errorf("a next blow of %v: the fighter is open for %v and the weapon for %v, want both until it lands", next.Took, got, ends(swing.Weapon.Item))
+		}
+		// Until it lands they dodge and parry worse.
+		before := newTestContext(config, now.Add(next.Took-time.Millisecond))
+		if attacker.opening(before) == 0 || swing.Weapon.penalty(before) == 0 {
+			t.Errorf("a next blow of %v: no longer open just before it lands", next.Took)
+		}
+		// The blow itself is as good as one by a fighter nobody parried.
+		lands := newTestContext(config, now.Add(next.Took))
+		force := func(who *Object) float64 {
+			return swing.Resolve(Act(lands), who, fighter("d", 100, nil), Defences{}, next, 0, fixedRng(t, 0.5, 0, 0, 0, 0, 0)).Force
+		}
+		if got, want := force(attacker), force(fighter("b", 100, skills)); math.Abs(got-want) > 0.01 {
+			t.Errorf("a next blow of %v has force %v, want the %v of one by a fighter who is not open", next.Took, got, want)
+		}
+	}
+
+	// A blow with something else they hold leaves the opening alone.
+	swing := *testSword
+	swing.Weapon = item("blade")
+	attacker := parried(&swing)
+	other := *testSword
+	other.Weapon, other.Pace = item("dagger"), 1
+	other.Begin(Act(ctx), attacker, "d", fixedRng(t))
+	if got := ends(attacker); got != 3*time.Second || ends(swing.Weapon.Item) != 3*time.Second {
+		t.Errorf("after a blow with another weapon the fighter is open for %v and the parried weapon for %v, want the 3 s of the parried blow", got, ends(swing.Weapon.Item))
+	}
+	if _, found := other.Weapon.Item.Unsafe.Effects[Opened]; found {
+		t.Errorf("a blow by an open fighter with another weapon opened that weapon")
+	}
+
+	// A bare part has no item to tell it by: its next blow ends the
+	// opening too.
+	punch := *testSword
+	attacker = parried(&punch)
+	punch.Pace = 1
+	punch.Begin(Act(ctx), attacker, "d", fixedRng(t))
+	if got := ends(attacker); got != time.Second {
+		t.Errorf("after the next blow of a bare part the fighter is open for %v, want the 1s until it lands", got)
+	}
+
+	// One who is not open is not opened by beginning a blow.
+	fresh := fighter("b", 100, skills)
+	swing.Weapon = item("sabre")
+	swing.Begin(Act(ctx), fresh, "d", fixedRng(t))
+	if _, found := fresh.Unsafe.Effects[Opened]; found || fresh.opening(ctx) != 0 {
+		t.Errorf("beginning a blow opened a fighter nobody had parried")
+	}
+	if _, found := swing.Weapon.Item.Unsafe.Effects[Opened]; found {
+		t.Errorf("beginning a blow opened the weapon of a fighter nobody had parried")
+	}
+}
+
 func TestARecordForAPartTheBodyTypeLostIsForgotten(t *testing.T) {
 	ctx, defender := bodiedAs(t, healer())
 	chop(t, ctx, defender, "slashing", 20, 0.9, 0.5, 0.5)

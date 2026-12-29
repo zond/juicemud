@@ -472,6 +472,28 @@ func TestABlowThatFallsShortTrainsAsClumsyAsItBegan(t *testing.T) {
 	}
 }
 
+// A blow that falls short is up against nobody. It trains as one at an
+// equal would, who defends at the defence penalty, and no better.
+func TestABlowThatFallsShortTrainsNoMoreThanOneAtAnEqual(t *testing.T) {
+	grown := func(distance float64) float32 {
+		ctx := newTestContext(testConfig(), time.Unix(1000, 0))
+		short := *testSword
+		short.Outer = 1
+		attacker := fighter("a", 100, map[string]float32{"sword": 10})
+		attacker.Unsafe.Learning = true
+		defender := fighter("d", 1000, map[string]float32{"dodge": 10})
+		short.Resolve(Act(ctx), attacker, defender, testDodge, Blow{Took: 2 * time.Second}, distance, fixedRng(t, 0.5, 0.5, 0, 0, 0, 0, 0, 0))
+		return attacker.Unsafe.Skills["sword"].Theoretical - 10
+	}
+	reached, short := grown(0), grown(5)
+	if short <= 0 {
+		t.Fatalf("a blow that fell short taught nothing")
+	}
+	if short > reached*1.0001 {
+		t.Errorf("a blow that fell short taught %v, more than the %v of one that reached an equal", short, reached)
+	}
+}
+
 // A struggle over the distance is work for each of the two for the step
 // it is rolled for, whoever wins and however soon the winner has moved.
 func TestAStruggleIsWorkForTheStep(t *testing.T) {

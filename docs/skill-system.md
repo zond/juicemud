@@ -194,17 +194,13 @@ combat defences do this so far, see
 If there is a recharge time:
 
 ```
-nanosSinceLastUse = max(0, restedAt - skill.LastUsedAt)
+nanosSinceLastUse = max(0, now - skill.LastUsedAt)
 rechargeFraction = nanosSinceLastUse / max(skillConfig.Recharge, recovery of this use)
 baseRecharge = min(1, rechargeFraction^2)
 
 rechargeCoeff = skill.LastBase + (1 - skill.LastBase) * baseRecharge
 ```
 
-`restedAt` is now, or when the [work](#actions) the roll is for began if
-that was earlier: work is not rest. Forgetting goes by now all the
-same, so the seconds of a move fade a skill and the seconds of a blow
-paid for ahead do not. With forgetting times of days it cannot be seen.
 Learning uses this same coefficient, with the same recovery time.
 
 `LastBase` is what the last use left of the skill, so the skill comes

@@ -331,6 +331,42 @@ func TestOneWhoFleesIsGoneWhenEverybodyIsFarEnoughAway(t *testing.T) {
 	}
 }
 
+func TestOneWhoHasBegunToFleeDoesNotTurnBack(t *testing.T) {
+	sc := scenario{A: with(person("A", 10), func(s *side) { s.FleeAt = 0.5 }), B: person("B", 10)}
+	b := mustered(t, sc)
+	a := b.teams[0][0]
+	if a.fleeing || len(a.attacks) == 0 {
+		t.Fatalf("one at full health who flees at half flees %v and has %v attacks", a.fleeing, len(a.attacks))
+	}
+	a.object.Unsafe.Health = 4
+	b.plan()
+	if !a.fleeing || len(a.attacks) != 0 {
+		t.Fatalf("one at 4 of 10 health who flees at half flees %v and has %v attacks", a.fleeing, len(a.attacks))
+	}
+	a.object.Unsafe.Health = 10
+	b.plan()
+	if !a.fleeing || len(a.attacks) != 0 {
+		t.Errorf("one who fled and is whole again flees %v and has %v attacks, want still fleeing", a.fleeing, len(a.attacks))
+	}
+}
+
+func TestOneWhoCannotAttackHoldsNobodyInTheFight(t *testing.T) {
+	flees := func(s *side) { s.FleeAt = 1 }
+	// Each is the other's target, 3 m apart, and neither attacks.
+	b := muster(scenario{A: with(person("A", 10), flees), B: with(person("B", 10), flees)}, rand.New(rand.NewPCG(1, 1)), io.Discard)
+	a, other := b.teams[0][0], b.teams[1][0]
+	b.array()
+	if len(other.attacks) != 0 {
+		t.Fatalf("one who flees has %v attacks", len(other.attacks))
+	}
+	if got := b.pursuers(a); len(got) != 0 {
+		t.Errorf("one who flees from one who flees has %v pursuers, want none: nobody is after them", len(got))
+	}
+	if b.plan() || b.escaped[0] != 1 {
+		t.Errorf("with nobody after them, %v of team A got away, want the one", b.escaped[0])
+	}
+}
+
 func TestAShotForgetsTheMovingBeforeIt(t *testing.T) {
 	archer := with(person("A", 10), holding("bow", "bow"))
 	b := mustered(t, scenario{A: archer, B: person("B", 10), Start: 30})

@@ -10,7 +10,7 @@ and simple and logical comes first.
 
 Few of them are decided: an entry says so when it is.
 
-The whole rule system was last reviewed on 2026-12-29, before step 44
+The whole rule system was last reviewed on 2026-12-29, before step 45
 was accepted. What the reviews found and was not fixed at once is
 below, marked (review).
 
@@ -20,7 +20,7 @@ Many of the issues below are one problem seen from several sides. Each
 group here could be settled by one decision. The issues keep their own
 text further down.
 
-1. **Breaking contact.** B20, B26, B35, B37, B39. What a struggle
+1. **Breaking contact.** B20, B26, B35, B37, B39, B41. What a struggle
    wins, how far one must get to be away, and what a caught runner can
    still do are one question: how does a fighter get out of reach?
 2. **One fighter, several opponents.** A31, A33, A58, and the last
@@ -34,7 +34,7 @@ text further down.
    opening by item.
 5. **Picking the best attack or defence.** A21, A22, A23, B13. One
    rule for what a blow or a parry can be expected to do.
-6. **What lowers which roll.** A17, A49, and the entries in C on power.
+6. **What lowers which roll.** A17, A49, B40, and the entries in C on power.
    Condition, too few hands, load and tiredness each lower a
    different set of rolls, with no written reason.
 7. **Settings that surprise or hang.** A18, A27, A34, and in C the
@@ -88,13 +88,15 @@ written down.
 Recommendation: use the only attack when there is one, or refuse the
 config.
 
-**A19. A body without footwork still struggles when it attacks
-(review).** The docs say it does not contest the distance. As an attacker
-it rolls at level 0. So does a fighter who stands still to shoot.
+**A19. A body without footwork cannot walk in the simulator
+(review).** The docs say it does not contest the distance. The engine
+lets it move, and struggle at level 0, when it is the one moved. The
+simulator makes it stand: two such bodies start 3 m apart and never
+fight. No footwork should mean cannot struggle, not cannot walk, and
+the engine and the simulator should agree.
 
-**A20. Settings nothing uses (review).** The built-in way of backing out
-has no speed skills, and no scenario or test sets any. No body type sets
-a recovery time for its dodge.
+**A20. Settings nothing uses (review).** No body type sets a recovery
+time for its dodge.
 
 **A21. The main attack is not picked by what a blow can be expected to
 do (review).** It adds all the critical damage whatever the critical
@@ -120,7 +122,7 @@ multi-targeting handicap. A bug.
 **A25. A two-handed weapon's attack is stored under another part than
 the one aimed (review).** Aim it with the right hand and the attack comes
 back under the left; if the left hand is disabled the key changes. A
-server that stores attack times per part would lose the timer.
+server that stores the blow under way per part would lose it.
 
 **A26. A body's damage multiplier does not change the bleeding
 (review).** A thick hide bleeds like bare skin from the same blow. The
@@ -251,8 +253,8 @@ work.
 ## B. Results that look wrong
 
 **B2. Footwork decides a fight between weapons of different length.** A
-long spear beats a sword 70% of the time, and 7% when the sword has 5
-levels more footwork. A dagger goes from 17% to 51% against a sword with
+long spear beats a sword 66% of the time, and 4% when the sword has 5
+levels more footwork. A dagger goes from 15% to 49% against a sword with
 5 levels more footwork. Three levels are a doubling, so some of this is
 right, but no source says how much.
 
@@ -266,8 +268,8 @@ still does better against a sword, 64% to 53%.
 
 **B17. The short spear is not clearly the better choice beside a shield
 (review).** Step 23 asked for that. Short spear and shield against sword
-and shield is even, above the guess of 40% to 45% for the spear, and
-50% for the short spear with stamina. The guess is opinion, so this
+and shield is 43%, inside the guess of 40% to 45% for the spear, and
+47% with stamina. The guess is opinion, so this
 may not matter. With stamina a lone dagger wins 43% against short spear
 and shield but 9% against sword and shield.
 
@@ -279,8 +281,8 @@ it is the best explanation of the numbers.
 plate, for a guess of 10% to 15%, which counted on a sidearm.
 
 **B20. Inside reach, a won struggle still moves a share of the whole
-gap.** An archer at 1.2 m who wants 15 m and wins the footwork can jump
-several metres while the loser stands, where one who flees gets a stride
+gap.** An archer at 1.2 m who wants 15 m and wins the footwork gets
+several metres in a step, where one who flees gets a stride
 of 2 m. Two rules for breaking contact. Could both want to be just out
 of reach, and run from there?
 
@@ -291,15 +293,27 @@ few blows in, and the runner breaks away again, as far as 7 to 19 m,
 but never the 20 m it takes to be gone. Why is not known. In the table
 these fights are the "no result" column less the "escaped" column.
 
-**B39. The loser of the footwork stands for a whole step.** The winner
-goes to where they won and both then wait until the 1.5 seconds are
-up, also when the winner got there in a tenth of a second. It keeps
-footwork from being rolled many times a second, but one who has lost
-cannot even turn to run. Tried and not kept: both move for the step, each
-at a share of their pace set by the roll, half each when it is even.
-Footwork then decides little and speed much: a spear won 41% against a
-sword where it wins 66%, and 76% got away from a sword with footwork 5
-worse where 20% do.
+**B40. Tiredness slows running but not striking (review).** The cost
+of effort comes off the speed roll of one who moves. For a blow it
+comes off the attack roll only, though it is now rolled when the blow
+begins, beside its time, and what the handicaps cost lowers both.
+
+**B41. The closing pace is not a pace (review).** It scales how far a
+won struggle gets, where the backing pace beside it scales a speed. Two
+rules for "moving this way is harder", and a name left from before.
+
+**B39. The footwork holds both for a whole step.** The winner gets to
+where they won, the loser gives ground until then, and both then wait
+until the 1.5 seconds are up, also when it took a tenth of a second.
+It keeps footwork from being rolled many times a second, but one who
+has lost cannot turn to run. Nor is one who wins their way out of
+reach seen to be out until the step is over, which helps them: with a
+look as they cross the edge of the reach, 51% got away from a sword
+where 62% do, 41% from a dagger where 52% do (review, at step 45). Tried and not kept: both move for the
+step, each at a share of their pace set by the roll, half each when it
+is even. Footwork then decides little and speed much: a spear won 41%
+against a sword where it wins 66%, and 76% got away from a sword with
+footwork 5 worse where 20% do.
 
 **B35. A pursuer who wins a struggle can move away (review).** One who
 flees from 0.3 m wants 2.3, and the spear after them wants 2.5. If the
@@ -327,7 +341,7 @@ with blades, in forensic studies from Quebec and Istanbul. The two numbers do no
 be low. Part of the real number comes from warding off blows with the
 arms, which we do not model.
 
-**B38. Two daggers win 47% against a sword at 10 better multi
+**B38. Two daggers win 45% against a sword at 10 better multi
 wielding.** It was 51% until step 44, when the off hand stopped moving
 the fighter. Whether 10 levels of using both hands should make up for
 the sword's reach is a guess either way.
