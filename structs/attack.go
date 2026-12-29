@@ -25,7 +25,8 @@ type Attack struct {
 	// Penetration is how many levels the attack takes off armour's
 	// protection, per damage type.
 	Penetration map[string]float64
-	// Weapon is the item the attack is made with. Callers must not attack
+	// Weapon is the item the attack is made with, or the part a natural
+	// weapon is on. Callers must not attack
 	// with a broken one. It is worn by the damage the attack deals, times
 	// WearFactor.
 	Weapon     Gear
@@ -125,7 +126,8 @@ type Defence struct {
 	// is added to the work of warding it off when this defence is used
 	// for it.
 	Overwork float64
-	// Gear is the item the defence is made with. A block wears it by the
+	// Gear is the item the defence is made with, or the part a natural
+	// weapon is on. A block wears it by the
 	// damage it stopped. A parry costs it nothing.
 	Gear
 }
@@ -531,7 +533,8 @@ type Blow struct {
 // Attack.Reaches: nobody swings at someone they cannot touch. It lands
 // when its time is up, wherever the target is by then, see
 // Attack.Resolve, unless whoever runs the fight gives it up: a blow of
-// one who passes out, flees, or takes another weapon or target.
+// one who passes out, flees, takes another weapon or target, or can no
+// longer attack with the part or the weapon.
 // Caller must hold write access to the attacker. rng must not be nil.
 func (a *Attack) Begin(act *Action, attacker *Object, targetID string, rng *rand.Rand) Blow {
 	blow := Blow{Handicap: a.handicap(act, attacker, targetID, rng)}

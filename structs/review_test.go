@@ -367,6 +367,10 @@ func TestTheLongerOfRecoveryAndRechargeCounts(t *testing.T) {
 	if got := level(20); !near(got, sixteenth) {
 		t.Errorf("with a recovery time of 20 seconds the skill is at %v, want %v", got, sixteenth)
 	}
+	// A quick weapon does not make a skill that tires recover faster.
+	if got := level(4); !near(got, quarter) {
+		t.Errorf("with a recovery time of 4 seconds the skill is at %v, want %v: its own 10 seconds count", got, quarter)
+	}
 }
 
 // The blame goes by the levels the skills were rolled at, with what an
@@ -413,5 +417,168 @@ func TestBuiltInNumbersAreTheOnesTheDesignStates(t *testing.T) {
 	}
 	if got := DefaultCombatRules().Start; got != 3 {
 		t.Errorf("fights start %v metres apart, want 3", got)
+	}
+}
+
+// Aiming at three targets is two more than one, and costs twice what one
+// more does.
+func TestMultiTargetingCostsForEachExtraTarget(t *testing.T) {
+	ctx := kitContext()
+	arm := BodyPartConfig{Parent: "body", HealthFraction: 0.2, HitWeight: 1, NaturalAttack: "fist"}
+	ctx.ServerConfig().SetBodyConfig("three arms", BodyConfig{
+		Parts: map[string]BodyPartConfig{
+			"body": {HealthFraction: 1, HitWeight: 1},
+			"a":    arm, "b": arm, "c": arm,
+		},
+		MultiTarget: Requirement{Challenge: Challenge{Skills: map[string]bool{"multi targeting": true}}, Penalty: 8},
+	})
+	who := fighter("h", 100, nil)
+	who.Unsafe.BodyConfigID = "three arms"
+
+	for targets, aims := range map[int]map[string]string{
+		1: {"a": "x", "b": "x", "c": "x"},
+		2: {"a": "x", "b": "y", "c": "y"},
+		3: {"a": "x", "b": "y", "c": "z"},
+	} {
+		attacks, _ := who.Kit(ctx, nil, nil, aims)
+		if got := attacks["a"].Handicaps; len(attacks) != 3 || len(got) != 0 {
+			t.Fatalf("at %d targets: %d attacks and the main one handicapped by %+v, want 3 and none", targets, len(attacks), got)
+		}
+		for _, part := range []string{"b", "c"} {
+			got := attacks[part].Handicaps
+			if targets == 1 {
+				if len(got) != 0 {
+					t.Errorf("%s at one target is handicapped: %+v", part, got)
+				}
+				continue
+			}
+			if want := 8 * float64(targets-1); len(got) != 1 || got[0].Penalty != want {
+				t.Errorf("%s at %d targets: handicaps %+v, want one of %v", part, targets, got, want)
+			}
+		}
+	}
+}
+
+// One who has passed out does nothing, so warding off is no effort for
+// them: it is not rolled, and it neither tires nor trains them.
+func TestAnUnconsciousDefenderDoesNoEffort(t *testing.T) {
+	ctx, defender := bodied(t)
+	defender.Unsafe.Skills = map[string]Skill{"stamina": {Name: "stamina", Practical: 10, Theoretical: 10}}
+	defences := Defences{
+		Dodge:  Defence{Bonus: defended},
+		Effort: Requirement{Challenge: Challenge{Skills: map[string]bool{"stamina": true}, Level: 10}, Penalty: 10},
+	}
+	strike(t, ctx, defender, 0.3)
+	if !defender.Unconscious(ctx) {
+		t.Fatalf("a blow to the head did not put the defender out")
+	}
+	attacker := fighter("a", 100, map[string]float32{"sword": 20})
+
+	// Attack, dodge, where the body is hit: an effort roll would ask for
+	// one more.
+	got := testSword.Resolve(Act(ctx), attacker, defender, defences, paced(testSword), 0, fixedRng(t, 0.5, 0.5, 0.9))
+
+	if !near(got.Removed[DodgePhase], 5) {
+		t.Errorf("dodge removed %v, want 5: the bonus, with nothing off it for effort", got.Removed[DodgePhase])
+	}
+	if stamina := defender.Unsafe.Skills["stamina"]; stamina.LastUsedAt != 0 || stamina.Theoretical != 10 {
+		t.Errorf("stamina after a blow taken unconscious is %+v, want it untouched", stamina)
+	}
+}
+
+// A block wears the shield by the share of the whole blow it stopped,
+// whatever a parry took before it.
+func TestABlockAfterAParryWearsByItsShareOfTheWholeBlow(t *testing.T) {
+	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
+	attacker := fighter("a", 100, map[string]float32{"sword": 20})
+	defender := fighter("d", 100, map[string]float32{"parry": defended, "block": defended})
+	shield := item(10)
+	defences := Defences{
+		Parry: Defence{Skills: map[string]bool{"parry": true}},
+		Block: Defence{Skills: map[string]bool{"block": true}, Gear: Gear{Item: shield}},
+	}
+
+	// Attack, parry, dodge, block, where the shield is hit, where the
+	// body is hit.
+	got := testSword.Resolve(Act(ctx), attacker, defender, defences, paced(testSword), 0, fixedRng(t, 0.5, 0.5, 0, 0.5, 0, 0))
+
+	// Parry and block each took 5 of 50. A tenth of the 20 written damage
+	// is 2; a ninth, of what the parry left, would be more.
+	if !near(got.Removed[ParryPhase], 5) || !near(got.Removed[BlockPhase], 5) || !near(float64(shield.Unsafe.Health), 8) {
+		t.Errorf("parry removed %v, block %v, and the shield has %v left; want 5, 5 and 8", got.Removed[ParryPhase], got.Removed[BlockPhase], shield.Unsafe.Health)
+	}
+}
+
+// A parry made with something broken is not made, also when the caller
+// put the defences together by hand.
+func TestBrokenWeaponCannotParry(t *testing.T) {
+	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
+	attacker := fighter("a", 100, map[string]float32{"sword": 20})
+	defender := fighter("d", 100, map[string]float32{"parry": defended})
+	defences := Defences{Parry: Defence{Skills: map[string]bool{"parry": true}, Gear: Gear{Item: item(0)}}}
+
+	got := testSword.Resolve(Act(ctx), attacker, defender, defences, paced(testSword), 0, fixedRng(t, 0.5, 0, 0))
+
+	if _, found := got.Removed[ParryPhase]; found {
+		t.Errorf("parried with a broken weapon: %v", got.Removed)
+	}
+	if used := defender.Unsafe.Skills["parry"].LastUsedAt; used != 0 {
+		t.Errorf("the parry skill was used with a broken weapon")
+	}
+}
+
+// A weapon type that says nothing about hands wants one, so a hurt hand
+// is missing a share of it.
+func TestAWeaponThatNamesNoHandsWantsOne(t *testing.T) {
+	ctx := kitContext()
+	kind, _ := ctx.ServerConfig().GetWeaponConfig("sword")
+	if kind.Hands != 0 {
+		t.Fatalf("the test sword names %d hands, want none", kind.Hands)
+	}
+	kind.HandPenalty = 4
+	ctx.ServerConfig().SetWeaponConfig("sword", kind)
+	who := human()
+	who.Unsafe.BodyParts = map[string]BodyPartState{"rightHand": {Damage: 5}}
+
+	attacks, _ := who.Kit(ctx, map[string]*Object{"rightHand": weapon("sword", 10)}, nil, map[string]string{"rightHand": "foe"})
+
+	if got := attacks["rightHand"]; !near(got.Penalty, 2) || !near(got.Overwork, 0.5) {
+		t.Errorf("a sword in a hand with half its health: penalty %v and overwork %v, want 2 and 0.5", got.Penalty, got.Overwork)
+	}
+}
+
+// Gear with a load below 0 does not make fighting less work than
+// fighting bare.
+func TestALoadBelowNothingCountsAsNone(t *testing.T) {
+	ctx := kitContext()
+	body, _ := ctx.ServerConfig().GetBodyConfig("humanoid")
+	body.Effort = Requirement{Challenge: Challenge{Skills: map[string]bool{"stamina": true}, Level: 2}, Penalty: 10}
+	ctx.ServerConfig().SetBodyConfig("humanoid", body)
+	_, bare := human().Kit(ctx, nil, nil, nil)
+
+	_, light := human().Kit(ctx, nil, map[string][]Armour{"torso": {{Load: -0.5}}}, nil)
+
+	if got, want := light.Effort.Challenge.Level, bare.Effort.Challenge.Level; got != want {
+		t.Errorf("under a load of -0.5 the effort level is %v, want the bare body's %v", got, want)
+	}
+}
+
+// No aims is every part that can attack. Aims that name no part is a
+// fighter who attacks with nothing and still defends.
+func TestEmptyAimsAttackWithNothing(t *testing.T) {
+	ctx := kitContext()
+	held := map[string]*Object{"rightHand": weapon("sword", 10)}
+
+	every, _ := human().Kit(ctx, held, nil, nil)
+	none, defences := human().Kit(ctx, held, nil, map[string]string{})
+
+	if len(every) != 2 {
+		t.Errorf("without aims %d parts attack, want the sword and the free fist", len(every))
+	}
+	if len(none) != 0 {
+		t.Errorf("with aims that name no part %d parts attack, want none", len(none))
+	}
+	if defences.Parry.Item != held["rightHand"] {
+		t.Errorf("one who attacks with nothing parries with %+v, want the sword", defences.Parry.Gear)
 	}
 }

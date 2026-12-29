@@ -901,6 +901,9 @@ func (b *battle) strike(attacker *fighter, key string) {
 	distance := b.distance(attacker, defender)
 	attack := attacker.attacks[key]
 	attack.Moved = attacker.moved
+	// What a fighter parries with depends on which of their weapons is
+	// open at this moment, so it is worked out as the blow lands.
+	_, defender.defences = defender.object.Kit(b.ctx, defender.held, defender.worn, nil)
 	r := attack.Resolve(act, attacker.object, defender.object, defender.defences, attacker.blows[key].Blow, distance, b.rng)
 	delete(attacker.blows, key)
 	attacker.landed[key] = act
@@ -956,7 +959,17 @@ func (b *battle) land(defender *fighter, r structs.AttackResult) {
 	if r.Severed {
 		b.result.Severed[r.Part]++
 		fmt.Fprintf(b.out, "%s's %s is cut off.\n", defender.Name, r.Part)
+		defender.shed(b.ctx, r.Part)
 	}
+}
+
+// shed drops what the fighter held in and wore on a part that was cut
+// off and the parts below it. What another part still holds or wears
+// stays, load and all.
+func (f *fighter) shed(ctx *simContext, cut string) {
+	cfg, _ := ctx.config.GetBodyConfig(f.Body)
+	maps.DeleteFunc(f.held, func(part string, _ *structs.Object) bool { return cfg.Under(part, cut) })
+	maps.DeleteFunc(f.worn, func(part string, _ []structs.Armour) bool { return cfg.Under(part, cut) })
 }
 
 // bleedsOut follows a winner until their wounds have closed, and reports

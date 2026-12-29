@@ -186,8 +186,9 @@ It is a [requirement](#rolls), with a written penalty: how many levels
 being worn out can cost at most.
 
 - An even roll or better changes nothing.
-- A worse one lowers the attack, every defence against that blow, or the
-  footwork roll, by more the worse it is, up to the penalty.
+- A worse one lowers the attack, every defence against that blow, the
+  footwork roll, or the speed roll of one who only moves, by more the
+  worse it is, up to the penalty.
 
 Work tires by the time it takes. Each piece of work covers a stretch of
 time, and a fighter pays for the part of it they have not paid for
@@ -622,8 +623,9 @@ and slow to bring back, so the pace sets both:
   the fight starts, when the target comes into reach, or when the last
   blow with it has landed. It lands when its time is up, wherever the
   target is by then. A blow on its way is given up, with nothing more
-  rolled, if the fighter passes out, starts to [flee](#fleeing), or
-  takes another weapon or [target](#targets).
+  rolled, if the fighter passes out, starts to [flee](#fleeing), takes
+  another weapon or [target](#targets), or can no longer attack with
+  the part or the weapon.
 - Its parry and block are at full strength two thirds of a pace after
   their last use, and [weaker sooner](#phases). A weapon is back on
   guard sooner than it strikes again. The two thirds is one number in
@@ -733,7 +735,9 @@ While unconscious a fighter cannot attack, parry or block, dodges at the body
 bonus alone, and cannot move through exits. Anything else is for the world's
 scripts. They wake when no vital part is disabled any more.
 
-Attackers do not stop when their target passes out. They stop when it dies. A
+Attackers do not stop when their target passes out. They stop when it dies.
+Whom to attack is the fighter's choice: in the simulation one whose
+target passes out turns to an opponent still standing, if there is one. A
 dead object cannot be attacked. What happens to the dead is for scripts: a
 script that adds health to a dead body has brought it back. The dead
 lose and gain no health, so the time it was dead costs nothing. Their
@@ -885,7 +889,9 @@ them, and a pointer to something no longer there is ignored and cleaned up.
 ### When a part is severed
 
 - A held item stays held if a remaining part holds it, with the missing-hand
-  penalty. Otherwise it falls to the room.
+  penalty. Otherwise it falls to the room. Whoever runs the fight takes
+  it from the fighter: until then its load still counts. What a
+  disabled part holds or wears stays on the body, and so does its load.
 - A worn item that covers only lost parts falls to the room.
 - A worn item that covers parts on both sides of the cut stays worn and
   loses condition, by the share of its covered parts that were lost.
@@ -943,8 +949,9 @@ penalty on the body type:
 
 - **Multi wielding.** While a fighter attacks with more than one part, every
   attack but the [main one](#distance) rolls the multi-wielding
-  [requirement](#rolls), whose penalty counts once for each attacking part
-  beyond the first. A sword and a free fist is two parts. A shield counts
+  [requirement](#rolls), whose penalty counts once for each attack
+  beyond the first. A sword and a free fist is two; a sword in two
+  hands is one. A shield counts
   only if it has an attack of its own: blocking is not attacking.
 - **Multi targeting.** While their parts are aimed at more than one target,
   every attack but the main one rolls the multi-targeting requirement in
@@ -997,9 +1004,14 @@ reasons, are not designed.
 A blow on its way is an event in the engine's event queue, at the time
 it lands. When it comes due, Go code locks both fighters and works out
 the blow. The other kind of event is a look at somebody's movement:
-when its time is up, or when a target comes into reach of a free
-weapon. After any event, the movement of those it concerns is worked
-out again and every blow that can begin is begun and queued.
+when its time is up, when a target comes into reach of a free weapon,
+when one who flees has got away, or when the time they
+[keep a pursuer](#distance) is up. After any event, every blow that can
+begin is begun and queued. Movement is worked out again only for the
+reasons given under [Distance](#distance).
+
+The defender's parry and block are picked when the blow lands, not
+when it begins: which weapon is open can change in between.
 
 Stopping is a change of state, not a cancellation. An event that comes due
 and does not match what the fighter has stored is thrown away.
@@ -1285,7 +1297,7 @@ line on what its simulation showed and what changed because of it, under
 | 46 | The loser of the footwork gives ground instead of standing | Does the balance hold? | accepted |
 | 47 | Footwork holds no longer once the winner has won their way out of reach | What does it do to fleeing? | accepted |
 | 48 | One who flees keeps the pursuer they run from until their movement is next due | Is footwork still rolled over and over against several? What does it do to fleeing from several? | accepted |
-| 49 | A natural weapon is held by the part it is on: a hurt hand punches worse, and a parried fist parries worse | Do fist fights change? Does a hurt hand show? | simulated |
+| 49 | A natural weapon is held by the part it is on: a hurt hand punches worse, and a parried fist parries worse | Do fist fights change? Does a hurt hand show? | accepted |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 

@@ -78,7 +78,7 @@ type BodyConfig struct {
 	// MultiWield is rolled with every attack but the main one of a fighter
 	// who attacks with more than one part: their skill against how hard this body finds
 	// it. Easy for an octopus, hard for a person. Its penalty is for each
-	// attacking part beyond the first.
+	// attack beyond the first: a weapon in two hands is one.
 	MultiWield Requirement
 
 	// MultiTarget is the same for a fighter whose parts are aimed at more
@@ -375,7 +375,7 @@ type WeaponConfig struct {
 	Pace SkillDuration
 
 	// Load is how much work the weapon is to fight with. See
-	// BodyConfig.Effort.
+	// BodyConfig.Effort. A natural weapon has none.
 	Load float64
 
 	// HandPenalty is how many levels every roll with the weapon loses for
@@ -390,7 +390,8 @@ type WeaponConfig struct {
 	Block Defence
 
 	// ConditionPenalty is how many levels a roll with the weapon loses when
-	// its condition is all gone, and in proportion before that.
+	// its condition is all gone, and in proportion before that. A natural
+	// weapon has no condition.
 	ConditionPenalty float64
 }
 

@@ -10,7 +10,7 @@ and simple and logical comes first.
 
 Few of them are decided: an entry says so when it is.
 
-The whole rule system was last reviewed on 2026-12-29, before step 48
+The whole rule system was last reviewed on 2026-12-30, before step 49
 was accepted. What the reviews found and was not fixed at once is
 below, marked (review).
 
@@ -95,7 +95,9 @@ fight. No footwork should mean cannot struggle, not cannot walk, and
 the engine and the simulator should agree.
 
 **A20. Settings nothing uses (review).** No body type sets a recovery
-time for its dodge.
+time for its dodge, and nothing but tests reads the time a stance
+takes. No weapon, built in or simulated, has penetration, and no body
+has a damage multiplier: both are tested and never simulated.
 
 **A21. The main attack is not picked by what a blow can be expected to
 do (review).** It adds all the critical damage whatever the critical
@@ -114,7 +116,9 @@ to the other. The simulation finishes the blow under way first.
 learnt skill and ignores condition and the opening. The weapon to parry
 or block with is picked by bonus, condition and opening, and ignores
 skill: a fighter with 30 in the sword's parry skill and none in the
-stick's parried with the stick.
+stick's parried with the stick. Of two equally good the first found
+parries, and natural weapons come first: a free fist parries before a
+greatsword held in one hand when the two come to the same total.
 
 **A24. A part that cannot attack still counts as aiming (review).** A
 severed hand that still had a target of its own made another arm pay the
@@ -123,7 +127,9 @@ multi-targeting handicap. A bug.
 **A25. A two-handed weapon's attack is stored under another part than
 the one aimed (review).** Aim it with the right hand and the attack comes
 back under the left; if the left hand is disabled the key changes. A
-server that stores the blow under way per part would lose it.
+server that stores the blow under way per part would lose it, and the
+simulator does: one who loses the first hand on a greatsword gives up
+the blow under way.
 
 **A26. A body's damage multiplier does not change the bleeding
 (review).** A thick hide bleeds like bare skin from the same blow. The
@@ -160,7 +166,12 @@ archer standing still, who counts as a pursuer, when a fighter has got
 away, whom a fighter moves for and for how long one who flees keeps
 the pursuer they run from, and when their movement is worked out
 again. Old targets that no longer aim at a fleer still
-hold them in the fight.
+hold them in the fight. More the simulator does and a server must:
+work out the defender's kit as a blow lands, take away what fell with a
+severed part (the simulator leaves out the condition a worn item loses
+when it covers both sides of the cut), keep the action of a landing for the blow begun in the
+same instant, give up the blow of a part or weapon that can no longer
+attack, and finish the blow under way before the lead changes hands.
 
 **A33. Reach counts against one opponent only (review).** When the
 defender's target is someone else, the attacker walks to their distance
@@ -424,8 +435,8 @@ before the script functions are built.
 - Two defences that share a skill and have different recovery times
   store the tiredness of the first only (review). It matters only with
   a reuse above 0.
-- Only the grip lowers power. Tiredness, handicaps and a worn weapon do
-  not, though boxers hit less hard when tired (review).
+- Only the grip lowers power. Handicaps do not; for a worn weapon see
+  A17 and for tiredness B40 (review).
 - Power makes the blow that gets through stronger, and wears the
   attacker's weapon more. It does not help against armour or wear a
   shield that blocks (review).
@@ -449,8 +460,12 @@ before the script functions are built.
   end if the target is in reach, and a step of 0 or less in the combat
   rules has movement worked out without end: no time passes (review,
   seen with a step of 0). A blow with no pace is also no work, even in
-  too few hands, and neither is warding it off. Give them a default, or refuse them, before the server
-  is wired.
+  too few hands, and neither is warding it off. A pace below 0 lands a
+  blow before it began. A closing pace of 0 lets nobody win their way
+  closer and a backing pace of 0 lets nobody back away. A body with a
+  healing challenge and no heal time never heals, and with no wound
+  duration no wound opens (review, read from the code). Give them a
+  default, or refuse them, before the server is wired.
 - Damage, critical damage and critical share of weapons were set for
   unarmoured fighters.
 - A default outer band of 0 is documented as turning that side off. It

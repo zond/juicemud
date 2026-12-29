@@ -40,8 +40,8 @@ func (cfg BodyConfig) upward(partID string) iter.Seq[string] {
 	}
 }
 
-// under reports whether a part is the given part or attached below it.
-func (cfg BodyConfig) under(partID, topID string) bool {
+// Under reports whether a part is the given part or attached below it.
+func (cfg BodyConfig) Under(partID, topID string) bool {
 	for id := range cfg.upward(partID) {
 		if id == topID {
 			return true
@@ -55,7 +55,7 @@ func (cfg BodyConfig) under(partID, topID string) bool {
 // added to a body type later is gone too if it sits below a cut.
 func (o *Object) severed(cfg BodyConfig, partID string) bool {
 	for cutID, state := range o.Unsafe.BodyParts {
-		if state.Severed && cfg.under(partID, cutID) {
+		if state.Severed && cfg.Under(partID, cutID) {
 			return true
 		}
 	}
@@ -178,7 +178,7 @@ func (o *Object) takeHit(ctx Context, cfg BodyConfig, partID string, damage map[
 // part itself or anything attached below it.
 func (o *Object) lost(cfg BodyConfig, cutID string) bool {
 	for partID := range cfg.Parts {
-		if cfg.vital(partID) && cfg.under(partID, cutID) {
+		if cfg.vital(partID) && cfg.Under(partID, cutID) {
 			return true
 		}
 	}
@@ -314,7 +314,7 @@ func (o *Object) openWound(ctx Context, cfg BodyConfig, partID string, damage ma
 		amount += dealt * kind.BleedingMult
 	}
 	if cut {
-		o.Unsafe.Wounds = slices.DeleteFunc(o.Unsafe.Wounds, func(w Wound) bool { return cfg.under(w.Part, partID) })
+		o.Unsafe.Wounds = slices.DeleteFunc(o.Unsafe.Wounds, func(w Wound) bool { return cfg.Under(w.Part, partID) })
 		partID = cfg.Parts[partID].Parent
 	}
 	rate := amount * cfg.BleedFactor * cfg.Parts[partID].BleedMult

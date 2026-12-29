@@ -932,3 +932,93 @@ func TestABlowUnderWayIsFinishedBeforeTheFighterChangesHands(t *testing.T) {
 		t.Errorf("with the blow done the lead is %q and the blows %+v, want the right hand and a blow begun with it", a.main, a.blows)
 	}
 }
+
+// Which weapon parries best depends on which is open at that moment, so
+// the defender's parry is picked as the blow lands.
+func TestTheParryIsPickedAsTheBlowLands(t *testing.T) {
+	twin := holding("sword", "sword")
+	b := mustered(t, scenario{A: person("A", 10), B: with(person("B", 10), twin), Start: 1})
+	a, d := b.teams[0][0], b.teams[1][0]
+	blow, begun := a.blows[a.main]
+	best := d.defences.Parry.Item
+	if !begun || best == nil {
+		t.Fatalf("at the start: blow begun %v, the defender parries with %+v", begun, d.defences.Parry.Gear)
+	}
+	// The better sword was parried a moment ago and is back before the
+	// blow lands.
+	best.Unsafe.Effects = map[string]structs.Effect{structs.Opened: {ExpiresAt: structs.Stamp(b.ctx.now.Add(blow.Took / 2)).Uint64()}}
+	b.plan()
+	if d.defences.Parry.Item == best {
+		t.Fatalf("with one sword open the defender still means to parry with it; the check below shows nothing")
+	}
+
+	b.ctx.now = blow.lands
+	b.strike(a, a.main)
+
+	if d.defences.Parry.Item != best {
+		t.Errorf("the blow was parried with the sword that was open when it began, want the one free again as it landed")
+	}
+}
+
+// What was held in a hand that is cut off, and worn on it, is on the
+// fighter no longer, and they stop paying for its load.
+func TestOneWhoLosesAHandShedsWhatWasOnIt(t *testing.T) {
+	effort := structs.Requirement{Challenge: structs.Challenge{Skills: map[string]bool{"stamina": true}, Level: 2}, Penalty: 10}
+	guarded := func(s *side) {
+		shield(s)
+		s.Armour, s.ArmourHealth = map[string][]structs.Armour{"leftHand": {mail}}, 10
+	}
+	b := mustered(t, scenario{A: with(person("A", 10), guarded), B: person("B", 10), Effort: effort})
+	a := b.teams[0][0]
+	_, light := a.object.Kit(b.ctx, map[string]*structs.Object{"rightHand": a.held["rightHand"]}, nil, nil)
+	laden := a.defences.Effort.Challenge.Level
+	if a.held["leftHand"] == nil || len(a.worn["leftHand"]) == 0 || laden <= light.Effort.Challenge.Level {
+		t.Fatalf("with shield and mail on the left hand the effort level is %v, and %v with the sword alone", laden, light.Effort.Challenge.Level)
+	}
+
+	// The arm goes, and the hand with it.
+	a.object.Unsafe.BodyParts = map[string]structs.BodyPartState{"leftArm": {Severed: true}}
+	b.land(a, structs.AttackResult{Part: "leftArm", Severed: true})
+	b.plan()
+
+	if a.held["leftHand"] != nil || len(a.worn["leftHand"]) != 0 || a.held["rightHand"] == nil {
+		t.Errorf("after losing the arm: holds %v and wears %v, want the sword alone", a.held, a.worn)
+	}
+	if got, want := a.defences.Effort.Challenge.Level, light.Effort.Challenge.Level; got != want {
+		t.Errorf("after losing the arm the effort level is %v, want %v: the sword alone", got, want)
+	}
+
+	// A weapon for two hands stays in the hand that is left.
+	great := mustered(t, scenario{A: with(person("A", 10), holding("greatsword", "greatsword")), B: person("B", 10)})
+	g := great.teams[0][0]
+	blade := g.held["rightHand"]
+	if blade == nil || g.held["leftHand"] != blade {
+		t.Fatalf("the greatsword is held as %v, want one item in both hands", g.held)
+	}
+	g.object.Unsafe.BodyParts = map[string]structs.BodyPartState{"leftHand": {Severed: true}}
+	great.land(g, structs.AttackResult{Part: "leftHand", Severed: true})
+	if _, held := g.held["leftHand"]; held || g.held["rightHand"] != blade {
+		t.Errorf("after losing a hand the greatsword is held as %v, want it in the right hand alone", g.held)
+	}
+}
+
+// One with a choice attacks an opponent who still stands, and one who
+// has passed out only when nobody stands.
+func TestAStandingOpponentIsAttackedBeforeOneWhoHasPassedOut(t *testing.T) {
+	b := mustered(t, scenario{A: person("A", 10), B: person("B", 10), Abreast: 2})
+	down, up := b.teams[1][0], b.teams[1][1]
+	out := func(f *fighter) {
+		f.object.Unsafe.BodyParts = map[string]structs.BodyPartState{"head": {Damage: 10}}
+		if !f.object.Unconscious(b.ctx) || f.object.Dead() {
+			t.Fatalf("%s with a disabled head is not out, or is dead", f.Name)
+		}
+	}
+	out(down)
+	if got := worthAttacking(b.ctx, b.teams[1]); len(got) != 1 || got[0] != up {
+		t.Errorf("with one opponent out, %d are worth attacking, want only the one who stands", len(got))
+	}
+	out(up)
+	if got := worthAttacking(b.ctx, b.teams[1]); len(got) != 2 {
+		t.Errorf("with both opponents out, %d are worth attacking, want both", len(got))
+	}
+}

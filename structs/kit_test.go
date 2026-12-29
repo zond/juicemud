@@ -650,7 +650,7 @@ func TestKitOfABodyTypeWithARingOfParts(t *testing.T) {
 	if attacks, _ := who.Kit(ctx, map[string]*Object{"a": weapon("sword", 10)}, nil, nil); len(attacks) != 0 {
 		t.Errorf("attacks %v with the part it hangs from disabled, want none", attacks)
 	}
-	if ring.under("a", "nowhere") {
+	if ring.Under("a", "nowhere") {
 		t.Errorf("a part of a ring is under a part that is not there")
 	}
 }
@@ -673,7 +673,7 @@ func TestAPartWhoseParentIsMissingGivesNoUse(t *testing.T) {
 	if got := who.EffectiveSkills(ctx, feet); !near(got, 17) {
 		t.Errorf("footwork at %v, want 17: the hand gives no use, so all it impairs is lost", got)
 	}
-	if !loose.under("hand", "gone") {
+	if !loose.Under("hand", "gone") {
 		t.Errorf("the hand is not under the part it names as its parent")
 	}
 }

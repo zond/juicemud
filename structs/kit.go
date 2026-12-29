@@ -121,9 +121,9 @@ func (o *Object) weaponSources(ctx Context, cfg BodyConfig, held map[string]*Obj
 // part that can attack, at one target.
 //
 // attacks has the default attack of each weapon in use, keyed by the first
-// part that holds it. A fighter attacking with more than one part gets the
+// part that holds it. A fighter with more than one attack gets the
 // body type's multi-wield handicap on every attack but the main one, with
-// its penalty counted once per extra part, and one aiming at more than one
+// its penalty counted once per extra attack, and one aiming at more than one
 // target its multi-target handicap in the same way, counted once per extra
 // target. Every attack and the defences carry the fighter's stance, every
 // attack the parts they aim at and the defences the parts they protect.
@@ -141,6 +141,11 @@ func (o *Object) weaponSources(ctx Context, cfg BodyConfig, held map[string]*Obj
 // part counts as part of one, by the share of health it has left. A
 // disabled or severed part holds and attacks with nothing, so a fighter who
 // loses a hand keeps a two-handed sword in the other, at that penalty.
+// What is held in or worn on such a part still counts as load: callers
+// take away what fell with a part that was cut off.
+//
+// The best parry and block depend on what is open right now, so callers
+// work the defences out when a blow lands, not before.
 func (o *Object) Kit(ctx Context, held map[string]*Object, worn map[string][]Armour, aims map[string]string) (attacks map[string]Attack, defences Defences) {
 	attacks = map[string]Attack{}
 	defences.Armour = worn
