@@ -198,7 +198,7 @@ effort skills.
 | A blow, for the attacker | From the blow until they can strike again, as [rolled](#timing) for that blow |
 | Warding off a blow | The same stretch as the blow |
 | Warding off a [missile](#missiles) | A second from the shot, or the time of the shot if that is less: it presses nobody, and the time is the shooter's own |
-| A move or a struggle over the distance | The time the fighter had for it, up to now: the time since the two last settled their distance |
+| A move or a struggle over the distance | The time the fighter had for it, up to now, see [distance](#distance) |
 
 Standing at the distance one wants is no work.
 
@@ -248,10 +248,33 @@ much as the weapon skill at all times.
 ### Distance
 
 Each attack has a *best distance* in metres: about 0.6 for a dagger, 1.2 for
-a sword, 2.5 for a long spear. Two fighters who target each other have a distance
-between them. A fight starts with the two 3 metres apart, unless whoever
-starts it says otherwise: people who meet are a few steps apart whatever
-they hold.
+a sword, 2.5 for a long spear.
+
+A room has no shape, so the fighters in it stand on a *line*: each has
+one number, their place in metres along it, and the distance between
+two is the difference. One step back from a swordsman is then a step
+away from the one beside him too. What a line cannot show is left out:
+there is no way round anybody, nobody is in an ally's way, and the room
+is as long as the fight needs.
+
+A fighter comes onto the line when they pick a target, or are picked as
+one, 3 metres from that other fighter unless whoever starts the fight
+says otherwise: people who meet are a few steps apart whatever they
+hold. They come in from the side the other did not come in from.
+Opponents face each other, so those who fight the same fighter stand
+together and two sides form. If neither of the two is on the line, they
+are a fight of their own and stand 3 metres beyond its far end. Whoever
+runs the fight can put a fighter anywhere else, behind someone for one.
+A script function for that is planned with the
+[server wiring](#build-list).
+
+Each fighter has a time they have moved up to, and has had the time
+since then to move in, but none from before the opponent came onto the
+line. One whose attack it is has used their time when the distance is
+settled, whether they moved or not. The other has used theirs if they
+were given any, which a fighter is by an opponent they contest the
+distance with. So a fighter with two opponents moves once, not once
+for each.
 
 Every attack starts by settling the distance. Each of the two wants the
 best distance of their own attack.
@@ -282,9 +305,8 @@ best distance of their own attack.
   20 metres away. One who runs at a weapon whose holder backs away
   stops at the edge of its reach: getting inside it is for footwork,
   which decides for the time they have left.
-- Nobody gets further than their speed takes them in the time since the
-  two last settled their distance, so with no time gone nobody moves and
-  nothing is rolled.
+- Nobody gets further than their speed takes them in the time they
+  have had, so with no time gone nobody moves and nothing is rolled.
 
 Speed is one server setting: the skills rolled for it, `running` unless a
 wizard names others, and the metres per second of an even roll, 5.3,
@@ -895,7 +917,12 @@ who aims at them. How far is set on the body type: 20 metres for a person.
 With nobody aiming at them, leaving costs nothing.
 
 Getting away is done in steps, each timed like an attack. A step settles
-the [distance](#distance) with each pursuer in turn.
+the [distance](#distance) with each pursuer in turn, the nearest
+first. The one fleeing runs from that one, and has no time left to move
+in against the others: there the pursuers move, and the one fleeing can
+only hold them off by footwork. On a [line](#distance) a step away from
+one pursuer is a step towards any on the other side, so who is far
+enough is asked when all have moved.
 
 - Inside the reach of the pursuer's weapon, the one fleeing backs away.
   They want to be one *stride* further off, 2 metres for a person. If
@@ -1201,6 +1228,7 @@ line on what its simulation showed and what changed because of it, under
 | 39 | Each second of work is paid once: work is the time since the fighter last worked, and a second is one use | Does anything but the pace of tiring move? | accepted |
 | 40 | Work covers a stretch of time, and each stretch is paid once | Does anything move? | accepted |
 | 41 | A move starts from how rested the fighter was when it began | Does anything move? | accepted |
+| 42 | Fighters stand on a line: one place each, and one clock for moving each | Can one flee from several, and does a duel stay as it was? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -1223,14 +1251,15 @@ line on what its simulation showed and what changed because of it, under
   from their body, what their parts hold and whom each part is aimed at, with the
   handicaps for multi wielding and multi targeting. An object can store its
   weapon type and what each part holds, but nothing in the server sets them
-  yet, and targets and attack times per part are not stored. The caller
-  keeps the distance between each pair of fighters and decides who
-  contests it.
+  yet, and targets and attack times per part are not stored.
+- `structs/line.go` has the line the fighters stand on. The caller
+  keeps one for each fight, brings fighters onto it and takes them off,
+  and decides who contests a distance.
 - Body types name the skills for footwork and for backing out of a fight,
   with the stride and the distance that is far enough. The caller times
   the steps and decides when a fighter has got away. The caller also
-  tells each settling of a distance how long the two have had to move
-  and how far the other's weapon reaches, and each attack how far the
+  tells each settling of a distance how long each has had to move, from
+  the line, and how far the other's weapon reaches, and each attack how far the
   attacker has moved.
 - Skill modifiers are in `structs/structs.go`. An object can store
   temporary effects. The only one the engine adds is the mark after a
@@ -3006,3 +3035,36 @@ finds the skill as rested as it was when that work began.
   do. A step should change the distance to everyone, which needs
   positions and not only a distance for each pair.
 - Accepted.
+
+### Step 42: fighters stand on a line
+
+The distance and the time to move in were kept for each pair of
+fighters, so one with two opponents moved once for each, see step 41.
+Now each fighter has a place on a [line](#distance) and one time they
+have moved up to. The rules say where each of the two ended when a
+distance is settled, and not only how far apart.
+
+2,000 fights each.
+
+| Fight | Before | Now |
+|---|---|---|
+| Flee from a sword: escaped | 35.4% | 35.4% |
+| Flee from two swords: escaped | 5.3% | 5.6% |
+| Flee from three swords: escaped | 0.3% | 2.1% |
+| Flee from three swords, 5 better footwork: escaped | 1.1% | 3.2% |
+| One in plate against three: wins | 17.2% | 15.3% |
+| One dagger, 3 better, against two daggers: wins | 70.7% | 69.6% |
+| 8 better against a line of 20, with stamina: opponents beaten | 14.5 | 14.4 |
+
+- Duels are as they were: no duel moved by more than 0.3 points. The
+  few fights that differ do so because a distance on the line is
+  rounded to a thousandth of a millimetre.
+- Those are all the fights that moved by more than 1 point.
+- One who flees from several gets away a little more often, and the
+  flight is over in half the time, caught or not: 22 seconds from two
+  swords, where it was 52.
+- A first trial, in the simulator only, showed 13% getting away from
+  three swords. It guessed which way a pursuer had moved, and so
+  carried the one fleeing along at the pursuer's speed.
+- A team stands together in the simulated fights because the scenario
+  says so. The line knows opponents, not teams.

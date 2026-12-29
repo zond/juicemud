@@ -20,19 +20,17 @@ Many of the issues below are one problem seen from several sides. Each
 group here could be settled by one decision. The issues keep their own
 text further down.
 
-1. **The time a fighter has had to move in.** A45, A54, B25, B27.
-   It is kept for each pair of fighters and handed in by the caller,
-   so it can hold a rest, and the same seconds are moved in once for
-   each opponent. One clock for each fighter was tried and dropped,
-   see step 41 in the design.
+1. **The time a fighter has had to move in.** A45, A54, B25.
+   It is all the time since the fighter was last given any, so it can
+   hold a rest, and all of it counts as moving.
 2. **An attack that cannot reach.** A35. Decide whether it is tried at
    all, and everything it rolls and trains goes with it.
 3. **Breaking contact.** B20, B22, B26, B32, B35, B36. What a struggle
    wins, how far one must get to be away, and what a caught runner can
    still do are one question: how does a fighter get out of reach?
-4. **One fighter, several opponents.** A31, A33, A54 and B27 again, and the
-   last lines of A32. Distances are kept for each pair, so moving,
-   reach and the move penalty are counted once per opponent.
+4. **One fighter, several opponents.** A31, A33, A58, and the last
+   lines of A32. Since step 42 fighters stand on a line and move once,
+   but reach and who contests a distance still go by one opponent.
 5. **What trains a skill.** A50, the question in A35, the "first roll
    trains" entry in C, and the entry in F on rolling a skill over and
    over.
@@ -151,8 +149,7 @@ that scripts are planned to get for travel has no function named.
 **A31. The move penalty knows nothing of standing still (review).** It
 is per metre since the last attack. An archer who ran 10 m and then
 stood for 4 s pays for all 10 m. The metres are also cleared by the
-other hand's attack, and with two opponents they are counted once per
-opponent.
+other hand's attack.
 
 **A32. What the caller of the engine must do is not written in one
 place (review).** Not stated anywhere: `Resolve` settles only the
@@ -169,6 +166,16 @@ hold them in the fight.
 **A33. Reach counts against one opponent only (review).** When the
 defender's target is someone else, the attacker walks to their distance
 and the defender's spear does not slow them.
+
+**A58. A line has no way round (step 42).** Nobody is in an ally's
+way. One who backs away from two opponents on the same side gets away
+from both at once, and three pursuers catch no better than their best
+runner and the extra blows on the way. One with opponents on both sides
+can only run at one of them, and nothing stops a fighter from passing
+another: the run is away from the nearest and may go through one
+further off. The sides are those the fighters came in from, and are not
+kept up as they move. Two fights that start apart in one room stand end
+to end, so that one pair is 3 m from the other and the far ones 9 m.
 
 **A34. Hurt feet slow running by skill name (review).** The body lists
 `running`. If a wizard names other skills in the speed setting, lame
@@ -190,7 +197,8 @@ fighter rolls effort for the run and again for the struggle after it,
 and the winner of the struggle also rolls their speed a second time.
 The seconds are paid for once, so the stamina it costs is right.
 One effort roll and one speed roll for each fighter in a settling
-would be cheaper.
+would be cheaper. One who flees from several also rolls effort and
+footwork once for each pursuer.
 
 **A44. Any use restarts the rest of a skill (review).** How much of a
 skill has come back grows with the square of the time since its last
@@ -200,11 +208,12 @@ the end of the rest than no use would: 0.72 where it would have been
 that tires by its seconds makes small uses common.
 
 **A45. A move after a rest is work for the whole rest (review).** A
-move or a struggle covers the time the fighter had to move in, as the
-caller hands it in. Two who last settled a minute ago, and then move
-1 mm, pay a minute of work each, and since step 41 they have not
-rested in it either. The caller must leave out time the two were not
-fighting, see A32, and the simulator settles at every attack.
+move or a struggle covers the time the fighter had to move in: all the
+time since the one they have moved up to. One who was last given time
+a minute ago, and then moves 1 mm, pays a minute of work, and since step 41 has not rested in
+it either. An attacker's time is used up at each of their attacks. A
+defender's is not unless they contest, so one who stands for a minute
+under attack and then contests has the whole minute.
 
 **A46. A skill named for the effort and for the attack can tire less
 (review).** A sword skill with its own recharge time is one use a
@@ -222,8 +231,7 @@ and for a defence is busy for the defence until then.
 time that it has paid up to, so all time before it counts as paid. One
 who wards off a blow of 2 s and, in the same instant, is found to have
 run for 5 s before it pays 7 uses if the run is settled first and 2 if
-the blow is. With two opponents the distances are settled per pair,
-see B27, so the order of the attackers decides. Since step 41 the
+the blow is. Since step 41 the
 seconds of work told late also count as rest: moves of 1 s and 5 s in
 one action leave 0.03 of a skill told the long one first, and 0.5 the
 other way.
@@ -328,11 +336,6 @@ are not simulated.
 
 **B26. One who has turned to run still parries, dodges and blocks at
 full strength.**
-
-**B27. A fighter with two opponents moves once for each (review).**
-Distances are kept per pair, so the same seconds are run once per
-opponent. Since step 39 they are paid for in effort once.
-Effort for moving is still rolled per settling.
 
 **B25. In a chase both count as moving for all the time they have had.**
 A pursuer who has caught up, and one who backs to a distance they then
@@ -456,7 +459,7 @@ cost the leading attack too?
 ## E. Tests
 
 - Nothing tests the simulator's own bookkeeping for steps 25 and 26:
-  who is pressed, and the time since a pair last settled their distance.
+  who is pressed, and who is given time to move in.
   Breaking each left every test passing (review).
 - "More attackers help less after three or four" has evidence behind it
   but cannot be tested: nothing limits how many can reach one fighter.

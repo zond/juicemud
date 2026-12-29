@@ -575,8 +575,8 @@ type Footing struct {
 	// Turned says the fighter has turned their back to run, so that
 	// CombatRules.BackingPace does not slow them.
 	Turned bool
-	// Time is how long the fighter has had to move since the distance to
-	// the opponent was last settled. They get no further than their
+	// Time is how long the fighter has had to move in, see Line.Had.
+	// They get no further than their
 	// speed takes them in that time, so with none they stay where they
 	// are. Moving or struggling can be work for all of it, see
 	// Approach, so whoever runs the fight sets it, and leaves out any
@@ -669,6 +669,13 @@ type Settled struct {
 	// footwork moves only its winner.
 	Attacker float64
 	Defender float64
+	// Shift is how far the defender ended from where they stood, in
+	// metres: away from the attacker, or towards them if it is negative.
+	// With Distance it says where both ended, see Line. It can be less
+	// than Defender: one who closes and then backs off has moved both
+	// ways, and one who keeps up with a slower opponent has not gone
+	// further than they did.
+	Shift float64
 }
 
 // Approach settles the distance between two fighters before an attack.
@@ -728,6 +735,9 @@ func Approach(act *Action, attacker, defender *Object, mine, theirs Footing, dis
 		} else {
 			ran, left = run(act, defender, attacker, theirs, mine, distance, rng)
 			ran.Attacker, ran.Defender = ran.Defender, ran.Attacker
+			// run gives the shift of the one who backs off, here the
+			// attacker. The distance changed by both shifts.
+			ran.Shift = ran.Distance - distance - ran.Shift
 		}
 		if left == 0 {
 			return ran
@@ -749,10 +759,10 @@ func Approach(act *Action, attacker, defender *Object, mine, theirs Footing, dis
 	mine.Effort, theirs.Effort = Requirement{}, Requirement{}
 	if margin < 0 {
 		to := theirs.gain(act, defender, attacker.Unsafe.ID, distance, -margin, rng)
-		return Settled{Distance: to, Attacker: ran.Attacker, Defender: ran.Defender + math.Abs(to-distance)}
+		return Settled{Distance: to, Attacker: ran.Attacker, Defender: ran.Defender + math.Abs(to-distance), Shift: ran.Shift + to - distance}
 	}
 	to := mine.gain(act, attacker, defender.Unsafe.ID, distance, margin, rng)
-	return Settled{Distance: to, Attacker: ran.Attacker + math.Abs(to-distance), Defender: ran.Defender}
+	return Settled{Distance: to, Attacker: ran.Attacker + math.Abs(to-distance), Defender: ran.Defender, Shift: ran.Shift}
 }
 
 // gain is where the distance ends when the fighter has won a struggle
@@ -774,6 +784,7 @@ func (f Footing) gain(act *Action, who *Object, targetID string, distance, margi
 // the other's reach. The share of their time they have left is then
 // returned too: getting further is for footwork. Otherwise both keep
 // moving for all the time they have had, also when neither gains.
+// Settled.Shift is that of the other, who backs off.
 func run(act *Action, closer, backer *Object, closing, backing Footing, distance float64, rng *rand.Rand) (Settled, float64) {
 	in := closing.stride(act, closer, backer.Unsafe.ID, rng)
 	out := backing.stride(act, backer, closer.Unsafe.ID, rng)
@@ -788,7 +799,7 @@ func run(act *Action, closer, backer *Object, closing, backing Footing, distance
 	m, used := Settled{Distance: distance}, 0.0
 	if together := stepIn + stepOut; agreed*together > 0 {
 		used = min(1, agreed/together)
-		m.Attacker, m.Defender = used*math.Abs(stepIn), used*math.Abs(stepOut)
+		m.Attacker, m.Defender, m.Shift = used*math.Abs(stepIn), used*math.Abs(stepOut), -used*stepOut
 		if used == 1 {
 			m.Distance -= together
 			return m, 0
@@ -804,11 +815,14 @@ func run(act *Action, closer, backer *Object, closing, backing Footing, distance
 	out *= backing.backing(act)
 	if gain := in - out; closing.Reach > closing.Distance && gain > m.Distance-closing.Reach {
 		chased := (m.Distance - closing.Reach) / gain
-		m.Attacker, m.Defender = m.Attacker+chased*in, m.Defender+chased*out
+		m.Attacker, m.Defender, m.Shift = m.Attacker+chased*in, m.Defender+chased*out, m.Shift+chased*out
 		m.Distance = closing.Reach
 		return m, (1 - used) * (1 - chased)
 	}
 	m.Attacker, m.Defender = m.Attacker+in, m.Defender+out
+	// One who would get further than they want keeps their distance
+	// instead, and so goes no further than the other lets them.
+	m.Shift += min(out, backing.Distance-m.Distance+in)
 	m.Distance = max(closing.Distance, min(backing.Distance, m.Distance+out-in))
 	return m, 0
 }

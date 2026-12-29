@@ -82,7 +82,7 @@ const stepBack = "step back"
 
 // footing is how the fighter contests distance with an opponent now at
 // distance: for the best distance of its main attack, or to get further
-// away if it flees. since is how long ago the distance was last settled.
+// away if it flees. since is how long the fighter has had to move in.
 func (f *fighter) footing(ctx *simContext, opponent *fighter, distance float64, since time.Duration) structs.Footing {
 	threat, armed := opponent.attacks[opponent.main]
 	var footing structs.Footing
@@ -250,8 +250,6 @@ type fighter struct {
 	// each is next due, by the body part that attacks.
 	attacks map[string]structs.Attack
 	nexts   map[string]time.Time
-	// entered is when the fighter joined the fight.
-	entered time.Time
 	// moved is how many metres the fighter has moved since their last
 	// attack.
 	moved float64
@@ -403,12 +401,9 @@ type battle struct {
 	enlisted [2]int
 	// escaped is how many of each team got away.
 	escaped [2]int
-	// distances is how far apart two fighters are, by the pair in name
-	// order.
-	distances map[[2]*fighter]float64
-	// settled is when each pair last settled their distance.
-	settled map[[2]*fighter]time.Time
-	result  outcome
+	// line is where the fighters stand.
+	line   structs.Line
+	result outcome
 }
 
 // fight runs one fight to the death and writes what happened to out.
@@ -454,9 +449,8 @@ func fight(sc scenario, rng *rand.Rand, out io.Writer) outcome {
 	ctx.config.SetCombatRules(rules)
 	b := &battle{
 		sc: sc, ctx: ctx, rng: rng, out: out, start: start,
-		distances: map[[2]*fighter]float64{},
-		settled:   map[[2]*fighter]time.Time{},
-		result:    outcome{StoppedBy: map[string]int{}, Parts: map[string]int{}, Severed: map[string]int{}},
+		line:   structs.Line{},
+		result: outcome{StoppedBy: map[string]int{}, Parts: map[string]int{}, Severed: map[string]int{}},
 	}
 	for team, count := range []int{max(sc.Allies, 1), max(sc.Abreast, 1)} {
 		for range count {
@@ -476,7 +470,6 @@ func (b *battle) side(team int) side {
 // enlist adds a fresh fighter to a team.
 func (b *battle) enlist(team int) *fighter {
 	f := newFighter(b.side(team), team, b.enlisted[team])
-	f.entered = b.ctx.now
 	b.enlisted[team]++
 	b.teams[team] = append(b.teams[team], f)
 	return f
@@ -520,6 +513,9 @@ func (b *battle) next() (*fighter, string) {
 	for team, fighters := range b.teams {
 		for _, f := range fighters {
 			f.ready(b.ctx, b.teams[1-team], b.rng)
+			if target := f.contests(); target != nil {
+				b.meet(f, target)
+			}
 			key, due, found := f.nextAttack()
 			switch {
 			case !found:
@@ -559,6 +555,7 @@ func (b *battle) bleed() bool {
 // bury takes a dead fighter out of the fight. One of B is replaced while
 // there are more in line.
 func (b *battle) bury(dead *fighter) {
+	delete(b.line, dead.object.Unsafe.ID)
 	b.teams[dead.team] = slices.DeleteFunc(b.teams[dead.team], func(f *fighter) bool { return f == dead })
 	if dead.team == 0 {
 		return
@@ -594,55 +591,76 @@ func (b *battle) finished() bool {
 	return true
 }
 
-// distance is how far apart two fighters are. Before they have fought it is
-// as far as the scenario says, or else CombatRules.Start.
-func (b *battle) distance(x, y *fighter) float64 {
-	if distance, found := b.distances[pair(x, y)]; found {
-		return distance
-	}
+// apart is how far from another a fighter comes onto the line: as far as
+// the scenario says, or else CombatRules.Start.
+func (b *battle) apart() float64 {
 	return cmp.Or(b.sc.Start, b.ctx.config.GetCombatRules().Start)
 }
 
-// approach settles the distance between mover and other, and returns it.
-// Each has had the time since the two last did to move in, or since the
-// later of them joined the fight. act is the action the move is part of:
-// the attack or the step back it is made for.
-func (b *battle) approach(act *structs.Action, mover, other *fighter) float64 {
-	key := pair(mover, other)
-	at, found := b.settled[key]
-	if !found {
-		at = mover.entered
-		if other.entered.After(at) {
-			at = other.entered
+// meet brings a fighter onto the line when they pick a target, so that
+// they have the time until their first blow to move in. They come in
+// opposite the target. If the target is not there yet, they come in
+// opposite one of the target's team who is: the line cannot know that a
+// team stands together, so the scenario says so.
+func (b *battle) meet(f, target *fighter) {
+	other := target
+	if _, found := b.line[target.object.Unsafe.ID]; !found {
+		for _, enemy := range b.teams[1-f.team] {
+			if _, found := b.line[enemy.object.Unsafe.ID]; found {
+				other = enemy
+				break
+			}
 		}
 	}
-	since := b.ctx.now.Sub(at)
+	b.line.Join(b.ctx, f.object.Unsafe.ID, other.object.Unsafe.ID, b.apart())
+}
+
+// distance is how far apart two fighters are. One who is not yet on the
+// line comes onto it.
+func (b *battle) distance(x, y *fighter) float64 {
+	b.line.Join(b.ctx, x.object.Unsafe.ID, y.object.Unsafe.ID, b.apart())
+	b.line.Join(b.ctx, y.object.Unsafe.ID, x.object.Unsafe.ID, b.apart())
+	return b.line.Distance(x.object.Unsafe.ID, y.object.Unsafe.ID)
+}
+
+// approach settles the distance between mover and other, and returns it.
+// act is the action the move is part of: the attack or the step back it is
+// made for.
+func (b *battle) approach(act *structs.Action, mover, other *fighter) float64 {
 	before := b.distance(mover, other)
-	mine, theirs := mover.footing(b.ctx, other, before, since), other.contesting(b.ctx, mover, before, since)
-	moved := structs.Approach(act, mover.object, other.object, mine, theirs, before, b.rng)
-	b.distances[key], b.settled[key] = moved.Distance, b.ctx.now
+	mine := mover.footing(b.ctx, other, before, b.line.Had(b.ctx, mover.object.Unsafe.ID, other.object.Unsafe.ID))
+	theirs := other.contesting(b.ctx, mover, before, b.line.Had(b.ctx, other.object.Unsafe.ID, mover.object.Unsafe.ID))
+	moved := b.line.Approach(act, mover.object, other.object, mine, theirs, b.rng)
 	mover.moved += moved.Attacker
 	other.moved += moved.Defender
 	return moved.Distance
 }
 
 // stepBack is one step of a fleeing fighter away from everyone awake who
-// aims at them. Once all of them are far enough away, the fighter is gone.
+// aims at them, the nearest first: that is the one they run from. Once all
+// of them are far enough away, the fighter is gone.
 func (b *battle) stepBack(f *fighter) {
 	enough := f.retreat(b.ctx).Distance
 	act := structs.Act(b.ctx)
+	var pursuers []*fighter
+	for _, enemy := range b.teams[1-f.team] {
+		if slices.Contains(slices.Collect(maps.Values(enemy.targets)), f) && len(enemy.attacks) > 0 {
+			pursuers = append(pursuers, enemy)
+		}
+	}
+	slices.SortStableFunc(pursuers, func(x, y *fighter) int { return cmp.Compare(b.distance(f, x), b.distance(f, y)) })
+	for _, enemy := range pursuers {
+		if b.distance(f, enemy) < enough {
+			b.approach(act, f, enemy)
+		}
+	}
+	// A step away from one can be a step towards another, so who is far
+	// enough is asked when all have moved.
 	clear := true
 	fmt.Fprintf(b.out, "%7.1fs  %s backs away:", b.result.Duration.Seconds(), f.Name)
-	for _, enemy := range b.teams[1-f.team] {
-		if !slices.Contains(slices.Collect(maps.Values(enemy.targets)), f) || len(enemy.attacks) == 0 {
-			continue
-		}
-		distance := b.distance(f, enemy)
-		if distance < enough {
-			distance = b.approach(act, f, enemy)
-		}
-		clear = clear && distance >= enough
-		fmt.Fprintf(b.out, " %.2f m from %s", distance, enemy.Name)
+	for _, enemy := range pursuers {
+		clear = clear && b.distance(f, enemy) >= enough
+		fmt.Fprintf(b.out, " %.2f m from %s", b.distance(f, enemy), enemy.Name)
 	}
 	if !clear {
 		fmt.Fprintln(b.out)
@@ -651,14 +669,8 @@ func (b *battle) stepBack(f *fighter) {
 	}
 	fmt.Fprintf(b.out, " and gets away with %.1f health left.\n", f.object.Unsafe.Health)
 	b.escaped[f.team]++
+	delete(b.line, f.object.Unsafe.ID)
 	b.teams[f.team] = slices.DeleteFunc(b.teams[f.team], func(other *fighter) bool { return other == f })
-}
-
-func pair(x, y *fighter) [2]*fighter {
-	if x.Name > y.Name {
-		return [2]*fighter{y, x}
-	}
-	return [2]*fighter{x, y}
 }
 
 // strike makes one attack and writes what came of it.

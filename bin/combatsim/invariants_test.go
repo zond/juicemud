@@ -3,6 +3,7 @@ package main
 import (
 	"io"
 	"testing"
+	"time"
 
 	"github.com/zond/juicemud/structs"
 )
@@ -261,13 +262,38 @@ func TestAimingIsATrade(t *testing.T) {
 
 func TestAFightStartsAtTheRulesDistanceUnlessTheScenarioSaysOtherwise(t *testing.T) {
 	config := structs.NewServerConfig()
-	x, y := &fighter{}, &fighter{}
-	b := &battle{ctx: &simContext{config: config}, distances: map[[2]*fighter]float64{}}
+	x, y := newFighter(side{Name: "x"}, 0, 0), newFighter(side{Name: "y"}, 1, 0)
+	b := &battle{ctx: &simContext{config: config}, line: structs.Line{}}
 	if got, want := b.distance(x, y), structs.DefaultCombatRules().Start; got != want {
 		t.Errorf("a fight started at %v m, want the %v of the combat rules", got, want)
 	}
-	b.sc.Start = 30
+	b.sc.Start, b.line = 30, structs.Line{}
 	if got := b.distance(x, y); got != 30 {
 		t.Errorf("a fight in a scenario that starts at 30 m started at %v m", got)
+	}
+}
+
+func TestATeamComesOntoTheLineTogetherAndTheDeadLeaveIt(t *testing.T) {
+	ctx := &simContext{config: structs.NewServerConfig(), now: time.Unix(1000, 0)}
+	b := &battle{ctx: ctx, line: structs.Line{}, out: io.Discard}
+	for team := range 2 {
+		for slot := range 2 {
+			b.teams[team] = append(b.teams[team], newFighter(side{Name: []string{"A", "B"}[team]}, team, slot))
+		}
+	}
+	a1, a2, b1, b2 := b.teams[0][0], b.teams[0][1], b.teams[1][0], b.teams[1][1]
+	// Each picks a target who is not on the line yet.
+	b.meet(a1, b1)
+	b.meet(a2, b2)
+	b.meet(b2, a2)
+	if b.distance(a1, a2) != 0 || b.distance(b1, b2) != 0 || b.distance(a1, b2) != structs.DefaultCombatRules().Start {
+		t.Errorf("two against two came onto the line as %+v", b.line)
+	}
+	if got := b.line["A2"].Moved; !got.Equal(ctx.now) {
+		t.Errorf("A2 has moved up to %v, want the time they picked a target", got)
+	}
+	b.bury(a1)
+	if _, found := b.line["A"]; found {
+		t.Errorf("the dead are still on the line")
 	}
 }
