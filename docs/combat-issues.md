@@ -20,7 +20,7 @@ Many of the issues below are one problem seen from several sides. Each
 group here could be settled by one decision. The issues keep their own
 text further down.
 
-1. **Breaking contact.** B20, B22, B26, B35, B37, B39. What a struggle
+1. **Breaking contact.** B20, B26, B35, B37, B39. What a struggle
    wins, how far one must get to be away, and what a caught runner can
    still do are one question: how does a fighter get out of reach?
 2. **One fighter, several opponents.** A31, A33, A58, and the last
@@ -284,14 +284,6 @@ several metres while the loser stands, where one who flees gets a stride
 of 2 m. Two rules for breaking contact. Could both want to be just out
 of reach, and run from there?
 
-**B22. 62% get away from an equal swordsman.** It was 35% until step
-45, and 70% before the running rules. A blow now takes its time to land
-after the pursuer catches up, and falls short if the runner has won the
-footwork and is out of reach by then. From two swords 9% get away, from
-three 3%. The 20 m to get away are a guess, and so is the step of 1.5
-seconds. A shorter step lets more away: 77% at 0.5 s and 58% at 3 s,
-in 400 fights each.
-
 **B37. A flight can go on without end (review).** In "flee: in mail
 from a sword" with stamina, about 4% of fights reach the 30 minute
 limit. The distance swings: the pursuer catches up to 1.2 m and gets a
@@ -303,7 +295,11 @@ these fights are the "no result" column less the "escaped" column.
 goes to where they won and both then wait until the 1.5 seconds are
 up, also when the winner got there in a tenth of a second. It keeps
 footwork from being rolled many times a second, but one who has lost
-cannot even turn to run.
+cannot even turn to run. Tried and not kept: both move for the step, each
+at a share of their pace set by the roll, half each when it is even.
+Footwork then decides little and speed much: a spear won 41% against a
+sword where it wins 66%, and 76% got away from a sword with footwork 5
+worse where 20% do.
 
 **B35. A pursuer who wins a struggle can move away (review).** One who
 flees from 0.3 m wants 2.3, and the spear after them wants 2.5. If the

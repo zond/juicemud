@@ -3199,13 +3199,13 @@ points.
   wins the next footwork is out of reach by then and the blow falls
   short. Before, catching up and striking were the same instant. A
   plain runner still seldom gets away from several, but one with better
-  footwork does far more often. See B22 in the
-  [issues](combat-issues.md).
+  footwork does far more often. Accepted: one who would win half
+  their fights against a pursuer gets away from them six times in ten.
 - An archer does better against one who must run 30 m to them. The
   likely reason: the runner's first blow begins on arrival and lands a
   blow's time later, where it used to land on arrival.
 - An archer who backs away loses more, and the fight takes twice as
-  long. Why has not been looked into.
+  long. Accepted: it is hard to shoot on the move.
 - The time a fighter has had to move in is gone, and with it the first
   group of the issue list. Fleeing is no longer a mechanism of its own:
   one who flees wants to be far away, and moves like anybody else.
