@@ -356,3 +356,42 @@ func TestOneWhoStandsWhereTheyAreDoesNotStirOneWhoIsContent(t *testing.T) {
 		t.Errorf("footwork was rolled though nobody wanted to move")
 	}
 }
+
+func TestLimitsAHairApartAreTheSameWhereverTheFightersStart(t *testing.T) {
+	// Sums and products that are a rounding error off the number written.
+	best, outer, part := 0.41, 0.5, 0.4
+	// Two who want the same distance run to it from far off and stop,
+	// and roll nothing.
+	if got := settle(t, wanting(1.2, ample), wanting(part*3, ample), 3); !near(got.Distance, 1.2) || !near(got.Attacker+got.Defender, 1.8) {
+		t.Errorf("two who want 1.2 m and 3 times 0.4 m, from 3 m: %+v, want 1.2 m apart after 1.8 m", got)
+	}
+	// One who wants to stand at the edge of a reach is inside it there:
+	// footwork decides, and with even rolls nobody gets further.
+	short := wanting(best, ample)
+	edge := wanting(0.91, ample)
+	edge.Reach = best + outer
+	if got := settle(t, short, edge, 3, 0.4, 0.4); !near(got.Distance, 0.91) {
+		t.Errorf("one closed past the edge of a reach without a struggle, to %v m", got.Distance)
+	}
+}
+
+func TestNoReachIsNoReachHoweverNearTheOpponent(t *testing.T) {
+	ctx, o := bodied(t)
+	if footing, _ := o.Retreating(ctx, hair/2, 0); !footing.Turned || footing.Reach != 0 {
+		t.Errorf("one half a hair from an unarmed opponent backs away from a reach: %+v", footing)
+	}
+}
+
+func TestOneAttackedInTheInstantTheAttackerJoinsKeepsTheirTime(t *testing.T) {
+	then := time.Unix(1000, 0)
+	ctx := newTestContext(testConfig(), then.Add(time.Second))
+	line := Line{"d": {Moved: then}, "c": {At: 2, Far: true, Moved: then}}
+	a, d := fighter("a", 100, nil), fighter("d", 100, nil)
+	line.Join(ctx, "a", "d", 30)
+	// The defender has had no time at one who just came, so they have
+	// not moved, and still have their second at the third.
+	line.Approach(Act(ctx), a, d, wanting(30, 0), wanting(1, line.Had(ctx, "d", "a")), fixedRng(t))
+	if got := line.Had(ctx, "d", "c"); got != time.Second {
+		t.Errorf("one attacked by a newcomer has %v left to move in at another, want the second they had", got)
+	}
+}

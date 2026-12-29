@@ -553,7 +553,8 @@ func (r Retreat) Clear(distance float64) bool {
 // leave, and never towards the opponent.
 func (o *Object) Retreating(ctx Context, distance, reach float64) (Footing, bool) {
 	cfg, _ := o.bodyConfig(ctx)
-	footing := Footing{Skills: cfg.Retreat.Skills, Reach: Within(reach, distance)}
+	footing := Footing{Skills: cfg.Retreat.Skills, Reach: reach}
+	alike(distance, &footing)
 	if footing.pressed(distance) {
 		footing.Distance = distance + cfg.Retreat.Stride
 	} else {
@@ -616,8 +617,7 @@ func (f Footing) pressed(distance float64) bool {
 }
 
 // walk is where a fighter who sets out from one distance for another gets
-// in the time they have had. One who arrives is at exactly that distance,
-// so that they do not set out again for a rounding error.
+// in the time they have had. One who would get further stops there.
 func (f Footing) walk(act *Action, who *Object, targetID string, from, to float64, rng *rand.Rand) float64 {
 	if to == from {
 		return from
@@ -676,13 +676,35 @@ const hair = 1e-6
 // exact: the difference of two places on a Line is a rounding error off.
 // Nobody steps a hair's breadth, so whatever compares a measured distance
 // with a limit reads the limit through this first, and can then compare
-// exactly. Every limit near the distance becomes the distance, so it does
-// not matter how many there are or how close to each other.
+// exactly.
 func Within(limit, distance float64) float64 {
 	if math.Abs(distance-limit) < hair {
 		return distance
 	}
 	return limit
+}
+
+// alike makes the distance and the limits of the footings exactly the
+// same number wherever two of them are within a hair of each other, see
+// Within. Settling a distance takes the fighters from the distance they
+// are at to the ones they want and to the edges of reaches, and compares
+// those with each other on the way, so all of them have to agree and not
+// only each with the distance. The distance is kept as it is, and of
+// two limits the earlier. A Reach of 0 means no reach and is left alone.
+func alike(distance float64, footings ...*Footing) {
+	seen := []float64{distance}
+	for _, footing := range footings {
+		limits := []*float64{&footing.Distance, &footing.Reach}
+		if footing.Reach == 0 {
+			limits = limits[:1]
+		}
+		for _, limit := range limits {
+			for _, other := range seen {
+				*limit = Within(*limit, other)
+			}
+			seen = append(seen, *limit)
+		}
+	}
 }
 
 // Settled is how settling a distance ended.
@@ -736,8 +758,7 @@ type Settled struct {
 // goes to Resolve.
 // Caller must hold write access to both objects. rng must not be nil.
 func Approach(act *Action, attacker, defender *Object, mine, theirs Footing, distance float64, rng *rand.Rand) Settled {
-	mine.Distance, mine.Reach = Within(mine.Distance, distance), Within(mine.Reach, distance)
-	theirs.Distance, theirs.Reach = Within(theirs.Distance, distance), Within(theirs.Reach, distance)
+	alike(distance, &mine, &theirs)
 	// Settling is no work of its own: moving and struggling are.
 	act.work(attacker, mine.Effort.Challenge.Skills, 0, 0, 0)
 	act.work(defender, theirs.Effort.Challenge.Skills, 0, 0, 0)

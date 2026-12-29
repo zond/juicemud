@@ -10,7 +10,7 @@ and simple and logical comes first.
 
 Few of them are decided: an entry says so when it is.
 
-The whole rule system was last reviewed on 2026-12-29, before step 42
+The whole rule system was last reviewed on 2026-12-29, before step 43
 was accepted. What the reviews found and was not fixed at once is
 below, marked (review).
 
@@ -25,7 +25,7 @@ text further down.
    hold a rest, and all of it counts as moving.
 2. **An attack that cannot reach.** A35. Decide whether it is tried at
    all, and everything it rolls and trains goes with it.
-3. **Breaking contact.** B20, B22, B26, B32, B35, B36. What a struggle
+3. **Breaking contact.** B20, B22, B26, B32, B35, B36, B37. What a struggle
    wins, how far one must get to be away, and what a caught runner can
    still do are one question: how does a fighter get out of reach?
 4. **One fighter, several opponents.** A31, A33, A58, A59, and the last
@@ -327,6 +327,13 @@ edge of a reach: after 2 s of chasing the two are at 3.2 m, and after
 behind, so only a clearly better speed roll does it. The 20 m are a
 guess, and a shorter distance lets more away.
 
+**B37. A flight can go on without end (review).** In "flee: in mail
+from a sword" with stamina, about 3% of fights reach the 30 minute
+limit. The distance swings: the pursuer catches up to 1.2 m and gets a
+few blows in, and the runner breaks away again, as far as 7 to 19 m,
+but never the 20 m it takes to be gone. Why is not known. In the table
+these fights are the "no result" column less the "escaped" column.
+
 **B35. A pursuer who wins a struggle can move away (review).** One who
 flees from 0.3 m wants 2.3, and the spear after them wants 2.5. They
 run to 2.3 and struggle. If the spear wins, it takes the distance
@@ -360,7 +367,8 @@ and legs together loses. In the mass graves of Visby (1361) and Towton
 (1461) the wounds are on heads and limbs where the torso was armoured.
 Looked at in step 22 and left: it is a trade that takes training.
 
-**B10. Arms and hands are hit in 18% of blows that land.** Defence wounds,
+**B10. Arms and hands are hit in 18% of blows that land.** The table
+does not show this number; it is counted from the fight logs. Defence wounds,
 mostly on hands and forearms, are found on 38% to 61% of people killed
 with blades, in forensic studies from Quebec and Istanbul. The two numbers do not measure the same thing, but ours may
 be low. Part of the real number comes from warding off blows with the
@@ -469,7 +477,8 @@ cost the leading attack too?
 ## E. Tests
 
 - Nothing tests the simulator's own bookkeeping for steps 25 and 26:
-  who is pressed, and who is given time to move in.
+  who is pressed, and who is given time to move in. Nor that one who
+  flees steps away from the nearest pursuer first.
   Breaking each left every test passing (review).
 - "More attackers help less after three or four" has evidence behind it
   but cannot be tested: nothing limits how many can reach one fighter.

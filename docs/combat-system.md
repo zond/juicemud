@@ -260,7 +260,9 @@ is as long as the fight needs. A distance measured on the line is never quite ex
 two distances within a thousandth of a millimetre of each other for the
 same: nobody steps that far. That holds wherever a measured distance
 meets a limit: what a fighter wants, a reach, the range of an attack,
-and the distance at which one who flees is away.
+and the distance at which one who flees is away. It holds between the
+limits too: a reach and a wanted distance that close are the same
+place, wherever the two fighters start from.
 
 A fighter comes onto the line when they pick a target, or are picked as
 one, 3 metres from that other fighter unless whoever starts the fight
@@ -1233,7 +1235,7 @@ line on what its simulation showed and what changed because of it, under
 | 40 | Work covers a stretch of time, and each stretch is paid once | Does anything move? | accepted |
 | 41 | A move starts from how rested the fighter was when it began | Does anything move? | accepted |
 | 42 | Fighters stand on a line: one place each, and one clock for moving each | Can one flee from several, and does a duel stay as it was? | accepted |
-| 43 | Distances within a thousandth of a millimetre are the same, in the rules and not on the line | Does anything move? | simulated |
+| 43 | Distances within a thousandth of a millimetre are the same, in the rules and not on the line | Does anything move? | accepted |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -3094,3 +3096,10 @@ distance.
   against a sword, from 63.9% to 63.3%; it was 63.0% before step 42.
 - A distance that is no round number, a third of 4 m for one, now
   works as a best distance, a reach, a range and a distance to flee to.
+- The review before acceptance found two holes. Limits were compared
+  with the distance the fighters started from and not with each other,
+  so a dagger with a best distance of 0.41 m and the usual 0.5 m of
+  reach closed past an opponent who wanted 0.91 m without a struggle.
+  And an opponent with no weapon got a reach from one who stood less than
+  a hair's breadth away. Both are fixed, and no fight in the table changed.
+- Accepted.

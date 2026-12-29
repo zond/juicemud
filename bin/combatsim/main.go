@@ -381,8 +381,6 @@ type outcome struct {
 	WinnerDies bool
 	// Helpless is whether the loser passed out before the blow that killed.
 	Helpless bool
-	// Parts counts the blows that landed, by body part.
-	Parts map[string]int
 	// Severed counts the parts cut off, by body part.
 	Severed map[string]int
 	// StoppedBy counts the attacks each phase stopped, by phase name.
@@ -406,8 +404,8 @@ type battle struct {
 	result outcome
 }
 
-// fight runs one fight to the death and writes what happened to out.
-func fight(sc scenario, rng *rand.Rand, out io.Writer) outcome {
+// muster sets up the server and the first fighters of a scenario.
+func muster(sc scenario, rng *rand.Rand, out io.Writer) *battle {
 	start := time.Unix(1_000_000_000, 0)
 	ctx := &simContext{Context: context.Background(), now: start, start: start, config: structs.NewServerConfig()}
 	for name, cfg := range sc.SkillConfigs {
@@ -450,13 +448,19 @@ func fight(sc scenario, rng *rand.Rand, out io.Writer) outcome {
 	b := &battle{
 		sc: sc, ctx: ctx, rng: rng, out: out, start: start,
 		line:   structs.Line{},
-		result: outcome{StoppedBy: map[string]int{}, Parts: map[string]int{}, Severed: map[string]int{}},
+		result: outcome{StoppedBy: map[string]int{}, Severed: map[string]int{}},
 	}
 	for team, count := range []int{max(sc.Allies, 1), max(sc.Abreast, 1)} {
 		for range count {
 			b.enlist(team).tire(start)
 		}
 	}
+	return b
+}
+
+// fight runs one fight to the death and writes what happened to out.
+func fight(sc scenario, rng *rand.Rand, out io.Writer) outcome {
+	b := muster(sc, rng, out)
 	first := b.teams[0][0]
 	b.run()
 	b.result.Wear = first.wear()
@@ -666,7 +670,7 @@ func (b *battle) stepBack(f *fighter) {
 	}
 	if !clear {
 		fmt.Fprintln(b.out)
-		f.nexts[stepBack] = b.ctx.now.Add(f.retreat(b.ctx).Interval(act, f.object, b.rng))
+		f.nexts[stepBack] = b.ctx.now.Add(retreat.Interval(act, f.object, b.rng))
 		return
 	}
 	fmt.Fprintf(b.out, " and gets away with %.1f health left.\n", f.object.Unsafe.Health)
@@ -720,7 +724,6 @@ func (b *battle) strike(attacker *fighter, key string) {
 // land counts and writes a blow that got through.
 func (b *battle) land(defender *fighter, r structs.AttackResult) {
 	b.result.Landed++
-	b.result.Parts[r.Part]++
 	total := 0.0
 	for _, amount := range r.Damage {
 		total += amount
@@ -773,7 +776,6 @@ type summary struct {
 	wear       map[string]float64
 	winnerDies int
 	escaped    int
-	parts      map[string]int
 	severed    map[string]int
 	stoppedBy  map[string]int
 }
@@ -798,9 +800,6 @@ func (s *summary) add(o outcome) {
 	s.criticals += o.Criticals
 	for name, lost := range o.Wear {
 		s.wear[name] += lost
-	}
-	for part, n := range o.Parts {
-		s.parts[part] += n
 	}
 	for part, n := range o.Severed {
 		s.severed[part] += n
@@ -829,7 +828,7 @@ func (s *summary) percentile(p float64) time.Duration {
 // simulate fights a scenario the given number of times and adds up what
 // happened. The first logged fights are written to out.
 func simulate(sc scenario, fights int, seed uint64, out io.Writer, logged int) *summary {
-	sum := &summary{wins: map[string]int{}, stoppedBy: map[string]int{}, parts: map[string]int{}, severed: map[string]int{}, wear: map[string]float64{}}
+	sum := &summary{wins: map[string]int{}, stoppedBy: map[string]int{}, severed: map[string]int{}, wear: map[string]float64{}}
 	for n := range fights {
 		if n == logged {
 			out = io.Discard

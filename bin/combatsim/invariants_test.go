@@ -2,6 +2,7 @@ package main
 
 import (
 	"io"
+	"math/rand/v2"
 	"testing"
 	"time"
 
@@ -295,5 +296,68 @@ func TestATeamComesOntoTheLineTogetherAndTheDeadLeaveIt(t *testing.T) {
 	b.bury(a1)
 	if _, found := b.line["A"]; found {
 		t.Errorf("the dead are still on the line")
+	}
+}
+
+// mustered is a battle whose fighters have picked their targets and come
+// onto the line, a second ago.
+func mustered(t *testing.T, sc scenario) *battle {
+	t.Helper()
+	b := muster(sc, rand.New(rand.NewPCG(1, 1)), io.Discard)
+	b.next()
+	b.ctx.now = b.ctx.now.Add(time.Second)
+	return b
+}
+
+// stand puts a fighter at a place on the line.
+func (b *battle) stand(f *fighter, at float64) {
+	place := b.line[f.object.Unsafe.ID]
+	place.At = at
+	b.line[f.object.Unsafe.ID] = place
+}
+
+func TestOneWhoGetsAwayLeavesTheLineAndThoseFarEnoughStandStill(t *testing.T) {
+	sc := scenario{A: with(person("A", 10), func(s *side) { s.FleeAt = 1 }), B: person("B", 10), Abreast: 2}
+	b := mustered(t, sc)
+	a, near, far := b.teams[0][0], b.teams[1][0], b.teams[1][1]
+	b.stand(a, 0)
+	b.stand(near, 5)
+	b.stand(far, 100)
+	b.stepBack(a)
+	if got := b.line[far.object.Unsafe.ID]; got.At != 100 || !got.Moved.Before(b.ctx.now) {
+		t.Errorf("one who was far enough away was moved by a step back: %+v", got)
+	}
+	if b.escaped[0] != 0 {
+		t.Fatalf("one fled 5 m from a pursuer and was gone")
+	}
+	b.stand(near, 100)
+	b.stepBack(a)
+	if _, found := b.line[a.object.Unsafe.ID]; found || b.escaped[0] != 1 || len(b.teams[0]) != 0 {
+		t.Errorf("one with everybody 100 m off: on the line %v, escaped %v, team %v", found, b.escaped[0], b.teams[0])
+	}
+}
+
+func TestAShotForgetsTheMovingBeforeIt(t *testing.T) {
+	archer := with(person("A", 10), holding("bow", "bow"))
+	b := mustered(t, scenario{A: archer, B: person("B", 10), Start: 30})
+	a := b.teams[0][0]
+	a.moved = 3
+	b.strike(a, a.main)
+	if a.moved != 0 {
+		t.Errorf("an archer who shot has still moved %v m since their last shot", a.moved)
+	}
+}
+
+func TestAnArcherWhoKitesStandsAtTheirBestDistance(t *testing.T) {
+	archer := with(person("A", 10), func(s *side) { holding("bow", "bow")(s); s.Kites = true })
+	b := mustered(t, scenario{A: archer, B: person("B", 10), Start: 30})
+	a, target := b.teams[0][0], b.teams[1][0]
+	best := a.attacks[a.main].Distance
+	// A distance on the line is a rounding error off: here a little under.
+	if got := a.footing(b.ctx, target, best-1e-9, time.Second); got.Skills != nil {
+		t.Errorf("an archer a rounding error inside their best distance backs away: %+v", got)
+	}
+	if got := a.footing(b.ctx, target, best-1, time.Second); got.Skills == nil {
+		t.Errorf("an archer who kites stands with the target a metre inside their best distance")
 	}
 }
