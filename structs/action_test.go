@@ -167,12 +167,21 @@ func TestTheAttackersOtherRollsAreInTheAction(t *testing.T) {
 	if !near(got.Force, 5) || got.Next != 2*time.Second {
 		t.Errorf("force %v and the next attack in %v, want 5 and the pace of 2s", got.Force, got.Next)
 	}
+}
 
-	// Out of reach only the handicap and the speed are rolled, and they
-	// are one action too.
-	rested := fighter("b", 100, map[string]float32{"sword": 10})
-	if got := clumsy.Resolve(Act(ctx), rested, fighter("d", 1000, nil), Defences{}, 100, fixedRng(t, 0.5, 0.5, 0.5, 0.5)); !got.OutOfReach || got.Next != 2*time.Second {
+func TestAnAttackOutOfReachRollsNothing(t *testing.T) {
+	ctx := newTestContext(tiringConfig("sword"), time.Unix(1000, 0))
+	sword := map[string]bool{"sword": true}
+	clumsy := *testSword
+	clumsy.Handicaps = []Requirement{{Challenge: Challenge{Skills: sword, Level: 10}, Penalty: 20}}
+	clumsy.Speed, clumsy.Handling = sword, 10
+	attacker := fighter("a", 100, map[string]float32{"sword": 10})
+	got := clumsy.Resolve(Act(ctx), attacker, fighter("d", 1000, nil), Defences{}, 100, fixedRng(t))
+	if !got.OutOfReach || got.Next != 2*time.Second {
 		t.Errorf("out of reach %v with the next attack in %v, want true and the pace of 2s", got.OutOfReach, got.Next)
+	}
+	if used := attacker.Unsafe.Skills["sword"].LastUsedAt; used != 0 {
+		t.Errorf("an attack that was not made used the skills of its handicap and speed")
 	}
 }
 

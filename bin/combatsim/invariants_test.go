@@ -361,3 +361,19 @@ func TestAnArcherWhoKitesStandsAtTheirBestDistance(t *testing.T) {
 		t.Errorf("an archer who kites stands with the target a metre inside their best distance")
 	}
 }
+
+func TestOnlyTheMainAttackMovesTheFighter(t *testing.T) {
+	both := with(person("A", 10), func(s *side) { holding("", "sword")(s); s.EveryPart = true })
+	b := mustered(t, scenario{A: both, B: person("B", 10), Start: 10})
+	a := b.teams[0][0]
+	id := a.object.Unsafe.ID
+	before := b.line[id]
+	b.strike(a, "leftHand")
+	if got := b.line[id]; got != before {
+		t.Errorf("a fist beside a sword moved the fighter from %+v to %+v", before, got)
+	}
+	b.strike(a, a.main)
+	if got := b.line[id]; got.At == before.At {
+		t.Errorf("the main attack of one 10 m off did not move them")
+	}
+}

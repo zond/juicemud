@@ -23,33 +23,31 @@ text further down.
 1. **The time a fighter has had to move in.** A45, A54, B25.
    It is all the time since the fighter was last given any, so it can
    hold a rest, and all of it counts as moving.
-2. **An attack that cannot reach.** A35. Decide whether it is tried at
-   all, and everything it rolls and trains goes with it.
-3. **Breaking contact.** B20, B22, B26, B32, B35, B36, B37. What a struggle
+2. **Breaking contact.** B20, B22, B26, B32, B35, B36, B37. What a struggle
    wins, how far one must get to be away, and what a caught runner can
    still do are one question: how does a fighter get out of reach?
-4. **One fighter, several opponents.** A31, A33, A58, A59, and the last
+3. **One fighter, several opponents.** A31, A33, A58, A59, and the last
    lines of A32. Since step 42 fighters stand on a line and move once,
    but reach and who contests a distance still go by one opponent.
-5. **What trains a skill.** A50, the question in A35, the "first roll
+4. **What trains a skill.** A50, A35, the "first roll
    trains" entry in C, and the entry in F on rolling a skill over and
    over.
-6. **When a weapon is ready again.** A15, A16, and the entry in C on
+5. **When a weapon is ready again.** A15, A16, and the entry in C on
    two defences that share a skill. Recovery is kept by skill and the
    opening by item.
-7. **Picking the best attack or defence.** A21, A22, A23, B13. One
+6. **Picking the best attack or defence.** A21, A22, A23, B13. One
    rule for what a blow or a parry can be expected to do.
-8. **What lowers which roll.** A17, A49, and the entries in C on power.
+7. **What lowers which roll.** A17, A49, and the entries in C on power.
    Condition, too few hands, load and tiredness each lower a
    different set of rolls, with no written reason.
-9. **Settings that surprise or hang.** A18, A27, A34, and in C the
+8. **Settings that surprise or hang.** A18, A27, A34, and in C the
    entries on no pace, an outer band of 0, a reuse below 0 and unset
    numbers. One pass that gives each a default or refuses it.
-10. **Server wiring.** A12, A25, A28, the rest of A32, and the entries
+9. **Server wiring.** A12, A25, A28, the rest of A32, and the entries
     in F on what a server stores. To do when the server is wired,
     which comes last.
-11. **Tuning against the guesses.** B2, B4, B7, B10, B14, B16, B17,
-    B19, and the numbers in C. Worth one pass when the rules above
+10. **Tuning against the guesses.** B2, B4, B7, B10, B14, B16, B17,
+    B19, B38, and the numbers in C. Worth one pass when the rules above
     have stopped moving, not before.
 
 On their own: A3, A19, A20, A24, A26, A42, A44, A46, A52, A53, A55,
@@ -160,8 +158,8 @@ several, or flees, or has a missile in front; `Retreating` says
 whether the body can retreat and the simulator ignores it. The
 simulator also decides things the engine or the design should own: an
 archer standing still, who counts as a pursuer, when a fighter has got
-away, and that an off hand aimed at a second target contests the
-distance there too. Old targets that no longer aim at a fleer still
+away, and that only the main attack settles the distance before it
+strikes. Old targets that no longer aim at a fleer still
 hold them in the fight.
 
 **A33. Reach counts against one opponent only (review).** When the
@@ -178,29 +176,26 @@ further off. The sides are those the fighters came in from, and are not
 kept up as they move. Two fights that start apart in one room stand end
 to end, so that one pair is 3 m from the other and the far ones 9 m.
 
-**A59. Anyone's attack moves the one who flees (review).** Each
-pursuer's attack settles the distance with the one fleeing, who then
-runs from that attacker with all the time they have had, also when the
-attack cannot reach, see A35, and when another pursuer is nearer on the
-other side. And a pursuer who has just come onto the line cuts the
-time the one fleeing has against them to the time since they came, and
-the rest is then gone for the other pursuers too: a stream of
-newcomers holds a runner in place.
+**A59. Any pursuer's attack moves the one who flees (review).** Each
+pursuer's main attack settles the distance with the one fleeing, who
+then runs from that attacker with all the time they have had, also when
+another pursuer is nearer on the other side. And a pursuer who has just
+come onto the line cuts the time the one fleeing has against them to
+the time since they came, and the rest is then gone for the other
+pursuers too: a stream of newcomers holds a runner in place.
 
 **A34. Hurt feet slow running by skill name (review).** The body lists
 `running`. If a wizard names other skills in the speed setting, lame
 fighters run at full speed. A stored speed setting with only a pace
 also drops the built-in skill, so everyone runs alike.
 
-**A35. An attack that cannot reach still does things (review).** The
-two settle the distance before it, which can roll footwork and effort
-for both. Its handicaps are rolled, which trains their skills: multi
-wielding trains from a fist that never strikes. Should a side roll
-train its skill at all? A handicap that names
-an effort skill tires it by nothing if nobody moved, by the time of
-the move if they moved, and by a whole use if no distance was settled
-before it. And nothing makes a hopeless attack
-wait: a fist beside a sword tries every time it comes due.
+**A35. Should a side roll train its skill? (review)** The handicaps
+of an attack are rolled with every blow, and when a fighter takes up a
+weapon or a target, which trains their skills: multi wielding trains
+from each blow of the off hand, and once from a fist that never
+strikes. Not checked since step 44: what a handicap that names an
+effort skill tires it by when no distance was settled before the blow,
+as for an off hand.
 
 **A42. A run that ends in a struggle is rolled twice (review).** Each
 fighter rolls effort for the run and again for the struggle after it,
@@ -373,6 +368,11 @@ mostly on hands and forearms, are found on 38% to 61% of people killed
 with blades, in forensic studies from Quebec and Istanbul. The two numbers do not measure the same thing, but ours may
 be low. Part of the real number comes from warding off blows with the
 arms, which we do not model.
+
+**B38. Two daggers win 47% against a sword at 10 better multi
+wielding.** It was 51% until step 44, when the off hand stopped moving
+the fighter. Whether 10 levels of using both hands should make up for
+the sword's reach is a guess either way.
 
 **B32. Closing is faster than backing when time is short (review).**
 The closing pace scales the won share of the gap, before the limit of

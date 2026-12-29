@@ -755,7 +755,9 @@ type Settled struct {
 //
 // A move is part of what it is made for: act is the action of the attack
 // or the step back that the distance is settled for, and the same one
-// goes to Resolve.
+// goes to Resolve. A fighter is in one place, so of their attacks only
+// the main one, see MainAttack, is worth settling a distance for: the
+// others are made from where that left them.
 // Caller must hold write access to both objects. rng must not be nil.
 func Approach(act *Action, attacker, defender *Object, mine, theirs Footing, distance float64, rng *rand.Rand) Settled {
 	alike(distance, &mine, &theirs)
@@ -1047,8 +1049,8 @@ func (a *Attack) severity(share float64) float64 {
 // as Gear lose condition, and a broken one does nothing.
 // distance is how far apart the two are, see Approach; away from the
 // attack's best distance the attack is weaker, and beyond its reach it is
-// not made: nothing is rolled but its handicaps and the time to the next
-// attack, so a blow that cannot land costs the defender nothing.
+// not made: nothing is rolled, so that it uses and trains no skill of
+// either fighter, and it comes due again after its pace.
 // The whole of it is one action, see Act: a skill that several of its
 // rolls name is used once by each fighter. act is the action the
 // distance was settled in, see Approach.
@@ -1058,7 +1060,7 @@ func (a *Attack) severity(share float64) float64 {
 func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defences, distance float64, rng *rand.Rand) AttackResult {
 	rules := act.ServerConfig().GetCombatRules()
 	if !a.Reaches(act, distance) {
-		return AttackResult{OutOfReach: true, Next: a.Interval(act, attacker, defender.Unsafe.ID, rng)}
+		return AttackResult{OutOfReach: true, Next: a.Pace.Duration()}
 	}
 	defender.SettleBody(act)
 	cfg, hasBody := defender.bodyConfig(act)

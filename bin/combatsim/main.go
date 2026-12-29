@@ -679,13 +679,18 @@ func (b *battle) stepBack(f *fighter) {
 	b.teams[f.team] = slices.DeleteFunc(b.teams[f.team], func(other *fighter) bool { return other == f })
 }
 
-// strike makes one attack and writes what came of it.
+// strike makes one attack and writes what came of it. Only the main attack
+// moves the fighter first: a body is in one place, and goes where the
+// weapon it leads with wants to be.
 func (b *battle) strike(attacker *fighter, key string) {
 	defender := attacker.targets[key]
 
 	wasOut := defender.object.Unconscious(b.ctx)
 	act := structs.Act(b.ctx)
-	distance := b.approach(act, attacker, defender)
+	distance := b.distance(attacker, defender)
+	if key == attacker.main {
+		distance = b.approach(act, attacker, defender)
+	}
 	attack := attacker.attacks[key]
 	attack.Moved = attacker.moved
 	r := attack.Resolve(act, attacker.object, defender.object, defender.defences, distance, b.rng)

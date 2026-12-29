@@ -132,7 +132,7 @@ Rolls are made at the moment of the action they affect:
 | Roll | When |
 |---|---|
 | Attack | Once per attack |
-| Footwork | Once each per attack while either fighter is [pressed](#distance), unless both have the distance they want, neither has had time to move, or the target does not contest it. Two who want to move it the same way first run, and roll if that leaves one of them with time and the distance they want inside a reach. So does one who chases the other to the edge of their reach with time left. One who [flees](#fleeing) rolls the body's retreat skills in its place |
+| Footwork | Once each per main attack while either fighter is [pressed](#distance), unless both have the distance they want, neither has had time to move, or the target does not contest it. Two who want to move it the same way first run, and roll if that leaves one of them with time and the distance they want inside a reach. So does one who chases the other to the edge of their reach with time left. One who [flees](#fleeing) rolls the body's retreat skills in its place |
 | Parry, dodge, block | Once each per attack that reaches them |
 | Effort | Once per attack made, once per attack defended against, and once each time a fighter struggles over the distance or moves to change it, so twice for a run that ends in a struggle, if the body has an effort challenge. Each attack, parry or block with a weapon in too few hands counts for more |
 | Power | Once per blow that gets through, if the attack names power skills |
@@ -222,8 +222,8 @@ whoever runs the fight moves their time up. And a fighter remembers only
 the time they have paid up to, so work must be told in the order it was
 done: a move that ended before a blow already paid for is free.
 
-An attack that cannot reach is not made, and no effort is rolled for the
-blow. Settling the distance before it is work like any other.
+An attack that cannot reach is not made, and nothing is rolled for it.
+Settling the distance before it is work like any other.
 
 Stamina is an ordinary skill with a long recharge time, and a reuse near
 1, so that a second of work takes little of it. With the reuse of 0 that a skill
@@ -282,8 +282,9 @@ settled, whether they moved or not. The other has used theirs if they
 contested the distance. So a fighter with two opponents moves once, not once
 for each.
 
-Every attack starts by settling the distance. Each of the two wants the
-best distance of their own attack.
+A fighter's main attack starts by settling the distance. Their other
+attacks are made from where the fighter stands. Each of the two wants
+the best distance of their own main attack.
 
 - If both already have the distance they want, nothing is rolled. Two
   swordsmen spend effort on distance only to get to each other.
@@ -339,10 +340,8 @@ off its best distance and falls off quickly after that.
 
 The two sides are not alike. A weapon cannot hit what it cannot touch:
 beyond the outer edge no blow is struck, and the defender does not have
-to parry, dodge or block. The attacker rolls only the attack's
-[handicaps](#targets) and the time to the next attack. Without that limit
+to parry, dodge or block. Without that limit
 a hopeless stab from out of range still used up the defender's parry.
-The two still settle the distance first, as before any attack.
 Closer than the inner edge the attack is only worse and worse, since a
 cramped weapon can still be shortened, or cut with.
 
@@ -373,6 +372,7 @@ roll, so one useless foot is half the footwork and two are a quarter.
 A fighter with several attacks wants one distance, that of their main
 attack, and contests it with the target of that attack. A swordsman does
 not step in to punch: the fist waits until the fight is within its reach.
+While it waits it rolls nothing, and it comes due again after its pace.
 The main attack is the one the fighter can expect the most damage from:
 its written damage, critical damage included, at the level they have
 learnt its skills to, less what a bad grip costs. A dagger master leads
@@ -945,8 +945,9 @@ A fighter who flees does not attack, and contests the distance with
 everybody, not one opponent. They still parry, dodge and block, and a
 [stance](#stances) that pays for defence with attack costs them
 nothing: guarding yourself is what one who runs does. Pursuers
-attack as usual, and each of their attacks settles the distance again,
-so they can close in again. An attack from out of reach strikes no blow.
+attack as usual, and each time a pursuer's main attack comes due it
+settles the distance again, so they can close in again. An attack from
+out of reach strikes no blow.
 
 Chasing someone into the next room, and moving in a fight for other
 reasons, are not designed.
@@ -1236,6 +1237,7 @@ line on what its simulation showed and what changed because of it, under
 | 41 | A move starts from how rested the fighter was when it began | Does anything move? | accepted |
 | 42 | Fighters stand on a line: one place each, and one clock for moving each | Can one flee from several, and does a duel stay as it was? | accepted |
 | 43 | Distances within a thousandth of a millimetre are the same, in the rules and not on the line | Does anything move? | accepted |
+| 44 | An attack out of reach rolls nothing, and only the main attack moves the fighter | Does a second weapon still pay? Do chases still end? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -3103,3 +3105,34 @@ distance.
   And an opponent with no weapon got a reach from one who stood less than
   a hair's breadth away. Both are fixed, and no fight in the table changed.
 - Accepted.
+
+### Step 44: an attack out of reach is no attack
+
+An attack that could not reach still rolled its handicaps and its
+speed, which used and trained their skills: multi wielding trained from
+a fist that never struck. And every attack settled the distance first,
+so a fighter with two weapons got to move twice as often as one with
+one. Now an attack out of reach rolls nothing and comes due again after
+its pace, and only the main attack moves the fighter.
+
+The table of 2,000 fights each cannot show a change this small: every
+fight is rolled anew, so a row moves by about 1.5 points by chance, and
+7 of 250 rows moved by 2 points or more. These are 20,000 fights each.
+
+| Fight | Step 43 | Now |
+|---|---|---|
+| Two daggers, 10 better at it, against sword | 51.0% | 46.6% |
+| Two daggers against sword | 39.6% | 37.3% |
+| Two daggers, 5 better, spread over two | 94.4% | 93.2% |
+| Dagger against sword | 16.1% | 15.9% |
+| Sword and fist against sword | 50.0% | 50.1% |
+| Spear against sword | 69.1% | 68.2% |
+| Bow against dagger, from 30 m | 55.0% | 54.6% |
+
+- Only fights with a weapon in each hand moved. The off hand no longer
+  gets the fighter a second move.
+- A second dagger still pays: two win 37% against a sword, where one
+  wins 16%.
+- Chases end as often as before. Flights that reach the time limit, see
+  B37 in the [issues](combat-issues.md), went from 3.2% to 3.5% in mail
+  at 2,000 fights, which is within chance.
