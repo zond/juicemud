@@ -82,11 +82,7 @@ type side struct {
 // distance: for the best distance of its main attack, or to get further
 // away if it flees.
 func (f *fighter) footing(ctx *simContext, opponent *fighter, distance float64) structs.Footing {
-	threat, armed := opponent.attacks[opponent.main]
-	var footing structs.Footing
-	if armed {
-		footing.Reach = threat.Reach(ctx)
-	}
+	footing := structs.Footing{Reach: opponent.reach(ctx)}
 	if f.fleeing {
 		footing, _ = f.object.Retreating(ctx, distance, footing.Reach)
 	} else if attack, found := f.attacks[f.main]; found {
@@ -101,6 +97,14 @@ func (f *fighter) footing(ctx *simContext, opponent *fighter, distance float64) 
 	}
 	footing.Effort = f.defences.Effort
 	return footing
+}
+
+// reach is how far the fighter's main attack reaches, 0 without one.
+func (f *fighter) reach(ctx *simContext) float64 {
+	if attack, armed := f.attacks[f.main]; armed {
+		return attack.Reach(ctx)
+	}
+	return 0
 }
 
 // contests is the one opponent the fighter contests distance with: the
@@ -258,6 +262,11 @@ type fighter struct {
 	// look when it must be worked out again, see structs.Line.Move.
 	wish wish
 	look time.Time
+	// keep is until when one who flees keeps the pursuer they run from,
+	// see battle.partner: the time their movement was to be worked out
+	// next when it was last worked out for a new opponent, or with the
+	// time before it up.
+	keep time.Time
 	// main is the part the fighter leads with, if they have an attack.
 	main string
 	// targets is whom each attack is aimed at.
@@ -662,12 +671,19 @@ func (b *battle) pursuers(f *fighter) []*fighter {
 }
 
 // partner is the one opponent a fighter moves for: the target of their
-// main attack, or the nearest pursuer of one who flees.
+// main attack, or the nearest pursuer of one who flees. One who flees
+// keeps the pursuer they run from until fighter.keep, while that one is
+// still after them: who is nearest can change many times in a step, and
+// footwork would be rolled each time.
 func (b *battle) partner(f *fighter) *fighter {
 	if !f.fleeing {
 		return f.contests()
 	}
-	if pursuers := b.pursuers(f); len(pursuers) > 0 {
+	pursuers := b.pursuers(f)
+	if b.ctx.now.Before(f.keep) && f.wish.fleeing && slices.Contains(pursuers, f.wish.partner) {
+		return f.wish.partner
+	}
+	if len(pursuers) > 0 {
 		return pursuers[0]
 	}
 	return nil
@@ -732,7 +748,9 @@ func (b *battle) steer() {
 		w := wish{partner: b.partner(f), fleeing: f.fleeing}
 		if w.partner != nil {
 			footing := f.footing(b.ctx, w.partner, b.distance(f, w.partner))
-			footings[f], w.contests, w.turned, w.reach = footing, len(footing.Skills) > 0, footing.Turned, footing.Reach
+			// Not the reach of the footing: that is the distance itself
+			// when the two are a hair from the edge, see structs.alike.
+			footings[f], w.contests, w.turned, w.reach = footing, len(footing.Skills) > 0, footing.Turned, w.partner.reach(b.ctx)
 			if !f.fleeing {
 				w.distance = f.attacks[f.main].Distance
 			}
@@ -782,19 +800,22 @@ func (b *battle) steer() {
 // with them if the two are a pair.
 func (b *battle) move(f *fighter, wishes map[*fighter]wish, footings map[*fighter]structs.Footing, due map[*fighter]bool, paired bool) {
 	w := wishes[f]
-	due[f], f.wish, f.look = false, w, time.Time{}
-	if !w.contests {
-		b.line.Stand(b.ctx, f.object.Unsafe.ID)
-		return
-	}
+	moved := []*fighter{f}
 	var theirs structs.Footing
-	if paired {
-		theirs = footings[w.partner]
-		due[w.partner], w.partner.wish = false, wishes[w.partner]
+	if paired && w.contests {
+		moved, theirs = append(moved, w.partner), footings[w.partner]
 	}
-	f.look = b.line.Move(structs.Act(b.ctx), f.object, w.partner.object, footings[f], theirs, b.rng)
-	if paired {
-		w.partner.look = f.look
+	look := time.Time{}
+	if w.contests {
+		look = b.line.Move(structs.Act(b.ctx), f.object, w.partner.object, footings[f], theirs, b.rng)
+	} else {
+		b.line.Stand(b.ctx, f.object.Unsafe.ID)
+	}
+	for _, m := range moved {
+		if wishes[m].partner != m.wish.partner || wishes[m].fleeing != m.wish.fleeing || !b.ctx.now.Before(m.keep) {
+			m.keep = look
+		}
+		due[m], m.wish, m.look = false, wishes[m], look
 	}
 }
 
@@ -839,6 +860,11 @@ func (b *battle) horizon() time.Time {
 	for _, f := range slices.Concat(b.teams[0], b.teams[1]) {
 		if !f.look.IsZero() {
 			sooner(f.look)
+		}
+		// One who flees picks whom to run from anew when the time they
+		// keep a pursuer for is up.
+		if f.fleeing && b.ctx.now.Before(f.keep) {
+			sooner(f.keep)
 		}
 		for key, attack := range f.attacks {
 			// A free weapon begins a blow when its target comes into

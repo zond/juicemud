@@ -200,7 +200,9 @@ func crossing(look, now time.Time, distance, rate, limit float64) time.Time {
 //
 // Whoever runs the fight calls this for a fighter when the time it
 // returned has come, when what the fighter wants has changed, and when
-// the one they move for was set moving anew by someone else.
+// the one they move for was set moving anew by someone else. They
+// should not let a fighter switch opponents in the middle of a step
+// without need: each call can roll footwork.
 // Both must be on the line. Caller must hold write access to both
 // objects. rng must not be nil.
 func (l Line) Move(act *Action, a, b *Object, mine, theirs Footing, rng *rand.Rand) time.Time {

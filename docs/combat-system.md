@@ -285,11 +285,15 @@ target comes into reach can be put in the [queue](#attacks-in-the-queue)
 ahead of time.
 
 A fighter moves for one opponent: the target of their main attack, or
-the nearest pursuer if they [flee](#fleeing). They want that opponent
-at the best distance of their main attack. Their other attacks are made
-from wherever that leaves them. Two *contest* a distance when each is
-the one the other moves for. Their movement is then worked out
-together.
+the nearest pursuer if they [flee](#fleeing). Whoever runs the fight
+picks that opponent. One who flees should keep the pursuer they run
+from until their movement was to be worked out next, while that one is
+still after them: who is nearest can change many times in a step, and
+footwork would be rolled each time. The simulation does so. They want
+that opponent at the best distance of their main attack. Their other
+attacks are made from wherever that leaves them. Two *contest* a
+distance when each is the one the other moves for. Their movement is
+then worked out together.
 
 Working out a fighter's movement rolls how they move from now on:
 
@@ -1271,6 +1275,7 @@ line on what its simulation showed and what changed because of it, under
 | 45 | Movement is rolled forwards: fighters move along the line at a speed, a blow begins in reach and lands when its time is up | Do ordinary fights stay as they were? What does it do to fleeing and to reach? | accepted |
 | 46 | The loser of the footwork gives ground instead of standing | Does the balance hold? | accepted |
 | 47 | Footwork holds no longer once the winner has won their way out of reach | What does it do to fleeing? | accepted |
+| 48 | One who flees keeps the pursuer they run from until their movement is next due | Is footwork still rolled over and over against several? What does it do to fleeing from several? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -3315,3 +3320,49 @@ parried blow took, and no blow of their own. And a blow that falls
 short trains as one at an equal, however clumsy it was. In a run of
 2,000 fights each, one row of 250 moved by 3 points or more: both
 fists against one fist, 74.8% to 79.2%.
+
+### Step 48: one who flees keeps the pursuer they run from
+
+One who flees moves for the nearest pursuer. With several after them,
+who is nearest changed in the middle of a step, the movement was
+worked out anew each time, and footwork was rolled again. Now the
+simulation lets one who flees keep the pursuer they run from until
+their movement was to be worked out next when they picked that
+pursuer, while that one is still after them. A fighter who does not
+flee moves for the target of their main attack as before: keeping an
+old target for them was tried, and left fighters standing over
+somebody unconscious for seconds.
+
+The same change fixes a fault in the simulation. A reach a hair from
+the distance was taken for a change in what the fighter wanted, and
+footwork was rolled again a moment later.
+
+Footwork rolls in 300 fights of fleeing from three swords with 5 better
+footwork, counted for each fighter:
+
+| | Step 47 | Now |
+|---|---|---|
+| Rolls | 22,216 | 8,332 |
+| Less than a step after the fighter's last | 77% | 39% |
+| Less than 10 ms after it | 1,072 | 9 |
+
+2,000 fights each, against step 47.
+
+| Fight | Step 47 | Now |
+|---|---|---|
+| Flee from a sword, escapes | 62.9% | 62.0% |
+| Flee from two swords, escapes | 10.5% | 6.7% |
+| Flee from three swords, escapes | 3.8% | 2.2% |
+| Flee from three swords, 5 better footwork, escapes | 16.9% | 8.9% |
+| Two against two | 52.6% | 52.6% |
+
+- The keeping cuts the rolls, and the fixed fault cuts the escapes.
+  With the keeping alone there were 9,916 rolls, and with the fix alone
+  22,634. With the keeping alone the three rows of fleeing from several
+  were 10.6%, 3.4% and 14.4%, and with the fix alone 7.5%, 2.5% and
+  9.4%. Why the fault helped the one fleeing is not known.
+- Nothing else moved by 3 points.
+- Footwork is still rolled sooner than a step after the last in four
+  cases of ten against three. Some of it is step 47 at work, and some
+  is a new pursuer picked when the time for the old one is up: see B42
+  in the [issues](combat-issues.md).

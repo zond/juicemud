@@ -154,7 +154,8 @@ several, or flees, or has a missile in front; `Retreating` says
 whether the body can retreat and the simulator ignores it. The
 simulator also decides things the engine or the design should own: an
 archer standing still, who counts as a pursuer, when a fighter has got
-away, whom a fighter moves for, and when their movement is worked out
+away, whom a fighter moves for and for how long one who flees keeps
+the pursuer they run from, and when their movement is worked out
 again. Old targets that no longer aim at a fleer still
 hold them in the fight.
 
@@ -300,15 +301,15 @@ begins, beside its time, and what the handicaps cost lowers both.
 won struggle gets, where the backing pace beside it scales a speed. Two
 rules for "moving this way is harder", and a name left from before.
 
-**B42. With several opponents footwork is rolled more often than once
-a step (review).** A fighter moves for one opponent: one who flees for
-the nearest pursuer. When another becomes the nearest in the middle of
-a step, the movement is worked out anew and footwork is rolled again,
-at times several times in one instant. Of the footwork rolls of one
-who flees from three swords, 72% come less than a step after the last,
-and 14% from one. Whoever runs the fight decides whom a fighter moves
-for, so the rule "no more often than a step" holds only between the
-same two. Hold the partner for the step, or let the roll hold?
+**B42. With several pursuers footwork is still rolled more often than
+once a step (review).** Since step 48 one who flees keeps the pursuer
+they run from until their movement is next due. Against three swords,
+with 5 better footwork, 39% of the footwork rolls still come less than
+a step after the fighter's last, where 16% do against one sword. Six
+in ten of those are against another opponent than the last roll: when
+the time for one pursuer is up the next one can be another. The rest
+are between the same two, after one won their way out of reach, as
+step 47 has it.
 
 **B39. The footwork holds both for a whole step.** The winner gets to
 where they won, the loser gives ground until then, and both then wait
@@ -452,8 +453,7 @@ cost the leading attack too?
 - An archer who starts with an arrow on the string pays the effort of
   the draw in the simulator, though the first shot takes no time.
 - Nothing tests the simulator's choice of whose weapon presses a
-  fighter, nor that one who flees runs from the nearest pursuer
-  (review).
+  fighter (review).
 - "More attackers help less after three or four" has evidence behind it
   but cannot be tested: nothing limits how many can reach one fighter.
 - There is no scenario for a fighter who starts wounded in the body.

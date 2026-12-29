@@ -572,8 +572,9 @@ func TestTheFightIsLookedAtWhenATargetComesToADistanceThatMatters(t *testing.T) 
 	} {
 		b := mustered(t, scenario{A: c.a, B: person("B", 10), Start: 5})
 		a, target := b.teams[0][0], b.teams[1][0]
-		// Nobody's movement is to be worked out for a long time.
-		a.look, target.look = later(b), later(b)
+		// Nobody's movement is to be worked out for a long time, and
+		// one who flees keeps their pursuer as long.
+		a.look, target.look, a.keep = later(b), later(b), later(b)
 		b.stand(a, 0)
 		b.moving(target, c.set(b, a, target), c.speed)
 		if got, want := b.horizon().Sub(b.ctx.now), 2*time.Second; got < want || got > want+time.Millisecond {
@@ -642,5 +643,264 @@ func TestWalkingIsCountedAsMoving(t *testing.T) {
 	b.walked()
 	if math.Abs(a.moved-3) > 1e-9 || math.Abs(a.at-2) > 1e-9 {
 		t.Errorf("one who had moved 1 m and walks for a second at 2 m/s has moved %v m and is at %v, want 3 and 2", a.moved, a.at)
+	}
+}
+
+// kept is a battle of one against two in which A moves for the first of
+// the two, and keeps that one for a second more. The other is nearer.
+func kept(t *testing.T, a side) (b *battle, f, first, other *fighter) {
+	t.Helper()
+	b = mustered(t, scenario{A: a, B: person("B", 10), Abreast: 2})
+	f, first, other = b.teams[0][0], b.teams[1][0], b.teams[1][1]
+	b.stand(f, 0)
+	b.stand(first, 5)
+	b.stand(other, 3)
+	f.targets[f.main] = first
+	f.wish = wish{partner: first, fleeing: f.fleeing}
+	f.keep = b.ctx.now.Add(time.Second)
+	return b, f, first, other
+}
+
+func fleer(s *side) { s.FleeAt = 1 }
+
+func TestOneWhoFleesKeepsThePursuerTheyRunFromUntilTheTimeIsUp(t *testing.T) {
+	b, a, first, other := kept(t, with(person("A", 10), fleer))
+	if got := b.pursuers(a); len(got) != 2 || got[0] != other {
+		t.Fatalf("the nearest of the pursuers is %v, want the one 3 m off", got)
+	}
+	if got := b.partner(a); got != first {
+		t.Errorf("one who flees turns to %s in the middle of a step, want to keep %s", got.Name, first.Name)
+	}
+	b.ctx.now = a.keep
+	if got := b.partner(a); got != other {
+		t.Errorf("when the time is up one who flees runs from %s, want the nearest, %s", got.Name, other.Name)
+	}
+}
+
+func TestAnOpponentWhoIsNoneAnyMoreIsNotKept(t *testing.T) {
+	// The pursuer who is kept stops pursuing: they have nothing to
+	// attack with.
+	b, a, first, other := kept(t, with(person("A", 10), fleer))
+	first.attacks = nil
+	if got := b.partner(a); got != other {
+		t.Errorf("one who flees keeps running from %s, who pursues no longer", got.Name)
+	}
+	// They aim at somebody else.
+	b, a, first, other = kept(t, with(person("A", 10), fleer))
+	clear(first.targets)
+	if got := b.partner(a); got != other {
+		t.Errorf("one who flees keeps running from %s, who aims at them no longer", got.Name)
+	}
+	// They die. One who flees has only the living for pursuers, and one
+	// who does not takes a new target.
+	b, a, first, other = kept(t, with(person("A", 10), fleer))
+	b.bury(first)
+	if got := b.partner(a); got != other {
+		t.Errorf("one who flees keeps running from %s, who is dead", got.Name)
+	}
+	b, a, first, other = kept(t, person("A", 10))
+	b.bury(first)
+	a.targets[a.main] = other
+	if got := b.partner(a); got != other {
+		t.Errorf("one whose opponent died keeps moving for %s", got.Name)
+	}
+}
+
+// Only one who flees keeps an opponent: one who fights moves for the
+// target of their main attack, whoever that is now.
+func TestOneWhoTakesANewTargetMovesForItAtOnce(t *testing.T) {
+	b, a, first, other := kept(t, person("A", 10))
+	if got := b.partner(a); got != first {
+		t.Fatalf("one who fights moves for %s, want their target, %s", got.Name, first.Name)
+	}
+	a.targets[a.main] = other
+	if got := b.partner(a); got != other {
+		t.Errorf("one who takes a new target in the middle of a step moves for %s, want the new target, %s", got.Name, other.Name)
+	}
+}
+
+func TestOneWhoStartsToFleePicksAnew(t *testing.T) {
+	b, a, first, other := kept(t, person("A", 10))
+	if got := b.partner(a); got != first {
+		t.Fatalf("one who fights moves for %s, want their target", got.Name)
+	}
+	a.fleeing = true
+	if got := b.partner(a); got != other {
+		t.Errorf("one who starts to flee runs from %s, want the nearest pursuer, %s, and not the target they fought", got.Name, other.Name)
+	}
+}
+
+// The time kept from the fight is not the runner's: one who starts to
+// flee from the very opponent they fought keeps them for a time of
+// their own.
+func TestOneWhoStartsToFleeFromTheirTargetKeepsThemForTheirOwnTime(t *testing.T) {
+	b := mustered(t, scenario{A: person("A", 10), B: person("B", 10), Start: 10})
+	a, target := b.teams[0][0], b.teams[1][0]
+	old := a.keep
+	if old.IsZero() || !old.Equal(a.look) {
+		t.Fatalf("one set running at their target is looked at again %v with the time %v kept, want the same and not none", a.look, old)
+	}
+	b.ctx.now = b.ctx.now.Add(100 * time.Millisecond)
+	a.fleeing = true
+	b.steer()
+	if a.wish.partner != target || !a.wish.fleeing {
+		t.Fatalf("one who starts to flee from their target moves for %v, fleeing %v", a.wish.partner, a.wish.fleeing)
+	}
+	if !a.look.After(old) || !a.keep.Equal(a.look) {
+		t.Errorf("one who starts to flee from their target keeps them until %v, want their own time, %v, and not what was left of %v", a.keep, a.look, old)
+	}
+}
+
+func TestAPursuerIsKeptUntilTheMovementWasToBeWorkedOutNext(t *testing.T) {
+	b := mustered(t, scenario{A: with(person("A", 10), fleer), B: person("B", 10), Start: 10})
+	a := b.teams[0][0]
+	until := a.look
+	if until.IsZero() || !a.keep.Equal(until) {
+		t.Fatalf("one set running is looked at again %v and keeps their pursuer until %v, want the same time", a.look, a.keep)
+	}
+	// Worked out anew before the time is up, with the same pursuer,
+	// they keep them no longer for it.
+	b.ctx.now = b.ctx.now.Add(100 * time.Millisecond)
+	a.look = b.ctx.now
+	b.steer()
+	if !a.look.After(until) {
+		t.Fatalf("worked out anew, one is looked at again %v, want after %v", a.look, until)
+	}
+	if !a.keep.Equal(until) {
+		t.Errorf("worked out anew in the middle of a step, one keeps their pursuer until %v, want still %v", a.keep, until)
+	}
+	// When it is up, the next working out sets a new time.
+	b.ctx.now = until
+	a.look = b.ctx.now
+	b.steer()
+	if !a.keep.Equal(a.look) || !a.keep.After(until) {
+		t.Errorf("worked out when the time was up, one keeps their pursuer until %v, want %v", a.keep, a.look)
+	}
+}
+
+// The time is the pursuer's own: one picked while the time of the last
+// was still running is kept until the movement worked out for them is
+// to be worked out next, not for what was left of the old time.
+func TestAPursuerPickedInTheMiddleOfAStepIsKeptForTheirOwnTime(t *testing.T) {
+	b, a, first, other := kept(t, with(person("A", 10), fleer))
+	old := a.keep
+	clear(first.targets)
+	b.steer()
+	if a.wish.partner != other {
+		t.Fatalf("one whose pursuer gave up runs from %v, want the other", a.wish.partner)
+	}
+	if a.look.IsZero() || !a.keep.Equal(a.look) || a.keep.Equal(old) {
+		t.Errorf("a pursuer picked with %v left of the old time is kept until %v, want until the look, %v", old.Sub(b.ctx.now), a.keep.Sub(b.ctx.now), a.look.Sub(b.ctx.now))
+	}
+}
+
+// When the time is up, the fight is looked at, also when nothing else
+// happens then: one who flees then turns to the nearest.
+func TestTheFightIsLookedAtWhenThePursuerIsKeptNoLonger(t *testing.T) {
+	b, a, first, other := kept(t, with(person("A", 10), fleer))
+	later := b.ctx.now.Add(time.Minute)
+	for _, f := range []*fighter{a, first, other} {
+		f.look, f.blows = later, map[string]blow{}
+	}
+	if got := b.horizon(); !got.Equal(a.keep) {
+		t.Fatalf("with everybody looked at in a minute, the fight is looked at after %v, want when the pursuer is kept no longer, %v", got.Sub(b.ctx.now), a.keep.Sub(b.ctx.now))
+	}
+	// Also with nothing else to look at.
+	for _, f := range []*fighter{a, first, other} {
+		f.look = time.Time{}
+	}
+	if got := b.horizon(); !got.Equal(a.keep) {
+		t.Errorf("with nobody moving, the fight is looked at at %v, want when the pursuer is kept no longer", got)
+	}
+	// One who does not flee keeps nobody, and has no such time.
+	a.fleeing = false
+	if got := b.horizon(); !got.IsZero() {
+		t.Errorf("one who fights has a time to be looked at for the opponent they keep: %v", got.Sub(b.ctx.now))
+	}
+	a.fleeing = true
+	// A time that is up is nothing to look at again.
+	b.ctx.now = a.keep
+	if got := b.horizon(); !got.IsZero() {
+		t.Errorf("when the time is up and nobody moves, the fight is looked at at %v, want not at all", got)
+	}
+	b.steer()
+	if a.wish.partner != other {
+		t.Errorf("when the time is up one who flees runs from %s, want the nearest, %s", a.wish.partner.Name, other.Name)
+	}
+	if got := b.horizon(); got.Equal(b.ctx.now) {
+		t.Errorf("the fight is looked at again at the time that is up")
+	}
+}
+
+// A pursuer need not move for the one who flees: only another part
+// than the one they lead with may aim at them. The one fleeing keeps
+// them all the same.
+func TestOneWhoFleesKeepsAPursuerWhoDoesNotMoveForThem(t *testing.T) {
+	pursuer := with(person("B", 10), func(s *side) { holding("", "sword")(s); s.EveryPart = true })
+	b := mustered(t, scenario{A: with(person("A", 10), fleer), B: pursuer, Start: 10})
+	a, p := b.teams[0][0], b.teams[1][0]
+	if len(p.targets) < 2 {
+		t.Fatalf("one who attacks with every part aims with %v", p.targets)
+	}
+	delete(p.targets, p.main)
+	a.wish, a.keep, a.look = wish{}, time.Time{}, time.Time{}
+	b.steer()
+	if a.wish.partner != p || b.partner(p) != nil {
+		t.Fatalf("one who flees runs from %v, who moves for %v, want from the pursuer, who moves for nobody", a.wish.partner, b.partner(p))
+	}
+	if a.look.IsZero() || !a.keep.Equal(a.look) {
+		t.Errorf("one who flees from a pursuer who does not move for them keeps them until %v, want the look, %v", a.keep, a.look)
+	}
+}
+
+// It is the same whichever of two who move for each other comes first
+// when the movement is worked out.
+func TestOneWhoFleesKeepsTheirPursuerOnEitherSide(t *testing.T) {
+	b := mustered(t, scenario{A: person("A", 10), B: with(person("B", 10), fleer), Start: 10})
+	runner := b.teams[1][0]
+	if runner.look.IsZero() || !runner.keep.Equal(runner.look) {
+		t.Errorf("one who flees on the second side keeps their pursuer until %v, want the look, %v", runner.keep, runner.look)
+	}
+}
+
+// What a fighter wants goes by how far the opponent's weapon reaches: a
+// change of that is a reason to work their movement out anew.
+func TestAChangeOfTheOpponentsReachWorksTheMovementOutAnew(t *testing.T) {
+	b := mustered(t, scenario{A: person("A", 10), B: person("B", 10), Start: 1.2})
+	a, other := b.teams[0][0], b.teams[1][0]
+	if got, want := a.wish.reach, other.reach(b.ctx); got != want || want <= 0 {
+		t.Fatalf("one whose movement was worked out against a sword that reaches %v m has it for a reach of %v", want, got)
+	}
+	// The same attack from the same distance, but in nobody's way.
+	attack := other.attacks[other.main]
+	attack.Missile = true
+	other.attacks[other.main] = attack
+	b.steer()
+	if a.wish.reach != 0 {
+		t.Errorf("when the opponent's weapon reaches nowhere any more, the movement is still worked out for a reach of %v", a.wish.reach)
+	}
+}
+
+// A distance a hair from the edge of a reach is taken for the edge, and
+// the footing's reach is then that distance. What a fighter wants must
+// not go by that number: it changes as soon as they move, and footwork
+// would be rolled again in the same step.
+func TestAHairAtTheEdgeOfAReachDoesNotWorkTheMovementOutAnew(t *testing.T) {
+	b := mustered(t, scenario{A: with(person("A", 10), fleer), B: person("B", 10)})
+	a, pursuer := b.teams[0][0], b.teams[1][0]
+	reach := pursuer.reach(b.ctx)
+	b.stand(a, 0)
+	b.stand(pursuer, reach+5e-7)
+	b.steer()
+	look, wish := a.look, a.wish
+	if want := b.ctx.now.Add(b.ctx.config.GetCombatRules().Step.Duration()); !look.Equal(want) || wish.turned {
+		t.Fatalf("one who flees with the pursuer a hair past the edge of the reach is looked at after %v, turned %v, want footwork for a step", look.Sub(b.ctx.now), wish.turned)
+	}
+	b.ctx.now = b.ctx.now.Add(time.Millisecond / 2)
+	b.stand(pursuer, reach-0.002)
+	b.steer()
+	if !a.look.Equal(look) || !pursuer.look.Equal(look) || a.wish != wish {
+		t.Errorf("half a millisecond on, 2 mm inside the reach, the two are worked out anew: looked at %v and %v after the first time, wish %+v, was %+v",
+			a.look.Sub(look), pursuer.look.Sub(look), a.wish, wish)
 	}
 }
