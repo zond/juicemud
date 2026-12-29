@@ -18,7 +18,7 @@ func TestAParriedMissileDoesNotOpenTheAttacker(t *testing.T) {
 		if got := shot.Resolve(Act(ctx), attacker, defender, parry, paced(&shot), 0, fixedRng(t, 0.5, 0.9)); got.StoppedBy != ParryPhase {
 			t.Fatalf("stopped by %q, want the parry", got.StoppedBy)
 		}
-		return attacker.opening(ctx) > 0
+		return attacker.opening(ctx, Opened) > 0
 	}
 	if !opened(false) {
 		t.Errorf("a parried blow did not open the attacker")
@@ -298,7 +298,7 @@ func TestForgettingNeverRaisesASkill(t *testing.T) {
 func TestAnOpeningDoesNotWeakenArmour(t *testing.T) {
 	strapped := plate(10)
 	strapped.Gear = Gear{Item: item(10)}
-	strapped.Item.open(math.MaxUint64)
+	strapped.Item.open(Opened, math.MaxUint64)
 
 	// The numbers past the blow's own are for the wear of the layer.
 	got, _ := armoured(t, testSword, map[string][]Armour{"torso": {strapped}}, 0.5, 0.5, 0.5, 0.5)
@@ -393,6 +393,9 @@ func TestCheckWithDetailsBlamesASkillAnEffectLowers(t *testing.T) {
 // fight starts.
 func TestBuiltInNumbersAreTheOnesTheDesignStates(t *testing.T) {
 	person := DefaultBodyConfigs()["humanoid"]
+	if got := DefaultWeaponConfigs()["fist"].HandPenalty; got != 3 {
+		t.Errorf("the built-in fist loses %v levels for a missing hand, want 3", got)
+	}
 	if person.BleedFactor != 0.01 || person.LightBleed != 0.01 || person.WoundDuration != 60 || person.HealTime != 3600 {
 		t.Errorf("a person bleeds %v a second per point of damage, not below %v, for %v seconds, and heals in %v; want 0.01, 0.01, 60 and 3600",
 			person.BleedFactor, person.LightBleed, person.WoundDuration, person.HealTime)

@@ -295,12 +295,15 @@ func (a *Attack) handicap(ctx Context, attacker *Object, targetID string, rng *r
 	return lost
 }
 
-// Gear is an item used in a fight and how much its condition matters. An
-// item's condition is its body health. The zero Gear is no item: a bare
-// hand, or something that does not wear out.
+// Gear is what a fighter fights with and how much its condition matters:
+// an item, whose condition is its body health, or the body part a
+// natural weapon is on. The zero Gear is neither, such as a dodge.
 type Gear struct {
 	// Item is the object in use.
 	Item *Object `json:",omitempty"`
+	// Part is the body part a natural weapon is on. That part is what
+	// holds it, and stands in for the item it does not have.
+	Part string `json:",omitempty"`
 	// ConditionPenalty is how many levels a roll made with the item loses
 	// when its condition is all gone, and in proportion before that.
 	ConditionPenalty float64
@@ -312,14 +315,28 @@ func (g Gear) Broken() bool {
 	return g.Item != nil && g.Item.Dead()
 }
 
-// penalty is how many levels a defence made with the item loses: to
-// its condition, and to having just been parried, see
+// penalty is how many levels a defence the holder makes with the gear
+// loses: to its condition, and to having just been parried, see
 // CombatRules.Opening.
-func (g Gear) penalty(ctx Context) float64 {
-	if g.Item == nil {
+func (g Gear) penalty(ctx Context, holder *Object) float64 {
+	on, mark := g.opened(holder)
+	if on == nil {
 		return 0
 	}
-	return g.Item.opening(ctx) + g.worn()
+	return on.opening(ctx, mark) + g.worn()
+}
+
+// opened is where an opening of the gear is marked: on the item, or for a
+// natural weapon on its holder, under the part it is on. Gear that is
+// neither has no opening of its own.
+func (g Gear) opened(holder *Object) (on *Object, mark string) {
+	switch {
+	case g.Item != nil:
+		return g.Item, Opened
+	case g.Part != "":
+		return holder, Opened + "/" + g.Part
+	}
+	return nil, ""
 }
 
 // worn is how many levels a roll made with the item loses to its
@@ -908,9 +925,9 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 		overworked += p.Overwork
 		open := 0.0
 		if p.name == DodgePhase && awake {
-			open = defender.opening(act)
+			open = defender.opening(act, Opened)
 		}
-		return p.Bonus + modifier(defences.Stance.defence(p.name), guard) - protectCost - rules.DefencePenalty - a.DefencePenalty[p.name] - p.penalty(act) - tired - open + defender.effectiveSkills(act, p.Skills, p.Recovery)
+		return p.Bonus + modifier(defences.Stance.defence(p.name), guard) - protectCost - rules.DefencePenalty - a.DefencePenalty[p.name] - p.penalty(act, defender) - tired - open + defender.effectiveSkills(act, p.Skills, p.Recovery)
 	}
 
 	// Later phases are levelled only when reached: a level that is not
@@ -970,34 +987,35 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 	// their hands.
 	if result.StoppedBy == ParryPhase && !a.Missile {
 		until := Stamp(act.Now().Add(blow.Took)).Uint64()
-		attacker.open(until)
-		if a.Weapon.Item != nil {
-			a.Weapon.Item.open(until)
+		attacker.open(Opened, until)
+		if on, mark := a.Weapon.opened(attacker); on != nil {
+			on.open(mark, until)
 		}
 	}
 	return result
 }
 
 // Opened is the ID of the effect on a fighter whose blow was parried, and
-// on the weapon they struck with. It has no effect type: it only marks
-// the time, and CombatRules.Opening says what it costs.
+// on the weapon they struck with. A natural weapon is marked on the
+// fighter, under Opened, a slash and its part. It has no effect type: it
+// only marks the time, and CombatRules.Opening says what it costs.
 const Opened = "opened"
 
-// open marks the object as open until the given time. A mark already
-// there that lasts longer is kept: openings do not add up.
-func (o *Object) open(until uint64) {
-	if o.Unsafe.Effects[Opened].ExpiresAt >= until {
+// open sets a mark on the object as open until the given time. A mark
+// already there that lasts longer is kept: openings do not add up.
+func (o *Object) open(mark string, until uint64) {
+	if o.Unsafe.Effects[mark].ExpiresAt >= until {
 		return
 	}
 	if o.Unsafe.Effects == nil {
 		o.Unsafe.Effects = map[string]Effect{}
 	}
-	o.Unsafe.Effects[Opened] = Effect{ExpiresAt: until}
+	o.Unsafe.Effects[mark] = Effect{ExpiresAt: until}
 }
 
-// opening is how many levels the object loses to having been parried.
-func (o *Object) opening(ctx Context) float64 {
-	if o.Unsafe.Effects[Opened].ExpiresAt <= Stamp(ctx.Now()).Uint64() {
+// opening is how many levels the object loses to the parry a mark is of.
+func (o *Object) opening(ctx Context, mark string) float64 {
+	if o.Unsafe.Effects[mark].ExpiresAt <= Stamp(ctx.Now()).Uint64() {
 		return 0
 	}
 	return ctx.ServerConfig().GetCombatRules().Opening

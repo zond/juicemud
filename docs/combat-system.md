@@ -471,12 +471,14 @@ For parry, dodge and block the amount is a roll of the defender's skill.
   Anyone can use the opening, not only the one who parried. What they
   hold in the other hand is where it was, so a shield or second weapon
   is not affected, and a fighter with two weapons parries with the other
-  one meanwhile. A parried fist only costs the dodge. A parried missile
+  one meanwhile. A parried fist is the hand it is on, and that hand
+  parries worse. A parried missile
   opens nobody: nothing the attacker holds was knocked aside. Openings
   do not add up: the one that lasts longest counts. Only a parry does this. A
   dodge or block that stops a blow does not: a parry turns the blow
   aside, the others only keep it off. The mark is a
-  temporary effect named `opened` on the fighter and on the weapon.
+  temporary effect named `opened` on the fighter and on the weapon. For a
+  natural weapon it is on the fighter, named `opened/` and the part.
 - Attacks have no recovery time, see [Timing](#timing). Weakening
   attacks made soon after a parry was tried, and let a dagger beat a
   sword 98% of the time.
@@ -850,6 +852,10 @@ share of health left in the worst hurt part from it up to, but not
 counting, the root: a hand with half its health, or on an arm with half its
 health, is half a hand. A sword held in it is missing half a hand. Wounds
 to the root do not count here; they are what makes the body pass out.
+
+A natural weapon, such as a fist, is held by the one part it is on. A
+hand with half its health punches and parries as a fist missing half a
+hand. The built-in fist loses 3 levels for a missing hand.
 
 Holding something that is not a weapon is allowed. That part is busy and has
 no attack.
@@ -1279,6 +1285,7 @@ line on what its simulation showed and what changed because of it, under
 | 46 | The loser of the footwork gives ground instead of standing | Does the balance hold? | accepted |
 | 47 | Footwork holds no longer once the winner has won their way out of reach | What does it do to fleeing? | accepted |
 | 48 | One who flees keeps the pursuer they run from until their movement is next due | Is footwork still rolled over and over against several? What does it do to fleeing from several? | accepted |
+| 49 | A natural weapon is held by the part it is on: a hurt hand punches worse, and a parried fist parries worse | Do fist fights change? Does a hurt hand show? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -3369,3 +3376,34 @@ footwork, counted for each fighter:
   cases of ten against three. Some of it is step 47 at work, and some
   is a new pursuer picked when the time for the old one is up: see B42
   in the [issues](combat-issues.md).
+
+### Step 49: a natural weapon is held by the part it is on
+
+A sword in a hurt hand was missing a share of a hand, and a fist on
+that hand punched at full strength. A parried sword parried worse for a
+moment, and a parried fist did not. Now a natural weapon is held by the
+one part it is on, and that part stands in for the item: a hurt hand
+makes its fist worse and more work, and a parried fist is open on its
+hand. The built-in fist loses 3 levels for a missing hand.
+
+A hurt hand can now move the lead of one who boxes from one hand to the
+other. The simulation finishes the blow under way first.
+
+2,000 fights each, against step 48.
+
+| Fight | Step 48 | Now |
+|---|---|---|
+| Fist against fist | 51.0% | 50.6% |
+| Both fists against one fist | 79.2% | 75.1% |
+| Both fists, 10 better at it, against one fist | 89.3% | 88.4% |
+| Fist against sword | 2.1% | 2.1% |
+| Sword against sword | 51.0% | 50.9% |
+
+- One who punches with both hands goes on punching with a hurt one,
+  where one who punches with one changes to the whole hand. Nothing
+  else moved by 3 points.
+- It is the grip that does it. The opening on a fist changes next to
+  nothing: one with two free hands parries with the other. It counts
+  when the other hand is busy, hurt or gone.
+- A natural weapon still takes no wear, see B43 in the
+  [issues](combat-issues.md).

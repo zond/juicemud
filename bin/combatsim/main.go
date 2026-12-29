@@ -159,6 +159,12 @@ func (f *fighter) kit(ctx *simContext, candidates []*fighter) map[string]structs
 	every, _ := f.object.Kit(ctx, f.held, f.worn, nil)
 	keys := slices.Sorted(maps.Keys(every))
 	if main, found := f.object.MainAttack(ctx, every); found && !f.EveryPart {
+		// A blow under way is finished before the fighter changes hands:
+		// a hurt hand can move the lead from one blow to the next.
+		begun, under := f.blows[f.main]
+		if attack, can := every[f.main]; under && can && attack.Weapon.Item == begun.with {
+			main = f.main
+		}
 		keys = []string{main}
 	}
 	aims := map[string]string{}

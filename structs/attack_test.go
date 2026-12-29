@@ -794,7 +794,7 @@ func TestResolveUnconsciousDefenderHasOnlyTheDodgeBonus(t *testing.T) {
 	}
 	strike(t, ctx, defender, 0.3)
 	// Being open costs a dodge that is made, and nobody makes one here.
-	defender.open(math.MaxUint64)
+	defender.open(Opened, math.MaxUint64)
 	attacker := fighter("a", 100, map[string]float32{"sword": 20})
 
 	got := testSword.Resolve(Act(ctx), attacker, defender, defences, paced(testSword), 0, fixedRng(t, 0.5, 0.5, 0.9))
@@ -1738,7 +1738,7 @@ func TestParriedBlowOpensTheAttackerAndTheirWeaponForAsLongAsItTook(t *testing.T
 	if r := swing.Resolve(Act(ctx), attacker, fighter("d", 100, skills), parry, paced(&swing), 0, fixedRng(t, 0.9, 0.1, 0.5, 0, 0, 0, 0, 0)); r.StoppedBy != "" {
 		t.Fatalf("the weak parry stopped the blow")
 	}
-	if attacker.opening(ctx) != 0 || swing.Weapon.penalty(ctx) != 0 {
+	if attacker.opening(ctx, Opened) != 0 || swing.Weapon.penalty(ctx, attacker) != 0 {
 		t.Errorf("a blow that got through left its attacker open")
 	}
 
@@ -1751,18 +1751,18 @@ func TestParriedBlowOpensTheAttackerAndTheirWeaponForAsLongAsItTook(t *testing.T
 		t.Fatalf("stopped by %q, want the parry", r.StoppedBy)
 	}
 	other := blade()
-	if got := swing.Weapon.penalty(ctx); got != opening {
+	if got := swing.Weapon.penalty(ctx, attacker); got != opening {
 		t.Errorf("rolls with the parried weapon lose %v levels, want %v", got, opening)
 	}
-	if got := other.penalty(ctx); got != 0 {
+	if got := other.penalty(ctx, attacker); got != 0 {
 		t.Errorf("rolls with another item lose %v levels, want 0", got)
 	}
 	still := newTestContext(testConfig(), now.Add(took-time.Millisecond))
-	if attacker.opening(still) == 0 || swing.Weapon.penalty(still) == 0 {
+	if attacker.opening(still, Opened) == 0 || swing.Weapon.penalty(still, attacker) == 0 {
 		t.Errorf("no longer open before the time of the blow is up")
 	}
 	due := newTestContext(testConfig(), now.Add(took))
-	if attacker.opening(due) != 0 || swing.Weapon.penalty(due) != 0 {
+	if attacker.opening(due, Opened) != 0 || swing.Weapon.penalty(due, attacker) != 0 {
 		t.Errorf("still open when the time of the blow is up")
 	}
 
@@ -1775,7 +1775,7 @@ func TestParriedBlowOpensTheAttackerAndTheirWeaponForAsLongAsItTook(t *testing.T
 	if want := fresh * math.Pow(10, -opening/10); !near(opened, want) {
 		t.Errorf("the open fighter's dodge took %v, want %v", opened, want)
 	}
-	if foe.opening(ctx) != 0 {
+	if foe.opening(ctx, Opened) != 0 {
 		t.Errorf("a dodged blow left its attacker open")
 	}
 	withBlade := Defences{Parry: Defence{Skills: map[string]bool{"parry": true}, Gear: swing.Weapon}}
@@ -1797,13 +1797,13 @@ func TestParriedBlowOpensTheAttackerAndTheirWeaponForAsLongAsItTook(t *testing.T
 	if r := swing.Resolve(Act(ctx), blocked, fighter("d", 100, skills), shield, paced(&swing), 0, fixedRng(t, 0.1, 0, 0.9)); r.StoppedBy != BlockPhase {
 		t.Fatalf("stopped by %q, want the block", r.StoppedBy)
 	}
-	if blocked.opening(ctx) != 0 {
+	if blocked.opening(ctx, Opened) != 0 {
 		t.Errorf("a blocked blow left its attacker open")
 	}
 
 	// A shorter opening does not replace a longer one.
-	attacker.open(Stamp(now.Add(time.Hour)).Uint64())
-	attacker.open(Stamp(now.Add(time.Minute)).Uint64())
+	attacker.open(Opened, Stamp(now.Add(time.Hour)).Uint64())
+	attacker.open(Opened, Stamp(now.Add(time.Minute)).Uint64())
 	if got := attacker.Unsafe.Effects[Opened].ExpiresAt; got != Stamp(now.Add(time.Hour)).Uint64() {
 		t.Errorf("the opening ends at %v, want the later time kept", got)
 	}
@@ -1861,7 +1861,7 @@ func TestTheOpeningLowersTheGuardAndNotTheFightersOwnBlows(t *testing.T) {
 	swing.Weapon = item("blade")
 	attacker := fighter("a", 100, skills)
 	parried(attacker, &swing, 3*time.Second)
-	if attacker.opening(ctx) == 0 || swing.Weapon.penalty(ctx) == 0 {
+	if attacker.opening(ctx, Opened) == 0 || swing.Weapon.penalty(ctx, attacker) == 0 {
 		t.Fatalf("a parried fighter and weapon are not open")
 	}
 	if got := force(ctx, attacker, &swing, paced(&swing)); !near(got, want) {
@@ -1904,8 +1904,8 @@ func TestTheOpeningLowersTheGuardAndNotTheFightersOwnBlows(t *testing.T) {
 	if got := ends(both); got != 3*time.Second || ends(long.Weapon.Item) != 3*time.Second || ends(short.Weapon.Item) != time.Second {
 		t.Errorf("with a sword parried for 3 s and a dagger for 1 s the fighter is open for %v, the sword for %v and the dagger for %v", got, ends(long.Weapon.Item), ends(short.Weapon.Item))
 	}
-	if after := at(2 * time.Second); both.opening(after) == 0 || long.Weapon.penalty(after) == 0 || short.Weapon.penalty(after) != 0 {
-		t.Errorf("2 s on, open: the fighter %v, the sword %v, the dagger %v; want the first two only", both.opening(after), long.Weapon.penalty(after), short.Weapon.penalty(after))
+	if after := at(2 * time.Second); both.opening(after, Opened) == 0 || long.Weapon.penalty(after, both) == 0 || short.Weapon.penalty(after, both) != 0 {
+		t.Errorf("2 s on, open: the fighter %v, the sword %v, the dagger %v; want the first two only", both.opening(after, Opened), long.Weapon.penalty(after, both), short.Weapon.penalty(after, both))
 	}
 
 	// A worn weapon still strikes worse, open or not.

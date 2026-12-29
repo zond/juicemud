@@ -31,7 +31,7 @@ text further down.
    over and on looking.
 4. **When a weapon is ready again.** A15, A16, and the entry in C on
    two defences that share a skill. Recovery is kept by skill and the
-   opening by item.
+   opening by item or part.
 5. **Picking the best attack or defence.** A21, A22, A23, B13. One
    rule for what a blow or a parry can be expected to do.
 6. **What lowers which roll.** A17, A49, B40, B43, and the entries in C on power.
@@ -74,8 +74,9 @@ bashes with the block skill, so a bash weakens the next block.
 Recommendation: decide whether recovery should be counted per item.
 
 **A16. Uneven edges of the opening (review).** Being open costs dodge
-but not footwork. A parried fist keeps its full parry, where a parried
-weapon does not. The marks on items are never removed, only overwritten.
+but not footwork. The marks on items are never removed, only
+overwritten. A mark does not follow the hand: a sword drawn into a
+parried fist's hand parries unopened.
 
 **A17. Bad condition lowers attack, parry and block but not speed,
 power or aim (review).** Too few hands lowers all six. Decided so, with no reason
@@ -105,7 +106,9 @@ wrong attack.
 
 **A22. A hurt hand can move the lead (review).** The main attack leaves
 out wear and tiredness so that the lead holds still, but a hurt hand
-raises the penalty for too few hands, which is counted.
+raises the penalty for too few hands, which is counted. Since step 49
+this holds for fists too: a scratch on the leading hand moves the lead
+to the other. The simulation finishes the blow under way first.
 
 **A23. Two ways to pick the best (review).** The main attack is picked by
 learnt skill and ignores condition and the opening. The weapon to parry
@@ -359,12 +362,13 @@ can expect the most damage from. With two equal weapons the left hand
 leads, because its name sorts first. And should aiming at a second target
 cost the leading attack too?
 
-**B43. A wounded hand punches at full strength (review).** A sword in
-a hand with half its health is missing half a hand: it pays the hand
-penalty and works harder. The fist of that hand pays nothing, and the
-hand penalty of a natural weapon is never used. Proposed: a natural
-weapon wants the one part it is on, so a hurt part is missing a share
-of it like any other weapon.
+**B43. A natural weapon takes no wear (review).** Since step 49 a
+natural weapon is held by the part it is on, for grip and for the
+opening after a parry. Wear is still left out: a punch that lands wears
+nothing, where a sword that lands is worn, and a natural weapon that
+blocks would take no harm. By the same rule the wear would be damage to
+the part. The built-in fist has no block and no wear setting, so
+nothing shows today.
 
 **B44. Repair by adding health does not work (review).** The design
 says repair is a script adding health. A blow to an item is also
@@ -473,8 +477,8 @@ before the script functions are built.
   but cannot be tested: nothing limits how many can reach one fighter.
 - There is no scenario for a fighter who starts wounded in the body.
 - Claims in the results of steps 19 to 21 that no test checks: reuse 0
-  makes being outnumbered worse, losing a hand costs the weapon, and a
-  parried fist opens only the body (review).
+  makes being outnumbered worse, and losing a hand costs the weapon
+  (review).
 - No fight-level test yet for protecting, multi targeting, a shield's
   load, or gear lasting a sensible number of fights (review).
 - Several scenarios are the same fight under two or three names, and the

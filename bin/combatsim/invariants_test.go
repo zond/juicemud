@@ -904,3 +904,31 @@ func TestAHairAtTheEdgeOfAReachDoesNotWorkTheMovementOutAnew(t *testing.T) {
 			a.look.Sub(look), pursuer.look.Sub(look), a.wish, wish)
 	}
 }
+
+// A hurt hand moves the lead to the other fist. The blow under way with
+// the hurt hand is finished first.
+func TestABlowUnderWayIsFinishedBeforeTheFighterChangesHands(t *testing.T) {
+	bare := holding("", "")
+	b := mustered(t, scenario{A: with(person("A", 10), bare), B: with(person("B", 10), bare), Start: 0.5})
+	a := b.teams[0][0]
+	if _, begun := a.blows["leftHand"]; a.main != "leftHand" || len(a.blows) != 1 || !begun {
+		t.Fatalf("a boxer in reach leads with %q and has begun %+v, want one blow with the left", a.main, a.blows)
+	}
+	begun := a.blows["leftHand"]
+	a.object.Unsafe.BodyParts = map[string]structs.BodyPartState{"leftHand": {Damage: 0.01}}
+	fresh, _ := a.object.Kit(b.ctx, a.held, a.worn, nil)
+	if lead, _ := a.object.MainAttack(b.ctx, fresh); lead != "rightHand" || len(fresh) != 2 {
+		t.Fatalf("with the left hand scratched the lead is %q of %v attacks; the check below shows nothing", lead, len(fresh))
+	}
+
+	b.plan()
+	if got, under := a.blows["leftHand"]; a.main != "leftHand" || !under || got != begun || len(a.blows) != 1 {
+		t.Errorf("with a blow under way the lead is %q and the blows %+v, want the left hand and its blow kept", a.main, a.blows)
+	}
+
+	delete(a.blows, "leftHand")
+	b.plan()
+	if _, begun := a.blows["rightHand"]; a.main != "rightHand" || len(a.blows) != 1 || !begun {
+		t.Errorf("with the blow done the lead is %q and the blows %+v, want the right hand and a blow begun with it", a.main, a.blows)
+	}
+}

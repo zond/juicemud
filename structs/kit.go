@@ -87,7 +87,13 @@ func (o *Object) weaponSources(ctx Context, cfg BodyConfig, held map[string]*Obj
 			holders[item] += o.working(cfg, partID)
 		case item == nil && part.NaturalAttack != "":
 			if weapon, found := ctx.ServerConfig().GetWeaponConfig(part.NaturalAttack); found {
-				sources = append(sources, weaponSource{part: partID, weapon: weapon, attacks: on(partID)})
+				// A natural weapon is held by the one part it is on.
+				missing := 1 - o.working(cfg, partID)
+				sources = append(sources, weaponSource{
+					part: partID, weapon: weapon, gear: Gear{Part: partID},
+					penalty: weapon.HandPenalty * missing, missing: missing,
+					attacks: on(partID),
+				})
 			}
 		}
 	}
@@ -146,7 +152,7 @@ func (o *Object) Kit(ctx Context, held map[string]*Object, worn map[string][]Arm
 	defences.Effort = cfg.effortUnder(heldLoad(ctx, held) + armourLoad(worn))
 	better := func(candidate, best Defence) bool {
 		return len(candidate.Skills) > 0 &&
-			(len(best.Skills) == 0 || candidate.Bonus-candidate.penalty(ctx) > best.Bonus-best.penalty(ctx))
+			(len(best.Skills) == 0 || candidate.Bonus-candidate.penalty(ctx, o) > best.Bonus-best.penalty(ctx, o))
 	}
 	for _, source := range o.weaponSources(ctx, cfg, held, aims) {
 		if attack, found := source.weapon.Attacks[source.weapon.Default]; found && source.attacks {

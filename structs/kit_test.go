@@ -574,7 +574,7 @@ func TestMainAttackIsTheOneTheFighterCanExpectMostFrom(t *testing.T) {
 	}
 	whole := sword
 	whole.Weapon = Gear{Item: &Object{Unsafe: &ObjectDO{ID: "blade", Health: 10, MaxHealth: 10}}}
-	whole.Weapon.Item.open(math.MaxUint64)
+	whole.Weapon.Item.open(Opened, math.MaxUint64)
 	if got := lead(even, map[string]Attack{"left": dagger, "right": whole}); got != "right" {
 		t.Errorf("with the sword just parried the lead is %q, want it kept on the sword", got)
 	}
@@ -687,5 +687,175 @@ func TestMainAttackIsNotTheOneThatNamesMostSkills(t *testing.T) {
 
 	if got, _ := who.MainAttack(kitContext(), attacks); got != "one" {
 		t.Errorf("at the same level in every skill the lead is %q, want the one that does more damage", got)
+	}
+}
+
+// A natural weapon is held by the part it is on: a hurt hand is a share
+// of a hand missing from its fist, as it is from a sword held in it.
+func TestAFistIsHeldByTheHandItIsOn(t *testing.T) {
+	ctx := kitContext()
+	fist, _ := ctx.ServerConfig().GetWeaponConfig("fist")
+	if fist.HandPenalty <= 0 {
+		t.Fatalf("the built-in fist has no hand penalty")
+	}
+	who := human()
+	who.Unsafe.BodyParts = map[string]BodyPartState{"rightHand": {Damage: 5}}
+
+	attacks, defences := who.Kit(ctx, nil, nil, nil)
+	if got := attacks["rightHand"]; !near(got.Penalty, fist.HandPenalty/2) || !near(got.Overwork, 0.5) || got.Weapon.Part != "rightHand" || got.Weapon.Item != nil {
+		t.Errorf("the fist of a hand with half its health: penalty %v, overwork %v, gear %+v; want %v, 0.5 and the hand as its part", got.Penalty, got.Overwork, got.Weapon, fist.HandPenalty/2)
+	}
+	if got := attacks["leftHand"]; got.Penalty != 0 || got.Overwork != 0 || got.Weapon.Part != "leftHand" {
+		t.Errorf("the fist of a whole hand: penalty %v, overwork %v, gear %+v; want 0, 0 and the hand as its part", got.Penalty, got.Overwork, got.Weapon)
+	}
+	if got := defences.Parry; got.Part != "leftHand" || !near(got.Bonus, fist.Parry.Bonus) || got.Overwork != 0 {
+		t.Errorf("parries with %+v, want the whole hand at the fist's own bonus", got)
+	}
+
+	// With the other hand gone the hurt one parries, at the same cost.
+	who.Unsafe.BodyParts["leftHand"] = BodyPartState{Damage: 10}
+	_, defences = who.Kit(ctx, nil, nil, nil)
+	if got := defences.Parry; got.Part != "rightHand" || !near(got.Bonus, fist.Parry.Bonus-fist.HandPenalty/2) || !near(got.Overwork, 0.5) {
+		t.Errorf("the hurt hand parries with %+v, want bonus %v and overwork 0.5", got, fist.Parry.Bonus-fist.HandPenalty/2)
+	}
+
+	// An arm with half its health makes half a hand too.
+	who.Unsafe.BodyParts = map[string]BodyPartState{"rightArm": {Damage: 10}}
+	attacks, _ = who.Kit(ctx, nil, nil, nil)
+	if got := attacks["rightHand"]; !near(got.Penalty, fist.HandPenalty/2) || !near(got.Overwork, 0.5) {
+		t.Errorf("the fist on an arm with half its health: penalty %v, overwork %v; want %v and 0.5", got.Penalty, got.Overwork, fist.HandPenalty/2)
+	}
+}
+
+// A parried punch knocks the hand out of line: that fist parries worse
+// for as long as the blow took. The other fist and the fighter's own
+// blows are as they were.
+func TestAParriedFistIsOpenOnItsHand(t *testing.T) {
+	now := time.Unix(1000, 0)
+	ctx := kitContext()
+	at := func(after time.Duration) Context { return newTestContext(ctx.ServerConfig(), now.Add(after)) }
+	skills := map[string]float32{"sword": 20, "parry": 20, "dodge": 20}
+	opening := DefaultCombatRules().Opening
+	guard := Defences{Parry: Defence{Skills: map[string]bool{"parry": true}}}
+	boxer := func() *Object {
+		o := fighter("a", 100, skills)
+		o.Unsafe.BodyConfigID = "humanoid"
+		return o
+	}
+	right, left := Gear{Part: "rightHand"}, Gear{Part: "leftHand"}
+	punch := *testSword
+	punch.Weapon = right
+
+	who := boxer()
+	took := 3 * time.Second
+	if r := punch.Resolve(Act(ctx), who, fighter("d", 100, skills), guard, Blow{Took: took}, 0, fixedRng(t, 0.1, 0.9)); r.StoppedBy != ParryPhase {
+		t.Fatalf("stopped by %q, want the parry", r.StoppedBy)
+	}
+	until := Stamp(now.Add(took)).Uint64()
+	if got := who.Unsafe.Effects[Opened+"/rightHand"].ExpiresAt; got != until || who.Unsafe.Effects[Opened].ExpiresAt != until || len(who.Unsafe.Effects) != 2 {
+		t.Fatalf("after a parried punch the marks are %+v, want the fighter and the right hand open for 3 s", who.Unsafe.Effects)
+	}
+	if got := right.penalty(ctx, who); got != opening {
+		t.Errorf("the parried fist loses %v levels, want %v", got, opening)
+	}
+	if got := left.penalty(ctx, who); got != 0 {
+		t.Errorf("the other fist loses %v levels, want 0", got)
+	}
+	if right.penalty(at(took-time.Millisecond), who) == 0 || right.penalty(at(took), who) != 0 {
+		t.Errorf("the fist is open for some other time than the blow took")
+	}
+
+	// The parry made with that fist is lowered by the opening, the one
+	// made with the other is not.
+	parried := func(defender *Object, with Gear) float64 {
+		defences := Defences{Parry: Defence{Skills: map[string]bool{"parry": true}, Gear: with}}
+		return testSword.Resolve(Act(ctx), fighter("e", 100, skills), defender, defences, paced(testSword), 0, fixedRng(t, 0.9, 0.5, 0, 0, 0, 0)).Removed[ParryPhase]
+	}
+	steady := parried(boxer(), right)
+	if got, want := parried(who, right), steady*math.Pow(10, -opening/10); !near(got, want) {
+		t.Errorf("a parry with the parried fist took %v, want %v", got, want)
+	}
+	if got := parried(who, left); !near(got, steady) {
+		t.Errorf("a parry with the other fist took %v, want %v as when not open", got, steady)
+	}
+
+	// The open fighter parries with the other fist.
+	if _, defences := who.Kit(ctx, nil, nil, nil); defences.Parry.Part != "leftHand" {
+		t.Errorf("the open fighter parries with %+v, want the fist that was not parried", defences.Parry.Gear)
+	}
+	if _, defences := boxer().Kit(ctx, nil, nil, nil); defences.Parry.Part != "leftHand" {
+		t.Fatalf("a fighter nobody parried parries with %+v; the check above shows nothing", defences.Parry.Gear)
+	}
+	mirrored := boxer()
+	leftPunch := punch
+	leftPunch.Weapon = left
+	if r := leftPunch.Resolve(Act(ctx), mirrored, fighter("d", 100, skills), guard, Blow{Took: took}, 0, fixedRng(t, 0.1, 0.9)); r.StoppedBy != ParryPhase {
+		t.Fatalf("stopped by %q, want the parry", r.StoppedBy)
+	}
+	if _, defences := mirrored.Kit(ctx, nil, nil, nil); defences.Parry.Part != "rightHand" {
+		t.Errorf("with the left fist parried the fighter parries with %+v, want the right", defences.Parry.Gear)
+	}
+
+	// With both fists open neither is better, and the first is kept.
+	if r := punch.Resolve(Act(ctx), mirrored, fighter("d", 100, skills), guard, Blow{Took: took}, 0, fixedRng(t, 0.1, 0.9)); r.StoppedBy != ParryPhase {
+		t.Fatalf("stopped by %q, want the parry", r.StoppedBy)
+	}
+	if _, defences := mirrored.Kit(ctx, nil, nil, nil); defences.Parry.Part != "leftHand" {
+		t.Errorf("with both fists parried the fighter parries with %+v, want the left as when neither was", defences.Parry.Gear)
+	}
+
+	// Their own blows with the parried fist are not lowered.
+	force := func(who *Object) float64 {
+		return punch.Resolve(Act(ctx), who, fighter("d", 100, nil), Defences{}, paced(&punch), 0, fixedRng(t, 0.5, 0, 0, 0, 0, 0)).Force
+	}
+	if got, want := force(who), force(boxer()); !near(got, want) {
+		t.Errorf("a punch with the parried fist has force %v, want the %v of one nobody parried", got, want)
+	}
+}
+
+// What a parry marks goes by what struck: an item is marked itself and
+// no part of its holder, and a missile marks nothing, natural or not.
+func TestAParryMarksTheWeaponThatStruck(t *testing.T) {
+	ctx := kitContext()
+	skills := map[string]float32{"sword": 20, "parry": 20}
+	guard := Defences{Parry: Defence{Skills: map[string]bool{"parry": true}}}
+	parried := func(with Attack) *Object {
+		t.Helper()
+		who := fighter("a", 100, skills)
+		if r := with.Resolve(Act(ctx), who, fighter("d", 100, skills), guard, Blow{Took: time.Second}, 0, fixedRng(t, 0.1, 0.9)); r.StoppedBy != ParryPhase {
+			t.Fatalf("stopped by %q, want the parry", r.StoppedBy)
+		}
+		return who
+	}
+
+	sword := *testSword
+	sword.Weapon = Gear{Item: item(10)}
+	who := parried(sword)
+	if _, open := who.Unsafe.Effects[Opened]; !open || len(who.Unsafe.Effects) != 1 {
+		t.Errorf("after a parried sword the fighter's marks are %+v, want only their own", who.Unsafe.Effects)
+	}
+	if _, open := sword.Weapon.Item.Unsafe.Effects[Opened]; !open || len(sword.Weapon.Item.Unsafe.Effects) != 1 {
+		t.Errorf("after a parried sword its marks are %+v, want the one opening", sword.Weapon.Item.Unsafe.Effects)
+	}
+
+	for name, gear := range map[string]Gear{"a spat stone": {Part: "head"}, "an arrow": {Item: item(10)}} {
+		shot := *testSword
+		shot.Missile, shot.Weapon = true, gear
+		if who := parried(shot); len(who.Unsafe.Effects) != 0 {
+			t.Errorf("after %s was parried the fighter's marks are %+v, want none", name, who.Unsafe.Effects)
+		}
+		if gear.Item != nil && len(gear.Item.Unsafe.Effects) != 0 {
+			t.Errorf("after %s was parried its marks are %+v, want none", name, gear.Item.Unsafe.Effects)
+		}
+	}
+
+	// Gear that is neither an item nor on a part has no opening of its
+	// own, whatever its holder's, and a parry marks only the fighter.
+	if bare := parried(*testSword); len(bare.Unsafe.Effects) != 1 {
+		t.Errorf("after a parried blow with no gear the marks are %+v, want only the fighter's own", bare.Unsafe.Effects)
+	}
+	who.open(Opened, math.MaxUint64)
+	if got := (Gear{}).penalty(ctx, who); got != 0 {
+		t.Errorf("gear that is nothing loses %v levels on an open fighter, want 0", got)
 	}
 }

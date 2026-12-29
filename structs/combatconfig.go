@@ -379,7 +379,8 @@ type WeaponConfig struct {
 	Load float64
 
 	// HandPenalty is how many levels every roll with the weapon loses for
-	// each holding part it wants and does not have.
+	// each holding part it wants and does not have. A natural weapon
+	// wants the one part it is on, whatever Hands says.
 	HandPenalty float64
 
 	// Parry and Block are how the weapon does each. One without skills
@@ -412,8 +413,9 @@ func DefaultWeaponConfigs() map[string]WeaponConfig {
 			Default: "punch",
 			// A hand can knock a blow aside, with difficulty. It cannot
 			// take one.
-			Pace:  1.5,
-			Parry: Defence{Skills: map[string]bool{"parry": true}, Bonus: -5},
+			Pace:        1.5,
+			HandPenalty: 3,
+			Parry:       Defence{Skills: map[string]bool{"parry": true}, Bonus: -5},
 			Attacks: map[string]Attack{
 				"punch": {
 					Skills:   map[string]bool{"unarmed": true},
