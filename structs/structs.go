@@ -78,18 +78,6 @@ type skillUse struct {
 	uses   float64
 	stated bool
 	until  int64
-	// began is when the work stated so far began, if that was before
-	// now: the skill has not rested since.
-	began int64
-}
-
-// restedAt is the time up to which the skill has rested: now, or when the
-// work of the action began if that was earlier.
-func (u *skillUse) restedAt(ctx Context) Timestamp {
-	if u.began != 0 {
-		return Timestamp(u.began)
-	}
-	return Stamp(ctx.Now())
 }
 
 // left is the share of the skill that is left right after the action so
@@ -138,42 +126,35 @@ func (a *Action) use(object string, skill *Skill) *skillUse {
 	return fresh
 }
 
-// work says that who did work in the action that these skills are rolled
-// for, over the stretch of time between from and to, counted from now.
-// The skills pay for the part of the stretch they have not paid for
-// already: a second of it is one use. A skill's LastUsedAt is then the
-// end of the work it has paid for, which can be after now.
+// work says that who does work in the action that these skills are rolled
+// for, from now and for the given time. The skills pay for the part of
+// it they have not paid for already: a second of it is one use. A
+// skill's LastUsedAt is then the end of the work it has paid for, which
+// can be after now.
 //
 // A skill keeps only that end, so all time before it counts as paid.
-// Work must be said in the order it was done: a stretch that ends before
-// one already said is free. And it only counts if the action also rolls
-// the skill.
+// That is why work is said ahead, when it begins, and never afterwards:
+// work said afterwards would be written off by any work said while it
+// went on. And it only counts if the action also rolls the skill.
 //
-// A roll made after work is said finds the skill as rested as it was when
-// that work began, so work that led up to now is said before its rolls.
+// overwork is how many times more work than plain work it is, on top:
+// that much of the time is added, whatever of it was paid already.
 //
-// overwork is how many times more work than plain work it was, on top:
-// that much of the stretch is added, whatever of it was paid already.
-//
-// It may come before or after the rolls that name the skills. A stretch
-// of no time says there was no work, and a roll for it then tires
-// nothing.
+// It may come before or after the rolls that name the skills. No time
+// says there is no work, and a roll for it then tires nothing.
 // Caller must hold write access to who.
-func (a *Action) work(who *Object, skills map[string]bool, from, to time.Duration, overwork float64) {
+func (a *Action) work(who *Object, skills map[string]bool, lasting time.Duration, overwork float64) {
 	now := Stamp(a.Now()).Nanoseconds()
 	for name := range skills {
 		skill := who.Unsafe.Skills[name]
 		skill.Name = name
 		use := a.use(who.Unsafe.ID, &skill)
-		start, end := max(now+from.Nanoseconds(), use.until), now+to.Nanoseconds()
+		start, end := max(now, use.until), now+lasting.Nanoseconds()
 		if end > start {
-			if use.began == 0 && start < now {
-				use.began = start
-			}
 			use.uses += time.Duration(end - start).Seconds()
 			use.until = end
 		}
-		use.uses += (to - from).Seconds() * overwork
+		use.uses += lasting.Seconds() * overwork
 		use.stated = true
 		if use.rolled {
 			skill.LastBase = use.left(a.ServerConfig().GetSkillConfig(name))
@@ -184,11 +165,10 @@ func (a *Action) work(who *Object, skills map[string]bool, from, to time.Duratio
 }
 
 // Act returns a context for one action: something done in one go that
-// takes several rolls, such as a blow rolled for its force, its power and
-// the time until the next. With it, each skill of each object is used
+// takes several rolls, such as a blow rolled for its force and its
+// power. With it, each skill of each object is used
 // once however many of the rolls name it. Every roll sees the skill as
-// rested as it was when the action began, or when its work began if that
-// was earlier, see Action.work, and the skill is forgotten and
+// rested as it was when the action began, and the skill is forgotten and
 // trained once: trained by the first roll that names it, against what
 // that roll is up against. Without it, a skill with a
 // recharge time is spent by the first roll and fails the second.
@@ -435,7 +415,7 @@ func (c *Challenge) CheckWithDetails(ctx Context, challenger *Object, targetID s
 		// The level the skill was rolled at: the roll has tired it since.
 		use := act.use(challenger.Unsafe.ID, &skill)
 		skill.LastUsedAt, skill.LastBase = use.lastUsedAt, use.lastBase
-		effective := skill.chargedPracticalLevel(ctx, Stamp(ctx.Now()), 0) + modifiers[name]
+		effective := skill.chargedPracticalLevel(ctx, 0) + modifiers[name]
 		// Use inverse of effective as weight (clamped to avoid division by zero/negative)
 		weight := 1.0 / math.Max(1, effective)
 		weights = append(weights, skillWeight{name, weight})
@@ -602,7 +582,7 @@ func (o *Object) effectiveSkills(ctx Context, skills map[string]bool, recovery S
 			o.Unsafe.Skills[name] = skill
 		}
 		skill.LastUsedAt, skill.LastBase = use.lastUsedAt, use.lastBase
-		sum += skill.chargedPracticalLevel(ctx, use.restedAt(ctx), recovery) + modifiers[name]
+		sum += skill.chargedPracticalLevel(ctx, recovery) + modifiers[name]
 	}
 
 	return sum / float64(len(skills))
@@ -677,7 +657,7 @@ func (o *Object) roll(ctx Context, skills map[string]bool, target string, precom
 		// Apply learning BEFORE updating LastUsedAt (learning uses time since last use)
 		// Recovery always happens (compensates for forgetting decay)
 		// Growth only happens if Learning is enabled
-		recovery, growth := skill.learningGains(ctx, use.restedAt(ctx), recoveryTime, opposingEffective)
+		recovery, growth := skill.learningGains(ctx, recoveryTime, opposingEffective)
 		skill.Practical += float32(recovery)
 		if o.Unsafe.Learning {
 			skill.Practical += float32(growth)
@@ -685,7 +665,7 @@ func (o *Object) roll(ctx Context, skills map[string]bool, target string, precom
 		}
 
 		// Update state after learning
-		use.coeff = skill.rechargeCoeff(ctx, use.restedAt(ctx), recoveryTime)
+		use.coeff = skill.rechargeCoeff(ctx, recoveryTime)
 		skill.LastBase = use.left(ctx.ServerConfig().GetSkillConfig(name))
 		skill.LastUsedAt = uint64(max(at.Nanoseconds(), use.until))
 
@@ -1199,9 +1179,9 @@ func (s *Skill) specificRecharge(at Timestamp, recharge SkillDuration) float64 {
 // Returns (recoveryGain, growthGain). Caller should:
 // - Add recoveryGain to Practical
 // - Add growthGain to both Practical and Theoretical
-func (s *Skill) learningGains(ctx Context, at Timestamp, recovery SkillDuration, challengeLevel float64) (recoveryGain, growthGain float64) {
+func (s *Skill) learningGains(ctx Context, recovery SkillDuration, challengeLevel float64) (recoveryGain, growthGain float64) {
 	// Use same recharge calculation as skill use (includes cumulative Reuse penalty)
-	rechargeCoeff := s.rechargeCoeff(ctx, at, recovery)
+	rechargeCoeff := s.rechargeCoeff(ctx, recovery)
 
 	// Part 1: Recovery (Practical → Theoretical)
 	// Recover proportional to gap, modified by recharge
@@ -1256,10 +1236,7 @@ func (s *Skill) practicalPostForget(ctx Context) float64 {
 // set how soon it can be used again: a heavy sword parries slower than a
 // dagger with the same skill. The longer one counts, so a quick weapon
 // cannot make a skill that tires recover faster.
-//
-// at is the time up to which the skill has rested: now, unless the work
-// it is used for began earlier.
-func (s *Skill) rechargeCoeff(ctx Context, at Timestamp, recovery SkillDuration) float64 {
+func (s *Skill) rechargeCoeff(ctx Context, recovery SkillDuration) float64 {
 	if s.LastUsedAt == 0 {
 		return 1.0
 	}
@@ -1270,16 +1247,15 @@ func (s *Skill) rechargeCoeff(ctx Context, at Timestamp, recovery SkillDuration)
 	if recovery == 0 {
 		return 1.0
 	}
-	rechargeCoeff := s.specificRecharge(at, recovery)
+	rechargeCoeff := s.specificRecharge(Stamp(ctx.Now()), recovery)
 	return float64(s.LastBase) + (1-float64(s.LastBase))*rechargeCoeff
 }
 
-// chargedPracticalLevel returns the skill's practical level with recharge penalty applied,
-// as of at.
+// chargedPracticalLevel returns the skill's practical level with recharge penalty applied.
 // effective = Practical + 10 * log10(rechargeCoeff)
 // Caller should ensure forgetting has been applied to Practical if needed.
-func (s *Skill) chargedPracticalLevel(ctx Context, at Timestamp, recovery SkillDuration) float64 {
-	rechargeCoeff := math.Max(MinValue, s.rechargeCoeff(ctx, at, recovery))
+func (s *Skill) chargedPracticalLevel(ctx Context, recovery SkillDuration) float64 {
+	rechargeCoeff := math.Max(MinValue, s.rechargeCoeff(ctx, recovery))
 	return float64(s.Practical) + 10*math.Log10(rechargeCoeff)
 }
 

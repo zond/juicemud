@@ -20,37 +20,34 @@ Many of the issues below are one problem seen from several sides. Each
 group here could be settled by one decision. The issues keep their own
 text further down.
 
-1. **The time a fighter has had to move in.** A45, A54, B25.
-   It is all the time since the fighter was last given any, so it can
-   hold a rest, and all of it counts as moving.
-2. **Breaking contact.** B20, B22, B26, B32, B35, B36, B37. What a struggle
+1. **Breaking contact.** B20, B22, B26, B35, B37, B39. What a struggle
    wins, how far one must get to be away, and what a caught runner can
    still do are one question: how does a fighter get out of reach?
-3. **One fighter, several opponents.** A31, A33, A58, A59, and the last
+2. **One fighter, several opponents.** A31, A33, A58, and the last
    lines of A32. Since step 42 fighters stand on a line and move once,
    but reach and who contests a distance still go by one opponent.
-4. **What trains a skill.** A50, A35, the "first roll
+3. **What trains a skill.** A50, A35, the "first roll
    trains" entry in C, and the entry in F on rolling a skill over and
    over.
-5. **When a weapon is ready again.** A15, A16, and the entry in C on
+4. **When a weapon is ready again.** A15, A16, and the entry in C on
    two defences that share a skill. Recovery is kept by skill and the
    opening by item.
-6. **Picking the best attack or defence.** A21, A22, A23, B13. One
+5. **Picking the best attack or defence.** A21, A22, A23, B13. One
    rule for what a blow or a parry can be expected to do.
-7. **What lowers which roll.** A17, A49, and the entries in C on power.
+6. **What lowers which roll.** A17, A49, and the entries in C on power.
    Condition, too few hands, load and tiredness each lower a
    different set of rolls, with no written reason.
-8. **Settings that surprise or hang.** A18, A27, A34, and in C the
-   entries on no pace, an outer band of 0, a reuse below 0 and unset
+7. **Settings that surprise or hang.** A18, A27, A34, and in C the
+   entries on no pace and no step, an outer band of 0, a reuse below 0 and unset
    numbers. One pass that gives each a default or refuses it.
-9. **Server wiring.** A12, A25, A28, the rest of A32, and the entries
+8. **Server wiring.** A12, A25, A28, the rest of A32, and the entries
     in F on what a server stores. To do when the server is wired,
     which comes last.
-10. **Tuning against the guesses.** B2, B4, B7, B10, B14, B16, B17,
+9. **Tuning against the guesses.** B2, B4, B7, B10, B14, B16, B17,
     B19, B38, and the numbers in C. Worth one pass when the rules above
     have stopped moving, not before.
 
-On their own: A3, A19, A20, A24, A26, A42, A44, A46, A52, A53, A55,
+On their own: A3, A19, A20, A24, A26, A44, A46, A52, A53, A54, A55,
 A56, A57, B24, the entries in C that are not numbers, the entry in F
 on challenges, and sections D and E.
 
@@ -147,9 +144,8 @@ that scripts are planned to get for travel has no function named.
 **A31. The move penalty knows nothing of standing still (review).** It
 is per metre since the last attack. An archer who ran 10 m and then
 stood for 4 s pays for all 10 m. The metres are also cleared by the
-other hand's attack. They are summed by the caller from each settling,
-beside the place and the clock that the line keeps: a caller who
-forgets has no move penalty.
+other hand's attack. They are summed by the caller from the places on
+the line: a caller who forgets has no move penalty.
 
 **A32. What the caller of the engine must do is not written in one
 place (review).** Not stated anywhere: `Resolve` settles only the
@@ -158,8 +154,8 @@ several, or flees, or has a missile in front; `Retreating` says
 whether the body can retreat and the simulator ignores it. The
 simulator also decides things the engine or the design should own: an
 archer standing still, who counts as a pursuer, when a fighter has got
-away, and that only the main attack settles the distance before it
-strikes. Old targets that no longer aim at a fleer still
+away, whom a fighter moves for, and when their movement is worked out
+again. Old targets that no longer aim at a fleer still
 hold them in the fight.
 
 **A33. Reach counts against one opponent only (review).** When the
@@ -176,39 +172,16 @@ further off. The sides are those the fighters came in from, and are not
 kept up as they move. Two fights that start apart in one room stand end
 to end, so that one pair is 3 m from the other and the far ones 9 m.
 
-**A59. Any pursuer's attack moves the one who flees (review).** Each
-pursuer's main attack settles the distance with the one fleeing, who
-then runs from that attacker with all the time they have had, also when
-another pursuer is nearer on the other side. And a pursuer who has just
-come onto the line cuts the time the one fleeing has against them to
-the time since they came, and the rest is then gone for the other
-pursuers too: a stream of newcomers holds a runner in place.
-
 **A34. Hurt feet slow running by skill name (review).** The body lists
 `running`. If a wizard names other skills in the speed setting, lame
 fighters run at full speed. A stored speed setting with only a pace
 also drops the built-in skill, so everyone runs alike.
 
 **A35. Should a side roll train its skill? (review)** The handicaps
-of an attack are rolled with every blow, and when a fighter takes up a
-weapon or a target, which trains their skills: multi wielding trains
-from each blow of the off hand, and once from a fist that never
-strikes. Two more things belong to the same question. Timing a
-new attack rolls its handicaps and speed though it may never be made:
-in 1,700 of 2,000 fights of sword and fist against a sword the fist
-never struck and still trained multi wielding. A handicap that names
-an effort skill then costs a second of work, since no work is said
-there. And a part that is out of reach still counts as attacking when
-the handicaps of the others are worked out, since the kit knows no
-distance.
-
-**A42. A run that ends in a struggle is rolled twice (review).** Each
-fighter rolls effort for the run and again for the struggle after it,
-and the winner of the struggle also rolls their speed a second time.
-The seconds are paid for once, so the stamina it costs is right.
-One effort roll and one speed roll for each fighter in a settling
-would be cheaper. One who flees from several also rolls effort and
-footwork once for each pursuer.
+of an attack are rolled each time a blow begins, which trains their
+skills: multi wielding trains from each blow of the off hand. And a
+part that is out of reach still counts as attacking when the handicaps
+of the others are worked out, since the kit knows no distance.
 
 **A44. Any use restarts the rest of a skill (review).** How much of a
 skill has come back grows with the square of the time since its last
@@ -216,14 +189,6 @@ use. So a use of a hundredth, halfway through a rest, leaves less at
 the end of the rest than no use would: 0.72 where it would have been
 1, from 0.5. A roll for work that took no time does the same. Work
 that tires by its seconds makes small uses common.
-
-**A45. A move after a rest is work for the whole rest (review).** A
-move or a struggle covers the time the fighter had to move in: all the
-time since the one they have moved up to. One who was last given time
-a minute ago, and then moves 1 mm, pays a minute of work, and since step 41 has not rested in
-it either. An attacker's time is used up at each of their main attacks. A
-defender's is not unless they contest, so one who stands for a minute
-under attack and then contests has the whole minute.
 
 **A46. A skill named for the effort and for the attack can tire less
 (review).** A sword skill with its own recharge time is one use a
@@ -237,14 +202,13 @@ see it, and a skill named for effort, with or without a recharge time
 of its own,
 and for a defence is busy for the defence until then.
 
-**A54. Work told out of order is free (review).** A skill keeps one
-time that it has paid up to, so all time before it counts as paid. One
-who wards off a blow of 2 s and, in the same instant, is found to have
-run for 5 s before it pays 7 uses if the run is settled first and 2 if
-the blow is. Since step 41 the
-seconds of work told late also count as rest: moves of 1 s and 5 s in
-one action leave 0.03 of a skill told the long one first, and 0.5 the
-other way.
+**A54. Work is paid for by one time (review).** A skill keeps one time
+that it has paid up to, so all time before it counts as paid. Moving is
+paid for ahead, for as long as the movement worked out is to last. One
+who is set moving anew before that has paid for work they did not do,
+and their next work is free for as long. So has one whose blow is
+given up for a new target. Warding off is paid for from when the blow
+lands, though the work was before it.
 
 **A57. Work is not rest for effort skills only (review).** Only the
 effort skills are told how long work took. A running or footwork skill
@@ -254,9 +218,9 @@ every time, where stamina set alike sinks to nothing. No reason is
 written for the difference.
 
 **A55. Warding off a missile is a second of work (review).** A blow
-warded off is work for the time the blow took, but an arrow
-has no such time: the shooter's is for reloading. So it is at most a
-second, a number of its own.
+warded off is work for the time the blow took, but an arrow's time is
+the shooter's own, for reloading. So it is at most the last second, a
+number of its own.
 
 **A49. Two ways to be more work (review).** A load of 1 makes the
 effort roll 3 levels harder and tires the skill no faster. A missing
@@ -318,34 +282,33 @@ plate, for a guess of 10% to 15%, which counted on a sidearm.
 gap.** An archer at 1.2 m who wants 15 m and wins the footwork can jump
 several metres while the loser stands, where one who flees gets a stride
 of 2 m. Two rules for breaking contact. Could both want to be just out
-of reach, and run from there? The same jump follows a chase to the
-edge of a reach: after 2 s of chasing the two are at 3.2 m, and after
-3 s and a lost struggle at 6.5 m, the quicker closer having stood still.
+of reach, and run from there?
 
-**B22. Fleeing is hard: 35% get away from an equal swordsman.** It was
-70%. The one fleeing must open 20 m on a pursuer who starts a step
-behind, so only a clearly better speed roll does it. The 20 m are a
-guess, and a shorter distance lets more away.
+**B22. 62% get away from an equal swordsman.** It was 35% until step
+45, and 70% before the running rules. A blow now takes its time to land
+after the pursuer catches up, and falls short if the runner has won the
+footwork and is out of reach by then. From two swords 9% get away, from
+three 3%. The 20 m to get away are a guess, and so is the step of 1.5
+seconds. A shorter step lets more away: 77% at 0.5 s and 58% at 3 s,
+in 400 fights each.
 
 **B37. A flight can go on without end (review).** In "flee: in mail
-from a sword" with stamina, about 3% of fights reach the 30 minute
+from a sword" with stamina, about 4% of fights reach the 30 minute
 limit. The distance swings: the pursuer catches up to 1.2 m and gets a
 few blows in, and the runner breaks away again, as far as 7 to 19 m,
 but never the 20 m it takes to be gone. Why is not known. In the table
 these fights are the "no result" column less the "escaped" column.
 
-**B35. A pursuer who wins a struggle can move away (review).** One who
-flees from 0.3 m wants 2.3, and the spear after them wants 2.5. They
-run to 2.3 and struggle. If the spear wins, it takes the distance
-towards its own 2.5, which helps the one fleeing.
+**B39. The loser of the footwork stands for a whole step.** The winner
+goes to where they won and both then wait until the 1.5 seconds are
+up, also when the winner got there in a tenth of a second. It keeps
+footwork from being rolled many times a second, but one who has lost
+cannot even turn to run.
 
-**B36. A closer who catches up keeps the distance for free (review).**
-One who runs down someone backing away stops at the distance they want,
-and the time left is dropped, though the one backing away is then inside
-their reach. A settling that starts there is a struggle the one backing
-away can win. Most fights where someone flees get here. It also makes a
-jump: against a reach of 3 m, a closer who wants 3.0 m holds it
-unopposed, and one who wants 2.9 m has to struggle for it.
+**B35. A pursuer who wins a struggle can move away (review).** One who
+flees from 0.3 m wants 2.3, and the spear after them wants 2.5. If the
+spear wins the footwork, it takes the distance towards its own 2.5,
+which helps the one fleeing.
 
 **B24. A simulated archer has two tactics only.** They stand, or they
 stand until the runner is nearer than 15 m and then back away. Others
@@ -353,12 +316,6 @@ are not simulated.
 
 **B26. One who has turned to run still parries, dodges and blocks at
 full strength.**
-
-**B25. In a chase both count as moving for all the time they have had.**
-A pursuer who has caught up, and one who backs to a distance they then
-hold, are counted as moving after that too. It matters for attacks that are
-worse on the move, and both pay effort for all of that time unless a
-blow has paid for it.
 
 **B7. Aiming at what armour leaves bare pays only for a trained aimer.**
 Against a mail shirt, where not aiming wins 36%, aiming at the head wins
@@ -378,12 +335,6 @@ arms, which we do not model.
 wielding.** It was 51% until step 44, when the off hand stopped moving
 the fighter. Whether 10 levels of using both hands should make up for
 the sword's reach is a guess either way.
-
-**B32. Closing is faster than backing when time is short (review).**
-The closing pace scales the won share of the gap, before the limit of
-speed and time. The backing pace scales the metres. With 0.1 s to move,
-closing covered 0.85 m and backing 0.59 m. It matters only for moves
-of a fraction of a second.
 
 **B13. A fighter cannot choose their main attack.** It is the one they
 can expect the most damage from. With two equal weapons the left hand
@@ -457,10 +408,10 @@ cost the leading attack too?
   line of 20 that costs the fighter four points. Accepted as one rule
   with no exception; say if the weapon's condition should be left out.
 - Two attacks of one weapon cannot be paced differently.
-- A weapon type with no pace attacks again at once, and a body with
-  retreat skills but no retreat pace steps back at once. Out of reach
-  either one hangs the fight: no time passes, so nobody moves (review,
-  seen with the retreat). A blow with no pace is also no work, even in
+- A weapon type with no pace lands its blows as they begin, without
+  end if the target is in reach, and a step of 0 or less in the combat
+  rules has movement worked out without end: no time passes (review,
+  seen with a step of 0). A blow with no pace is also no work, even in
   too few hands, and neither is warding it off. Give them a default, or refuse them, before the server
   is wired.
 - Damage, critical damage and critical share of weapons were set for
@@ -481,10 +432,11 @@ cost the leading attack too?
 
 ## E. Tests
 
-- Nothing tests the simulator's own bookkeeping for steps 25 and 26:
-  who is pressed, and who is given time to move in. Nor that one who
-  flees steps away from the nearest pursuer first.
-  Breaking each left every test passing (review).
+- An archer who starts with an arrow on the string pays the effort of
+  the draw in the simulator, though the first shot takes no time.
+- Nothing tests the simulator's choice of whose weapon presses a
+  fighter, nor that one who flees runs from the nearest pursuer
+  (review).
 - "More attackers help less after three or four" has evidence behind it
   but cannot be tested: nothing limits how many can reach one fighter.
 - There is no scenario for a fighter who starts wounded in the body.

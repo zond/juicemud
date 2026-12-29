@@ -132,15 +132,15 @@ Rolls are made at the moment of the action they affect:
 | Roll | When |
 |---|---|
 | Attack | Once per attack |
-| Footwork | Once each per main attack while either fighter is [pressed](#distance), unless both have the distance they want, neither has had time to move, or the target does not contest it. Two who want to move it the same way first run, and roll if that leaves one of them with time and the distance they want inside a reach. So does one who chases the other to the edge of their reach with time left. One who [flees](#fleeing) rolls the body's retreat skills in its place |
+| Footwork | Once each time the [movement](#distance) of two who contest a distance is worked out, if they do not want to go the same way and either is [pressed](#distance), and so at most once per step, 1.5 seconds. One who [flees](#fleeing) rolls the body's retreat skills in its place |
 | Parry, dodge, block | Once each per attack that reaches them |
-| Effort | Once per attack made, once per attack defended against, and once each time a fighter struggles over the distance or moves to change it, so twice for a run that ends in a struggle, if the body has an effort challenge. Each attack, parry or block with a weapon in too few hands counts for more |
+| Effort | Once when a blow begins, once per blow defended against, and once each time a fighter's [movement](#distance) is worked out and they move or struggle, if the body has an effort challenge. Each attack, parry or block with a weapon in too few hands counts for more |
 | Power | Once per blow that gets through, if the attack names power skills |
-| Speed | Once per attack or step back, to time the next one, and once when a fighter takes up a weapon or a target |
-| Movement speed | Once each time a fighter runs, and once when they move after winning a struggle |
+| Speed | Once when a blow begins, to time it |
+| Movement speed | Once each time a fighter's [movement](#distance) is worked out and they move |
 | Armour use | Once per layer, per hit that reaches it with a damage type the layer protects against |
-| Multi wielding | Once per attack, except the main one, made while attacking with more than one part, and once when the fighter takes up the weapon or a target |
-| Multi targeting | Once per attack, except the main one, made while aiming at more than one target, and once when the fighter takes up the weapon or a target |
+| Multi wielding | Once when a blow begins, except with the main attack, while attacking with more than one part |
+| Multi targeting | Once when a blow begins, except with the main attack, while aiming at more than one target |
 | Healing | Once per hit taken |
 | Stance | Once per attack made if the stance changes attacks, once per attack received if it changes a defence the fighter has, and once when the stance is taken |
 | Aim | Once per attack made while aiming at parts |
@@ -173,13 +173,14 @@ has no load: the body's own level is for fighting bare. A shield is carried
 while attacking and mail while parrying, so the one challenge is used for
 everything a fighter does in a fight.
 
-It is rolled once for every attack made, once for every blow defended
-against, however many defences the blow gets through, and once by each of
-the two every time they [struggle over the distance or move to change
-it](#distance). A step back out of a fight is one of those. What it costs
-comes off the roll it belongs to. Timing the
-next attack takes none. One roll covers all the defences against a
-blow: warding it off is one piece of work.
+It is rolled once for every blow, when it begins, once for
+every blow defended against, however many defences the blow gets
+through, and once by each fighter who [moves or struggles over the
+distance](#distance) each time their movement is worked out. What it
+costs comes off the roll it belongs to: for a blow, its attack roll.
+Timing a blow takes none. One
+roll covers all the defences against a blow: warding it off is one
+piece of work.
 
 It is a [requirement](#rolls), with a written penalty: how many levels
 being worn out can cost at most.
@@ -195,35 +196,34 @@ effort skills.
 
 | Work | The stretch it covers |
 |---|---|
-| A blow, for the attacker | From the blow until they can strike again, as [rolled](#timing) for that blow |
-| Warding off a blow | The same stretch as the blow |
-| Warding off a [missile](#missiles) | A second from the shot, or the time of the shot if that is less: it presses nobody, and the time is the shooter's own |
-| A move or a struggle over the distance | The time the fighter had for it, up to now, see [distance](#distance) |
+| A blow, for the attacker | From when it begins until it lands, as [rolled](#timing) when it begins |
+| Warding off a blow | From when it lands, for as long as the blow took |
+| Warding off a [missile](#missiles) | A second from when it lands, or the time of the shot if that is less: it presses nobody, and the time is the shooter's own |
+| Moving | From now for as long as the movement worked out now lasts, see [distance](#distance) |
+| A struggle over the distance | From now for a step, 1.5 seconds, for both |
 
 Standing at the distance one wants is no work.
 
 So a fighter in the thick of it tires by the clock, whatever they do in
-those seconds. A move between two blows is paid for with the blows, and
-so are an arrow between them and a second blow in the same instant.
+those seconds. A move during a blow is paid for once, and so are an
+arrow between two blows and a second blow in the same instant.
 Many opponents wear a fighter down by making the fight long and leaving
-no pause in it, not by each costing more. No blow counts a rest before
-it. A move can, if the caller hands the rest in as time to move in.
+no pause in it, not by each costing more.
 
-A blow is paid for ahead: one who strikes and then stops has paid for
-the time until they could have struck again. Stamina does not come back
-during work: not until a blow that is paid for has ended, and not in
-the seconds of a move, which is rolled for as rested as the fighter
-was when it began. That holds for the effort skills only, and for
-work told in the order it was done.
+A fighter remembers only the time they have paid up to, so all work is
+paid for ahead, from the moment it is rolled: a blow when it begins,
+moving when it is worked out, warding off when the blow lands. Stamina
+does not come back during work. One who is stopped early has paid for
+a little they did not do, and the next work they do is free for as
+long. That holds for the effort skills only.
 
-The time of a move is the time the fighter has had on the
-[line](#distance). It counts time they stood and did not fight, unless
-whoever runs the fight moves their time up. And a fighter remembers only
-the time they have paid up to, so work must be told in the order it was
-done: a move that ended before a blow already paid for is free.
+What tiredness costs a blow is rolled when it begins, with its time,
+and kept for the blow: it comes off the attack roll when it lands.
+Warding off is rolled when the blow lands, so a defender who did
+nothing else while it was on its way has rested for that time.
 
-An attack that cannot reach is not made, and nothing is rolled for it.
-Settling the distance before it is work like any other.
+A blow is not begun at a target out of reach, so nothing is rolled or
+paid for it. One that is begun and falls short was swung all the same.
 
 Stamina is an ordinary skill with a long recharge time, and a reuse near
 1, so that a second of work takes little of it. With the reuse of 0 that a skill
@@ -275,51 +275,64 @@ runs the fight can put a fighter anywhere else, behind someone for one.
 A script function for that is planned with the
 [server wiring](#build-list).
 
-Each fighter has a time they have moved up to, and has had the time
-since then to move in, but none from before the opponent came onto the
-line. One whose attack it is has used their time when the distance is
-settled, whether they moved or not. The other has used theirs if they
-contested the distance. So a fighter with two opponents moves once, not once
-for each.
+Where a fighter is on the line is worked out, not stored again and
+again. Each has a place, a speed and a time until which they move at
+it, so where they are at any moment takes no event. When two who are
+moving will be at a given distance is a division, so the moment a
+target comes into reach can be put in the [queue](#attacks-in-the-queue)
+ahead of time.
 
-A fighter's main attack starts by settling the distance. Their other
-attacks are made from where the fighter stands. Each of the two wants
-the best distance of their own main attack.
+A fighter moves for one opponent: the target of their main attack, or
+the nearest pursuer if they [flee](#fleeing). They want that opponent
+at the best distance of their main attack. Their other attacks are made
+from wherever that leaves them. Two *contest* a distance when each is
+the one the other moves for. Their movement is then worked out
+together.
 
-- If both already have the distance they want, nothing is rolled. Two
-  swordsmen spend effort on distance only to get to each other.
-- If the target is not contesting the distance with this attacker, the
-  attacker goes where they want.
-- While the distance is further or nearer than both want, both move to
-  change it, at their *speed*, and nothing is rolled for footwork. A
-  weapon is only in the way of someone its holder wants to keep off.
-  Where the first of them has what they want, inside a weapon's reach,
-  footwork decides what the time they have left is good for.
+Working out a fighter's movement rolls how they move from now on:
+
+- If both have the distance they want, nothing is rolled and nobody
+  moves. Two swordsmen spend effort on distance only to get to each
+  other.
 - A fighter is *pressed* while inside the [reach](#distance) of a weapon
   the opponent holds, unless it is a [missile](#missiles). If the two
-  want different things and either is pressed, footwork decides. Both roll their footwork skills.
-  The better roll moves the distance towards what that fighter wants: not
-  at all on an even result, nearly all the way on a much better one. The
-  defender can win, so a spear fighter can back away from each attack of a
-  knife fighter.
+  do not want to go the same way and either is pressed, footwork
+  decides. Both roll their footwork skills. The winner goes towards the
+  distance they want: not at all on an even result, nearly all the way
+  on a much better one. The loser stands. That holds for a *step*, 1.5
+  seconds, one number in the combat rules, and then it is rolled again.
+  Either can win, so a spear fighter can keep backing away from a knife
+  fighter.
 - A pressed fighter who wins and closes gets 80% as far. They do it
   inside the reach of the other's weapon, so a long weapon is easier to
   keep at its distance than to get inside of.
-- If the two want different things and neither is pressed, speed
-  decides with no footwork rolled: one closes and the other backs off,
-  and the quicker gains on the slower. So an archer who backs away from
-  a swordsman is caught, and nobody holds off a runner by footwork from
-  20 metres away. One who runs at a weapon whose holder backs away
-  stops at the edge of its reach: getting inside it is for footwork,
-  which decides for the time they have left.
-- Nobody gets further than their speed takes them in the time they
-  have had, so with no time gone nobody moves and nothing is rolled.
+- Otherwise nothing is in anybody's way, and each moves at their
+  *speed* towards the distance they want, with no footwork rolled. A
+  weapon is only in the way of someone its holder wants to keep off.
+  One who has the distance they want keeps it, as far as they are quick
+  enough. So an archer who backs away from a swordsman is caught if the
+  swordsman is quicker, and nobody holds off a runner by footwork from
+  20 metres away.
+- That movement lasts until the first of the two has the distance they
+  want, or one of them comes to the edge of a reach, and no longer than
+  a step. Then it is worked out again. One who runs at a weapon whose
+  holder backs away so stops at the edge of its reach: getting inside
+  it is for footwork.
+- If the opponent does not contest the distance with this fighter, the
+  fighter goes where they want, and the opponent keeps moving as they
+  were.
+
+A fighter's movement is worked out again when its time is up, when what
+they want changes, and when the one they move for was set moving anew.
+Nothing else touches it: a blow that lands moves nobody.
 
 Speed is one server setting: the skills rolled for it, `running` unless a
 wizard names others, and the metres per second of an even roll, 5.3,
 about what an armed man was measured to run. A better roll is faster and
 a worse one slower, by the [stretch](#rolls) rule. Backing away goes at
-70% of it, as running backwards was measured to. Hurrying is work: each fighter who moves rolls their
+70% of it, as running backwards was measured to. The speed is rolled
+each time a fighter's movement is worked out, and holds until the next
+time. Hurrying is work: each fighter who moves rolls their
 [effort](#effort), and what it costs comes off the speed roll. Scripts
 are planned to get the same roll, for travel or sprinting.
 
@@ -339,9 +352,10 @@ edge costs four times, 24 levels. So a weapon is nearly as good a little
 off its best distance and falls off quickly after that.
 
 The two sides are not alike. A weapon cannot hit what it cannot touch:
-beyond the outer edge no blow is struck, and the defender does not have
-to parry, dodge or block. Without that limit
-a hopeless stab from out of range still used up the defender's parry.
+no blow is begun at a target beyond the outer edge. A blow that was
+begun in reach and lands with the target beyond it falls short, and the
+defender does not have to parry, dodge or block. So stepping back out
+of reach is a defence of its own, and it costs the attacker the blow.
 Closer than the inner edge the attack is only worse and worse, since a
 cramped weapon can still be shortened, or cut with.
 
@@ -357,7 +371,7 @@ and with no outer band it reaches anywhere.
 The edge penalty, the two default band numbers, the closing pace, the
 backing pace, the defence penalty, the
 [opening after a parry](#phases), the [recovery](#timing) share, the
-two [stretch](#rolls) numbers and the start distance are the server's
+two [stretch](#rolls) numbers, the step and the start distance are the server's
 *combat rules*: a wizard
 can set them, and a server that sets none gets these values.
 
@@ -372,7 +386,7 @@ roll, so one useless foot is half the footwork and two are a quarter.
 A fighter with several attacks wants one distance, that of their main
 attack, and contests it with the target of that attack. A swordsman does
 not step in to punch: the fist waits until the fight is within its reach.
-While it waits it rolls nothing, and it comes due again after its pace.
+While it waits it rolls nothing.
 The main attack is the one the fighter can expect the most damage from:
 its written damage, critical damage included, at the level they have
 learnt its skills to, less what a bad grip costs. A dagger master leads
@@ -433,8 +447,8 @@ For parry, dodge and block the amount is a roll of the defender's skill.
   when it is longer than the skill's. A dodge is not made with a weapon. It
   can have a recovery time of its own, which no body type sets yet.
 - A parry that stops a blow outright leaves the attacker *open*: their
-  weapon is knocked out of line and they are off balance. Until their
-  next attack with that weapon is due they lose 3 levels off their dodge
+  weapon is knocked out of line and they are off balance. For as long as
+  the parried blow took to make, they lose 3 levels off their dodge
   and off every roll made with that weapon, so its parry and block.
   Anyone can use the opening, not only the one who parried. What they
   hold in the other hand is where it was, so a shield or second weapon
@@ -575,28 +589,35 @@ A weapon type has one number for how quick it is: its *pace*, the time one
 use of it takes. The same weight and length make a weapon slow to swing
 and slow to bring back, so the pace sets both:
 
-- Its attacks come one pace apart on an even roll. Each attack names
-  speed skills. They are rolled after the attack against its
-  [handling level](#weapons), and the result [stretches](#rolls) the
-  time to the next one: ten levels better is 21% sooner, ten worse 26%
-  later. What the attack's
-  [handicaps](#targets) cost, and the penalty for
-  [too few hands](#holding), come off the roll first.
+- A blow takes one pace from when it begins until it lands, on an even
+  roll. Each attack names speed skills. They are rolled when the blow
+  begins, against its [handling level](#weapons), and the result
+  [stretches](#rolls) the time: ten levels better is 21% sooner, ten
+  worse 26% later. What the attack's [handicaps](#targets) cost, and
+  the penalty for [too few hands](#holding), come off the roll first.
+  What the handicaps cost is kept for the blow, and comes off its
+  attack roll too when it lands. So is what its [effort](#effort)
+  roll costs.
+- A blow begins when the weapon is free and its target is in reach: when
+  the fight starts, when the target comes into reach, or when the last
+  blow with it has landed. It lands when its time is up, whatever has
+  happened since.
 - Its parry and block are at full strength two thirds of a pace after
   their last use, and [weaker sooner](#phases). A weapon is back on
   guard sooner than it strikes again. The two thirds is one number in
   the combat rules.
 
 The two work differently on purpose. An attacker chooses when to strike,
-so an attack waits. A defender does not choose when the blow comes, so a
+so an attack takes its time. A defender does not choose when the blow comes, so a
 defence can always be tried and is only weaker when hurried.
 
-One attack is one [action](skill-system.md#actions) for both fighters:
-every roll made for it, from settling the distance to the time until
-the next attack. A skill that several of those rolls name is used once:
-the weapon skill can be rolled for the force of a blow and again for its
-power, and a body that dodges with its footwork skill has it for the
-dodge after a struggle over the distance.
+A blow that lands is one [action](skill-system.md#actions) for both
+fighters: every roll made for it. A skill that several of those rolls
+name is used once: the weapon skill can be rolled for the force of a
+blow and again for its power. The next blow with the weapon, if it
+begins in the same instant, begins in the same action, so a skill named
+for the attack and for its speed is not found spent. Each working out
+of movement is an action of its own.
 
 The [work](#effort) in an action is paid for once: each piece pays for
 what the ones before it left unpaid.
@@ -605,11 +626,6 @@ Two attacks in the same instant are two actions. With two weapons, the
 second finds every skill the first used spent, if the skill has a
 [recharge time](skill-system.md): the weapon skill if they share it,
 and the skills of aiming, the stance and the handicaps.
-
-Steps [back out of a fight](#fleeing) are timed the same way, by a pace
-written on the body type. A step back is one action too: moving away
-from everyone who is after the fighter, and the time until the next
-step.
 
 ## Bodies
 
@@ -890,8 +906,8 @@ A plain attack uses one: the main weapon. A script can switch on more parts,
 and aim one of them elsewhere. How a player chooses is not designed; it
 belongs with [stances](#stances), aiming and guarding.
 
-Changing a part's target costs that part's tempo: its next attack is timed
-afresh.
+Changing a part's target costs that part's tempo: a blow it had begun
+is given up, and the next begins afresh.
 
 Doing several things at once is two skills, each with a challenge and a
 penalty on the body type:
@@ -923,13 +939,9 @@ A fighter leaves a fight by getting far enough away from everyone awake
 who aims at them. How far is set on the body type: 20 metres for a person.
 With nobody aiming at them, leaving costs nothing.
 
-Getting away is done in steps, each timed like an attack. A step settles
-the [distance](#distance) with each pursuer in turn, the nearest
-first. The one fleeing runs from that one, and has no time left to move
-in against the others: there the pursuers move, and the one fleeing can
-only hold them off by footwork. On a [line](#distance) a step away from
-one pursuer is a step towards any on the other side, so who is far
-enough is asked when all have moved.
+One who flees [moves](#distance) like anybody else, for the nearest
+pursuer: that is the one they run from. On a [line](#distance) a step
+away from one pursuer is a step towards any on the other side.
 
 - Inside the reach of the pursuer's weapon, the one fleeing backs away.
   They want to be one *stride* further off, 2 metres for a person. If
@@ -942,38 +954,36 @@ enough is asked when all have moved.
 
 A pursuer takes part only if the one fleeing is their target.
 
-A fighter who flees does not attack, and contests the distance with
-everybody, not one opponent. They still parry, dodge and block, and a
-[stance](#stances) that pays for defence with attack costs them
-nothing: guarding yourself is what one who runs does. Pursuers
-attack as usual, and each time a pursuer's main attack comes due it
-settles the distance again, so they can close in again. An attack from
-out of reach strikes no blow.
+A fighter who flees does not attack. They still parry, dodge and block,
+and a [stance](#stances) that pays for defence with attack costs them
+nothing: guarding yourself is what one who runs does. Pursuers move and
+attack as usual. A pursuer who catches up begins a blow, and it falls
+short if the one fleeing is out of reach again when it lands.
 
 Chasing someone into the next room, and moving in a fight for other
 reasons, are not designed.
 
 ### Attacks in the queue
 
-The next attack of each part is an event in the engine's event queue. When it
-comes due, Go code locks both fighters, works out the attack, rolls the speed
-for the next one and queues it. An attack that was out of reach was not
-made: its next try is queued one pace on, with no roll.
+A blow on its way is an event in the engine's event queue, at the time
+it lands. When it comes due, Go code locks both fighters and works out
+the blow. The other kind of event is a look at somebody's movement:
+when its time is up, or when a target comes into reach of a free
+weapon. After any event, the movement of those it concerns is worked
+out again and every blow that can begin is begun and queued.
 
 Stopping is a change of state, not a cancellation. An event that comes due
-and does not match the stored next-attack time is thrown away.
+and does not match what the fighter has stored is thrown away.
 
-When a part's target is dead or gone, that part stops. A target that is
-only out of the attack's [reach](#distance) is tried again. This is
-checked when its attack comes due, so nobody has to search for a dead
+When a part's target is dead or gone, that part stops. This is
+checked when its blow comes due, so nobody has to search for a dead
 fighter's attackers.
 
-Working out an attack does not know about the queue. The caller makes one
-[action](skill-system.md#actions), settles the distance in it if the
-attack is the fighter's main one, and resolves the attack in it. The functions take the fighters, the time and a source of
-randomness, and return a record of what happened and when the next attack
-is due. The server calls them from the queue. The simulation calls them
-from a plain loop. Settling a body is one more function of the same kind.
+Working out a blow does not know about the queue. The functions take
+the fighters, the time and a source of randomness, and return a record
+of what happened, or the time to look again. The server calls them from
+the queue. The simulation calls them from a plain loop. Settling a body
+is one more function of the same kind.
 
 ### Restarts
 
@@ -1240,14 +1250,15 @@ line on what its simulation showed and what changed because of it, under
 | 42 | Fighters stand on a line: one place each, and one clock for moving each | Can one flee from several, and does a duel stay as it was? | accepted |
 | 43 | Distances within a thousandth of a millimetre are the same, in the rules and not on the line | Does anything move? | accepted |
 | 44 | An attack out of reach rolls nothing, and only the main attack moves the fighter | Does a second weapon still pay? Do chases still end? | accepted |
+| 45 | Movement is rolled forwards: fighters move along the line at a speed, a blow begins in reach and lands when its time is up | Do ordinary fights stay as they were? What does it do to fleeing and to reach? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
 ### What exists
 
 - `structs/attack.go` has the attack with parry, dodge and block as phases,
-  the approach to the best distance by footwork or by running, missiles,
-  the speed and power rolls, and the quality function.
+  the blow that begins and lands, missiles, the speed and power rolls,
+  and the quality function.
 - `structs/combat.go` has hits on body parts and the checks for dead and
   unconscious, severing, wounds and healing. Critical hits, effort, the
   opening after a parry, armour layers and the wear on weapons, shields
@@ -1264,15 +1275,16 @@ line on what its simulation showed and what changed because of it, under
   handicaps for multi wielding and multi targeting. An object can store its
   weapon type and what each part holds, but nothing in the server sets them
   yet, and targets and attack times per part are not stored.
-- `structs/line.go` has the line the fighters stand on. The caller
-  keeps one for each fight, brings fighters onto it and takes them off,
-  and decides who contests a distance.
+- `structs/line.go` has the line the fighters are on and how they move
+  along it. The caller keeps one for each fight, brings fighters onto
+  it and takes them off, decides who contests a distance, and has each
+  fighter's movement worked out when it is time.
 - Body types name the skills for footwork and for backing out of a fight,
-  with the stride and the distance that is far enough. The caller times
-  the steps and decides when a fighter has got away. The caller also
-  tells each settling of a distance how long each has had to move, from
-  the line, and how far the other's weapon reaches, and each attack how far the
-  attacker has moved.
+  with the stride and the distance that is far enough. The caller
+  decides when a fighter has got away. The caller also tells each
+  working out of movement how far the other's weapon reaches, keeps
+  each blow from when it begins until it lands, and tells each blow how
+  far the attacker has moved.
 - Skill modifiers are in `structs/structs.go`. An object can store
   temporary effects. The only one the engine adds is the mark after a
   parried blow, and no effect type is built in.
@@ -3139,3 +3151,61 @@ fight is rolled anew, so a row moves by about 1.5 points by chance, and
   B37 in the [issues](combat-issues.md), went from 3.2% to 3.5% in mail
   at 2,000 fights, which is within chance.
 - Accepted.
+
+### Step 45: movement is rolled forwards
+
+Movement was worked out backwards: at each main attack the two were
+moved for the time they "had had". Between events nobody moved, an
+attack out of reach had to come due again to move its owner closer, and
+fleeing had a timer of its own. Now a fighter on the line has a speed
+and a time until which they move at it. Working out their movement
+rolls how they move from now on, and it is worked out again when its
+time is up, when they come to something that matters, or after a step
+of 1.5 seconds. A blow begins when the weapon is free and the target in
+reach, which rolls its time, and lands when that time is up. If the
+target has got out of reach by then, the blow falls short at the
+attacker's cost. All work is paid for ahead: a blow when it begins.
+
+2,000 fights each, against step 44. Chance moves a row by about 1.5
+points.
+
+| Fight | Step 44 | Now |
+|---|---|---|
+| Sword against sword | 49.4% | 50.4% |
+| Dagger against sword | 14.8% | 14.7% |
+| Spear against sword | 68.0% | 66.2% |
+| Spear against dagger | 67.8% | 70.2% |
+| Short spear against sword | 50.5% | 45.4% |
+| Two daggers against sword | 37.5% | 36.3% |
+| Sword and fist against sword | 49.0% | 52.1% |
+| Bow against sword, from 30 m | 57.0% | 61.0% |
+| Bow against spear, from 30 m | 59.0% | 66.1% |
+| Bow that backs away against sword, from 30 m | 37.6% | 34.0% |
+| Flee from a sword, escapes | 35.5% | 61.6% |
+| Flee from a dagger, escapes | 28.4% | 50.3% |
+| Flee from a sword, 5 better footwork, escapes | 60.4% | 97.4% |
+| Flee from two swords, escapes | 5.3% | 8.8% |
+| Flee from three swords, escapes | 2.2% | 3.1% |
+| Flee from three swords, 5 better footwork, escapes | 3.0% | 19.9% |
+| Flee in mail from a sword, with stamina, escapes | 65.5% | 85.2% |
+
+- Most fights stayed near where they were. Of 250 rows, A's wins moved
+  by 3 points or more in 45 and by 5 or more in 8, and escapes by 3 or
+  more in 20. Outside fleeing the largest are a short spear against a
+  sword, 50.5% to 45.4%, a spear against a sword with legs that can be
+  hurt, 70.4% to 63.6%, and a bow against a spear.
+- Fleeing from one pursuer is nearly twice as easy. A pursuer who
+  catches up begins a blow, and it takes its time to land. A runner who
+  wins the next footwork is out of reach by then and the blow falls
+  short. Before, catching up and striking were the same instant. A
+  plain runner still seldom gets away from several, but one with better
+  footwork does far more often. See B22 in the
+  [issues](combat-issues.md).
+- An archer does better against one who must run 30 m to them. The
+  likely reason: the runner's first blow begins on arrival and lands a
+  blow's time later, where it used to land on arrival.
+- An archer who backs away loses more, and the fight takes twice as
+  long. Why has not been looked into.
+- The time a fighter has had to move in is gone, and with it the first
+  group of the issue list. Fleeing is no longer a mechanism of its own:
+  one who flees wants to be far away, and moves like anybody else.

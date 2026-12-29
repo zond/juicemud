@@ -14,7 +14,7 @@ func TestAttackCanBeHarderToDefendAgainstInOnePhase(t *testing.T) {
 	arrow := *testSword
 	arrow.DefencePenalty = map[string]float64{ParryPhase: 10}
 
-	got := arrow.Resolve(Act(ctx), attacker, defender, defences, 0, fixedRng(t, 0.5, 0.5, 0.5, 0))
+	got := arrow.Resolve(Act(ctx), attacker, defender, defences, paced(&arrow), 0, fixedRng(t, 0.5, 0.5, 0.5, 0))
 
 	if !near(got.Removed[ParryPhase], 0.5) || !near(got.Removed[DodgePhase], 5) {
 		t.Errorf("got removed %v, want parry 0.5 (ten levels down) and dodge 5 (untouched)", got.Removed)
@@ -26,7 +26,7 @@ func TestAttackIsWorseForEachMetreMoved(t *testing.T) {
 	force := func(moved float64) float64 {
 		shot := *testSword
 		shot.MovePenalty, shot.Moved = 2, moved
-		return shot.Resolve(Act(ctx), fighter("a", 100, map[string]float32{"sword": 20}), fighter("d", 100, nil), Defences{}, 0, fixedRng(t, 0.5, 0, 0)).Force
+		return shot.Resolve(Act(ctx), fighter("a", 100, map[string]float32{"sword": 20}), fighter("d", 100, nil), Defences{}, paced(&shot), 0, fixedRng(t, 0.5, 0, 0)).Force
 	}
 	if got := force(0); !near(got, 50) {
 		t.Errorf("standing still: force %v, want 50", got)
@@ -37,7 +37,7 @@ func TestAttackIsWorseForEachMetreMoved(t *testing.T) {
 	}
 	plain := *testSword
 	plain.Moved = 5
-	if got := plain.Resolve(Act(ctx), fighter("a", 100, map[string]float32{"sword": 20}), fighter("d", 100, nil), Defences{}, 0, fixedRng(t, 0.5, 0, 0)).Force; !near(got, 50) {
+	if got := plain.Resolve(Act(ctx), fighter("a", 100, map[string]float32{"sword": 20}), fighter("d", 100, nil), Defences{}, paced(&plain), 0, fixedRng(t, 0.5, 0, 0)).Force; !near(got, 50) {
 		t.Errorf("an attack with no move penalty: force %v after moving, want 50", got)
 	}
 }
@@ -93,48 +93,31 @@ func TestSpeedIsStoredWithTheServerConfig(t *testing.T) {
 	}
 }
 
-func TestApproachGoesNoFurtherThanSpeedAllows(t *testing.T) {
-	config := testConfig()
-	config.SetSpeed(Speed{Pace: 4}) // No skills, so the roll counts as even.
-	ctx := newTestContext(config, time.Unix(1000, 0))
+func TestOneLookGoesNoFurtherThanSpeedAllows(t *testing.T) {
+	step := DefaultCombatRules().Step.Duration().Seconds()
+	// walk is where one look leaves the two if nobody looks again, at a
+	// speed of 4 m/s that rolls nothing.
 	walk := func(mine, theirs Footing, from float64, rolls ...float64) float64 {
-		attacker := fighter("a", 100, map[string]float32{"footwork": 10})
-		defender := fighter("d", 100, map[string]float32{"footwork": 10})
-		return Approach(Act(ctx), attacker, defender, mine, theirs, from, fixedRng(t, rolls...)).Distance
+		f := face(t, from)
+		f.config.SetSpeed(Speed{Pace: 4})
+		f.move(0, mine, theirs, rolls...)
+		return f.distance(time.Minute)
 	}
-	in := func(distance float64, d time.Duration) Footing {
-		return Footing{Skills: testFootwork, Distance: distance, Time: d}
-	}
-	pressed := func(distance float64, d time.Duration) Footing {
-		return Footing{Skills: testFootwork, Distance: distance, Time: d, Reach: inReach}
-	}
-
-	// One who wins the struggle with no time to move in does not move.
-	if got := walk(pressed(1, 0), pressed(30, time.Second), 20, 0.75, 0.25); got != 20 {
-		t.Errorf("a won struggle with no time to move ended at %v, want 20", got)
-	}
-	if got := walk(in(1, 0), Footing{}, 20); got != 20 {
-		t.Errorf("closing uncontested with no time to move ended at %v, want 20", got)
-	}
-	// Nobody in the way: two seconds at 4 m/s.
-	if got := walk(in(1, 2*time.Second), Footing{}, 30); !near(got, 22) {
-		t.Errorf("closing uncontested for 2 s ended at %v, want 22", got)
-	}
-	// With time enough the fighter stops where they want to be.
-	if got := walk(in(1, time.Minute), Footing{}, 30); !near(got, 1) {
-		t.Errorf("closing uncontested for a minute ended at %v, want 1", got)
+	// Nobody in the way: one step of time at 4 m/s.
+	if got, want := walk(wanting(1), Footing{}, 30), 30-4*step; !near(got, want) {
+		t.Errorf("closing uncontested ended at %v, want %v", got, want)
 	}
 	// Backing away goes at the backing pace.
-	if got, want := walk(in(30, 2*time.Second), Footing{}, 1), 1+8*DefaultCombatRules().BackingPace; !near(got, want) {
-		t.Errorf("backing uncontested for 2 s ended at %v, want %v", got, want)
+	if got, want := walk(wanting(30), Footing{}, 1), 1+4*step*DefaultCombatRules().BackingPace; !near(got, want) {
+		t.Errorf("backing uncontested ended at %v, want %v", got, want)
 	}
-	// A won struggle that would close half of 29 m closes what one second
+	// A won struggle that would close 40% of 29 m closes what the step
 	// allows.
-	if got := walk(pressed(1, time.Second), pressed(30, time.Second), 30, 0.75, 0.25); !near(got, 26) {
-		t.Errorf("a won struggle with 1 s to move ended at %v, want 26", got)
+	if got, want := walk(pressedWanting(1), pressedWanting(30), 30, 0.75, 0.25), 30-4*step; !near(got, want) {
+		t.Errorf("a won struggle ended at %v, want %v", got, want)
 	}
-	// The defender who wins is held to their own time.
-	if got := walk(pressed(30, time.Second), pressed(1, time.Second), 30, 0.25, 0.75); !near(got, 26) {
-		t.Errorf("a struggle won by the defender with 1 s to move ended at %v, want 26", got)
+	// So does one that the other wins.
+	if got, want := walk(pressedWanting(30), pressedWanting(1), 30, 0.25, 0.75), 30-4*step; !near(got, want) {
+		t.Errorf("a struggle won by the other ended at %v, want %v", got, want)
 	}
 }

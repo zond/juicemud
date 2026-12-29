@@ -11,6 +11,7 @@ import (
 	"io"
 	"log"
 	"maps"
+	"math"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
@@ -77,13 +78,10 @@ type side struct {
 	Spent map[string]float32
 }
 
-// stepBack is the key of the timer for a fleeing fighter's next step.
-const stepBack = "step back"
-
 // footing is how the fighter contests distance with an opponent now at
 // distance: for the best distance of its main attack, or to get further
-// away if it flees. since is how long the fighter has had to move in.
-func (f *fighter) footing(ctx *simContext, opponent *fighter, distance float64, since time.Duration) structs.Footing {
+// away if it flees.
+func (f *fighter) footing(ctx *simContext, opponent *fighter, distance float64) structs.Footing {
 	threat, armed := opponent.attacks[opponent.main]
 	var footing structs.Footing
 	if armed {
@@ -98,21 +96,11 @@ func (f *fighter) footing(ctx *simContext, opponent *fighter, distance float64, 
 		// One who kites stands only until the target is nearer than the
 		// attack's best distance, and then backs away.
 		if attack.MovePenalty > 0 && attack.Reaches(ctx, distance) && !(f.Kites && distance < structs.Within(attack.Distance, distance)) {
-			footing.Skills, footing.Distance, since = nil, distance, 0
+			footing.Skills, footing.Distance = nil, distance
 		}
 	}
-	footing.Effort, footing.Time = f.defences.Effort, since
+	footing.Effort = f.defences.Effort
 	return footing
-}
-
-// contesting is the fighter's footing against one opponent. A fighter
-// contests the distance with the target of its main attack only, and one
-// who flees with everybody.
-func (f *fighter) contesting(ctx *simContext, opponent *fighter, distance float64, since time.Duration) structs.Footing {
-	if f.fleeing || f.contests() == opponent {
-		return f.footing(ctx, opponent, distance, since)
-	}
-	return structs.Footing{}
 }
 
 // contests is the one opponent the fighter contests distance with: the
@@ -121,9 +109,10 @@ func (f *fighter) contests() *fighter {
 	return f.targets[f.main]
 }
 
-// ready works out whom the fighter attacks and with what right now, and
-// times the first use of every attack that is new or newly aimed.
-func (f *fighter) ready(ctx *simContext, enemies []*fighter, rng *rand.Rand) {
+// ready works out whom the fighter attacks and with what right now. A blow
+// with a part that no longer attacks, or attacks with something else, is
+// given up.
+func (f *fighter) ready(ctx *simContext, enemies []*fighter) {
 	f.attacks = map[string]structs.Attack{}
 	candidates := worthAttacking(ctx, enemies)
 	awake := !f.object.Unconscious(ctx)
@@ -135,22 +124,10 @@ func (f *fighter) ready(ctx *simContext, enemies []*fighter, rng *rand.Rand) {
 		f.attacks = f.kit(ctx, candidates)
 	}
 	f.main, _ = f.object.MainAttack(ctx, f.attacks)
-	maps.DeleteFunc(f.nexts, func(key string, _ time.Time) bool {
-		_, found := f.attacks[key]
-		return !found && !(key == stepBack && f.fleeing)
+	maps.DeleteFunc(f.blows, func(key string, begun blow) bool {
+		attack, found := f.attacks[key]
+		return !found || attack.Weapon.Item != begun.with
 	})
-	if _, timed := f.nexts[stepBack]; f.fleeing && !timed {
-		f.nexts[stepBack] = ctx.now.Add(f.retreat(ctx).Interval(structs.Act(ctx), f.object, rng))
-	}
-	for _, key := range slices.Sorted(maps.Keys(f.attacks)) {
-		if _, timed := f.nexts[key]; !timed {
-			attack := f.attacks[key]
-			f.nexts[key] = ctx.now.Add(attack.Interval(structs.Act(ctx), f.object, f.targets[key].Name, rng))
-			if f.Drawn && ctx.now.Equal(ctx.start) {
-				f.nexts[key] = ctx.now
-			}
-		}
-	}
 }
 
 func (f *fighter) retreat(ctx *simContext) structs.Retreat {
@@ -201,15 +178,15 @@ func (f *fighter) aim(key string, candidates []*fighter, n int) *fighter {
 		n = 0
 	}
 	f.targets[key] = candidates[(f.slot+n)%len(candidates)]
-	delete(f.nexts, key)
+	delete(f.blows, key)
 	return f.targets[key]
 }
 
-// nextAttack returns the key and time of the fighter's earliest attack.
-func (f *fighter) nextAttack() (key string, at time.Time, found bool) {
-	for _, candidate := range slices.Sorted(maps.Keys(f.nexts)) {
-		if !found || f.nexts[candidate].Before(at) {
-			key, at, found = candidate, f.nexts[candidate], true
+// nextBlow returns the key and landing time of the fighter's earliest blow.
+func (f *fighter) nextBlow() (key string, at time.Time, found bool) {
+	for _, candidate := range slices.Sorted(maps.Keys(f.blows)) {
+		if !found || f.blows[candidate].lands.Before(at) {
+			key, at, found = candidate, f.blows[candidate].lands, true
 		}
 	}
 	return key, at, found
@@ -235,6 +212,24 @@ type scenario struct {
 	Effort structs.Requirement
 }
 
+// blow is a blow on its way, and when it lands.
+type blow struct {
+	structs.Blow
+	lands time.Time
+	// with is the item the blow is made with, nil for a bare part.
+	with *structs.Object
+}
+
+// wish is what decides how a fighter moves: whom they move for, and how.
+type wish struct {
+	partner                   *fighter
+	fleeing, contests, turned bool
+	// distance is the best distance of the main attack of one who does
+	// not flee, and reach how far the partner's weapon reaches. One who
+	// flees wants something new wherever they are, and is always moving.
+	distance, reach float64
+}
+
 // fighter is a side in one running fight.
 type fighter struct {
 	side
@@ -246,13 +241,23 @@ type fighter struct {
 	worn map[string][]structs.Armour
 	// defences is what the fighter defends with right now.
 	defences structs.Defences
-	// attacks is what the fighter can attack with right now, and nexts when
-	// each is next due, by the body part that attacks.
+	// attacks is what the fighter can attack with right now, and blows
+	// the blows they have begun, by the body part that attacks. drew are
+	// the parts that have begun one.
 	attacks map[string]structs.Attack
-	nexts   map[string]time.Time
+	blows   map[string]blow
+	drew    map[string]bool
+	// landed holds the action of each blow that landed in this instant,
+	// for the next blow with that weapon to begin in, see Attack.Begin.
+	landed map[string]*structs.Action
 	// moved is how many metres the fighter has moved since their last
-	// attack.
+	// attack, up to where they were seen at.
 	moved float64
+	at    float64
+	// wish is what the fighter's movement was last worked out for, and
+	// look when it must be worked out again, see structs.Line.Move.
+	wish wish
+	look time.Time
 	// main is the part the fighter leads with, if they have an attack.
 	main string
 	// targets is whom each attack is aimed at.
@@ -298,7 +303,7 @@ func newFighter(s side, team, slot int) *fighter {
 	for name, level := range s.Skills {
 		o.Unsafe.Skills[name] = structs.Skill{Name: name, Practical: level, Theoretical: level}
 	}
-	f := &fighter{side: s, object: o, team: team, slot: slot, nexts: map[string]time.Time{}, targets: map[string]*fighter{}}
+	f := &fighter{side: s, object: o, team: team, slot: slot, blows: map[string]blow{}, drew: map[string]bool{}, landed: map[string]*structs.Action{}, targets: map[string]*fighter{}}
 	f.equip()
 	return f
 }
@@ -487,56 +492,57 @@ func (f *fighter) tire(at time.Time) {
 	}
 }
 
+// run plays the fight as a row of events: a blow lands, or somebody's
+// movement needs looking at. Between two events everybody moves as the
+// line says, and nothing is looked at.
 func (b *battle) run() {
 	for !b.finished() {
-		attacker, key := b.next()
-		if attacker == nil || attacker.nexts[key].Sub(b.ctx.start) > fightLimit {
+		if !b.plan() {
+			continue
+		}
+		at, attacker, key := b.next()
+		if at.IsZero() || at.Sub(b.ctx.start) > fightLimit {
 			b.result.Duration = fightLimit
 			fmt.Fprintf(b.out, "no result after %v\n", fightLimit)
 			return
 		}
-		b.ctx.now = attacker.nexts[key]
+		b.ctx.now = at
 		b.result.Duration = b.ctx.now.Sub(b.ctx.start)
-		switch {
-		case b.bleed():
-		case key == stepBack:
-			b.stepBack(attacker)
-		default:
+		b.walked()
+		if !b.bleed() && attacker != nil {
 			b.strike(attacker, key)
 		}
 	}
 }
 
-// next returns whoever attacks next and with which of their attacks, or nil
-// if nobody can attack. A tie is settled by the rng so no side is favoured.
-func (b *battle) next() (*fighter, string) {
+// next returns the time of the next event, and whose blow lands then and
+// with what, if it is a blow. A tie between blows is settled by the rng so
+// no side is favoured. No time means nothing will happen any more.
+func (b *battle) next() (time.Time, *fighter, string) {
 	var tied []*fighter
 	var keys []string
 	var at time.Time
-	for team, fighters := range b.teams {
-		for _, f := range fighters {
-			f.ready(b.ctx, b.teams[1-team], b.rng)
-			if target := f.contests(); target != nil {
-				b.meet(f, target)
-			}
-			key, due, found := f.nextAttack()
-			switch {
-			case !found:
-			case len(tied) == 0 || due.Before(at):
-				tied, keys, at = []*fighter{f}, []string{key}, due
-			case due.Equal(at):
-				tied, keys = append(tied, f), append(keys, key)
-			}
+	for _, f := range slices.Concat(b.teams[0], b.teams[1]) {
+		key, due, found := f.nextBlow()
+		switch {
+		case !found:
+		case len(tied) == 0 || due.Before(at):
+			tied, keys, at = []*fighter{f}, []string{key}, due
+		case due.Equal(at):
+			tied, keys = append(tied, f), append(keys, key)
 		}
+	}
+	if look := b.horizon(); !look.IsZero() && (len(tied) == 0 || look.Before(at)) {
+		return look, nil, ""
 	}
 	switch len(tied) {
 	case 0:
-		return nil, ""
+		return at, nil, ""
 	case 1:
-		return tied[0], keys[0]
+		return at, tied[0], keys[0]
 	}
 	n := b.rng.IntN(len(tied))
-	return tied[n], keys[n]
+	return at, tied[n], keys[n]
 }
 
 // bleed brings every body up to date and reports whether anyone bled to
@@ -600,8 +606,7 @@ func (b *battle) apart() float64 {
 	return cmp.Or(b.sc.Start, b.ctx.config.GetCombatRules().Start)
 }
 
-// meet brings a fighter onto the line when they pick a target, so that
-// they have the time until their first blow to move in. They come in
+// meet brings a fighter onto the line when they pick a target. They come in
 // opposite the target. If the target is not there yet, they come in
 // opposite one of the target's team who is: the line cannot know that a
 // team stands together, so the scenario says so.
@@ -615,7 +620,10 @@ func (b *battle) meet(f, target *fighter) {
 			}
 		}
 	}
-	b.line.Join(b.ctx, f.object.Unsafe.ID, other.object.Unsafe.ID, b.apart())
+	if _, found := b.line[f.object.Unsafe.ID]; !found {
+		b.line.Join(b.ctx, f.object.Unsafe.ID, other.object.Unsafe.ID, b.apart())
+		f.at = b.line.At(b.ctx, f.object.Unsafe.ID)
+	}
 }
 
 // distance is how far apart two fighters are. One who is not yet on the
@@ -623,28 +631,24 @@ func (b *battle) meet(f, target *fighter) {
 func (b *battle) distance(x, y *fighter) float64 {
 	b.line.Join(b.ctx, x.object.Unsafe.ID, y.object.Unsafe.ID, b.apart())
 	b.line.Join(b.ctx, y.object.Unsafe.ID, x.object.Unsafe.ID, b.apart())
-	return b.line.Distance(x.object.Unsafe.ID, y.object.Unsafe.ID)
+	return b.line.Distance(b.ctx, x.object.Unsafe.ID, y.object.Unsafe.ID)
 }
 
-// approach settles the distance between mover and other, and returns it.
-// act is the action the move is part of: the attack or the step back it is
-// made for.
-func (b *battle) approach(act *structs.Action, mover, other *fighter) float64 {
-	before := b.distance(mover, other)
-	mine := mover.footing(b.ctx, other, before, b.line.Had(b.ctx, mover.object.Unsafe.ID, other.object.Unsafe.ID))
-	theirs := other.contesting(b.ctx, mover, before, b.line.Had(b.ctx, other.object.Unsafe.ID, mover.object.Unsafe.ID))
-	moved := b.line.Approach(act, mover.object, other.object, mine, theirs, b.rng)
-	mover.moved += moved.Attacker
-	other.moved += moved.Defender
-	return moved.Distance
+// walked adds how far everybody has moved since they were last seen to
+// the metres they have moved since their last attack. Nobody turns
+// between two events, so the difference of two places is the way gone.
+func (b *battle) walked() {
+	for _, f := range slices.Concat(b.teams[0], b.teams[1]) {
+		if _, found := b.line[f.object.Unsafe.ID]; found {
+			at := b.line.At(b.ctx, f.object.Unsafe.ID)
+			f.moved, f.at = f.moved+math.Abs(at-f.at), at
+		}
+	}
 }
 
-// stepBack is one step of a fleeing fighter away from everyone awake who
-// aims at them, the nearest first: that is the one they run from. Once all
-// of them are far enough away, the fighter is gone.
-func (b *battle) stepBack(f *fighter) {
-	retreat := f.retreat(b.ctx)
-	act := structs.Act(b.ctx)
+// pursuers are those awake who aim at a fleeing fighter, the nearest
+// first: that is the one they run from.
+func (b *battle) pursuers(f *fighter) []*fighter {
 	var pursuers []*fighter
 	for _, enemy := range b.teams[1-f.team] {
 		if slices.Contains(slices.Collect(maps.Values(enemy.targets)), f) && len(enemy.attacks) > 0 {
@@ -654,51 +658,225 @@ func (b *battle) stepBack(f *fighter) {
 	slices.SortStableFunc(pursuers, func(x, y *fighter) int {
 		return cmp.Compare(structs.Within(b.distance(f, x), b.distance(f, y)), b.distance(f, y))
 	})
-	for _, enemy := range pursuers {
-		if !retreat.Clear(b.distance(f, enemy)) {
-			b.approach(act, f, enemy)
-		}
-	}
-	// A step away from one can be a step towards another, so who is far
-	// enough is asked when all have moved.
-	clear := true
-	fmt.Fprintf(b.out, "%7.1fs  %s backs away:", b.result.Duration.Seconds(), f.Name)
-	for _, enemy := range pursuers {
-		clear = clear && retreat.Clear(b.distance(f, enemy))
-		fmt.Fprintf(b.out, " %.2f m from %s", b.distance(f, enemy), enemy.Name)
-	}
-	if !clear {
-		fmt.Fprintln(b.out)
-		f.nexts[stepBack] = b.ctx.now.Add(retreat.Interval(act, f.object, b.rng))
-		return
-	}
-	fmt.Fprintf(b.out, " and gets away with %.1f health left.\n", f.object.Unsafe.Health)
-	b.escaped[f.team]++
-	delete(b.line, f.object.Unsafe.ID)
-	b.teams[f.team] = slices.DeleteFunc(b.teams[f.team], func(other *fighter) bool { return other == f })
+	return pursuers
 }
 
-// strike makes one attack and writes what came of it. Only the main attack
-// moves the fighter first: a body is in one place, and goes where the
-// weapon it leads with wants to be.
+// partner is the one opponent a fighter moves for: the target of their
+// main attack, or the nearest pursuer of one who flees.
+func (b *battle) partner(f *fighter) *fighter {
+	if !f.fleeing {
+		return f.contests()
+	}
+	if pursuers := b.pursuers(f); len(pursuers) > 0 {
+		return pursuers[0]
+	}
+	return nil
+}
+
+// array works out who fights whom, and lets one who flees and has
+// everybody far enough away go. It reports whether somebody went: the
+// rest must then be looked at again.
+func (b *battle) array() bool {
+	for team, fighters := range b.teams {
+		for _, f := range fighters {
+			f.ready(b.ctx, b.teams[1-team])
+			if target := f.contests(); target != nil {
+				b.meet(f, target)
+			}
+		}
+	}
+	for _, f := range slices.Concat(b.teams[0], b.teams[1]) {
+		if !f.fleeing {
+			continue
+		}
+		retreat, clear := f.retreat(b.ctx), true
+		for _, enemy := range b.pursuers(f) {
+			clear = clear && retreat.Clear(b.distance(f, enemy))
+		}
+		if clear {
+			fmt.Fprintf(b.out, "%7.1fs  %s gets away with %.1f health left.\n", b.result.Duration.Seconds(), f.Name, f.object.Unsafe.Health)
+			b.escaped[f.team]++
+			delete(b.line, f.object.Unsafe.ID)
+			b.teams[f.team] = slices.DeleteFunc(b.teams[f.team], func(other *fighter) bool { return other == f })
+			return true
+		}
+	}
+	return false
+}
+
+// plan brings the fight up to date after an event: who fights whom, how
+// everybody moves, and which blows begin. It reports whether both teams
+// are still there.
+func (b *battle) plan() bool {
+	for {
+		if len(b.teams[0]) == 0 || len(b.teams[1]) == 0 {
+			return false
+		}
+		if !b.array() {
+			break
+		}
+	}
+	b.steer()
+	b.begin()
+	return true
+}
+
+// steer works out anew the movement of everybody whose time for it has
+// come, who wants something else than when it was last worked out, or
+// whose partner's is worked out anew. Two who move for each other are
+// worked out together.
+func (b *battle) steer() {
+	all := slices.Concat(b.teams[0], b.teams[1])
+	wishes, footings, due := map[*fighter]wish{}, map[*fighter]structs.Footing{}, map[*fighter]bool{}
+	for _, f := range all {
+		w := wish{partner: b.partner(f), fleeing: f.fleeing}
+		if w.partner != nil {
+			footing := f.footing(b.ctx, w.partner, b.distance(f, w.partner))
+			footings[f], w.contests, w.turned, w.reach = footing, len(footing.Skills) > 0, footing.Turned, footing.Reach
+			if !f.fleeing {
+				w.distance = f.attacks[f.main].Distance
+			}
+		}
+		wishes[f] = w
+		due[f] = w != f.wish || !f.look.IsZero() && !b.ctx.now.Before(f.look)
+	}
+	for again := true; again; {
+		again = false
+		for _, f := range all {
+			if partner := wishes[f].partner; !due[f] && partner != nil && due[partner] {
+				due[f], again = true, true
+			}
+		}
+	}
+	mutual := func(f *fighter) bool {
+		partner := wishes[f].partner
+		return partner != nil && wishes[partner].partner == f && wishes[f].contests && wishes[partner].contests
+	}
+	// Pairs first, and then each after the one they move for, so that
+	// everybody finds their partner moving as they will. Those who move
+	// for each other in a ring have no such order, and are taken as
+	// they come. One who stands waits for nobody.
+	for _, paired := range []bool{true, false} {
+		for waited := false; ; {
+			progress, waiting := false, false
+			for _, f := range all {
+				if !due[f] || mutual(f) != paired {
+					continue
+				}
+				if !paired && !waited && wishes[f].contests && due[wishes[f].partner] {
+					waiting = true
+					continue
+				}
+				progress = true
+				b.move(f, wishes, footings, due, paired)
+			}
+			if !waiting {
+				break
+			}
+			waited = !progress
+		}
+	}
+}
+
+// move works out anew the movement of one fighter, and of their partner
+// with them if the two are a pair.
+func (b *battle) move(f *fighter, wishes map[*fighter]wish, footings map[*fighter]structs.Footing, due map[*fighter]bool, paired bool) {
+	w := wishes[f]
+	due[f], f.wish, f.look = false, w, time.Time{}
+	if !w.contests {
+		b.line.Stand(b.ctx, f.object.Unsafe.ID)
+		return
+	}
+	var theirs structs.Footing
+	if paired {
+		theirs = footings[w.partner]
+		due[w.partner], w.partner.wish = false, wishes[w.partner]
+	}
+	f.look = b.line.Move(structs.Act(b.ctx), f.object, w.partner.object, footings[f], theirs, b.rng)
+	if paired {
+		w.partner.look = f.look
+	}
+}
+
+// begin starts every blow whose weapon is free and whose target is in
+// reach.
+func (b *battle) begin() {
+	for _, f := range slices.Concat(b.teams[0], b.teams[1]) {
+		for _, key := range slices.Sorted(maps.Keys(f.attacks)) {
+			attack, target := f.attacks[key], f.targets[key]
+			if _, busy := f.blows[key]; busy || !attack.Reaches(b.ctx, b.distance(f, target)) {
+				continue
+			}
+			act := f.landed[key]
+			if act == nil {
+				act = structs.Act(b.ctx)
+			}
+			begun := attack.Begin(act, f.object, target.Name, b.rng)
+			if f.Drawn && b.ctx.now.Equal(b.ctx.start) && !f.drew[key] {
+				begun.Took = 0
+			}
+			f.blows[key], f.drew[key] = blow{Blow: begun, lands: b.ctx.now.Add(begun.Took), with: attack.Weapon.Item}, true
+		}
+		clear(f.landed)
+	}
+}
+
+// horizon is when movement next needs looking at: when somebody's time
+// for it comes, or when two who are moving come to a distance at which
+// something changes. No time means never.
+func (b *battle) horizon() time.Time {
+	var at time.Time
+	sooner := func(t time.Time) {
+		if at.IsZero() || t.Before(at) {
+			at = t
+		}
+	}
+	when := func(f, other *fighter, distance float64) {
+		if t, found := b.line.When(b.ctx, f.object.Unsafe.ID, other.object.Unsafe.ID, distance); found {
+			sooner(t)
+		}
+	}
+	for _, f := range slices.Concat(b.teams[0], b.teams[1]) {
+		if !f.look.IsZero() {
+			sooner(f.look)
+		}
+		for key, attack := range f.attacks {
+			// A free weapon begins a blow when its target comes into
+			// reach. One who stands to shoot does so from there, and one
+			// who kites backs away from their best distance.
+			if _, busy := f.blows[key]; !busy || attack.MovePenalty > 0 {
+				when(f, f.targets[key], attack.Range(b.ctx))
+			}
+			if f.Kites && attack.MovePenalty > 0 {
+				when(f, f.targets[key], attack.Distance)
+			}
+		}
+		if f.fleeing {
+			for _, enemy := range b.pursuers(f) {
+				when(f, enemy, f.retreat(b.ctx).Distance)
+			}
+		}
+	}
+	return at
+}
+
+// strike lands one blow and writes what came of it.
 func (b *battle) strike(attacker *fighter, key string) {
 	defender := attacker.targets[key]
 
 	wasOut := defender.object.Unconscious(b.ctx)
 	act := structs.Act(b.ctx)
 	distance := b.distance(attacker, defender)
-	if key == attacker.main {
-		distance = b.approach(act, attacker, defender)
-	}
 	attack := attacker.attacks[key]
 	attack.Moved = attacker.moved
-	r := attack.Resolve(act, attacker.object, defender.object, defender.defences, distance, b.rng)
-	attacker.nexts[key] = b.ctx.now.Add(r.Next)
+	r := attack.Resolve(act, attacker.object, defender.object, defender.defences, attacker.blows[key].Blow, distance, b.rng)
+	delete(attacker.blows, key)
+	attacker.landed[key] = act
+	attacker.moved = 0
 	if r.OutOfReach {
-		fmt.Fprintf(b.out, "%7.1fs  %s cannot reach %s at %.2f m\n", b.result.Duration.Seconds(), attacker.Name, defender.Name, distance)
+		fmt.Fprintf(b.out, "%7.1fs  %s's %s falls short of %s at %.2f m\n", b.result.Duration.Seconds(), attacker.Name, key, defender.Name, distance)
 		return
 	}
-	attacker.moved = 0
 	b.result.Attacks++
 
 	who := attacker.Name + "'s " + key
@@ -890,7 +1068,7 @@ func main() {
 	flag.Float64Var(&effortPenalty, "effort", effortPenalty, "Levels the worst effort roll costs an attack or defence.")
 	flag.Float64Var(&aimCost, "aimcost", aimCost, "Levels an even aim roll takes off the attack, per level of aim strength. 0 means nobody can aim.")
 	flag.Float64Var(&protectCost, "protectcost", protectCost, "Levels an even protect roll takes off each defence, per level of protect strength. 0 means nobody can protect parts.")
-	flag.Float64Var(&opening, "opening", opening, "Levels a parried fighter loses off their dodge and off rolls with the parried weapon, until their next attack.")
+	flag.Float64Var(&opening, "opening", opening, "Levels a parried fighter loses off their dodge and off rolls with the parried weapon, for as long as the parried blow took.")
 	flag.Float64Var(&footLevels, "foot", footLevels, "Levels of footwork and running a person loses for each foot that does not work.")
 	only := flag.String("only", "", "Run only the scenarios with this in their name.")
 	flag.Parse()

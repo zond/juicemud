@@ -215,7 +215,7 @@ func TestResolveAttackPenaltyLowersTheForce(t *testing.T) {
 	attacker := fighter("a", 100, map[string]float32{"sword": 20})
 	clumsy := &Attack{Skills: testSword.Skills, Damage: testSword.Damage, Penalty: 10}
 
-	got := clumsy.Resolve(Act(ctx), attacker, fighter("d", 100, nil), Defences{}, 0, fixedRng(t, 0.5, 0, 0))
+	got := clumsy.Resolve(Act(ctx), attacker, fighter("d", 100, nil), Defences{}, paced(clumsy), 0, fixedRng(t, 0.5, 0, 0))
 
 	if !near(got.Force, 5) {
 		t.Errorf("force %v, want 5: level 20 less 10, rolled at a half", got.Force)
@@ -333,12 +333,16 @@ func TestResolveHandicapLowersTheAttackByHowBadlyItIsRolled(t *testing.T) {
 		{0.25, 0.75, 10, slowed},          // Half way from even to the worst loses half the penalty.
 	} {
 		attacker := fighter("a", 100, map[string]float32{"sword": 20})
-		got := juggling.Resolve(Act(ctx), attacker, fighter("d", 100, nil), Defences{}, 0, fixedRng(t, roll.mine, roll.theirs, 0.5, 0, 0))
+		// The handicap is rolled when the blow begins, and not again
+		// when it lands: the rolls for that are the attack, the dodge
+		// and the part.
+		begun := juggling.Begin(Act(ctx), attacker, "d", fixedRng(t, roll.mine, roll.theirs))
+		got := juggling.Resolve(Act(ctx), attacker, fighter("d", 100, nil), Defences{}, begun, 0, fixedRng(t, 0.5, 0, 0))
 		if want := math.Pow(10, roll.level/10) / 2; !near(got.Force, want) {
 			t.Errorf("handicap roll %v against %v: force %v, want %v", roll.mine, roll.theirs, got.Force, want)
 		}
-		if (got.Next - roll.next).Abs() > time.Millisecond {
-			t.Errorf("handicap roll %v against %v: next attack in %v, want %v", roll.mine, roll.theirs, got.Next, roll.next)
+		if (begun.Took - roll.next).Abs() > time.Millisecond {
+			t.Errorf("handicap roll %v against %v: the blow took %v, want %v", roll.mine, roll.theirs, begun.Took, roll.next)
 		}
 	}
 }
@@ -442,8 +446,8 @@ func TestKitPacesAttacksAndDefencesByTheWeapon(t *testing.T) {
 
 	// The sword's attacks come one pace apart without a speed roll.
 	sword := attacks["rightHand"]
-	if got := sword.Interval(Act(ctx), human(), "foe", fixedRng(t)); got != 2*time.Second {
-		t.Errorf("the sword's next attack is in %v, want 2s", got)
+	if got := sword.Begin(Act(ctx), human(), "foe", fixedRng(t)).Took; got != 2*time.Second {
+		t.Errorf("the sword's blow takes %v, want 2s", got)
 	}
 	// The shield parries and blocks best here, and is back on guard
 	// after two thirds of its own pace of 3.

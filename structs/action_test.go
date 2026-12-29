@@ -79,18 +79,17 @@ func TestAnActionInsideAnActionIsTheSameAction(t *testing.T) {
 	}
 }
 
-func TestABlowIsOneAction(t *testing.T) {
-	ctx := newTestContext(tiringConfig("sword", "speed", "strength"), time.Unix(1000, 0))
+func TestLandingABlowIsOneAction(t *testing.T) {
+	ctx := newTestContext(tiringConfig("sword", "strength"), time.Unix(1000, 0))
 	swing := *testSword
-	swing.Speed, swing.Power, swing.Handling = map[string]bool{"sword": true, "speed": true}, map[string]bool{"sword": true, "strength": true}, 10
-	attacker := fighter("a", 100, map[string]float32{"sword": 10, "speed": 10, "strength": 10})
+	swing.Power, swing.Handling = map[string]bool{"sword": true, "strength": true}, 10
+	attacker := fighter("a", 100, map[string]float32{"sword": 10, "strength": 10})
 
-	// The sword skill is rolled for the force, the power and the timing
-	// of one blow. The rolls are the attack's, a dodge that takes nothing
-	// off, the part, the power roll and its challenge, and the speed roll
-	// and its challenge.
+	// The sword skill is rolled for the force and the power of one
+	// blow. The rolls are the attack's, a dodge that takes nothing off,
+	// the part, and the power roll and its challenge.
 	blow := func() AttackResult {
-		return swing.Resolve(Act(ctx), attacker, fighter("d", 1000, nil), Defences{}, 0, fixedRng(t, 0.5, 0, 0, 0.5, 0.5, 0.5, 0.5))
+		return swing.Resolve(Act(ctx), attacker, fighter("d", 1000, nil), Defences{}, paced(&swing), 0, fixedRng(t, 0.5, 0, 0, 0.5, 0.5))
 	}
 	first := blow()
 	if !near(first.Force, 5) {
@@ -99,15 +98,11 @@ func TestABlowIsOneAction(t *testing.T) {
 	if !near(first.Damage["slashing"], 20) {
 		t.Errorf("damage %v, want the written 20 of an even power roll", first.Damage["slashing"])
 	}
-	if first.Next != 2*time.Second {
-		t.Errorf("next attack in %v, want the pace of 2s", first.Next)
-	}
 
 	// A second blow in the same instant is another action, and finds
-	// the skills spent.
-	second := blow()
-	if second.Force > 0.01 || second.Next <= first.Next {
-		t.Errorf("a second blow at once had force %v and the next in %v, want a spent skill: no force and a longer wait", second.Force, second.Next)
+	// the skill spent.
+	if second := blow(); second.Force > 0.01 {
+		t.Errorf("a second blow at once had force %v, want next to none from a spent skill", second.Force)
 	}
 }
 
@@ -120,9 +115,13 @@ func TestDefencesTireFromBlowToBlow(t *testing.T) {
 
 	// The first blow's dodge takes half the force of 5 off, and the
 	// second, in the same instant, next to nothing. The rolls are the
-	// effort and its challenge, the attack, the dodge and the part.
-	first := tiring.Resolve(Act(ctx), attacker, defender, testDodge, 0, fixedRng(t, 0.5, 0.5, 0.5, 0.25, 0))
-	second := tiring.Resolve(Act(ctx), attacker, defender, testDodge, 0, fixedRng(t, 0.5, 0.5, 0.5, 0.25, 0))
+	// effort and its challenge as the blow begins, and the attack, the
+	// dodge and the part as it lands.
+	blow := func() AttackResult {
+		began := begun(t, ctx, &tiring, attacker, 0.5, 0.5)
+		return tiring.Resolve(Act(ctx), attacker, defender, testDodge, began, 0, fixedRng(t, 0.5, 0.25, 0))
+	}
+	first, second := blow(), blow()
 	if !near(first.Removed[DodgePhase], 2.5) || second.Removed[DodgePhase] > 0.01 {
 		t.Errorf("the dodge took %v and then %v off, want 2.5 and then almost nothing", first.Removed[DodgePhase], second.Removed[DodgePhase])
 	}
@@ -143,7 +142,7 @@ func TestTheDefendersRollsAreOneAction(t *testing.T) {
 	// One skill parries, dodges and blocks. Each takes a tenth of the
 	// force of 5 off. The rolls are the attack, the three defences and
 	// the part.
-	got := testSword.Resolve(Act(ctx), attacker, defender, defences, 0, fixedRng(t, 0.5, 0.05, 0.05, 0.05, 0))
+	got := testSword.Resolve(Act(ctx), attacker, defender, defences, paced(testSword), 0, fixedRng(t, 0.5, 0.05, 0.05, 0.05, 0))
 	for _, phase := range []string{ParryPhase, DodgePhase, BlockPhase} {
 		if !near(got.Removed[phase], 0.5) {
 			t.Errorf("the %s took %v off, want 0.5 from each defence", phase, got.Removed[phase])
@@ -151,7 +150,7 @@ func TestTheDefendersRollsAreOneAction(t *testing.T) {
 	}
 }
 
-func TestTheAttackersOtherRollsAreInTheAction(t *testing.T) {
+func TestBeginningABlowIsOneAction(t *testing.T) {
 	ctx := newTestContext(tiringConfig("sword"), time.Unix(1000, 0))
 	sword := map[string]bool{"sword": true}
 	attacker := fighter("a", 100, map[string]float32{"sword": 10})
@@ -159,29 +158,21 @@ func TestTheAttackersOtherRollsAreInTheAction(t *testing.T) {
 	clumsy.Handicaps = []Requirement{{Challenge: Challenge{Skills: sword, Level: 10}, Penalty: 20}}
 	clumsy.Speed, clumsy.Handling = sword, 10
 
-	// The handicap is rolled with the weapon skill before the attack
-	// is. Even rolls cost nothing, so the force is the 5 of a rested
-	// skill. The rolls are the handicap and its challenge, the attack,
-	// the dodge, the part, and the speed roll and its challenge.
-	got := clumsy.Resolve(Act(ctx), attacker, fighter("d", 1000, nil), Defences{}, 0, fixedRng(t, 0.5, 0.5, 0.5, 0, 0, 0.5, 0.5))
-	if !near(got.Force, 5) || got.Next != 2*time.Second {
-		t.Errorf("force %v and the next attack in %v, want 5 and the pace of 2s", got.Force, got.Next)
+	// The handicap is rolled with the weapon skill before the speed is.
+	// Even rolls cost nothing and give the pace, if the speed roll finds
+	// the skill as rested as the handicap did. The rolls are the
+	// handicap and its challenge, and the speed roll and its challenge.
+	begin := func() Blow {
+		return clumsy.Begin(Act(ctx), attacker, "d", fixedRng(t, 0.5, 0.5, 0.5, 0.5))
 	}
-}
-
-func TestAnAttackOutOfReachRollsNothing(t *testing.T) {
-	ctx := newTestContext(tiringConfig("sword"), time.Unix(1000, 0))
-	sword := map[string]bool{"sword": true}
-	clumsy := *testSword
-	clumsy.Handicaps = []Requirement{{Challenge: Challenge{Skills: sword, Level: 10}, Penalty: 20}}
-	clumsy.Speed, clumsy.Handling = sword, 10
-	attacker := fighter("a", 100, map[string]float32{"sword": 10})
-	got := clumsy.Resolve(Act(ctx), attacker, fighter("d", 1000, nil), Defences{}, 100, fixedRng(t))
-	if !got.OutOfReach || got.Next != 2*time.Second {
-		t.Errorf("out of reach %v with the next attack in %v, want true and the pace of 2s", got.OutOfReach, got.Next)
+	first := begin()
+	if first.Took != 2*time.Second || first.Handicap != 0 {
+		t.Errorf("the blow takes %v with a handicap of %v, want the pace of 2s and none", first.Took, first.Handicap)
 	}
-	if used := attacker.Unsafe.Skills["sword"].LastUsedAt; used != 0 {
-		t.Errorf("an attack that was not made used the skills of its handicap and speed")
+	// Another blow begun in the same instant is another action, and
+	// finds the skill spent.
+	if second := begin(); second.Took <= first.Took || second.Handicap <= 0 {
+		t.Errorf("a second blow begun at once takes %v with a handicap of %v, want longer and some", second.Took, second.Handicap)
 	}
 }
 
@@ -217,7 +208,7 @@ func TestASkillIsForgottenOncePerAction(t *testing.T) {
 
 func TestTheMoveBeforeAnAttackCanJoinItsAction(t *testing.T) {
 	nimble := Defences{Dodge: Defence{Skills: testFootwork}}
-	footing := Footing{Skills: testFootwork, Time: ample, Distance: 1, Reach: inReach}
+	footing := pressedWanting(1)
 	// The defender struggles over the distance with footwork, and then
 	// dodges with it: half the force of 5. The rolls are the two of the
 	// struggle, the attack, the dodge and the part.
@@ -227,8 +218,8 @@ func TestTheMoveBeforeAnAttackCanJoinItsAction(t *testing.T) {
 		rng := fixedRng(t, 0.5, 0.5, 0.5, 0.25, 0)
 		wants := footing
 		wants.Distance = 2
-		Approach(Act(ctx), attacker, defender, footing, wants, 1.5, rng)
-		return testSword.Resolve(Act(ctx), attacker, defender, nimble, 0, rng).Removed[DodgePhase]
+		apart(1.5).Move(Act(ctx), attacker, defender, footing, wants, rng)
+		return testSword.Resolve(Act(ctx), attacker, defender, nimble, paced(testSword), 0, rng).Removed[DodgePhase]
 	}
 	ctx := newTestContext(tiringConfig("footwork"), time.Unix(1000, 0))
 	if got := dodged(Act(ctx)); !near(got, 2.5) {
@@ -242,15 +233,17 @@ func TestTheMoveBeforeAnAttackCanJoinItsAction(t *testing.T) {
 // The winner of a struggle paid their effort in it, and rolls none for
 // the move it wins them.
 func TestTheWinnerOfAStruggleRollsEffortOnce(t *testing.T) {
-	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
 	for _, rolls := range [][]float64{{0.5, 0.5, 0.5, 0.5, 0.75, 0.25}, {0.5, 0.5, 0.5, 0.5, 0.25, 0.75}} {
-		a := fighter("a", 100, map[string]float32{"footwork": 10, "stamina": 10})
-		d := fighter("d", 100, map[string]float32{"footwork": 10, "stamina": 10})
-		mine := Footing{Skills: testFootwork, Distance: 1, Time: time.Second, Effort: testEffort, Reach: inReach}
-		theirs := Footing{Skills: testFootwork, Distance: 3, Time: time.Second, Effort: testEffort, Reach: inReach}
+		f := face(t, 2)
+		for _, o := range []*Object{f.a, f.d} {
+			o.Unsafe.Skills["stamina"] = Skill{Name: "stamina", Practical: 10, Theoretical: 10}
+		}
+		mine, theirs := pressedWanting(1), pressedWanting(3)
+		mine.Effort, theirs.Effort = testEffort, testEffort
 		// Two numbers for each effort and one for each footwork roll:
 		// one more would fail the test.
-		if got := Approach(Act(ctx), a, d, mine, theirs, 2, fixedRng(t, rolls...)); got.Distance == 2 {
+		f.move(0, mine, theirs, rolls...)
+		if got := f.distance(time.Second); got == 2 {
 			t.Errorf("rolls of %v moved nobody", rolls[4:])
 		}
 	}
@@ -276,10 +269,9 @@ func TestAStruggleForgetsASharedSkillOnce(t *testing.T) {
 	want := once.Unsafe.Skills["stamina"].Practical
 
 	effort := Requirement{Challenge: Challenge{Skills: stamina}, Penalty: 15}
-	mine := Footing{Skills: stamina, Distance: 1, Time: ample, Effort: effort, Reach: inReach}
-	theirs := Footing{Skills: testFootwork, Distance: 3, Time: ample, Reach: inReach}
+	mine := Footing{Skills: stamina, Distance: 1, Effort: effort, Reach: inReach}
 	struggler := rusty()
-	Approach(Act(later), struggler, fighter("d", 1000, nil), mine, theirs, 2, fixedRng(t, 0, 0, 0, 0))
+	apart(2).Move(Act(later), struggler, fighter("d", 1000, nil), mine, pressedWanting(3), fixedRng(t, 0, 0, 0.5, 0.5))
 	// Using the skill brings some of it back, so it ends above the level
 	// of forgetting once. Forgotten twice it would be far below.
 	if got := struggler.Unsafe.Skills["stamina"].Practical; got < want {
@@ -298,8 +290,8 @@ func TestTheSpeedSkillIsInTheActionOfTheBlow(t *testing.T) {
 		defender := fighter("d", 1000, nil)
 		rng := fixedRng(t, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5)
 		move := Act(ctx)
-		Approach(move, attacker, defender, Footing{Distance: 1, Time: ample}, Footing{}, 3, rng)
-		return testSword.Resolve(blow(move), attacker, defender, Defences{}, 0, rng).Force
+		apart(3).Move(move, attacker, defender, Footing{Distance: 1}, Footing{}, rng)
+		return testSword.Resolve(blow(move), attacker, defender, Defences{}, paced(testSword), 0, rng).Force
 	}
 	if got := force(func(move *Action) *Action { return move }); !near(got, 5) {
 		t.Errorf("in one action with the move the blow has force %v, want 5", got)
@@ -309,19 +301,27 @@ func TestTheSpeedSkillIsInTheActionOfTheBlow(t *testing.T) {
 	}
 }
 
-// A fresh fighter who moves and strikes pays for neither effort, even with
-// stamina that one use spends: both rolls see it as it was.
+// A fresh fighter who moves and begins a blow in one action pays for
+// neither effort, even with stamina that one use spends: both rolls see it
+// as it was. Begun in an action of its own, the blow finds it spent.
 func TestTheMoveDoesNotSpendTheStaminaOfTheBlow(t *testing.T) {
 	ctx := newTestContext(tiringConfig("stamina"), time.Unix(1000, 0))
-	attacker := fighter("a", 100, map[string]float32{"sword": 20, "stamina": 30})
-	defender := fighter("d", 1000, nil)
 	heavy := *testSword
 	heavy.Effort = Requirement{Challenge: Challenge{Skills: map[string]bool{"stamina": true}, Level: 10}, Penalty: 10}
-	rng := fixedRng(t, 0.5, 0.1, 0.5, 0.1, 0.5, 0, 0)
-	act := Act(ctx)
-	Approach(act, attacker, defender, Footing{Distance: 1, Time: ample, Effort: heavy.Effort}, Footing{}, 3, rng)
-	if got := heavy.Resolve(act, attacker, defender, Defences{}, 0, rng).Force; !near(got, 50) {
-		t.Errorf("after a move the blow has force %v, want the full 50", got)
+	force := func(blow func(*Action) *Action) float64 {
+		attacker := fighter("a", 100, map[string]float32{"sword": 20, "stamina": 30})
+		defender := fighter("d", 1000, nil)
+		rng := fixedRng(t, 0.5, 0.1, 0.5, 0.1, 0.5, 0, 0)
+		move := Act(ctx)
+		apart(3).Move(move, attacker, defender, Footing{Distance: 1, Effort: heavy.Effort}, Footing{}, rng)
+		began := heavy.Begin(blow(move), attacker, defender.Unsafe.ID, rng)
+		return heavy.Resolve(Act(ctx), attacker, defender, Defences{}, began, 0, rng).Force
+	}
+	if got := force(func(move *Action) *Action { return move }); !near(got, 50) {
+		t.Errorf("begun in one action with a move the blow has force %v, want the full 50", got)
+	}
+	if got := force(func(*Action) *Action { return Act(ctx) }); !near(got, 5) {
+		t.Errorf("begun in an action of its own after the move the blow has force %v, want 5 from spent stamina", got)
 	}
 }
 
@@ -335,10 +335,10 @@ func TestASkillComesBackFromWhatAUseLeftOfIt(t *testing.T) {
 	o := fighter("a", 100, map[string]float32{"stamina": 10})
 	testEffort.cost(ctx, o, "d", fixedRng(t, 0.5, 0.5))
 	skill := o.Unsafe.Skills["stamina"]
-	if got := skill.rechargeCoeff(ctx, Stamp(ctx.Now()), 0); !near(got, 0.25) {
+	if got := skill.rechargeCoeff(ctx, 0); !near(got, 0.25) {
 		t.Errorf("right after a use %v of the skill is there, want 0.25", got)
 	}
-	if got := skill.rechargeCoeff(newTestContext(config, now.Add(600*time.Second)), Stamp(newTestContext(config, now.Add(600*time.Second)).Now()), 0); !near(got, 1) {
+	if got := skill.rechargeCoeff(newTestContext(config, now.Add(600*time.Second)), 0); !near(got, 1) {
 		t.Errorf("a recharge time after a use %v of the skill is there, want all of it", got)
 	}
 }

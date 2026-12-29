@@ -76,7 +76,7 @@ func TestResolveAimCostsTheAttackForce(t *testing.T) {
 	swing.Aim = Focus{Parts: head, Strength: 5, Cost: 1}
 	attacker := fighter("a", 100, map[string]float32{"sword": 20})
 
-	got := swing.Resolve(Act(ctx), attacker, headed("d", nil), Defences{}, 0, fixedRng(t, 0.5, 0, 0, 0, 0, 0, 0, 0))
+	got := swing.Resolve(Act(ctx), attacker, headed("d", nil), Defences{}, paced(&swing), 0, fixedRng(t, 0.5, 0, 0, 0, 0, 0, 0, 0))
 
 	if want := math.Pow(10, 1.5) / 2; !near(got.Force/want, 1) {
 		t.Errorf("force %v, want %v", got.Force, want)
@@ -92,7 +92,7 @@ func TestResolveAimIsRolledAgainstTheHandlingLevel(t *testing.T) {
 	// are an even roll, which costs the 5 levels.
 	attacker := fighter("a", 100, map[string]float32{"sword": 20, "aim": 15})
 
-	got := swing.Resolve(Act(ctx), attacker, headed("d", nil), Defences{}, 0, fixedRng(t, 0.5, 0.5, 0.5, 0, 0, 0, 0, 0, 0, 0))
+	got := swing.Resolve(Act(ctx), attacker, headed("d", nil), Defences{}, paced(&swing), 0, fixedRng(t, 0.5, 0.5, 0.5, 0, 0, 0, 0, 0, 0, 0))
 
 	if want := math.Pow(10, 1.5) / 2; !near(got.Force/want, 1) {
 		t.Errorf("force %v, want %v", got.Force, want)
@@ -105,7 +105,7 @@ func TestResolveProtectCostsTheDefenceRolls(t *testing.T) {
 	attacker := fighter("a", 100, map[string]float32{"sword": 40})
 	defender := headed("d", map[string]float32{"dodge": 20})
 
-	got := testSword.Resolve(Act(ctx), attacker, defender, defences, 0, fixedRng(t, 0.9, 0.5, 0, 0, 0, 0))
+	got := testSword.Resolve(Act(ctx), attacker, defender, defences, paced(testSword), 0, fixedRng(t, 0.9, 0.5, 0, 0, 0, 0))
 
 	if want := math.Pow(10, (15.0-DefaultCombatRules().DefencePenalty)/10) / 2; !near(got.Removed[DodgePhase]/want, 1) {
 		t.Errorf("dodge took %v, want %v", got.Removed[DodgePhase], want)
@@ -123,7 +123,7 @@ func TestResolveProtectIsNotRolledAgainstTheAttacksHandling(t *testing.T) {
 	awkward := *testSword
 	awkward.Handling = 10
 
-	got := awkward.Resolve(Act(ctx), attacker, defender, defences, 0, fixedRng(t, 0.5, 0.5, 0.9, 0.5, 0, 0, 0, 0))
+	got := awkward.Resolve(Act(ctx), attacker, defender, defences, paced(&awkward), 0, fixedRng(t, 0.5, 0.5, 0.9, 0.5, 0, 0, 0, 0))
 
 	if want := math.Pow(10, (15.0-DefaultCombatRules().DefencePenalty)/10) / 2; !near(got.Removed[DodgePhase]/want, 1) {
 		t.Errorf("dodge took %v, want %v", got.Removed[DodgePhase], want)
@@ -139,7 +139,7 @@ func TestResolveAimAndProtectMoveWhereTheHitLands(t *testing.T) {
 	hits := func(swing Attack, defences Defences) int {
 		rng, n := rand.New(rand.NewPCG(1, 2)), 0
 		for range 2000 {
-			if swing.Resolve(Act(ctx), attacker, human(), defences, 0, rng).Part == "head" {
+			if swing.Resolve(Act(ctx), attacker, human(), defences, paced(&swing), 0, rng).Part == "head" {
 				n++
 			}
 		}

@@ -3,22 +3,45 @@ package structs
 import (
 	"math"
 	"math/rand/v2"
+	"slices"
 	"time"
 )
 
-// Place is where one fighter stands in a fight.
+// Place is where one fighter is in a fight, and how they are moving.
 type Place struct {
-	// At is the place, in metres along the Line.
+	// At is the place, in metres along the Line, that the fighter was at
+	// at the time Since.
 	At float64
 	// Far says the fighter came in from the far side of the line, see
 	// Line.Join.
 	Far bool
-	// Joined is when the fighter came onto the line, and Moved the time
-	// they have moved up to, see Line.Had.
-	Joined, Moved time.Time
+	// Speed is how fast the fighter moves along the line, in metres per
+	// second, from Since until Until. After that they stand. So where a
+	// fighter is at any time takes no event to keep up to date.
+	Speed        float64
+	Since, Until time.Time
 }
 
-// Line is where those in one fight stand, by object ID. A room has no
+// at is where the fighter is at a time.
+func (p Place) at(now time.Time) float64 {
+	if p.Until.Before(now) {
+		now = p.Until
+	}
+	if !now.After(p.Since) {
+		return p.At
+	}
+	return p.At + p.Speed*now.Sub(p.Since).Seconds()
+}
+
+// speed is how fast the fighter is moving at a time.
+func (p Place) speed(now time.Time) float64 {
+	if now.Before(p.Since) || !now.Before(p.Until) {
+		return 0
+	}
+	return p.Speed
+}
+
+// Line is where those in one fight are, by object ID. A room has no
 // shape, so each fighter has one number, a place along a line, and the
 // distance between two is the difference. It is the least that lets one
 // step change the distance to everybody, where a distance kept for each
@@ -28,34 +51,26 @@ type Place struct {
 // place, and takes out one who leaves.
 type Line map[string]Place
 
-// Distance is how far apart two on the line are, in metres. It is the
-// difference of two places, so two who have settled at 1.2 m stand a
-// rounding error from it: the rules take a hair's breadth for nothing,
-// see Within.
-func (l Line) Distance(a, b string) float64 {
-	return math.Abs(l[a].At - l[b].At)
+// At is where a fighter on the line is now, in metres along it.
+func (l Line) At(ctx Context, id string) float64 {
+	return l[id].at(ctx.Now())
 }
 
-// Had is how long the fighter has had to move in against other, for
-// Footing.Time: the time since they last moved, but none from before
-// other came onto the line. Both must be on it. It counts time the
-// fighter stood and did not fight: whoever runs the fight moves
-// Place.Moved up for one who has rested.
-func (l Line) Had(ctx Context, id, other string) time.Duration {
-	since := l[id].Moved
-	if joined := l[other].Joined; joined.After(since) {
-		since = joined
-	}
-	return ctx.Now().Sub(since)
+// Distance is how far apart two on the line are now, in metres. It is
+// the difference of two places, so two who have settled at 1.2 m are a
+// rounding error from it: the rules take a hair's breadth for nothing,
+// see Within.
+func (l Line) Distance(ctx Context, a, b string) float64 {
+	return math.Abs(l.At(ctx, a) - l.At(ctx, b))
 }
 
 // Join puts a newcomer on the line at distance from other, whom they
 // attack or are attacked by, and who must be someone else. They come in
 // from the side that other did not: opponents face each other, so those
-// who fight the same fighter stand together and two sides form. If other
-// is not on the line either, the two are a fight of their own, and stand
-// beyond the far end of the line with the newcomer furthest out. One
-// already on the line stays where they are.
+// who fight the same fighter are together and two sides form. If other
+// is not on the line either, the two are a fight of their own, beyond
+// the far end of the line with the newcomer furthest out. One already on
+// the line stays where they are.
 func (l Line) Join(ctx Context, id, other string, distance float64) {
 	if _, found := l[id]; found {
 		return
@@ -65,41 +80,241 @@ func (l Line) Join(ctx Context, id, other string, distance float64) {
 		if len(l) > 0 {
 			at.At = -math.MaxFloat64
 			for _, place := range l {
-				at.At = max(at.At, place.At)
+				at.At = max(at.At, place.at(ctx.Now()))
 			}
 			at.At += distance
 		}
-		at.Joined, at.Moved = ctx.Now(), ctx.Now()
 		l[other] = at
 	}
-	place := Place{At: at.At - distance, Far: !at.Far, Joined: ctx.Now(), Moved: ctx.Now()}
+	place := Place{At: at.at(ctx.Now()) - distance, Far: !at.Far}
 	if place.Far {
-		place.At = at.At + distance
+		place.At += 2 * distance
 	}
 	l[id] = place
 }
 
-// Approach is the package's Approach between two on the line, from the
-// distance they are at, and moves both to where it left them. The
-// attacker has then used the time they had, whether they moved or not.
-// The defender has used theirs if they contested and their footing was
-// given any: time a defender did not have here is left for their own
-// move. Both must be on the line.
-// Caller must hold write access to both objects. rng must not be nil.
-func (l Line) Approach(act *Action, attacker, defender *Object, mine, theirs Footing, rng *rand.Rand) Settled {
-	a, d := l[attacker.Unsafe.ID], l[defender.Unsafe.ID]
-	settled := Approach(act, attacker, defender, mine, theirs, l.Distance(attacker.Unsafe.ID, defender.Unsafe.ID), rng)
-	// away is the way from the attacker to the defender. Two at one
-	// place have none, and any will do.
+// settle makes now the time a fighter's place is told from, and returns
+// the place.
+func (l Line) settle(now time.Time, id string) Place {
+	place := l[id]
+	place.At, place.Speed, place.Since = place.at(now), place.speed(now), now
+	if place.Speed == 0 {
+		place.Until = time.Time{}
+	}
+	l[id] = place
+	return place
+}
+
+// Stand stops a fighter where they are now.
+func (l Line) Stand(ctx Context, id string) {
+	place := l.settle(ctx.Now(), id)
+	place.Speed, place.Until = 0, time.Time{}
+	l[id] = place
+}
+
+// mover is one of two fighters whose movement is being worked out.
+type mover struct {
+	who, other *Object
+	Footing
+	// away is the way along the line from the other to this one.
+	away float64
+}
+
+// pace rolls how fast the mover goes, towards the other or away. Moving
+// away is slower, unless they have turned to run.
+func (m mover) pace(act *Action, backing bool, rng *rand.Rand) float64 {
+	speed := m.who.Speed(act, m.other.Unsafe.ID, m.Effort, rng)
+	if backing && !m.Turned {
+		speed *= act.ServerConfig().GetCombatRules().BackingPace
+	}
+	return speed
+}
+
+// velocity rolls how fast the mover goes along the line to get the other
+// from distance to the distance goal.
+func (m mover) velocity(act *Action, distance, goal float64, rng *rand.Rand) float64 {
+	return m.away * m.pace(act, goal > distance, rng) * math.Copysign(1, goal-distance)
+}
+
+// follow rolls how fast the mover goes along the line when nothing is in
+// their way and the other moves at speed: towards the distance they
+// want, or if they have it, with the other as far as they are quick
+// enough.
+func (m mover) follow(act *Action, distance, speed float64, rng *rand.Rand) float64 {
+	if m.Distance != distance {
+		return m.velocity(act, distance, m.Distance, rng)
+	}
+	if speed == 0 {
+		return 0
+	}
+	// The other comes towards the mover if they go the mover's way.
+	limit := m.pace(act, speed*m.away > 0, rng)
+	return max(-limit, min(limit, speed))
+}
+
+// crossing is when a distance that changes at rate, in metres per
+// second, comes to limit, if that is before look. Otherwise it is look.
+func crossing(look, now time.Time, distance, rate, limit float64) time.Time {
+	if limit == distance || rate == 0 || math.IsInf(limit, 0) {
+		return look
+	}
+	seconds := (limit - distance) / rate
+	if seconds <= 0 || seconds >= look.Sub(now).Seconds() {
+		return look
+	}
+	// Rounded up, so that the limit is reached and not nearly reached:
+	// the nanosecond too many is far less than a hair's breadth.
+	return now.Add(time.Duration(math.Ceil(seconds * 1e9)))
+}
+
+// Move works out how a fighter moves from now on to get another at the
+// distance they want, and sets them moving on the line. It returns the
+// time their movement must be worked out again, or no time if nobody
+// moves.
+//
+// theirs is the other's footing if the other contests the distance with
+// this fighter: if each is the one the other moves for. Then both are set
+// moving here, and the time returned holds for both. Otherwise it is
+// empty, and the other keeps moving as they were.
+//
+// When both have the distance they want, nothing is rolled and nobody
+// moves.
+//
+// If the two do not want to go the same way and either is pressed, see
+// Footing.Reach, footwork decides. Both roll, and the winner goes towards
+// the distance they want: not at all on an even result, all the way on a
+// far better one. Moving closer inside the reach of a weapon gets less
+// far, by CombatRules.ClosingPace. The loser stands. That holds for
+// CombatRules.Step, so footwork is rolled no more often than that.
+//
+// Otherwise nothing is in anybody's way and each moves at their speed,
+// see Object.Speed, towards the distance they want. One who has it keeps
+// it as far as they are quick enough. They move until the first of them
+// gets what they want or one of them comes to the edge of a reach, and
+// no longer than CombatRules.Step.
+//
+// Moving and struggling are work for as long as they last: each fighter
+// who does either rolls their effort, and what it costs comes off their
+// roll.
+//
+// Whoever runs the fight calls this for a fighter when the time it
+// returned has come, when what the fighter wants has changed, and when
+// the one they move for was set moving anew by someone else.
+// Both must be on the line. Caller must hold write access to both
+// objects. rng must not be nil.
+func (l Line) Move(act *Action, a, b *Object, mine, theirs Footing, rng *rand.Rand) time.Time {
+	now := act.Now()
+	pa, pb := l.settle(now, a.Unsafe.ID), l.settle(now, b.Unsafe.ID)
+	distance := math.Abs(pa.At - pb.At)
+	alike(distance, &mine, &theirs)
+	// Two at one place have no way from one to the other, and any will do.
 	away := 1.0
-	if d.At < a.At {
+	if pa.At < pb.At || pa.At == pb.At && !pa.Far {
 		away = -1
 	}
-	d.At += away * settled.Shift
-	a.At, a.Moved = d.At-away*settled.Distance, act.Now()
-	if theirs.Time > 0 && len(theirs.Skills) > 0 {
-		d.Moved = act.Now()
+	ma := mover{who: a, other: b, Footing: mine, away: away}
+	mb := mover{who: b, other: a, Footing: theirs, away: -away}
+	step := act.ServerConfig().GetCombatRules().Step.Duration()
+	look := now.Add(step)
+	contested := len(theirs.Skills) > 0
+
+	switch {
+	case !contested:
+		if pb.Speed != 0 && pb.Until.Before(look) {
+			look = pb.Until
+		}
+		pa.Speed = ma.follow(act, distance, pb.Speed, rng)
+		look = crossing(look, now, distance, (pa.Speed-pb.Speed)*away, mine.Distance)
+	case mine.Distance == distance && theirs.Distance == distance:
+		pa.Speed, pb.Speed = 0, 0
+	case (mine.Distance-distance)*(theirs.Distance-distance) <= 0 && (mine.pressed(distance) || theirs.pressed(distance)):
+		pa.Speed, pb.Speed, pa.Until, pb.Until = 0, 0, look, look
+		winner, place, goal := struggle(act, &ma, &mb, &pa, &pb, distance, step, rng)
+		if goal != distance {
+			place.Speed = winner.velocity(act, distance, goal, rng)
+			place.Until = crossing(look, now, distance, place.Speed*winner.away, goal)
+		}
+		l[a.Unsafe.ID], l[b.Unsafe.ID] = pa, pb
+		return look
+	default:
+		pa.Speed = 0
+		if mine.Distance != distance {
+			pa.Speed = ma.velocity(act, distance, mine.Distance, rng)
+		}
+		pb.Speed = mb.follow(act, distance, pa.Speed, rng)
+		if mine.Distance == distance {
+			pa.Speed = ma.follow(act, distance, pb.Speed, rng)
+		}
+		rate := (pa.Speed - pb.Speed) * away
+		for _, limit := range []float64{mine.Distance, theirs.Distance, mine.Reach, theirs.Reach} {
+			look = crossing(look, now, distance, rate, limit)
+		}
 	}
-	l[attacker.Unsafe.ID], l[defender.Unsafe.ID] = a, d
-	return settled
+	if pa.Speed == 0 && pb.Speed == 0 {
+		look = time.Time{}
+	}
+	pa.Until = look
+	if pa.Speed != 0 {
+		act.work(a, mine.Effort.Challenge.Skills, look.Sub(now), 0)
+	}
+	if contested {
+		pb.Until = look
+		if pb.Speed != 0 {
+			act.work(b, theirs.Effort.Challenge.Skills, look.Sub(now), 0)
+		}
+	}
+	l[a.Unsafe.ID], l[b.Unsafe.ID] = pa, pb
+	return look
+}
+
+// struggle rolls footwork between two for the time of a step, and
+// returns the winner, their place, and the distance the winner gets the
+// other to: the distance they are at if the rolls are even. Struggling
+// is work for both for all of the step, and that pays for the winner's
+// moving too.
+func struggle(act *Action, a, b *mover, pa, pb *Place, distance float64, step time.Duration, rng *rand.Rand) (*mover, *Place, float64) {
+	act.work(a.who, a.Effort.Challenge.Skills, step, 0)
+	act.work(b.who, b.Effort.Challenge.Skills, step, 0)
+	aLevel := a.who.EffectiveSkills(act, a.Skills) - a.Effort.cost(act, a.who, b.who.Unsafe.ID, rng)
+	bLevel := b.who.EffectiveSkills(act, b.Skills) - b.Effort.cost(act, b.who, a.who.Unsafe.ID, rng)
+	aRoll := a.who.Roll(act, a.Skills, b.who.Unsafe.ID, aLevel, bLevel, rng)
+	bRoll := b.who.Roll(act, b.Skills, a.who.Unsafe.ID, bLevel, aLevel, rng)
+	margin := (aRoll - bRoll) / (aRoll + bRoll)
+	a.Effort, b.Effort = Requirement{}, Requirement{}
+	winner, place := a, pa
+	if margin < 0 {
+		winner, place, margin = b, pb, -margin
+	}
+	if winner.pressed(distance) && winner.Distance < distance {
+		margin *= act.ServerConfig().GetCombatRules().ClosingPace
+	}
+	return winner, place, Within(distance+(winner.Distance-distance)*margin, distance)
+}
+
+// When is the next time after now that two on the line are at distance
+// from each other, as they are moving now, and whether there is one.
+// Whoever runs the fight uses it to look again when a target comes into
+// reach, without looking in between. The answer holds until either is
+// set moving anew.
+func (l Line) When(ctx Context, a, b string, distance float64) (time.Time, bool) {
+	now := ctx.Now()
+	pa, pb := l[a], l[b]
+	ends := []time.Time{pa.Until, pb.Until}
+	slices.SortFunc(ends, time.Time.Compare)
+	for _, end := range ends {
+		if !end.After(now) {
+			continue
+		}
+		gap := pa.at(now) - pb.at(now)
+		limit := Within(distance, math.Abs(gap))
+		at := end.Add(1)
+		for _, signed := range []float64{limit, -limit} {
+			at = crossing(at, now, gap, pa.speed(now)-pb.speed(now), signed)
+		}
+		if !at.After(end) {
+			return at, true
+		}
+		now = end
+	}
+	return time.Time{}, false
 }

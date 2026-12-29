@@ -137,7 +137,8 @@ func TestOverworkSpendsEffortWithoutMakingTheRollHarder(t *testing.T) {
 		tiring := *testSword
 		tiring.Effort, tiring.Overwork = effort, times
 		attacker := fighter("a", 100, map[string]float32{"sword": 20, "stamina": 30})
-		got := tiring.Resolve(Act(ctx), attacker, fighter("d", 100, nil), Defences{}, 0, fixedRng(t, 0.5, 0.1, 0.5, 0, 0))
+		began := begun(t, ctx, &tiring, attacker, 0.5, 0.1)
+		got := tiring.Resolve(Act(ctx), attacker, fighter("d", 100, nil), Defences{}, began, 0, fixedRng(t, 0.5, 0, 0))
 		if !near(got.Force, 50) {
 			t.Errorf("overwork %v: force %v, want the full 50", times, got.Force)
 		}
@@ -152,7 +153,7 @@ func TestOverworkSpendsEffortWithoutMakingTheRollHarder(t *testing.T) {
 		ctx := newTestContext(config, time.Unix(1000, 0))
 		defender := fighter("d", 100, map[string]float32{"parry": defended, "stamina": 30})
 		defences := Defences{Parry: Defence{Skills: map[string]bool{"parry": true}, Overwork: times}, Effort: effort}
-		testSword.Resolve(Act(ctx), fighter("a", 100, map[string]float32{"sword": 20}), defender, defences, 0, fixedRng(t, 0.5, 0.1, 0.9, 0.5, 0, 0))
+		testSword.Resolve(Act(ctx), fighter("a", 100, map[string]float32{"sword": 20}), defender, defences, paced(testSword), 0, fixedRng(t, 0.5, 0.1, 0.9, 0.5, 0, 0))
 		if base := defender.Unsafe.Skills["stamina"].LastBase; !near(float64(base), want) {
 			t.Errorf("parry overworked %v: stamina left at %v, want %v", times, base, want)
 		}
@@ -162,7 +163,7 @@ func TestOverworkSpendsEffortWithoutMakingTheRollHarder(t *testing.T) {
 	lazy := *testSword
 	lazy.Overwork = 3
 	idle := fighter("a", 100, map[string]float32{"sword": 20, "stamina": 30})
-	lazy.Resolve(Act(newTestContext(config, time.Unix(1000, 0))), idle, fighter("d", 100, nil), Defences{}, 0, fixedRng(t, 0.5, 0, 0))
+	lazy.Resolve(Act(newTestContext(config, time.Unix(1000, 0))), idle, fighter("d", 100, nil), Defences{}, paced(&lazy), 0, fixedRng(t, 0.5, 0, 0))
 	if idle.Unsafe.Skills["stamina"].LastUsedAt != 0 {
 		t.Errorf("overwork without an effort challenge used stamina")
 	}

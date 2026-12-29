@@ -1,7 +1,6 @@
 package structs
 
 import (
-	"math"
 	"testing"
 	"time"
 )
@@ -53,42 +52,32 @@ func TestRetreatingBacksOffInReachAndRunsOutOfIt(t *testing.T) {
 
 func TestRetreatMovesTheDistanceByTheContest(t *testing.T) {
 	ctx := kitContext()
+	// A speed that rolls nothing: the rolls are those of footwork.
+	ctx.ServerConfig().SetSpeed(Speed{Pace: 8})
 	runner, chaser := human(), human()
 	chaser.Unsafe.ID = "chaser"
-	step := func(from float64, rolls ...float64) float64 {
+	step := func(from float64, contested bool, rolls ...float64) float64 {
+		line := Line{"h": {At: from, Far: true}, "chaser": {}}
 		away, _ := runner.Retreating(ctx, from, inReach)
-		after := chaser.Footing(ctx, 1)
-		away.Time, after.Time = ample, ample
-		return Approach(Act(ctx), runner, chaser, away, after, from, fixedRng(t, rolls...)).Distance
+		after := Footing{}
+		if contested {
+			after = chaser.Footing(ctx, 1)
+		}
+		line.Move(Act(ctx), runner, chaser, away, after, fixedRng(t, rolls...))
+		return line.Distance(newTestContext(ctx.ServerConfig(), ctx.Now().Add(time.Minute)), "h", "chaser")
 	}
 
 	// Rolls of 0.75 against 0.25 are a margin of a half: half a stride.
-	if got := step(1, 0.75, 0.25); !near(got, 2) {
+	if got := step(1, true, 0.75, 0.25); !near(got, 2) {
 		t.Errorf("a won step back ends at %v m, want 2", got)
 	}
 	// The chaser can win, and closes half the way back to 1 metre. Nobody's
 	// weapon is in their way, so the closing pace does not slow them.
-	if got := step(3, 0.25, 0.75); !near(got, 2) {
+	if got := step(3, true, 0.25, 0.75); !near(got, 2) {
 		t.Errorf("a lost step back ends at %v m, want 2", got)
 	}
 	// Nobody contests: a full stride.
-	away, _ := runner.Retreating(ctx, 1, inReach)
-	away.Time = ample
-	if got := Approach(Act(ctx), runner, chaser, away, Footing{}, 1, fixedRng(t)).Distance; got != 3 {
+	if got := step(1, false); !near(got, 3) {
 		t.Errorf("an uncontested step back ends at %v m, want 3", got)
-	}
-}
-
-func TestRetreatIntervalFollowsTheSpeedRoll(t *testing.T) {
-	ctx := kitContext()
-	steps := Retreat{Pace: 2}
-
-	if got := steps.Interval(Act(ctx), human(), fixedRng(t)); got != 2*time.Second {
-		t.Errorf("without a speed challenge a step takes %v, want 2s", got)
-	}
-	steps.Speed = Challenge{Skills: map[string]bool{"speed": true}}
-	// A roll three times the challenge's is 4.8 levels better.
-	if got, want := steps.Interval(Act(ctx), human(), fixedRng(t, 0.75, 0.25)).Seconds(), 2/math.Pow(3, 0.1); !near(got, want) {
-		t.Errorf("a good speed roll gives %v s, want %v", got, want)
 	}
 }

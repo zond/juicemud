@@ -15,7 +15,7 @@ func powerStrike(t *testing.T, config *ServerConfig, swing Attack, strength floa
 	ctx := newTestContext(config, time.Unix(1000, 0))
 	attacker := fighter("a", 100, map[string]float32{"sword": 20, "strength": strength})
 	rolls = append([]float64{0.5, 0, 0}, rolls...)
-	return swing.Resolve(Act(ctx), attacker, fighter("d", 100, nil), Defences{}, 0, fixedRng(t, rolls...)).Damage["slashing"]
+	return swing.Resolve(Act(ctx), attacker, fighter("d", 100, nil), Defences{}, paced(&swing), 0, fixedRng(t, rolls...)).Damage["slashing"]
 }
 
 func TestPowerStretchesTheDamageOfABlow(t *testing.T) {
@@ -83,7 +83,7 @@ func TestPowerIsRolledOnlyForABlowThatGetsThrough(t *testing.T) {
 	attacker := fighter("a", 100, map[string]float32{"sword": 10, "strength": 10})
 	defender := fighter("d", 100, map[string]float32{"dodge": 40})
 	// The rolls handed out are the attack's and the dodge's only.
-	got := heavy.Resolve(Act(ctx), attacker, defender, testDodge, 0, fixedRng(t, 0.5, 0.5))
+	got := heavy.Resolve(Act(ctx), attacker, defender, testDodge, paced(&heavy), 0, fixedRng(t, 0.5, 0.5))
 	if got.StoppedBy != DodgePhase {
 		t.Fatalf("the blow was stopped by %q, want the dodge", got.StoppedBy)
 	}
@@ -94,7 +94,7 @@ func TestPowerIsRolledOnlyForABlowThatGetsThrough(t *testing.T) {
 	// that takes nothing off, and the part.
 	plate := Armour{Protection: map[string]float64{"slashing": 100}}
 	armoured := Defences{Armour: map[string][]Armour{"body": {plate}}}
-	got = heavy.Resolve(Act(ctx), attacker, fighter("crate", 100, nil), armoured, 0, fixedRng(t, 0.5, 0, 0))
+	got = heavy.Resolve(Act(ctx), attacker, fighter("crate", 100, nil), armoured, paced(&heavy), 0, fixedRng(t, 0.5, 0, 0))
 	if got.StoppedBy != ArmourPhase {
 		t.Fatalf("the blow was stopped by %q, want the armour", got.StoppedBy)
 	}

@@ -102,8 +102,7 @@ would find it spent.
 Every roll made with it belongs to the action, and in it the rolls
 that name a skill share one use of it:
 
-- Every roll sees the skill as rested as it was when the action began,
-  or when its work began if that was earlier, see below.
+- Every roll sees the skill as rested as it was when the action began.
 - Forgetting is applied once.
 - The first roll that names the skill updates `LastUsedAt` and
   `LastBase` and applies learning, against what that roll is up
@@ -112,8 +111,8 @@ that name a skill share one use of it:
 - Rolls in an action must be given an rng. Without one, two rolls of
   the same skills against the same target are seeded alike.
 
-An action can say which stretch of time the work it is rolled for
-covers: from when to when, counted from now. A skill then tires as by
+An action can say how long the work it is rolled for lasts, from now.
+A skill then tires as by
 one use for each second of the stretch that it has not paid for
 already: three seconds leave `Reuse` three times over, half a second
 its square root. Work can also be said to be overwork: that share of
@@ -123,9 +122,10 @@ the whole stretch is added on top. It trains the skill once.
   which can be after now. Until then it does not recharge, and more
   work in that time is paid for already.
 - It is said apart from the rolls, before or after them, so that it can
-  wait for how the work turns out. Work that began before now is said
-  before the rolls: they then find the skill as rested as it was when
-  the work began, since work is not rest.
+  wait for how the work turns out.
+- Work is said when it begins, never afterwards. A skill remembers only
+  the end of what it has paid for, so work said afterwards would be
+  written off by any work said while it went on.
 - Several pieces of work in one action each pay for what the ones
   before left unpaid. The overwork of each is added.
 - A stretch of no time takes nothing of the skill, though a roll still
@@ -140,12 +140,10 @@ say it yet.
 
 Calling `Act` on a context that is already an action returns the same
 action. An action is for one thing done in one go, at one instant, and its
-context must not be shared between goroutines. Combat makes each attack,
-with the move before it, one action, see
-[combat-system.md](combat-system.md#timing). The engine's calls for
-settling a distance, resolving an attack and timing the next take the
-`*Action` itself, so that whoever runs a fight hands the same one to
-all of them.
+context must not be shared between goroutines. Combat makes each blow
+that lands one action, see [combat-system.md](combat-system.md#timing).
+The engine's calls for beginning a blow, working out a blow that lands
+and working out movement take the `*Action` itself.
 
 ## The Check Computation
 

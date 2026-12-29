@@ -161,7 +161,7 @@ type CombatRules struct {
 	BackingPace float64
 
 	// Opening is how many levels a fighter loses when their blow is
-	// parried, until their next attack with that weapon is due: off
+	// parried, for as long as that blow took to make: off
 	// their dodge, and off every roll made with the weapon, which is
 	// knocked out of line. Whatever else they hold is where it was.
 	// A parry is a redirection, so this belongs to the parry alone.
@@ -186,6 +186,11 @@ type CombatRules struct {
 	// blow home counts for far more than the weight behind it, and at
 	// 100 strength was hardly worth training.
 	PowerStretch float64
+
+	// Step is the longest that one working out of a fighter's movement
+	// holds, see Line.Move: a pace is rolled for no longer than this, and
+	// footwork no more often.
+	Step SkillDuration
 
 	// Start is how far apart, in metres, two fighters are when a fight
 	// begins, if whoever starts it knows no better. 0 starts them on
@@ -220,7 +225,7 @@ func (r *CombatRules) UnmarshalJSON(data []byte) error {
 
 // DefaultCombatRules returns the combat rules of a server that has set none.
 func DefaultCombatRules() CombatRules {
-	return CombatRules{DefencePenalty: 3, EdgePenalty: 6, Outer: 0.5, Inner: 1.2, ClosingPace: 0.8, BackingPace: 0.7, Opening: 3, Recovery: 2.0 / 3, Stretch: 100, PowerStretch: 40, Start: 3}
+	return CombatRules{DefencePenalty: 3, EdgePenalty: 6, Outer: 0.5, Inner: 1.2, ClosingPace: 0.8, BackingPace: 0.7, Opening: 3, Recovery: 2.0 / 3, Stretch: 100, PowerStretch: 40, Step: 1.5, Start: 3}
 }
 
 // DefaultBodyConfigs returns the built-in body configurations.
@@ -240,7 +245,7 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 		"humanoid": {
 			Dodge:         Defence{Skills: map[string]bool{"dodge": true}},
 			Footwork:      map[string]bool{"footwork": true},
-			Retreat:       Retreat{Skills: map[string]bool{"footwork": true}, Stride: 2, Distance: 20, Pace: 1.5},
+			Retreat:       Retreat{Skills: map[string]bool{"footwork": true}, Stride: 2, Distance: 20},
 			MultiWield:    Requirement{Challenge: Challenge{Skills: map[string]bool{"multi wielding": true}, Level: 15}, Penalty: 8},
 			MultiTarget:   Requirement{Challenge: Challenge{Skills: map[string]bool{"multi targeting": true}, Level: 15}, Penalty: 8},
 			Protect:       Focus{Challenge: Challenge{Skills: map[string]bool{"protect": true}, Level: 10}, Cost: 0.03},

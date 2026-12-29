@@ -95,8 +95,8 @@ type Attack struct {
 	// CombatRules.PowerStretch. Without any nothing is rolled, and the
 	// damage is as written.
 	Power map[string]bool
-	// Speed is the skills rolled against Handling after each attack to
-	// pick the time to the next one: Pace for an even roll, less for a
+	// Speed is the skills rolled against Handling when a blow begins, for
+	// the time it takes to land: Pace for an even roll, less for a
 	// better one and more for a worse, see CombatRules.Stretch. Without
 	// any the roll counts as even.
 	Speed map[string]bool
@@ -463,11 +463,9 @@ type AttackResult struct {
 	// Bleeding is the health per second the wound it opened drains at
 	// first. 0 if it opened none.
 	Bleeding float64
-	// OutOfReach is whether the attacker was too far away to strike. Then
-	// nothing but Next is set.
+	// OutOfReach is whether the blow fell short: the target was too far
+	// away when it landed. Then nothing else is set.
 	OutOfReach bool
-	// Next is the time until the attacker's next attack.
-	Next time.Duration
 }
 
 // Quality squeezes a score in levels, as returned by Challenge.Check, into a
@@ -478,57 +476,64 @@ func Quality(score float64) float64 {
 	return 1 / (1 + math.Pow(10, -score/10))
 }
 
-// Interval rolls the attack's handicaps and speed skills and returns the
-// time until the attacker's next attack. What the handicaps cost makes it
-// longer. An attack without speed skills and with no such cost takes its
-// pace. The rolls are one action, so that a skill named by a handicap and
-// by the speed is used once.
+// Blow is an attack that has begun and not yet landed, see Attack.Begin.
+// Whoever runs the fight keeps it until the blow lands and hands it to
+// Attack.Resolve.
+type Blow struct {
+	// Took is the time from the start of the blow until it lands.
+	Took time.Duration
+	// Handicap is what the attack's handicaps cost it, in levels, as
+	// rolled when it began: it is a clumsier blow all the way.
+	Handicap float64
+	// Effort is what the attacker's tiredness costs the blow, in levels,
+	// as rolled when it began.
+	Effort float64
+}
+
+// Begin starts a blow: it rolls the attack's handicaps and speed skills,
+// and returns how long the blow takes to land. What the handicaps cost
+// makes it longer. An attack without speed skills and with no such cost
+// takes its pace: the pace itself for an even roll. The rolls are one
+// action, so that a skill named by a handicap and by the speed is used
+// once. A blow begun in the instant the last one with the weapon landed
+// is begun in the action of that landing: a skill named for the attack
+// and for its speed would otherwise be spent when the next blow begins.
+//
+// The blow is the attacker's work from now until it lands, and is paid
+// for here. A skill remembers only the end of the work it has paid for,
+// see Action.work, so all work is said ahead: paid for when it landed,
+// a blow would be written off by any move made while it was on its way.
+//
+// A blow is begun when the weapon is free and the target in reach, see
+// Attack.Reaches: nobody swings at someone they cannot touch. It lands
+// when its time is up, whatever has happened since, see Attack.Resolve.
 // Caller must hold write access to the attacker. rng must not be nil.
-func (a *Attack) Interval(ctx *Action, attacker *Object, targetID string, rng *rand.Rand) time.Duration {
-	return a.interval(ctx, attacker, targetID, a.handicap(ctx, attacker, targetID, rng), rng)
-}
-
-// interval is Interval for handicaps already rolled, at a cost in levels.
-func (a *Attack) interval(ctx Context, attacker *Object, targetID string, cost float64, rng *rand.Rand) time.Duration {
-	speed := Challenge{Skills: a.Speed, Level: float32(a.Handling)}
-	return interval(ctx, attacker, targetID, speed, a.Pace, cost+a.Penalty, rng)
-}
-
-// interval rolls a speed challenge, lowered by a cost in levels, and
-// returns the pace stretched by the result: the pace itself for an even
-// roll. Without a challenge nothing is rolled and the roll counts as even.
-func interval(ctx Context, who *Object, targetID string, speed Challenge, pace SkillDuration, cost float64, rng *rand.Rand) time.Duration {
+func (a *Attack) Begin(act *Action, attacker *Object, targetID string, rng *rand.Rand) Blow {
+	blow := Blow{Handicap: a.handicap(act, attacker, targetID, rng)}
 	score := 0.0
-	if speed.HasChallenge() {
-		score = speed.Check(ctx, who, targetID, rng)
+	if speed := (Challenge{Skills: a.Speed, Level: float32(a.Handling)}); speed.HasChallenge() {
+		score = speed.Check(act, attacker, targetID, rng)
 	}
-	return time.Duration(float64(pace.Duration()) / stretch(score-cost, ctx.ServerConfig().GetCombatRules().Stretch))
+	blow.Took = time.Duration(float64(a.Pace.Duration()) / stretch(score-blow.Handicap-a.Penalty, act.ServerConfig().GetCombatRules().Stretch))
+	blow.Effort = a.Effort.cost(act, attacker, targetID, rng)
+	act.work(attacker, a.Effort.Challenge.Skills, blow.Took, a.Overwork)
+	return blow
 }
 
-// Retreat is how a body backs out of a fight: step by step, each settling
-// the distance to everyone who is after it, see Approach.
+// Retreat is how a body backs out of a fight: away from whoever is after
+// it, see Line.Move, until all of them are far enough off.
 type Retreat struct {
 	// Skills are rolled together against a pursuer's footwork when it
 	// comes to a struggle, inside the reach of their weapon. If empty
 	// the body cannot back out.
 	Skills map[string]bool
-	// Stride is how many metres further away one step inside that reach
-	// can take the body, if it wins the contest outright. Out of reach
-	// it runs, see Retreating.
+	// Stride is how many metres further away the body gets inside that
+	// reach, if it wins the contest outright. Out of reach it runs, see
+	// Retreating.
 	Stride float64
 	// Distance is how far away, in metres, everyone aiming at the body
 	// must be before it can leave.
 	Distance float64
-	// Speed is rolled to time the next step: Pace for an even roll, see
-	// CombatRules.Stretch.
-	Speed Challenge
-	Pace  SkillDuration
-}
-
-// Interval rolls the time until the next step back.
-// Caller must hold write access to who. rng must not be nil.
-func (r Retreat) Interval(ctx *Action, who *Object, rng *rand.Rand) time.Duration {
-	return interval(ctx, who, who.Unsafe.ID, r.Speed, r.Pace, 0, rng)
 }
 
 // Footing is how the object contests distance when it wants an opponent at
@@ -565,71 +570,28 @@ func (o *Object) Retreating(ctx Context, distance, reach float64) (Footing, bool
 
 // Footing is how a fighter contests the distance to an opponent.
 type Footing struct {
-	// Skills are rolled together when footwork decides. A defender
-	// without any does not move. An attacker without any still
-	// struggles, at level 0.
+	// Skills are rolled together when footwork decides. A fighter
+	// without any does not contest a distance, see Line.Move.
 	Skills map[string]bool
 	// Distance is how far away, in metres, the fighter wants the opponent.
 	Distance float64
 	// Effort is rolled when the fighter struggles or moves, and its cost
-	// comes off their roll. The caller sets it to the effort of the
-	// fighter's kit, see Defences.Effort.
+	// comes off their roll. Whoever runs the fight sets it to the effort
+	// of the fighter's kit, see Defences.Effort.
 	Effort Requirement
 	// Reach is how far the opponent's weapon reaches, see Attack.Reach,
 	// and 0 if they have none to hand. Inside it the fighter is pressed,
-	// see Approach. Whoever runs the fight sets it.
+	// see Line.Move. Whoever runs the fight sets it.
 	Reach float64
 	// Turned says the fighter has turned their back to run, so that
 	// CombatRules.BackingPace does not slow them.
 	Turned bool
-	// Time is how long the fighter has had to move in, see Line.Had.
-	// They get no further than their
-	// speed takes them in that time, so with none they stay where they
-	// are. Moving or struggling can be work for all of it, see
-	// Approach, so whoever runs the fight sets it.
-	Time time.Duration
-}
-
-// stride is how many metres the fighter covers in the time they have had.
-// Their speed and effort are rolled only if they have had any, and it is
-// then work for that time.
-func (f Footing) stride(act *Action, who *Object, targetID string, rng *rand.Rand) float64 {
-	if f.Time <= 0 {
-		return 0
-	}
-	act.work(who, f.Effort.Challenge.Skills, -f.Time, 0, 0)
-	return who.Speed(act, targetID, f.Effort, rng) * f.Time.Seconds()
-}
-
-// backing is the share of their stride the fighter covers when moving away
-// from the opponent.
-func (f Footing) backing(ctx Context) float64 {
-	if f.Turned {
-		return 1
-	}
-	return ctx.ServerConfig().GetCombatRules().BackingPace
 }
 
 // pressed says the fighter is inside the reach of the opponent's weapon
 // at distance.
 func (f Footing) pressed(distance float64) bool {
 	return f.Reach > 0 && distance <= f.Reach
-}
-
-// walk is where a fighter who sets out from one distance for another gets
-// in the time they have had. One who would get further stops there.
-func (f Footing) walk(act *Action, who *Object, targetID string, from, to float64, rng *rand.Rand) float64 {
-	if to == from {
-		return from
-	}
-	stride := f.stride(act, who, targetID, rng)
-	if to > from {
-		stride *= f.backing(act)
-	}
-	if stride >= math.Abs(to-from) {
-		return to
-	}
-	return from + math.Copysign(stride, to-from)
 }
 
 // Speed is how fast bodies move under their own power. It is one server
@@ -654,8 +616,7 @@ func DefaultSpeed() Speed {
 // Speed rolls how fast the object moves right now, in metres per second.
 // effort is rolled too, and what it costs comes off the speed roll:
 // hurrying is work. The caller says for how long, see Action.work: the
-// roll cannot know. It says so before this roll, which then finds the
-// object as rested as when the hurry began.
+// roll cannot know.
 // Caller must hold write access to the object. rng must not be nil.
 func (o *Object) Speed(ctx Context, targetID string, effort Requirement, rng *rand.Rand) float64 {
 	speed := ctx.ServerConfig().GetSpeed()
@@ -686,10 +647,10 @@ func Within(limit, distance float64) float64 {
 
 // alike makes the distance and the limits of the footings exactly the
 // same number wherever two of them are within a hair of each other, see
-// Within. Settling a distance takes the fighters from the distance they
-// are at to the ones they want and to the edges of reaches, and compares
-// those with each other on the way, so all of them have to agree and not
-// only each with the distance. The distance is kept as it is, and of
+// Within. Moving takes fighters from the distance they are at to the
+// ones they want and to the edges of reaches, and those are compared
+// with each other too, so all of them have to agree and not only each
+// with the distance. The distance is kept as it is, and of
 // two limits the earlier. A Reach of 0 means no reach and is left alone.
 func alike(distance float64, footings ...*Footing) {
 	seen := []float64{distance}
@@ -705,175 +666,6 @@ func alike(distance float64, footings ...*Footing) {
 			seen = append(seen, *limit)
 		}
 	}
-}
-
-// Settled is how settling a distance ended.
-type Settled struct {
-	// Distance is the new distance between the two, in metres.
-	Distance float64
-	// Attacker and Defender are the metres each moved. A struggle over
-	// footwork moves only its winner.
-	Attacker float64
-	Defender float64
-	// Shift is how far the defender ended from where they stood, in
-	// metres: away from the attacker, or towards them if it is negative.
-	// With Distance it says where both ended, see Line. It can be less
-	// than Defender: one who closes and then backs off has moved both
-	// ways, and one who keeps up with a slower opponent has not gone
-	// further than they did.
-	Shift float64
-}
-
-// Approach settles the distance between two fighters before an attack.
-//
-// If the defender does not contest, the attacker goes where they want, as
-// far as their speed takes them.
-//
-// When both already have the distance they want, or neither has had time
-// to move, nothing is rolled and nobody moves.
-//
-// While the distance is further or nearer than both want, or if neither
-// is pressed, see Footing.Reach, nothing is in anybody's way and both
-// run: see run. If they stop agreeing inside a reach, or one runs up to
-// the edge of a reach that the other backs away behind, footwork decides
-// for the time they have left. One who catches up to the distance they
-// want keeps it for the rest of their time: the quicker keeps up.
-//
-// Otherwise footwork decides. Both roll, and the better roll moves the
-// distance towards what that fighter wants: not at all on an even result,
-// all the way on a far better one, and no further than their speed takes
-// them. Moving closer inside the reach of a weapon goes slower, by
-// CombatRules.ClosingPace. The defender can win, so attacking more often
-// does not give control of the distance.
-//
-// Moving and struggling are work: each fighter who does either rolls their
-// effort, and what it costs comes off their roll. It tires them for the
-// time they had, as far as they have not paid for it already, see
-// Action.work.
-//
-// Each fighter has had Footing.Time to move in.
-//
-// A move is part of what it is made for: act is the action of the attack
-// or the step back that the distance is settled for, and the same one
-// goes to Resolve. A fighter is in one place, so of their attacks only
-// the main one, see MainAttack, is worth settling a distance for: the
-// others are made from where that left them.
-// Caller must hold write access to both objects. rng must not be nil.
-func Approach(act *Action, attacker, defender *Object, mine, theirs Footing, distance float64, rng *rand.Rand) Settled {
-	alike(distance, &mine, &theirs)
-	// Settling is no work of its own: moving and struggling are.
-	act.work(attacker, mine.Effort.Challenge.Skills, 0, 0, 0)
-	act.work(defender, theirs.Effort.Challenge.Skills, 0, 0, 0)
-	if len(theirs.Skills) == 0 {
-		to := mine.walk(act, attacker, defender.Unsafe.ID, distance, mine.Distance, rng)
-		return Settled{Distance: to, Attacker: math.Abs(to - distance)}
-	}
-	// Nobody struggles over a distance that neither has time to change.
-	untimed := mine.Time <= 0 && theirs.Time <= 0
-	if untimed || distance == mine.Distance && distance == theirs.Distance {
-		return Settled{Distance: distance}
-	}
-	// A weapon is only in the way of someone its holder wants to keep
-	// off. While the two agree which way to go, they just go.
-	agree := (mine.Distance-distance)*(theirs.Distance-distance) > 0
-	var ran Settled
-	if agree || !mine.pressed(distance) && !theirs.pressed(distance) {
-		var left float64
-		if mine.Distance <= theirs.Distance {
-			ran, left = run(act, attacker, defender, mine, theirs, distance, rng)
-		} else {
-			ran, left = run(act, defender, attacker, theirs, mine, distance, rng)
-			ran.Attacker, ran.Defender = ran.Defender, ran.Attacker
-			// run gives the shift of the one who backs off, here the
-			// attacker. The distance changed by both shifts.
-			ran.Shift = ran.Distance - distance - ran.Shift
-		}
-		if left == 0 {
-			return ran
-		}
-		// They ran until a reach was in the way of one of them. Footwork
-		// decides what the rest of their time is good for.
-		distance = ran.Distance
-		mine.Time = time.Duration(float64(mine.Time) * left)
-		theirs.Time = time.Duration(float64(theirs.Time) * left)
-	}
-	act.work(attacker, mine.Effort.Challenge.Skills, -mine.Time, 0, 0)
-	act.work(defender, theirs.Effort.Challenge.Skills, -theirs.Time, 0, 0)
-	myLevel := attacker.EffectiveSkills(act, mine.Skills) - mine.Effort.cost(act, attacker, defender.Unsafe.ID, rng)
-	theirLevel := defender.EffectiveSkills(act, theirs.Skills) - theirs.Effort.cost(act, defender, attacker.Unsafe.ID, rng)
-	myRoll := attacker.Roll(act, mine.Skills, defender.Unsafe.ID, myLevel, theirLevel, rng)
-	theirRoll := defender.Roll(act, theirs.Skills, attacker.Unsafe.ID, theirLevel, myLevel, rng)
-	margin := (myRoll - theirRoll) / (myRoll + theirRoll)
-	// The effort of the struggle is paid above, so moving rolls none.
-	mine.Effort, theirs.Effort = Requirement{}, Requirement{}
-	if margin < 0 {
-		to := theirs.gain(act, defender, attacker.Unsafe.ID, distance, -margin, rng)
-		return Settled{Distance: to, Attacker: ran.Attacker, Defender: ran.Defender + math.Abs(to-distance), Shift: ran.Shift + to - distance}
-	}
-	to := mine.gain(act, attacker, defender.Unsafe.ID, distance, margin, rng)
-	return Settled{Distance: to, Attacker: ran.Attacker + math.Abs(to-distance), Defender: ran.Defender, Shift: ran.Shift}
-}
-
-// gain is where the distance ends when the fighter has won a struggle
-// over it by margin.
-func (f Footing) gain(act *Action, who *Object, targetID string, distance, margin float64, rng *rand.Rand) float64 {
-	if f.pressed(distance) && f.Distance < distance {
-		margin *= act.ServerConfig().GetCombatRules().ClosingPace
-	}
-	return f.walk(act, who, targetID, distance, distance+(f.Distance-distance)*margin, rng)
-}
-
-// run settles the distance when nothing but speed decides it, between one
-// who wants it no longer than the other does, here the attacker, and that
-// other. While the distance is further or nearer than both want, both
-// move to change it. Once it is between what the two want, the first
-// closes and the other backs off, and the quicker gains on the slower. It
-// never passes what either wants. Where they stop agreeing inside a
-// weapon's reach they stop, and so does one who closes at the edge of
-// the other's reach. The share of their time they have left is then
-// returned too: getting further is for footwork. Otherwise both keep
-// moving for all the time they have had, also when neither gains.
-// Settled.Shift is that of the other, who backs off.
-func run(act *Action, closer, backer *Object, closing, backing Footing, distance float64, rng *rand.Rand) (Settled, float64) {
-	in := closing.stride(act, closer, backer.Unsafe.ID, rng)
-	out := backing.stride(act, backer, closer.Unsafe.ID, rng)
-	// While the two agree which way to go, agreed is how far the distance
-	// is from where they stop agreeing, and the steps are how far each
-	// would take it.
-	stepIn, stepOut, agreed, meet := in, out, distance-backing.Distance, backing.Distance
-	if distance < closing.Distance {
-		stepIn, stepOut, agreed, meet = -in*closing.backing(act), -out*backing.backing(act), distance-closing.Distance, closing.Distance
-	}
-	// used is the share of their time the two have moved for.
-	m, used := Settled{Distance: distance}, 0.0
-	if together := stepIn + stepOut; agreed*together > 0 {
-		used = min(1, agreed/together)
-		m.Attacker, m.Defender, m.Shift = used*math.Abs(stepIn), used*math.Abs(stepOut), -used*stepOut
-		if used == 1 {
-			m.Distance -= together
-			return m, 0
-		}
-		m.Distance, in, out = meet, in*(1-used), out*(1-used)
-	}
-	if m.Distance < closing.Distance || m.Distance > backing.Distance || closing.Distance == backing.Distance {
-		return m, 0
-	}
-	if closing.pressed(m.Distance) || backing.pressed(m.Distance) {
-		return m, 1 - used
-	}
-	out *= backing.backing(act)
-	if gain := in - out; closing.Reach > closing.Distance && gain > m.Distance-closing.Reach {
-		chased := (m.Distance - closing.Reach) / gain
-		m.Attacker, m.Defender, m.Shift = m.Attacker+chased*in, m.Defender+chased*out, m.Shift+chased*out
-		m.Distance = closing.Reach
-		return m, (1 - used) * (1 - chased)
-	}
-	m.Attacker, m.Defender = m.Attacker+in, m.Defender+out
-	// One who would get further than they want keeps their distance
-	// instead, and so goes no further than the other lets them.
-	m.Shift += min(out, backing.Distance-m.Distance+in)
-	m.Distance = max(closing.Distance, min(backing.Distance, m.Distance+out-in))
-	return m, 0
 }
 
 // offDistance is how wrong distance is for the attack: 0 at its best
@@ -1047,21 +839,32 @@ func (a *Attack) severity(share float64) float64 {
 // A defender without a body type or health takes no damage. An unconscious
 // defender has only its dodge bonus and its armour, worn badly. Items named
 // as Gear lose condition, and a broken one does nothing.
-// distance is how far apart the two are, see Approach; away from the
-// attack's best distance the attack is weaker, and beyond its reach it is
-// not made: nothing is rolled, so that it uses and trains no skill of
-// either fighter, and it comes due again after its pace.
+// blow is the blow that lands now, as Attack.Begin started it. The
+// attacker paid for it there. Warding it off is as much work for the
+// defender, said from now on like all work, see Attack.Begin.
+// distance is how far apart the two are now, see Line.Distance. Away
+// from the attack's best distance the attack is weaker. If the defender
+// has got beyond its reach since the blow began, it falls short: the
+// attacker has swung all the same, so their attack skills are rolled,
+// and the defender rolls nothing.
 // The whole of it is one action, see Act: a skill that several of its
-// rolls name is used once by each fighter. act is the action the
-// distance was settled in, if it was settled for this attack, see
-// Approach.
+// rolls name is used once by each fighter.
 // It knows nothing about queues or clocks beyond ctx.Now(), so a server and
 // a simulation can both call it.
 // Caller must hold write access to both objects. rng must not be nil.
-func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defences, distance float64, rng *rand.Rand) AttackResult {
+func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defences, blow Blow, distance float64, rng *rand.Rand) AttackResult {
 	rules := act.ServerConfig().GetCombatRules()
 	if !a.Reaches(act, distance) {
-		return AttackResult{OutOfReach: true, Next: a.Pace.Duration()}
+		level := attacker.EffectiveSkills(act, a.Skills) - a.Penalty - blow.Handicap - blow.Effort
+		attacker.Roll(act, a.Skills, defender.Unsafe.ID, level, level, rng)
+		return AttackResult{OutOfReach: true}
+	}
+	// A missile presses nobody, and the time of the blow is the
+	// shooter's own to reload: warding it off is the work of a moment,
+	// no more than the second of a roll that says nothing.
+	warding := blow.Took
+	if a.Missile {
+		warding = min(warding, time.Second)
 	}
 	defender.SettleBody(act)
 	cfg, hasBody := defender.bodyConfig(act)
@@ -1103,8 +906,7 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 	// rolled would forget the skill without using it. The first phase is
 	// always reached, and its level is what the attack skills learn
 	// against, unless an earlier roll of the attacker named them.
-	handicapped := a.handicap(act, attacker, defender.Unsafe.ID, rng)
-	attackLevel := attacker.EffectiveSkills(act, a.Skills) - a.distancePenalty(rules, distance) - a.MovePenalty*a.Moved - a.Penalty - a.Weapon.penalty(act) - handicapped - a.Effort.cost(act, attacker, defender.Unsafe.ID, rng) +
+	attackLevel := attacker.EffectiveSkills(act, a.Skills) - a.distancePenalty(rules, distance) - a.MovePenalty*a.Moved - a.Penalty - a.Weapon.penalty(act) - blow.Handicap - blow.Effort +
 		a.Stance.attack(act, attacker, defender.Unsafe.ID, rng)
 	aimed, aimCost := aim.roll(act, attacker, defender.Unsafe.ID, a.Handling+a.Penalty, rng)
 	attackLevel -= aimCost
@@ -1149,21 +951,14 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 		}
 	}
 
-	result.Next = a.interval(act, attacker, defender.Unsafe.ID, handicapped, rng)
-	// The blow keeps both at work until the attacker can strike again.
-	// A missile presses nobody, and the time is the shooter's own to
-	// reload: warding it off is the work of a moment, no more than the
-	// second of a roll that says nothing.
-	warding := result.Next
-	if a.Missile {
-		warding = min(warding, time.Second)
-	}
-	act.work(attacker, a.Effort.Challenge.Skills, 0, result.Next, a.Overwork)
-	act.work(defender, defences.Effort.Challenge.Skills, 0, warding, overworked)
+	// Defences in too few hands are more work, by as much of the time
+	// again as they say. Which of them the blow got to is known only now.
+	act.work(defender, defences.Effort.Challenge.Skills, warding, overworked)
 	// A parry opens the attacker by knocking the weapon they hold out of
-	// line. A missile has left their hands.
+	// line, for as long as the blow took to make. A missile has left
+	// their hands.
 	if result.StoppedBy == ParryPhase && !a.Missile {
-		until := Stamp(act.Now().Add(result.Next)).Uint64()
+		until := Stamp(act.Now().Add(blow.Took)).Uint64()
 		attacker.open(until)
 		if a.Weapon.Item != nil {
 			a.Weapon.Item.open(until)

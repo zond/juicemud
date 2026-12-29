@@ -1,145 +1,110 @@
 package structs
 
 import (
+	"math"
 	"testing"
 	"time"
 )
 
-// settle settles a distance between two with footwork, at the test speed
-// of 8 m/s, and returns how it ended.
-func settle(t *testing.T, mine, theirs Footing, distance float64, rolls ...float64) Settled {
-	t.Helper()
-	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
-	attacker := fighter("a", 100, map[string]float32{"footwork": 10})
-	defender := fighter("d", 100, map[string]float32{"footwork": 10})
-	return Approach(Act(ctx), attacker, defender, mine, theirs, distance, fixedRng(t, rolls...))
+// then is when the movement in these tests begins.
+var then = time.Unix(1000, 0)
+
+// facing is two fighters with footwork of 10 on a line: a that many
+// metres above d, who is at 0. With the test speed of 8 m/s, which rolls
+// nothing, closing is at 8 and backing at 5.6.
+type facing struct {
+	t      *testing.T
+	config *ServerConfig
+	line   Line
+	a, d   *Object
 }
 
-// wanting is the footing of one who wants the opponent at distance and has
-// had d to move in, with no weapon in the way.
-func wanting(distance float64, d time.Duration) Footing {
-	return Footing{Skills: testFootwork, Distance: distance, Time: d}
+// apart is a line with a that many metres above d.
+func apart(distance float64) Line {
+	return Line{"a": {At: distance, Far: true}, "d": {}}
 }
 
-func TestShiftIsNothingForADefenderWhoStays(t *testing.T) {
-	if got := settle(t, wanting(1, time.Second), Footing{}, 30); got.Shift != 0 || !near(got.Distance, 22) {
-		t.Errorf("an attacker closed on one who does not contest: %+v, want distance 22 and no shift", got)
-	}
-	pressed := Footing{Skills: testFootwork, Time: ample, Distance: 0.5, Reach: inReach}
-	away := Footing{Skills: testFootwork, Time: ample, Distance: 2.5, Reach: inReach}
-	if got := settle(t, pressed, away, 1.5, 0.6, 0.2); got.Shift != 0 {
-		t.Errorf("the attacker won the struggle and the defender shifted %v m", got.Shift)
-	}
-}
-
-func TestShiftIsHowFarTheWinningDefenderBackedOff(t *testing.T) {
-	pressed := Footing{Skills: testFootwork, Time: ample, Distance: 0.5, Reach: inReach}
-	away := Footing{Skills: testFootwork, Time: ample, Distance: 2.5, Reach: inReach}
-	if got := settle(t, pressed, away, 1.5, 0.2, 0.6); !near(got.Distance, 2) || !near(got.Shift, 0.5) {
-		t.Errorf("got %+v, want distance 2 and a shift of 0.5 away", got)
-	}
-	if got := settle(t, away, pressed, 1.5, 0.2, 0.6); !near(got.Shift, -0.5*DefaultCombatRules().ClosingPace) {
-		t.Errorf("a defender who won and closed shifted %v, want %v", got.Shift, -0.5*DefaultCombatRules().ClosingPace)
+func face(t *testing.T, distance float64) *facing {
+	skills := map[string]float32{"footwork": 10}
+	return &facing{
+		t: t, config: testConfig(),
+		line: apart(distance),
+		a:    fighter("a", 100, skills), d: fighter("d", 100, skills),
 	}
 }
 
-func TestShiftIsTowardsTheAttackerWhenBothClose(t *testing.T) {
-	// Each covers 8 m of the 30 between them, whoever wants to be nearer.
-	for _, wants := range [][2]float64{{1, 2}, {2, 1}} {
-		got := settle(t, wanting(wants[0], time.Second), wanting(wants[1], time.Second), 30)
-		if !near(got.Distance, 14) || !near(got.Shift, -8) {
-			t.Errorf("wanting %v: got %+v, want distance 14 and a shift of 8 towards", wants, got)
+// ctx is the time that long after then.
+func (f *facing) ctx(after time.Duration) *testContext {
+	return newTestContext(f.config, then.Add(after))
+}
+
+// move works out a's movement that long after then, with the rolls given
+// and no more.
+func (f *facing) move(after time.Duration, mine, theirs Footing, rolls ...float64) time.Time {
+	f.t.Helper()
+	return f.line.Move(Act(f.ctx(after)), f.a, f.d, mine, theirs, fixedRng(f.t, rolls...))
+}
+
+// distance is how far apart the two are that long after then.
+func (f *facing) distance(after time.Duration) float64 {
+	return f.line.Distance(f.ctx(after), "a", "d")
+}
+
+// wanting is the footing of one who wants the opponent at distance, with
+// no weapon in the way.
+func wanting(distance float64) Footing {
+	return Footing{Skills: testFootwork, Distance: distance}
+}
+
+// pressedWanting is wanting inside the reach of a weapon that reaches anywhere.
+func pressedWanting(distance float64) Footing {
+	return Footing{Skills: testFootwork, Distance: distance, Reach: inReach}
+}
+
+const ms = time.Millisecond
+
+func TestAPlaceMovesAtItsSpeedUntilItsTimeIsUpAndThenStands(t *testing.T) {
+	line := Line{"a": {At: 1, Speed: 2, Since: then, Until: then.Add(3 * time.Second)}, "b": {At: 10}}
+	for after, want := range map[time.Duration]float64{-time.Second: 1, 0: 1, time.Second: 3, 3 * time.Second: 7, time.Minute: 7} {
+		ctx := newTestContext(testConfig(), then.Add(after))
+		if got := line.At(ctx, "a"); !near(got, want) {
+			t.Errorf("%v after it set out the fighter is at %v, want %v", after, got, want)
+		}
+		if got := line.Distance(ctx, "a", "b"); !near(got, 10-want) {
+			t.Errorf("%v after one set out the two are %v m apart, want %v", after, got, 10-want)
 		}
 	}
 }
 
-func TestShiftOfOneWhoKeepsTheirDistanceIsNoFurtherThanTheOtherLets(t *testing.T) {
-	runner := func(d time.Duration) Footing {
-		f := wanting(5, d)
-		f.Turned = true
-		return f
-	}
-	// The one who backs off is quicker: 16 m against 8. They want 5 m and
-	// were at 4, so they go the 8 the other follows and one more.
-	if got := settle(t, wanting(1, time.Second), runner(2*time.Second), 4); !near(got.Distance, 5) || !near(got.Shift, 9) {
-		t.Errorf("a quicker defender backed off: %+v, want distance 5 and a shift of 9", got)
-	}
-	// The one who closes is quicker. The other runs their 8 m, and the
-	// closer goes those and the 3 m they were short of 1 m.
-	if got := settle(t, wanting(1, 2*time.Second), runner(time.Second), 4); !near(got.Distance, 1) || !near(got.Shift, 8) {
-		t.Errorf("a slower defender backed off: %+v, want distance 1 and a shift of 8", got)
-	}
-	if got := settle(t, runner(time.Second), wanting(1, 2*time.Second), 4); !near(got.Distance, 1) || !near(got.Shift, -11) {
-		t.Errorf("a quicker defender closed: %+v, want distance 1 and a shift of 11 towards", got)
-	}
-}
-
-func TestShiftOfOneWhoClosesAndThenBacksOffIsWhereTheyEnded(t *testing.T) {
-	// From 3 m both close to the 2 m the defender wants, half a metre
-	// each. Then the defender backs off at the backing pace for the rest
-	// of the second, and the attacker keeps up.
-	got := settle(t, wanting(0.5, time.Second), wanting(2, time.Second), 3)
-	backed := 7.5 * DefaultCombatRules().BackingPace
-	if !near(got.Distance, 0.5) || !near(got.Shift, backed-0.5) || !near(got.Defender, backed+0.5) {
-		t.Errorf("got %+v, want distance 0.5, a shift of %v and %v m moved", got, backed-0.5, backed+0.5)
-	}
-}
-
-func TestShiftOfTwoWhoBothBackOffIsAway(t *testing.T) {
-	// From 1 m both back off at the backing pace, 5.6 m in the second.
-	// The attacker wants 5 m and has it after 2 m each, and then keeps it.
-	got := settle(t, wanting(5, time.Second), wanting(6, time.Second), 1)
-	if backed := 8 * DefaultCombatRules().BackingPace; !near(got.Distance, 5) || !near(got.Shift, backed) {
-		t.Errorf("got %+v, want distance 5 and a shift of %v away", got, backed)
-	}
-}
-
-func TestShiftCountsTheRunBeforeAStruggle(t *testing.T) {
-	// The attacker runs 4 s at one who backs off for 1 s behind a weapon
-	// that reaches 3 m, and gains 26.4 m a second on them. The 7 m to the
-	// reach take 7/26.4 of their time, and footwork gets the rest.
-	backing := 8 * DefaultCombatRules().BackingPace
-	chased := 7 / (32 - backing)
-	mine, theirs := wanting(1, 4*time.Second), wanting(20, time.Second)
-	mine.Reach = 3
-
-	if got := settle(t, mine, theirs, 10, 0.6, 0.2); !near(got.Distance, 3-2*0.5*DefaultCombatRules().ClosingPace) || !near(got.Shift, chased*backing) {
-		t.Errorf("the attacker won the struggle: %+v, want a shift of %v from the run", got, chased*backing)
-	}
-	// The defender wins, and backs off for the rest of their second.
-	if got := settle(t, mine, theirs, 10, 0.2, 0.6); !near(got.Distance, 3+(1-chased)*backing) || !near(got.Shift, backing) {
-		t.Errorf("the defender won the struggle: %+v, want distance %v and a shift of %v", got, 3+(1-chased)*backing, backing)
-	}
-	// The same with the defender as the one who runs in.
-	if got := settle(t, theirs, mine, 10, 0.6, 0.2); !near(got.Distance, 3+(1-chased)*backing) || !near(got.Shift, -chased*32) {
-		t.Errorf("the attacker backed off and won: %+v, want distance %v and a shift of %v", got, 3+(1-chased)*backing, -chased*32)
+func TestStandStopsAFighterWhereTheyAreNow(t *testing.T) {
+	line := Line{"a": {At: 1, Speed: 2, Since: then, Until: then.Add(3 * time.Second)}}
+	line.Stand(newTestContext(testConfig(), then.Add(time.Second)), "a")
+	if got := line.At(newTestContext(testConfig(), then.Add(time.Minute)), "a"); !near(got, 3) {
+		t.Errorf("one stopped after a second at 2 m/s from 1 is at %v a minute later, want 3", got)
 	}
 }
 
 func TestJoinPutsTheFirstTwoADistanceApart(t *testing.T) {
-	now := time.Unix(1000, 0)
-	ctx := newTestContext(testConfig(), now)
+	ctx := newTestContext(testConfig(), then)
 	line := Line{}
 	line.Join(ctx, "a", "b", 3)
-	if got := line.Distance("a", "b"); got != 3 {
+	if got := line.Distance(ctx, "a", "b"); got != 3 {
 		t.Errorf("the first two stand %v m apart, want 3", got)
-	}
-	if !line["a"].Moved.Equal(now) || !line["b"].Moved.Equal(now) {
-		t.Errorf("the two have had time to move before they met: %+v", line)
 	}
 }
 
 func TestJoinLeavesOneOnTheLineWhereTheyAre(t *testing.T) {
-	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
-	line := Line{"a": {At: 7, Moved: time.Unix(990, 0)}, "b": {At: 1}}
+	ctx := newTestContext(testConfig(), then)
+	was := Place{At: 7, Speed: 1, Since: then, Until: then.Add(time.Second)}
+	line := Line{"a": was, "b": {At: 1}}
 	line.Join(ctx, "a", "b", 3)
-	if got := line["a"]; got.At != 7 || !got.Moved.Equal(time.Unix(990, 0)) {
-		t.Errorf("joining again moved a to %+v", got)
+	if got := line["a"]; got != was {
+		t.Errorf("joining again changed a from %+v to %+v", was, got)
 	}
 }
 
 func TestThoseWhoFightTheSameFighterStandTogether(t *testing.T) {
-	ctx := newTestContext(testConfig(), time.Unix(1000, 0))
+	ctx := newTestContext(testConfig(), then)
 	line := Line{}
 	line.Join(ctx, "b1", "one", 3)
 	// The fight has moved about, and the one has allies close behind.
@@ -161,142 +126,352 @@ func TestThoseWhoFightTheSameFighterStandTogether(t *testing.T) {
 }
 
 func TestJoinPutsAFightOfItsOwnBeyondTheLine(t *testing.T) {
-	now := time.Unix(1000, 0)
-	ctx := newTestContext(testConfig(), now)
+	ctx := newTestContext(testConfig(), then)
 	line := Line{"a": {At: -4}, "b": {At: 2}}
 	line.Join(ctx, "c", "d", 3)
 	if line["d"].At != 5 || line["c"].At != 8 {
 		t.Errorf("two new to the line stand at %v and %v, want 5 and 8", line["d"].At, line["c"].At)
 	}
-	if !line["d"].Moved.Equal(now) {
-		t.Errorf("the one joined to has had time to move before the fight")
+}
+
+func TestJoinIsFromWhereTheOthersAreNow(t *testing.T) {
+	ctx := newTestContext(testConfig(), then.Add(time.Second))
+	running := Place{At: 0, Speed: 2, Since: then, Until: then.Add(time.Minute)}
+	line := Line{"a": running}
+	line.Join(ctx, "b", "a", 3)
+	if got := line.Distance(ctx, "a", "b"); !near(got, 3) {
+		t.Errorf("one who came 3 m from a runner is %v m from them", got)
+	}
+	// A fight of its own stands beyond where the furthest is by now.
+	line = Line{"a": running}
+	line.Join(ctx, "c", "d", 3)
+	if got := line.At(ctx, "d"); !near(got, 5) {
+		t.Errorf("a new fight began at %v, want 3 m beyond the runner at 2", got)
 	}
 }
 
-func TestNobodyHasHadTimeToMoveAtOneWhoWasNotThere(t *testing.T) {
-	then := time.Unix(1000, 0)
-	line := Line{"a": {Joined: then, Moved: then}, "b": {At: 3, Far: true, Joined: then, Moved: then}}
-	line.Join(newTestContext(testConfig(), then.Add(5*time.Second)), "c", "a", 3)
-	ctx := newTestContext(testConfig(), then.Add(7*time.Second))
+func TestTwoWhoHaveTheDistanceTheyWantStand(t *testing.T) {
+	f := face(t, 1.2)
+	// No rolls are handed out: rolling footwork fails the test.
+	if look := f.move(0, pressedWanting(1.2), pressedWanting(1.2)); !look.IsZero() {
+		t.Errorf("two who are content must be looked at again at %v, want never", look)
+	}
+	if f.line["a"].Speed != 0 || f.line["d"].Speed != 0 || f.distance(time.Minute) != 1.2 {
+		t.Errorf("two who are content move: %+v", f.line)
+	}
+}
 
-	if got := line.Had(ctx, "a", "b"); got != 7*time.Second {
-		t.Errorf("a has had %v to move in against b, want 7s", got)
+func TestTwoWhoWantToBeNearerRunUntilTheFirstHasTheirDistance(t *testing.T) {
+	f := face(t, 10)
+	// They close at 16 m/s, and the one who wants 2 m has it after half
+	// a second. No rolls are handed out: footwork is not rolled.
+	look := f.move(0, wanting(1), wanting(2))
+	if !look.Equal(then.Add(500 * ms)) {
+		t.Errorf("they must be looked at again at %v, want after half a second", look.Sub(then))
 	}
-	if got := line.Had(ctx, "a", "c"); got != 2*time.Second {
-		t.Errorf("a has had %v to move in against c, who came 2s ago", got)
+	ctx := f.ctx(500 * ms)
+	if a, d := f.line.At(ctx, "a"), f.line.At(ctx, "d"); !near(a, 6) || !near(d, 4) {
+		t.Errorf("after half a second the two are at %v and %v, want 6 and 4", a, d)
 	}
-	if got := line.Had(ctx, "c", "a"); got != 2*time.Second {
-		t.Errorf("c has had %v to move in, want the 2s since they came", got)
+	// One who is not looked at in time stands, and does not run on.
+	if got := f.distance(time.Minute); !near(got, 2) {
+		t.Errorf("left alone they are %v m apart, want 2", got)
+	}
+}
+
+func TestNobodyMovesForLongerThanAStep(t *testing.T) {
+	f := face(t, 40)
+	step := DefaultCombatRules().Step.Duration()
+	if look := f.move(0, wanting(1), wanting(2)); !look.Equal(then.Add(step)) {
+		t.Errorf("a long run must be looked at again after %v, want the step of %v", look.Sub(then), step)
+	}
+	if got := f.distance(time.Minute); !near(got, 40-16*step.Seconds()) {
+		t.Errorf("after one step of running they are %v m apart, want %v", got, 40-16*step.Seconds())
+	}
+}
+
+func TestBackingIsSlowerUnlessTurned(t *testing.T) {
+	backing := 8 * DefaultCombatRules().BackingPace
+	f := face(t, 1)
+	f.move(0, wanting(15), wanting(10))
+	if got, want := f.distance(500*ms), 1+backing; !near(got, want) {
+		t.Errorf("two who back off are %v m apart after half a second, want %v", got, want)
+	}
+	f = face(t, 1)
+	turned := wanting(15)
+	turned.Turned = true
+	f.move(0, turned, wanting(10))
+	if got, want := f.distance(500*ms), 1+4+backing/2; !near(got, want) {
+		t.Errorf("with one turned to run they are %v m apart after half a second, want %v", got, want)
+	}
+}
+
+func TestOneWhoHasTheirDistanceKeepsItAsFarAsTheyAreQuickEnough(t *testing.T) {
+	backing := 8 * DefaultCombatRules().BackingPace
+	// Whichever of the two is asked for: the other comes at 8 m/s, and
+	// backing off is slower, so the closer gains.
+	for _, wants := range [][2]float64{{1, 10}, {10, 1}} {
+		f := face(t, 10)
+		f.move(0, wanting(wants[0]), wanting(wants[1]))
+		if got, want := f.distance(time.Second), 10-8+backing; !near(got, want) {
+			t.Errorf("wanting %v: one who backs off from a closer is %v m away after a second, want %v", wants, got, want)
+		}
+	}
+	// One who has turned is as quick, and keeps the distance.
+	f := face(t, 10)
+	turned := wanting(10)
+	turned.Turned = true
+	f.move(0, wanting(1), turned)
+	if got := f.distance(time.Second); !near(got, 10) {
+		t.Errorf("one who runs as fast as the closer is %v m away after a second, want 10", got)
+	}
+	if f.line["d"].Speed >= 0 {
+		t.Errorf("the one who keeps their distance moves at %v m/s, want away from the closer above them", f.line["d"].Speed)
+	}
+}
+
+func TestRunningStopsAtTheEdgeOfAReach(t *testing.T) {
+	// Both want to be nearer, so nothing is in anybody's way, but inside
+	// the reach it may be: they are looked at again at its edge.
+	for name, reaches := range map[string][2]float64{"the closer's": {3, 0}, "the other's": {0, 3}} {
+		f := face(t, 8)
+		mine, theirs := wanting(0.5), wanting(0.5)
+		mine.Reach, theirs.Reach = reaches[0], reaches[1]
+		look := f.move(0, mine, theirs)
+		if want := then.Add(312500 * time.Microsecond); !look.Equal(want) || !near(f.distance(time.Minute), 3) {
+			t.Errorf("%s reach: looked at again after %v at %v m, want after 312.5ms at 3 m", name, look.Sub(then), f.distance(time.Minute))
+		}
+	}
+}
+
+func TestFootworkDecidesWhenTheyWantDifferentWaysAndOneIsPressed(t *testing.T) {
+	step := DefaultCombatRules().Step.Duration()
+	closing := DefaultCombatRules().ClosingPace
+	// A roll of 0.6 against 0.2 wins half the way. Closing inside a
+	// reach gets less far, and the closer is there in 50 ms.
+	f := face(t, 1.5)
+	if look := f.move(0, pressedWanting(0.5), pressedWanting(2.5), 0.6, 0.2); !look.Equal(then.Add(step)) {
+		t.Errorf("a struggle must be looked at again after %v, want the step of %v", look.Sub(then), step)
+	}
+	if got, want := f.distance(25*ms), 1.5-0.2; !near(got, want) {
+		t.Errorf("25 ms into it the winner has the other at %v m, want %v", got, want)
+	}
+	if got, want := f.distance(time.Minute), 1.5-0.5*closing; !near(got, want) || f.line["d"].Speed != 0 {
+		t.Errorf("the closer won their way to %v m, want %v, and the loser moves at %v", got, want, f.line["d"].Speed)
+	}
+	// The other wins, and backs off half of the metre they want.
+	f = face(t, 1.5)
+	f.move(0, pressedWanting(0.5), pressedWanting(2.5), 0.2, 0.6)
+	ctx := f.ctx(time.Minute)
+	if a, d := f.line.At(ctx, "a"), f.line.At(ctx, "d"); a != 1.5 || !near(d, -0.5) {
+		t.Errorf("when the one who backs off won the two ended at %v and %v, want 1.5 and -0.5", a, d)
+	}
+	// Even rolls move nobody, and it is still a step until the next.
+	f = face(t, 1.5)
+	look := f.move(0, pressedWanting(0.5), pressedWanting(2.5), 0.4, 0.4)
+	if !look.Equal(then.Add(step)) || f.distance(time.Minute) != 1.5 {
+		t.Errorf("after even rolls they are %v m apart and looked at after %v, want 1.5 m and %v", f.distance(time.Minute), look.Sub(then), step)
+	}
+	if f.d.Unsafe.Skills["footwork"].LastUsedAt == 0 {
+		t.Errorf("footwork was not rolled in a struggle")
+	}
+	// Two who were running when it came to a struggle stop for it.
+	f = face(t, 1.5)
+	f.line["a"] = Place{At: 1.5, Far: true, Speed: 3, Since: then, Until: then.Add(time.Minute)}
+	f.line["d"] = Place{Speed: 3, Since: then, Until: then.Add(time.Minute)}
+	f.move(0, pressedWanting(0.5), pressedWanting(2.5), 0.4, 0.4)
+	if a, d := f.line.At(f.ctx(time.Second), "a"), f.line.At(f.ctx(time.Second), "d"); a != 1.5 || d != 0 {
+		t.Errorf("after even rolls two who were running are at %v and %v a second later, want still at 1.5 and 0", a, d)
+	}
+}
+
+func TestFootworkDecidesWhicheverOfTheTwoIsPressed(t *testing.T) {
+	for _, reaches := range [][2]float64{{inReach, 0}, {0, inReach}, {inReach, inReach}} {
+		f := face(t, 1.5)
+		mine, theirs := wanting(2.5), wanting(0.5)
+		mine.Reach, theirs.Reach = reaches[0], reaches[1]
+		// Even rolls leave the distance alone. Speed alone would not: the
+		// closer is quicker than one who backs.
+		f.move(0, mine, theirs, 0.5, 0.5)
+		if got := f.distance(time.Second); got != 1.5 {
+			t.Errorf("reaches %v: even footwork ended at %v m, want 1.5", reaches, got)
+		}
+	}
+	// With nobody pressed nothing is rolled, and speed decides.
+	f := face(t, 1.5)
+	f.move(0, wanting(2.5), wanting(0.5))
+	if got, want := f.distance(100*ms), 1.5-0.8+0.8*DefaultCombatRules().BackingPace; !near(got, want) {
+		t.Errorf("with nobody pressed they are %v m apart after 100 ms, want %v", got, want)
+	}
+}
+
+func TestAStruggleMovesTheWinnerTheWayTheyWant(t *testing.T) {
+	closing := DefaultCombatRules().ClosingPace
+	// The first stands above the other or below, and each wins once.
+	for _, at := range []float64{5, 2} {
+		for _, rolls := range [][]float64{{0.6, 0.2}, {0.2, 0.6}} {
+			f := face(t, 0)
+			f.line["a"], f.line["d"] = Place{At: at, Far: at > 3.5}, Place{At: 3.5, Far: at < 3.5}
+			f.move(0, pressedWanting(0.5), pressedWanting(2.5), rolls...)
+			ctx := f.ctx(time.Minute)
+			want, loser, stood := 1.5-0.5*closing, "d", 3.5
+			if rolls[0] < rolls[1] {
+				want, loser, stood = 2, "a", at
+			}
+			if got := f.distance(time.Minute); !near(got, want) || f.line.At(ctx, loser) != stood {
+				t.Errorf("from %v with rolls %v: they ended %v m apart at %+v, want %v with %s still at %v", at, rolls, got, f.line, want, loser, stood)
+			}
+		}
+	}
+}
+
+func TestOneWhoDoesNotContestKeepsMovingAsTheyWere(t *testing.T) {
+	// The other runs off at 2 m/s for half a second more. The mover's
+	// own movement is worked out no further than that.
+	f := face(t, 10)
+	running := Place{Speed: -2, Since: then, Until: then.Add(500 * ms)}
+	f.line["d"] = running
+	if look := f.move(0, wanting(1), Footing{}); !look.Equal(running.Until) {
+		t.Errorf("one who moves for a runner must be looked at again after %v, want when the runner stops", look.Sub(then))
+	}
+	if got := f.line["d"]; got != running {
+		t.Errorf("one who does not contest was changed from %+v to %+v", running, got)
+	}
+	if got := f.distance(time.Minute); !near(got, 10-4+1) {
+		t.Errorf("after the runner's half second they are %v m apart, want 7", got)
+	}
+	// One who runs on for long is looked at again after a step, and is
+	// still left as they were.
+	f = face(t, 10)
+	running.Until = then.Add(time.Minute)
+	f.line["d"] = running
+	if look := f.move(0, wanting(1), Footing{}); !look.Equal(then.Add(DefaultCombatRules().Step.Duration())) || f.line["d"] != running {
+		t.Errorf("one who moves for a long runner is looked at after %v and the runner is now %+v", look.Sub(then), f.line["d"])
+	}
+	// Up to one who stands it is a walk, with nothing in the way.
+	f = face(t, 10)
+	if look := f.move(0, wanting(1), Footing{}); !look.Equal(then.Add(1125*ms)) || !near(f.distance(time.Minute), 1) || f.line["d"].At != 0 {
+		t.Errorf("walking up to one who stands: looked at after %v, at %v m, the other at %v", look.Sub(then), f.distance(time.Minute), f.line["d"].At)
+	}
+	// One who has what they want from one who stands does nothing.
+	f = face(t, 10)
+	if look := f.move(0, wanting(10), Footing{}); !look.IsZero() || f.line["a"].Speed != 0 {
+		t.Errorf("one who is content with one who stands moves at %v and is looked at again at %v", f.line["a"].Speed, look)
+	}
+}
+
+func TestOneWhoIsContentKeepsUpWithOneWhoDoesNotContest(t *testing.T) {
+	backing := 8 * DefaultCombatRules().BackingPace
+	// The other comes at the mover, slowly and then faster than the
+	// mover can back off.
+	for speed, want := range map[float64]float64{2: 10, 7: 10 - 0.4*(7-backing)} {
+		f := face(t, 10)
+		f.line["d"] = Place{Speed: speed, Since: then, Until: then.Add(400 * ms)}
+		if look := f.move(0, wanting(10), Footing{}); !look.Equal(then.Add(400 * ms)) {
+			t.Errorf("one who keeps up must be looked at again after %v, want when the other stops", look.Sub(then))
+		}
+		if got := f.distance(time.Minute); !near(got, want) {
+			t.Errorf("from one who comes at %v m/s the mover ended %v m away, want %v", speed, got, want)
+		}
 	}
 }
 
 func TestOneStepOnTheLineChangesTheDistanceToEverybody(t *testing.T) {
-	then := time.Unix(1000, 0)
-	ctx := newTestContext(testConfig(), then.Add(time.Second))
-	line := Line{"a": {At: 0, Moved: then}, "b": {At: 3, Moved: then}, "c": {At: 4, Moved: then}}
-	a, b, c := fighter("a", 100, nil), fighter("b", 100, nil), fighter("c", 100, nil)
-	flee := func(from *Object) Settled {
-		footing := Footing{Distance: 20, Time: line.Had(ctx, "a", from.Unsafe.ID), Turned: true}
-		return line.Approach(Act(ctx), a, from, footing, Footing{}, fixedRng(t))
-	}
+	config := testConfig()
+	line := Line{"a": {}, "b": {At: 3}, "c": {At: 4}}
+	a, b := fighter("a", 100, nil), fighter("b", 100, nil)
+	away := Footing{Skills: testFootwork, Distance: 20, Turned: true}
+	line.Move(Act(newTestContext(config, then)), a, b, away, Footing{}, fixedRng(t))
 
 	// A second at 8 m/s.
-	if got := flee(b); !near(got.Distance, 11) {
-		t.Fatalf("a ran to %v m from b, want 11", got.Distance)
+	ctx := newTestContext(config, then.Add(time.Second))
+	if got := line.Distance(ctx, "a", "b"); !near(got, 11) {
+		t.Fatalf("a ran to %v m from b, want 11", got)
 	}
-	if got := line.Distance("a", "c"); !near(got, 12) {
+	if got := line.Distance(ctx, "a", "c"); !near(got, 12) {
 		t.Errorf("the run from b left a %v m from c, want 12", got)
 	}
-	if got := flee(c); got.Attacker != 0 || !near(line.Distance("a", "b"), 11) {
-		t.Errorf("a ran again from c in the same second: %+v, now %v m from b", got, line.Distance("a", "b"))
-	}
-	if line["b"].At != 3 || !line["b"].Moved.Equal(then) {
+	if line["b"].At != 3 || line["b"].Speed != 0 {
 		t.Errorf("b did not contest and is now at %+v", line["b"])
 	}
 }
 
-func TestApproachOnTheLineMovesBothTheWayTheyWent(t *testing.T) {
-	then := time.Unix(1000, 0)
-	now := then.Add(time.Second)
-	ctx := newTestContext(testConfig(), now)
-	// The attacker stands above the defender or below, and each wins once.
-	for _, at := range []float64{5, 2} {
-		for _, rolls := range [][]float64{{0.6, 0.2}, {0.2, 0.6}} {
-			line := Line{"a": {At: at, Moved: then}, "d": {At: 3.5, Moved: then}}
-			attacker := fighter("a", 100, map[string]float32{"footwork": 10})
-			defender := fighter("d", 100, map[string]float32{"footwork": 10})
-			mine := Footing{Skills: testFootwork, Time: time.Second, Distance: 0.5, Reach: inReach}
-			theirs := Footing{Skills: testFootwork, Time: time.Second, Distance: 2.5, Reach: inReach}
-			got := line.Approach(Act(ctx), attacker, defender, mine, theirs, fixedRng(t, rolls...))
-			if !near(line.Distance("a", "d"), got.Distance) {
-				t.Errorf("from %v with rolls %v: the two stand %v m apart, settled at %v", at, rolls, line.Distance("a", "d"), got.Distance)
-			}
-			moved := line["d"].At - 3.5
-			if at > 3.5 {
-				moved = -moved
-			}
-			if !near(moved, got.Shift) {
-				t.Errorf("from %v with rolls %v: the defender went %v m away, want %v", at, rolls, moved, got.Shift)
-			}
-			if !line["a"].Moved.Equal(now) || !line["d"].Moved.Equal(now) {
-				t.Errorf("from %v with rolls %v: one who struggled has time left to move in: %+v", at, rolls, line)
-			}
-		}
-	}
-}
-
-func TestTwoWhoSettledDoNotSetOutAgainForARoundingError(t *testing.T) {
-	then := time.Unix(1000, 0)
-	ctx := newTestContext(testConfig(), then.Add(time.Minute))
+func TestTwoWhoArrivedDoNotSetOutAgainForARoundingError(t *testing.T) {
 	a, d := fighter("a", 100, nil), fighter("d", 100, nil)
+	config := testConfig()
 	// Places that are no round numbers: 0.1+0.2 is not 0.3 in floating
-	// point, and neither is a place 1.2 m from one.
+	// point, and neither is a place 1.2 m from one. Nor are a third of
+	// 4 m and of 5 m.
 	for _, at := range []float64{0.1 + 0.2, 1e3 / 3, -7.7} {
-		line := Line{"a": {At: at + 5, Moved: then}, "d": {At: at, Moved: then}}
-		line.Approach(Act(ctx), a, d, Footing{Distance: 1.2, Time: time.Minute}, Footing{}, fixedRng(t))
-		if got := line.Distance("a", "d"); !near(got, 1.2) {
-			t.Errorf("from %v: the two settled at 1.2 m and stand %v apart", at, got)
+		line := Line{"a": {At: at + 5, Far: true}, "d": {At: at}}
+		now := then
+		// walk takes a to that distance from d, who stands.
+		walk := func(distance float64) *Action {
+			if look := line.Move(Act(newTestContext(config, now)), a, d, Footing{Distance: distance}, Footing{}, fixedRng(t)); !look.IsZero() {
+				now = look
+			}
+			return Act(newTestContext(config, now))
 		}
-		// A distance that is no round number: a third of 4 m.
-		third := 4.0 / 3
-		line.Approach(Act(ctx), a, d, Footing{Distance: third, Time: time.Minute}, Footing{}, fixedRng(t))
-		same := Footing{Skills: testFootwork, Distance: third, Time: time.Minute, Reach: inReach}
-		if got := line.Approach(Act(ctx), a, d, same, same, fixedRng(t)); got.Attacker != 0 || got.Defender != 0 {
-			t.Errorf("from %v: two at the 4/3 m both want moved: %+v", at, got)
+		for _, want := range []float64{1.2, 4.0 / 3} {
+			act := walk(want)
+			same := pressedWanting(want)
+			if look := line.Move(act, a, d, same, same, fixedRng(t)); !look.IsZero() || line["a"].Speed != 0 || line["d"].Speed != 0 {
+				t.Errorf("from %v: two at the %v m both want move: %+v", at, want, line)
+			}
+			// Nor does one of them alone.
+			if look := line.Move(act, d, a, same, Footing{}, fixedRng(t)); !look.IsZero() || line["d"].Speed != 0 {
+				t.Errorf("from %v: one at the %v m they want from one who stands moves: %+v", at, want, line)
+			}
 		}
-		// One who stands at the edge of a reach of 5/3 m is inside it,
+		// One who is at the edge of a reach of 5/3 m is inside it,
 		// though the line may measure a hair more: footwork decides, and
 		// with even rolls nobody moves. Outside it both would run.
 		reach := 5.0 / 3
-		line.Approach(Act(ctx), a, d, Footing{Distance: reach, Time: time.Minute}, Footing{}, fixedRng(t))
-		in := Footing{Skills: testFootwork, Distance: 1, Time: time.Minute, Reach: reach}
-		out := Footing{Skills: testFootwork, Distance: 20, Time: time.Minute}
-		if got := line.Approach(Act(ctx), a, d, in, out, fixedRng(t, 0.4, 0.4)); got.Attacker != 0 || got.Defender != 0 {
-			t.Errorf("from %v: one at the edge of a reach of 5/3 m was not pressed: %+v", at, got)
-		}
-		// The same when it is the defender who is at the edge of one.
-		in.Reach, out.Reach = 0, reach
-		if got := line.Approach(Act(ctx), a, d, in, out, fixedRng(t, 0.4, 0.4)); got.Attacker != 0 || got.Defender != 0 {
-			t.Errorf("from %v: a defender at the edge of a reach of 5/3 m was not pressed: %+v", at, got)
-		}
-		line.Approach(Act(ctx), a, d, Footing{Distance: 1.2, Time: time.Minute}, Footing{}, fixedRng(t))
-		// Two who have what they want do not move, and roll nothing.
-		content := Footing{Skills: testFootwork, Distance: 1.2, Time: time.Minute, Reach: inReach}
-		if got := line.Approach(Act(ctx), a, d, content, content, fixedRng(t)); got.Attacker != 0 || got.Defender != 0 {
-			t.Errorf("from %v: two at the distance both want moved: %+v", at, got)
+		act := walk(reach)
+		in, out := wanting(1), wanting(20)
+		for _, reaches := range [][2]float64{{reach, 0}, {0, reach}} {
+			in.Reach, out.Reach = reaches[0], reaches[1]
+			line.Move(act, a, d, in, out, fixedRng(t, 0.4, 0.4))
+			if line["a"].Speed != 0 || line["d"].Speed != 0 {
+				t.Errorf("from %v, reaches %v: one at the edge of a reach of 5/3 m was not pressed: %+v", at, reaches, line)
+			}
 		}
 	}
 }
 
-func TestOneWhoCannotContestKeepsTheirTimeWhenAttacked(t *testing.T) {
-	then := time.Unix(1000, 0)
-	ctx := newTestContext(testConfig(), then.Add(time.Second))
-	line := Line{"a": {At: 30, Moved: then}, "d": {Moved: then}}
-	a, d := fighter("a", 100, nil), fighter("d", 100, nil)
-	// The defender was given time, but has no footwork to contest with.
-	line.Approach(Act(ctx), a, d, Footing{Distance: 30, Time: time.Second}, Footing{Distance: 1, Time: time.Second}, fixedRng(t))
-	if got := line.Had(ctx, "d", "a"); got != time.Second {
-		t.Errorf("one who did not contest has %v left to move in, want the second they had", got)
+func TestLimitsAHairApartAreTheSameWhereverTheFightersStart(t *testing.T) {
+	// Sums and products that are a rounding error off the number written.
+	best, outer, part := 0.41, 0.5, 0.4
+	// Two who want the same distance run to it from far off and are
+	// content there: nothing is rolled, and nobody moves on.
+	f := face(t, 3)
+	look := f.move(0, wanting(1.2), wanting(part*3))
+	if again := f.move(look.Sub(then), wanting(1.2), wanting(part*3)); !again.IsZero() || !near(f.distance(time.Minute), 1.2) {
+		t.Errorf("two who want 1.2 m and 3 times 0.4 m are %v m apart and looked at again at %v", f.distance(time.Minute), again)
+	}
+	// One who wants to be at the edge of a reach is inside it there:
+	// footwork decides, and with even rolls nobody gets further.
+	f = face(t, 3)
+	short, edge := wanting(best), wanting(0.91)
+	edge.Reach = best + outer
+	look = f.move(0, short, edge)
+	f.move(look.Sub(then), short, edge, 0.4, 0.4)
+	if got := f.distance(time.Minute); !near(got, 0.91) {
+		t.Errorf("one closed past the edge of a reach without a struggle, to %v m", got)
+	}
+}
+
+func TestNoReachIsNoReachHoweverNearTheOpponent(t *testing.T) {
+	ctx, o := bodied(t)
+	if footing, _ := o.Retreating(ctx, hair/2, 0); !footing.Turned || footing.Reach != 0 {
+		t.Errorf("one half a hair from an unarmed opponent backs away from a reach: %+v", footing)
+	}
+	// Nor is it one when two move. No rolls are handed out: with a reach
+	// this would be a struggle.
+	f := face(t, hair/2)
+	f.move(0, wanting(5), wanting(3))
+	if got := f.distance(100 * ms); got < 0.5 {
+		t.Errorf("one half a hair from an unarmed opponent got %v m away in 100 ms, want to back off freely", got)
 	}
 }
 
@@ -306,7 +481,7 @@ func TestAHairsBreadthIsNoDistance(t *testing.T) {
 	blade := *testSword
 	blade.Distance, blade.Outer = 1, 1.0/3
 	reach := func(distance float64) bool {
-		return !blade.Resolve(Act(ctx), attacker, defender, Defences{}, distance, fixedRng(t, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5)).OutOfReach
+		return !blade.Resolve(Act(ctx), attacker, defender, Defences{}, Blow{Took: 2 * time.Second}, distance, fixedRng(t, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5)).OutOfReach
 	}
 	if furthest := blade.Range(ctx); !reach(furthest+hair/10) || reach(furthest+hair*10) {
 		t.Errorf("a blow from a tenth of a hair beyond its range reached: %v, and from ten hairs beyond: %v", reach(furthest+hair/10), reach(furthest+hair*10))
@@ -329,69 +504,111 @@ func TestOneWhoFleesIsPressedAHairOutsideAReach(t *testing.T) {
 	}
 }
 
-func TestOneWhoStandsWhereTheyAreDoesNotStirOneWhoIsContent(t *testing.T) {
-	then := time.Unix(1000, 0)
-	ctx := newTestContext(testConfig(), then.Add(time.Minute))
-	a, d := fighter("a", 100, nil), fighter("d", 100, map[string]float32{"footwork": 10})
-	for _, at := range []float64{3, 12.34, -7.7, 1e3 / 3} {
-		line := Line{"a": {At: at + 5, Moved: then}, "d": {At: at, Moved: then}}
-		want := 4.0 / 3
-		line.Approach(Act(ctx), a, d, Footing{Distance: want, Time: time.Minute}, Footing{}, fixedRng(t))
-		// An archer who stands still wants the distance as it is
-		// measured. The other wants what they have, a hair from that,
-		// and a reach that ends there.
-		standing := Footing{Distance: line.Distance("a", "d"), Reach: want}
-		content := Footing{Skills: testFootwork, Distance: want, Reach: want, Time: time.Minute}
-		if got := line.Approach(Act(ctx), a, d, standing, content, fixedRng(t)); got.Attacker != 0 || got.Defender != 0 {
-			t.Errorf("from %v: %+v", at, got)
+func TestWhenIsTheNextTimeTwoAreThatFarApart(t *testing.T) {
+	ctx := newTestContext(testConfig(), then)
+	long := then.Add(time.Minute)
+	for name, c := range map[string]struct {
+		a, b  Place
+		want  time.Duration
+		never bool
+	}{
+		"two who close":              {a: Place{At: 10, Speed: -2, Since: then, Until: long}, b: Place{Speed: 3, Since: then, Until: long}, want: time.Second},
+		"one who closes":             {a: Place{At: 10, Speed: -2, Since: then, Until: long}, want: 2500 * ms},
+		"the other comes from above": {a: Place{At: -10}, b: Place{Speed: -5, Since: then, Until: long}, want: time.Second},
+		"two who stand":              {a: Place{At: 10}, never: true},
+		"two who move apart":         {a: Place{At: 10, Speed: 1, Since: then, Until: long}, never: true},
+		"one who stops short":        {a: Place{At: 10, Speed: -2, Since: then, Until: then.Add(time.Second)}, never: true},
+		"one stops and the other comes on": {
+			a: Place{At: 10, Speed: -2, Since: then, Until: then.Add(time.Second)},
+			b: Place{Speed: 1, Since: then, Until: long}, want: 3 * time.Second,
+		},
+		"two who are there and stay": {a: Place{At: 5, Speed: 1, Since: then, Until: long}, b: Place{Speed: 1, Since: then, Until: long}, never: true},
+		"coming from nearer":         {a: Place{At: 1, Speed: 2, Since: then, Until: long}, want: 2 * time.Second},
+	} {
+		at, found := Line{"a": c.a, "b": c.b}.When(ctx, "a", "b", 5)
+		if found == c.never || found && !at.Equal(then.Add(c.want)) {
+			t.Errorf("%s: 5 m apart after %v, found %v; want after %v, never %v", name, at.Sub(then), found, c.want, c.never)
 		}
-		// Two wishes that are a rounding error apart are one wish.
-		other := content
-		other.Distance = 0.1 + 0.2 + want - 0.3
-		if got := line.Approach(Act(ctx), a, d, other, content, fixedRng(t)); got.Attacker != 0 || got.Defender != 0 {
-			t.Errorf("from %v, with wishes a rounding error apart: %+v", at, got)
+	}
+}
+
+// A wanted distance of 0 is a place to get to like any other: two who
+// both want to be at each other stop when they meet.
+func TestTwoWhoBothWantNoDistanceMeetAndStop(t *testing.T) {
+	f := face(t, 3)
+	// They close at 16 m/s.
+	look := f.move(0, wanting(0), wanting(0))
+	if got, want := look.Sub(then), 187500*time.Microsecond; got != want {
+		t.Fatalf("two who run at each other from 3 m must be looked at after %v, want when they meet after %v", got, want)
+	}
+	if got := f.distance(time.Minute); !near(got, 0) {
+		t.Errorf("left alone they are %v m apart, want 0", got)
+	}
+	if look := f.move(look.Sub(then), wanting(0), wanting(0)); !look.IsZero() || f.distance(time.Minute) > hair {
+		t.Errorf("two who have met set out again: looked at %v, %v m apart", look, f.distance(time.Minute))
+	}
+}
+
+// The time of a crossing is rounded to a nanosecond, and up: at the time
+// given the limit is reached, not nearly reached.
+func TestACrossingIsReachedAtItsTime(t *testing.T) {
+	look := then.Add(time.Minute)
+	at := crossing(look, then, 10, -3, 5)
+	if after := at.Sub(then); 10-3*after.Seconds() > 5 || after > 1666666667 {
+		t.Errorf("a distance of 10 m closing at 3 m/s is said to be 5 m after %v, when it is %v m", after, 10-3*after.Seconds())
+	}
+}
+
+// A crossing too far off to be told as a time is not before look, and
+// so look it is.
+func TestACrossingBeyondAllTimeIsNotInThePast(t *testing.T) {
+	look := then.Add(time.Minute)
+	for name, at := range map[string]time.Time{
+		"a rate of next to nothing": crossing(look, then, 0, 1e-11, 1),
+		"a limit far beyond":        crossing(look, then, 0, 1, 1e12),
+	} {
+		if !at.Equal(look) {
+			t.Errorf("%s: the crossing is %v from now, want the look %v from now", name, at.Sub(then), look.Sub(then))
 		}
 	}
-	if d.Unsafe.Skills["footwork"].LastUsedAt != 0 {
-		t.Errorf("footwork was rolled though nobody wanted to move")
+}
+
+// Two a hair off a distance are at it already, and are not said to come
+// to it in the next instant.
+func TestWhenTakesAHairsBreadthForNoDistance(t *testing.T) {
+	ctx := newTestContext(testConfig(), then)
+	line := Line{"a": {At: 5 + hair/2, Speed: -2, Since: then, Until: then.Add(time.Second)}, "b": {}}
+	if at, found := line.When(ctx, "a", "b", 5); found {
+		t.Errorf("two half a hair off 5 m, closing for a second, are said to be 5 m apart after %v", at.Sub(then))
 	}
 }
 
-func TestLimitsAHairApartAreTheSameWhereverTheFightersStart(t *testing.T) {
-	// Sums and products that are a rounding error off the number written.
-	best, outer, part := 0.41, 0.5, 0.4
-	// Two who want the same distance run to it from far off and stop,
-	// and roll nothing.
-	if got := settle(t, wanting(1.2, ample), wanting(part*3, ample), 3); !near(got.Distance, 1.2) || !near(got.Attacker+got.Defender, 1.8) {
-		t.Errorf("two who want 1.2 m and 3 times 0.4 m, from 3 m: %+v, want 1.2 m apart after 1.8 m", got)
-	}
-	// One who wants to stand at the edge of a reach is inside it there:
-	// footwork decides, and with even rolls nobody gets further.
-	short := wanting(best, ample)
-	edge := wanting(0.91, ample)
-	edge.Reach = best + outer
-	if got := settle(t, short, edge, 3, 0.4, 0.4); !near(got.Distance, 0.91) {
-		t.Errorf("one closed past the edge of a reach without a struggle, to %v m", got.Distance)
+// Winning the footwork by next to nothing wins less than a hair's
+// breadth, which is no distance: nobody moves, and no speed is rolled.
+func TestAStruggleWonByAHairMovesNobody(t *testing.T) {
+	f := face(t, 1.5)
+	f.move(0, pressedWanting(0.5), pressedWanting(2.5), 0.4, 0.4000001)
+	if a, d := f.line["a"], f.line["d"]; a.Speed != 0 || d.Speed != 0 || f.distance(time.Minute) != 1.5 {
+		t.Errorf("after a struggle won by a hair they move at %v and %v and end %v m apart, want nobody to move", a.Speed, d.Speed, f.distance(time.Minute))
 	}
 }
 
-func TestNoReachIsNoReachHoweverNearTheOpponent(t *testing.T) {
-	ctx, o := bodied(t)
-	if footing, _ := o.Retreating(ctx, hair/2, 0); !footing.Turned || footing.Reach != 0 {
-		t.Errorf("one half a hair from an unarmed opponent backs away from a reach: %+v", footing)
-	}
-}
-
-func TestOneAttackedInTheInstantTheAttackerJoinsKeepsTheirTime(t *testing.T) {
-	then := time.Unix(1000, 0)
-	ctx := newTestContext(testConfig(), then.Add(time.Second))
-	line := Line{"d": {Moved: then}, "c": {At: 2, Far: true, Moved: then}}
-	a, d := fighter("a", 100, nil), fighter("d", 100, nil)
-	line.Join(ctx, "a", "d", 30)
-	// The defender has had no time at one who just came, so they have
-	// not moved, and still have their second at the third.
-	line.Approach(Act(ctx), a, d, wanting(30, 0), wanting(1, line.Had(ctx, "d", "a")), fixedRng(t))
-	if got := line.Had(ctx, "d", "c"); got != time.Second {
-		t.Errorf("one attacked by a newcomer has %v left to move in at another, want the second they had", got)
+// Two at one place have no way from one to the other, so the side each
+// came in from decides: the far side is up the line.
+func TestTwoAtOnePlacePartTowardsTheSidesTheyCameFrom(t *testing.T) {
+	for name, c := range map[string]struct {
+		line Line
+		up   bool
+	}{
+		"the mover came from the far side": {Line{"a": {Far: true}, "d": {}}, true},
+		"the other came from the far side": {Line{"a": {}, "d": {Far: true}}, false},
+	} {
+		f := face(t, 0)
+		f.line = c.line
+		f.move(0, wanting(2), wanting(2))
+		ctx := f.ctx(time.Minute)
+		if a, d := f.line.At(ctx, "a"), f.line.At(ctx, "d"); !near(math.Abs(a-d), 2) || (a > d) != c.up {
+			t.Errorf("%s: the two ended at %v and %v, want 2 m apart with the mover up the line: %v", name, a, d, c.up)
+		}
 	}
 }
