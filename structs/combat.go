@@ -243,9 +243,14 @@ func (o *Object) drain(from, to uint64) bool {
 }
 
 // healParts gives health back to every hurt part still on the body, each in
-// proportion to its size, and forgets the parts that are whole again.
+// proportion to its size, and forgets the parts that are whole again, and
+// those the body type no longer has: nothing would ever heal them.
 func (o *Object) healParts(cfg BodyConfig, bodyHealed float64) {
 	for partID, state := range o.Unsafe.BodyParts {
+		if _, found := cfg.Parts[partID]; !found {
+			delete(o.Unsafe.BodyParts, partID)
+			continue
+		}
 		if state.Severed {
 			continue
 		}

@@ -736,6 +736,8 @@ func TestResolveUnconsciousDefenderHasOnlyTheDodgeBonus(t *testing.T) {
 		Dodge: Defence{Skills: map[string]bool{"dodge": true}, Bonus: defended},
 	}
 	strike(t, ctx, defender, 0.3)
+	// Being open costs a dodge that is made, and nobody makes one here.
+	defender.open(math.MaxUint64)
 	attacker := fighter("a", 100, map[string]float32{"sword": 20})
 
 	got := testSword.Resolve(Act(ctx), attacker, defender, defences, 0, fixedRng(t, 0.5, 0.5, 0.9))
@@ -744,7 +746,7 @@ func TestResolveUnconsciousDefenderHasOnlyTheDodgeBonus(t *testing.T) {
 		t.Errorf("parried while unconscious: %v", got.Removed)
 	}
 	if !near(got.Removed[DodgePhase], 5) {
-		t.Errorf("dodge removed %v, want 5: the bonus alone, without the skill", got.Removed[DodgePhase])
+		t.Errorf("dodge removed %v, want 5: the bonus alone, without the skill or the opening", got.Removed[DodgePhase])
 	}
 	if used := defender.Unsafe.Skills["dodge"].LastUsedAt; used != 0 {
 		t.Errorf("dodge skill was used while unconscious")
@@ -958,8 +960,9 @@ func TestDamageTypeDecidesHowMuchAHitBleeds(t *testing.T) {
 func TestBodyThatBledOutBetweenLooksIsDead(t *testing.T) {
 	// Healing at 0.05 against a wound starting at 0.2: health falls for 75
 	// seconds, by 5.625, and then climbs. Long after, the sums come out
-	// well above zero, but only for a body that lived through the dip.
-	for health, dies := range map[float32]bool{5: true, 6: false} {
+	// well above zero, but only for a body that lived through the dip:
+	// one that starts at 5.3 has 0.3 left when the wound has closed.
+	for health, dies := range map[float32]bool{5.3: true, 6: false} {
 		ctx, body := bodiedAs(t, healer())
 		start := Stamp(ctx.Now()).Uint64()
 		body.Unsafe.Health = health
@@ -1015,6 +1018,38 @@ func TestHealedBodyStoresNothing(t *testing.T) {
 	if do.Health != 100 || len(do.BodyParts) != 0 || len(do.Wounds) != 0 || do.HealRate != 0 || do.SettledAt != 0 {
 		t.Errorf("healed body still stores health %v, parts %v, wounds %v, rate %v, settled %v",
 			do.Health, do.BodyParts, do.Wounds, do.HealRate, do.SettledAt)
+	}
+}
+
+func TestABlowFindsTheDefenderAsHealedAsTheyAreByThen(t *testing.T) {
+	ctx, defender := bodiedAs(t, healer())
+	chop(t, ctx, defender, "fire", 20, 0.9, 0.5, 0.5)
+
+	// 80 left after the first blow, and 10 healed before the second.
+	later(ctx, 100)
+	chop(t, ctx, defender, "fire", 20, 0.9, 0.5, 0.5)
+
+	if !near(float64(defender.Unsafe.Health), 70) {
+		t.Errorf("health after the second blow is %v, want 70", defender.Unsafe.Health)
+	}
+}
+
+func TestABodyWhoseRemainingPartsAreWholeStillHeals(t *testing.T) {
+	ctx, defender := bodiedAs(t, healer())
+	chop(t, ctx, defender, "slashing", 61, 0.1, 0.5, 0.5)
+
+	// The first look comes when the wound has closed and no part is left
+	// to heal, but the body has not got back what the arm cost it.
+	later(ctx, 200)
+	defender.SettleBody(ctx)
+	if left := defender.Unsafe.Health; len(defender.Unsafe.Wounds) != 0 || left >= 100 {
+		t.Fatalf("after 200 s: health %v and wounds %v, want less than 100 and none", left, defender.Unsafe.Wounds)
+	}
+	later(ctx, 3600)
+	defender.SettleBody(ctx)
+
+	if defender.Unsafe.Health != 100 {
+		t.Errorf("health after an hour is %v, want 100", defender.Unsafe.Health)
 	}
 }
 
@@ -1196,6 +1231,17 @@ func TestUnconsciousWearerGetsTheWholeUsePenalty(t *testing.T) {
 	// Level 0 takes half a point, and no use roll is made.
 	if !near(got.Removed[ArmourPhase], 0.5) {
 		t.Errorf("armour removed %v, want 0.5", got.Removed[ArmourPhase])
+	}
+}
+
+func TestArmourWithoutAUseChallengeProtectsInFull(t *testing.T) {
+	simple := plate(10)
+	simple.Use.Penalty = 10
+
+	got, _ := armoured(t, testSword, map[string][]Armour{"torso": {simple}})
+
+	if !near(got.Removed[ArmourPhase], 5) {
+		t.Errorf("armour removed %v, want 5: nothing is rolled, so the penalty costs nothing", got.Removed[ArmourPhase])
 	}
 }
 
@@ -1697,5 +1743,18 @@ func TestParriedBlowOpensTheAttackerAndTheirWeaponUntilTheirNextAttack(t *testin
 	attacker.open(Stamp(now.Add(time.Minute)).Uint64())
 	if got := attacker.Unsafe.Effects[Opened].ExpiresAt; got != Stamp(now.Add(time.Hour)).Uint64() {
 		t.Errorf("the opening ends at %v, want the later time kept", got)
+	}
+}
+
+func TestARecordForAPartTheBodyTypeLostIsForgotten(t *testing.T) {
+	ctx, defender := bodiedAs(t, healer())
+	chop(t, ctx, defender, "slashing", 20, 0.9, 0.5, 0.5)
+	defender.Unsafe.BodyParts["tail"] = BodyPartState{Damage: 3}
+
+	later(ctx, 3600)
+	defender.SettleBody(ctx)
+
+	if do := defender.Unsafe; len(do.BodyParts) != 0 || do.SettledAt != 0 {
+		t.Errorf("a body healed but for a tail it does not have stores parts %v, settled %v", do.BodyParts, do.SettledAt)
 	}
 }

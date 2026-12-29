@@ -195,6 +195,24 @@ func TestRunningTakesEffortOfBoth(t *testing.T) {
 	}
 }
 
+func TestOneWhoHasHadNoTimeToMoveIsNotTiredByTheOthersMove(t *testing.T) {
+	config := testConfig()
+	config.SetSpeed(DefaultSpeed())
+	skills := map[string]float32{"footwork": 10, "stamina": 10, "running": 10}
+	a, d := fighter("a", 100, skills), fighter("d", 100, skills)
+	mine := Footing{Skills: testFootwork, Distance: 1, Time: time.Second, Effort: testEffort}
+	theirs := Footing{Skills: testFootwork, Distance: 100, Effort: testEffort}
+
+	Approach(Act(newTestContext(config, time.Unix(1000, 0))), a, d, mine, theirs, 50, fixedRng(t, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5))
+
+	for _, skill := range []string{"stamina", "running"} {
+		if a.Unsafe.Skills[skill].LastUsedAt == 0 || d.Unsafe.Skills[skill].LastUsedAt != 0 {
+			t.Errorf("%s was used at %v by the one with time and at %v by the one without, want only the first to use it",
+				skill, a.Unsafe.Skills[skill].LastUsedAt, d.Unsafe.Skills[skill].LastUsedAt)
+		}
+	}
+}
+
 func TestUselessFeetSlowAPersonsRunning(t *testing.T) {
 	body := DefaultBodyConfigs()["humanoid"]
 	for _, foot := range []string{"leftFoot", "rightFoot"} {

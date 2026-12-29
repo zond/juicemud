@@ -348,6 +348,19 @@ func TestAShotForgetsTheMovingBeforeIt(t *testing.T) {
 	}
 }
 
+func TestAnAttackOutOfReachForgetsNoMoving(t *testing.T) {
+	b := mustered(t, scenario{A: person("A", 10), B: person("B", 10), Start: 30})
+	a := b.teams[0][0]
+	a.moved = 3
+	b.strike(a, a.main)
+	if b.result.Attacks != 0 {
+		t.Fatalf("a sword reached from 30 m")
+	}
+	if a.moved < 3 {
+		t.Errorf("one who could not reach has moved %v m since their last attack, want the 3 from before and what they ran", a.moved)
+	}
+}
+
 func TestAnArcherWhoKitesStandsAtTheirBestDistance(t *testing.T) {
 	archer := with(person("A", 10), func(s *side) { holding("bow", "bow")(s); s.Kites = true })
 	b := mustered(t, scenario{A: archer, B: person("B", 10), Start: 30})

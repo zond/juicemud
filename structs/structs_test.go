@@ -1082,3 +1082,18 @@ func TestLearningCountsTheRecoveryTimeOfTheUse(t *testing.T) {
 		t.Errorf("a skill gained %v rested, %v hurried by its weapon and %v hurried by its own recharge time, want the last two alike and far less", rested, hurried, configured)
 	}
 }
+
+func TestASkillGrowsMoreTheCloserTheChallengeIsToIt(t *testing.T) {
+	growth := func(level float32) float32 {
+		o := fighter("a", 100, map[string]float32{"sword": 10})
+		o.Unsafe.Learning = true
+		check := Challenge{Skills: map[string]bool{"sword": true}, Level: level}
+		check.Check(newTestContext(testConfig(), time.Unix(1000, 0)), o, "d", fixedRng(t, 0.5, 0.5))
+		return o.Unsafe.Skills["sword"].Theoretical - 10
+	}
+	for _, levels := range [][3]float32{{10, 12, 20}, {10, 8, 0}} {
+		if even, off, far := growth(levels[0]), growth(levels[1]), growth(levels[2]); even <= off || off <= far {
+			t.Errorf("against levels %v a skill of 10 grew %v, %v and %v, want less the further off", levels, even, off, far)
+		}
+	}
+}

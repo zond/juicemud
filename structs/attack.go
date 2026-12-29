@@ -1053,7 +1053,8 @@ func (a *Attack) severity(share float64) float64 {
 // either fighter, and it comes due again after its pace.
 // The whole of it is one action, see Act: a skill that several of its
 // rolls name is used once by each fighter. act is the action the
-// distance was settled in, see Approach.
+// distance was settled in, if it was settled for this attack, see
+// Approach.
 // It knows nothing about queues or clocks beyond ctx.Now(), so a server and
 // a simulation can both call it.
 // Caller must hold write access to both objects. rng must not be nil.

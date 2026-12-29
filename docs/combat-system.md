@@ -139,8 +139,8 @@ Rolls are made at the moment of the action they affect:
 | Speed | Once per attack or step back, to time the next one, and once when a fighter takes up a weapon or a target |
 | Movement speed | Once each time a fighter runs, and once when they move after winning a struggle |
 | Armour use | Once per layer, per hit that reaches it with a damage type the layer protects against |
-| Multi wielding | Once per attack, except the main one, made while attacking with more than one part |
-| Multi targeting | Once per attack, except the main one, made while aiming at more than one target |
+| Multi wielding | Once per attack, except the main one, made while attacking with more than one part, and once when the fighter takes up the weapon or a target |
+| Multi targeting | Once per attack, except the main one, made while aiming at more than one target, and once when the fighter takes up the weapon or a target |
 | Healing | Once per hit taken |
 | Stance | Once per attack made if the stance changes attacks, once per attack received if it changes a defence the fighter has, and once when the stance is taken |
 | Aim | Once per attack made while aiming at parts |
@@ -641,7 +641,8 @@ for footwork and for [backing out of a fight](#fleeing), and the challenge
 and cost for [protecting parts](#aiming-and-protecting).
 
 Health shares need not add up to 1. Body health and part health are separate
-pools, and nothing adds the parts together. A share of 0 or below is refused.
+pools, and nothing adds the parts together. Refusing a share of 0 or
+below is planned, see [configs](#configs).
 
 The engine has two built-in body types: `humanoid`, and `object`, which has
 one part and does not bleed, heal or dodge. See
@@ -956,7 +957,8 @@ reasons, are not designed.
 
 The next attack of each part is an event in the engine's event queue. When it
 comes due, Go code locks both fighters, works out the attack, rolls the speed
-for the next one and queues it.
+for the next one and queues it. An attack that was out of reach was not
+made: its next try is queued one pace on, with no roll.
 
 Stopping is a change of state, not a cancellation. An event that comes due
 and does not match the stored next-attack time is thrown away.
@@ -967,8 +969,8 @@ checked when its attack comes due, so nobody has to search for a dead
 fighter's attackers.
 
 Working out an attack does not know about the queue. The caller makes one
-[action](skill-system.md#actions), settles the distance in it and resolves
-the attack in it. The functions take the fighters, the time and a source of
+[action](skill-system.md#actions), settles the distance in it if the
+attack is the fighter's main one, and resolves the attack in it. The functions take the fighters, the time and a source of
 randomness, and return a record of what happened and when the next attack
 is due. The server calls them from the queue. The simulation calls them
 from a plain loop. Settling a body is one more function of the same kind.
@@ -1237,7 +1239,7 @@ line on what its simulation showed and what changed because of it, under
 | 41 | A move starts from how rested the fighter was when it began | Does anything move? | accepted |
 | 42 | Fighters stand on a line: one place each, and one clock for moving each | Can one flee from several, and does a duel stay as it was? | accepted |
 | 43 | Distances within a thousandth of a millimetre are the same, in the rules and not on the line | Does anything move? | accepted |
-| 44 | An attack out of reach rolls nothing, and only the main attack moves the fighter | Does a second weapon still pay? Do chases still end? | simulated |
+| 44 | An attack out of reach rolls nothing, and only the main attack moves the fighter | Does a second weapon still pay? Do chases still end? | accepted |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -3136,3 +3138,4 @@ fight is rolled anew, so a row moves by about 1.5 points by chance, and
 - Chases end as often as before. Flights that reach the time limit, see
   B37 in the [issues](combat-issues.md), went from 3.2% to 3.5% in mail
   at 2,000 fights, which is within chance.
+- Accepted.

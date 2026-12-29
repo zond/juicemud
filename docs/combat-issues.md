@@ -10,7 +10,7 @@ and simple and logical comes first.
 
 Few of them are decided: an entry says so when it is.
 
-The whole rule system was last reviewed on 2026-12-29, before step 43
+The whole rule system was last reviewed on 2026-12-29, before step 44
 was accepted. What the reviews found and was not fixed at once is
 below, marked (review).
 
@@ -193,9 +193,14 @@ also drops the built-in skill, so everyone runs alike.
 of an attack are rolled with every blow, and when a fighter takes up a
 weapon or a target, which trains their skills: multi wielding trains
 from each blow of the off hand, and once from a fist that never
-strikes. Not checked since step 44: what a handicap that names an
-effort skill tires it by when no distance was settled before the blow,
-as for an off hand.
+strikes. Two more things belong to the same question. Timing a
+new attack rolls its handicaps and speed though it may never be made:
+in 1,700 of 2,000 fights of sword and fist against a sword the fist
+never struck and still trained multi wielding. A handicap that names
+an effort skill then costs a second of work, since no work is said
+there. And a part that is out of reach still counts as attacking when
+the handicaps of the others are worked out, since the kit knows no
+distance.
 
 **A42. A run that ends in a struggle is rolled twice (review).** Each
 fighter rolls effort for the run and again for the struggle after it,
@@ -216,7 +221,7 @@ that tires by its seconds makes small uses common.
 move or a struggle covers the time the fighter had to move in: all the
 time since the one they have moved up to. One who was last given time
 a minute ago, and then moves 1 mm, pays a minute of work, and since step 41 has not rested in
-it either. An attacker's time is used up at each of their attacks. A
+it either. An attacker's time is used up at each of their main attacks. A
 defender's is not unless they contest, so one who stands for a minute
 under attack and then contests has the whole minute.
 

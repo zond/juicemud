@@ -389,11 +389,10 @@ type outcome struct {
 
 // battle is one fight to the death between two teams.
 type battle struct {
-	sc    scenario
-	ctx   *simContext
-	rng   *rand.Rand
-	out   io.Writer
-	start time.Time
+	sc  scenario
+	ctx *simContext
+	rng *rand.Rand
+	out io.Writer
 	// teams are those still alive, and enlisted how many each has had.
 	teams    [2][]*fighter
 	enlisted [2]int
@@ -446,7 +445,7 @@ func muster(sc scenario, rng *rand.Rand, out io.Writer) *battle {
 	}
 	ctx.config.SetCombatRules(rules)
 	b := &battle{
-		sc: sc, ctx: ctx, rng: rng, out: out, start: start,
+		sc: sc, ctx: ctx, rng: rng, out: out,
 		line:   structs.Line{},
 		result: outcome{StoppedBy: map[string]int{}, Severed: map[string]int{}},
 	}
@@ -491,13 +490,13 @@ func (f *fighter) tire(at time.Time) {
 func (b *battle) run() {
 	for !b.finished() {
 		attacker, key := b.next()
-		if attacker == nil || attacker.nexts[key].Sub(b.start) > fightLimit {
+		if attacker == nil || attacker.nexts[key].Sub(b.ctx.start) > fightLimit {
 			b.result.Duration = fightLimit
 			fmt.Fprintf(b.out, "no result after %v\n", fightLimit)
 			return
 		}
 		b.ctx.now = attacker.nexts[key]
-		b.result.Duration = b.ctx.now.Sub(b.start)
+		b.result.Duration = b.ctx.now.Sub(b.ctx.start)
 		switch {
 		case b.bleed():
 		case key == stepBack:

@@ -92,6 +92,33 @@ func TestKitWeaponInFewerHandsThanItWants(t *testing.T) {
 	}
 }
 
+func TestKitOneHandedWeaponInTwoHandsGainsNothing(t *testing.T) {
+	ctx := kitContext()
+	kind, _ := ctx.ServerConfig().GetWeaponConfig("sword")
+	kind.HandPenalty = 5
+	ctx.ServerConfig().SetWeaponConfig("sword", kind)
+	sword := weapon("sword", 10)
+
+	attacks, defences := human().Kit(ctx, map[string]*Object{"leftHand": sword, "rightHand": sword}, nil, nil)
+
+	if got := attacks["leftHand"]; got.Penalty != 0 || got.Overwork != 0 || defences.Parry.Bonus != 0 {
+		t.Errorf("attack penalty %v and overwork %v, parry bonus %v; want 0 for all", got.Penalty, got.Overwork, defences.Parry.Bonus)
+	}
+}
+
+func TestKitShieldInTooFewHandsBlocksWorse(t *testing.T) {
+	ctx := kitContext()
+	kind, _ := ctx.ServerConfig().GetWeaponConfig("shield")
+	kind.Hands, kind.HandPenalty = 2, 5
+	ctx.ServerConfig().SetWeaponConfig("shield", kind)
+
+	_, defences := human().Kit(ctx, map[string]*Object{"leftHand": weapon("shield", 10)}, nil, nil)
+
+	if defences.Block.Bonus != -2 {
+		t.Errorf("block bonus %v, want -2: the 3 of the shield less 5 for the hand it lacks", defences.Block.Bonus)
+	}
+}
+
 func TestKitWithoutAWorkingHand(t *testing.T) {
 	ctx := kitContext()
 	great := weapon("greatsword", 10)
@@ -118,6 +145,23 @@ func TestKitWithoutAWorkingHand(t *testing.T) {
 	attacks, _ = severed.Kit(ctx, held, nil, nil)
 	if len(attacks) != 1 || attacks["leftHand"].Penalty != 5 {
 		t.Errorf("with a lost arm: %v, want one attack at a penalty of 5", attacks)
+	}
+}
+
+func TestKitDisabledHandNeitherPunchesNorHolds(t *testing.T) {
+	who := human()
+	who.Unsafe.BodyParts = map[string]BodyPartState{"rightHand": {Damage: 10}}
+	fist := map[string]string{"leftHand": "unarmed"}
+
+	attacks, _ := who.Kit(kitContext(), nil, nil, nil)
+	if got := attackers(attacks); !maps.Equal(got, fist) {
+		t.Errorf("empty-handed: attacks with %v, want only the fist that works", got)
+	}
+
+	sword := weapon("sword", 10)
+	attacks, defences := who.Kit(kitContext(), map[string]*Object{"rightHand": sword}, nil, nil)
+	if got := attackers(attacks); !maps.Equal(got, fist) || defences.Parry.Item == sword {
+		t.Errorf("with a sword in the disabled hand: attacks with %v and parries with %+v, want only the fist that works", got, defences.Parry)
 	}
 }
 
@@ -477,5 +521,17 @@ func TestMainAttackIsTheOneTheFighterCanExpectMostFrom(t *testing.T) {
 	whole.Weapon.Item.open(math.MaxUint64)
 	if got := lead(even, map[string]Attack{"left": dagger, "right": whole}); got != "right" {
 		t.Errorf("with the sword just parried the lead is %q, want it kept on the sword", got)
+	}
+}
+
+func TestMainAttackIsNotTheOneThatNamesMostSkills(t *testing.T) {
+	who := fighter("a", 100, map[string]float32{"sword": 10, "strength": 10})
+	attacks := map[string]Attack{
+		"one": {Skills: map[string]bool{"sword": true}, Damage: map[string]float64{"slashing": 5}},
+		"two": {Skills: map[string]bool{"sword": true, "strength": true}, Damage: map[string]float64{"slashing": 4}},
+	}
+
+	if got, _ := who.MainAttack(kitContext(), attacks); got != "one" {
+		t.Errorf("at the same level in every skill the lead is %q, want the one that does more damage", got)
 	}
 }
