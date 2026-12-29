@@ -119,6 +119,57 @@ func TestKitShieldInTooFewHandsBlocksWorse(t *testing.T) {
 	}
 }
 
+// A shield in too few hands is more work to ward off with, to block as
+// much as to parry.
+func TestKitShieldInTooFewHandsIsMoreWorkToParryAndBlockWith(t *testing.T) {
+	ctx := kitContext()
+	kind, _ := ctx.ServerConfig().GetWeaponConfig("shield")
+	kind.Hands = 2
+	ctx.ServerConfig().SetWeaponConfig("shield", kind)
+
+	_, defences := human().Kit(ctx, map[string]*Object{"leftHand": weapon("shield", 10)}, nil, nil)
+	if defences.Parry.Overwork != 1 || defences.Block.Overwork != 1 {
+		t.Errorf("a shield for two hands in one: overwork %v to parry and %v to block, want 1 for both", defences.Parry.Overwork, defences.Block.Overwork)
+	}
+	both := weapon("shield", 10)
+	_, defences = human().Kit(ctx, map[string]*Object{"leftHand": both, "rightHand": both}, nil, nil)
+	if defences.Parry.Overwork != 0 || defences.Block.Overwork != 0 {
+		t.Errorf("a shield in both hands: overwork %v to parry and %v to block, want none", defences.Parry.Overwork, defences.Block.Overwork)
+	}
+}
+
+// The handicaps a kit adds are the fighter's own: they are not written
+// into the weapon type, where the next kit would overwrite them.
+func TestKitHandicapsLeaveTheWeaponTypeAlone(t *testing.T) {
+	ctx := kitContext()
+	config := ctx.ServerConfig()
+	// A weapon type with a handicap of its own, and room after it.
+	own := make([]Requirement, 1, 4)
+	own[0] = Requirement{Challenge: Challenge{Skills: map[string]bool{"knife": true}, Level: 5}, Penalty: 1}
+	stab := Attack{Skills: map[string]bool{"dagger": true}, Damage: map[string]float64{"piercing": 2}, Handicaps: own}
+	config.SetWeaponConfig("dagger", WeaponConfig{Default: "stab", Attacks: map[string]Attack{"stab": stab}})
+	held := map[string]*Object{"rightHand": weapon("sword", 10), "leftHand": weapon("dagger", 10)}
+
+	first, _ := human().Kit(ctx, held, nil, nil)
+	if got := first["leftHand"].Handicaps; len(got) != 2 || got[1].Penalty != 8 {
+		t.Fatalf("the dagger beside the sword: handicaps %+v, want its own and one of 8", got)
+	}
+	body, _ := config.GetBodyConfig("humanoid")
+	body.MultiWield.Penalty = 20
+	config.SetBodyConfig("humanoid", body)
+	second, _ := human().Kit(ctx, held, nil, nil)
+	if got := second["leftHand"].Handicaps[1].Penalty; got != 20 {
+		t.Fatalf("with a body that loses 20: a handicap of %v", got)
+	}
+	if got := first["leftHand"].Handicaps[1].Penalty; got != 8 {
+		t.Errorf("the first kit's handicap became %v when another kit was worked out, want 8 still", got)
+	}
+	kind, _ := config.GetWeaponConfig("dagger")
+	if got := kind.Attacks["stab"].Handicaps; len(got) != 1 || got[0].Penalty != 1 {
+		t.Errorf("the weapon type's own handicaps are %+v, want the one of 1", got)
+	}
+}
+
 func TestKitWithoutAWorkingHand(t *testing.T) {
 	ctx := kitContext()
 	great := weapon("greatsword", 10)

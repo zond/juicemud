@@ -447,34 +447,38 @@ func TestABlowThatFallsShortIsTheAttackersWorkOnly(t *testing.T) {
 	}
 }
 
-// A blow that began with a handicap, or tired, is as clumsy when it
-// falls short.
-func TestABlowThatFallsShortTrainsAsClumsyAsItBegan(t *testing.T) {
-	level := func(began Blow) float32 {
+// A blow that falls short trains the same however clumsy it is: its
+// roll hits nothing, and it is up against nobody.
+func TestABlowThatFallsShortTrainsTheSameHoweverClumsy(t *testing.T) {
+	level := func(began Blow, grip float64) float32 {
 		config := testConfig()
 		ctx := newTestContext(config, time.Unix(1000, 0))
 		short := *testSword
-		short.Outer = 1
+		short.Outer, short.Penalty = 1, grip
 		attacker := fighter("a", 100, nil)
 		attacker.Unsafe.Learning = true
 		attacker.Unsafe.Skills["sword"] = Skill{Name: "sword", Practical: 10, Theoretical: 20}
 		short.Resolve(Act(ctx), attacker, fighter("d", 100, nil), Defences{}, began, 5, fixedRng(t, 0.5))
 		return attacker.Unsafe.Skills["sword"].Practical
 	}
-	plain := level(Blow{Took: 2 * time.Second})
+	plain := level(Blow{Took: 2 * time.Second}, 0)
 	if plain <= 10 {
 		t.Errorf("a blow that fell short left the skill at %v, want it trained", plain)
 	}
-	for name, began := range map[string]Blow{"a handicap": {Took: 2 * time.Second, Handicap: 30}, "an effort cost": {Took: 2 * time.Second, Effort: 30}} {
-		if clumsy := level(began); clumsy == plain {
-			t.Errorf("a blow with %s of 30 that fell short trained the skill to %v, the same as a plain one", name, clumsy)
+	for name, clumsy := range map[string]float32{
+		"a handicap":     level(Blow{Took: 2 * time.Second, Handicap: 8}, 0),
+		"an effort cost": level(Blow{Took: 2 * time.Second, Effort: 8}, 0),
+		"a grip penalty": level(Blow{Took: 2 * time.Second}, 8),
+	} {
+		if clumsy != plain {
+			t.Errorf("a blow with %s of 8 that fell short trained the skill to %v, want the %v of a plain one", name, clumsy, plain)
 		}
 	}
 }
 
 // A blow that falls short is up against nobody. It trains as one at an
-// equal would, who defends at the defence penalty, and no better.
-func TestABlowThatFallsShortTrainsNoMoreThanOneAtAnEqual(t *testing.T) {
+// equal would, who defends at the defence penalty.
+func TestABlowThatFallsShortTrainsAsOneAtAnEqual(t *testing.T) {
 	grown := func(distance float64) float32 {
 		ctx := newTestContext(testConfig(), time.Unix(1000, 0))
 		short := *testSword
@@ -489,13 +493,29 @@ func TestABlowThatFallsShortTrainsNoMoreThanOneAtAnEqual(t *testing.T) {
 	if short <= 0 {
 		t.Fatalf("a blow that fell short taught nothing")
 	}
-	if short > reached*1.0001 {
-		t.Errorf("a blow that fell short taught %v, more than the %v of one that reached an equal", short, reached)
+	if math.Abs(float64(short-reached)) > float64(reached)*1e-4 {
+		t.Errorf("a blow that fell short taught %v, want the %v of one that reached an equal", short, reached)
+	}
+	// With a grip penalty too: the equal it is measured against is not
+	// clumsier for it.
+	clumsy := func(distance float64) float32 {
+		ctx := newTestContext(testConfig(), time.Unix(1000, 0))
+		short := *testSword
+		short.Outer, short.Penalty = 1, 8
+		attacker := fighter("a", 100, map[string]float32{"sword": 10})
+		attacker.Unsafe.Learning = true
+		defender := fighter("d", 1000, map[string]float32{"dodge": 10})
+		short.Resolve(Act(ctx), attacker, defender, testDodge, Blow{Took: 2 * time.Second}, distance, fixedRng(t, 0.5, 0.5, 0, 0, 0, 0, 0, 0))
+		return attacker.Unsafe.Skills["sword"].Theoretical - 10
+	}
+	if got, want := clumsy(5), clumsy(0); math.Abs(float64(got-want)) > float64(want)*1e-4 {
+		t.Errorf("a blow in a bad grip that fell short taught %v, want the %v of one that reached an equal", got, want)
 	}
 }
 
-// A struggle over the distance is work for each of the two for the step
-// it is rolled for, whoever wins and however soon the winner has moved.
+// A struggle over the distance that keeps the two in reach of each other
+// is work for each of them for the step it is rolled for, whoever wins
+// and however soon the winner has moved.
 func TestAStruggleIsWorkForTheStep(t *testing.T) {
 	step := DefaultCombatRules().Step.Duration()
 	for _, rolls := range [][]float64{{0.5, 0.5}, {0.75, 0.25}, {0.25, 0.75}} {

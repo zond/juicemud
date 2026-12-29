@@ -132,7 +132,7 @@ Rolls are made at the moment of the action they affect:
 | Roll | When |
 |---|---|
 | Attack | Once per attack |
-| Footwork | Once each time the [movement](#distance) of two who contest a distance is worked out, if they do not want to go the same way and either is [pressed](#distance), and so once per step, 1.5 seconds, or sooner after one has won their way out of reach. One who [flees](#fleeing) rolls the body's retreat skills in its place |
+| Footwork | Once each time the [movement](#distance) of two who contest a distance is worked out, if they do not want to go the same way and either is [pressed](#distance), and so once per step, 1.5 seconds, between the same two, or sooner after one has won their way out of reach. One who [flees](#fleeing) rolls the body's retreat skills in its place |
 | Parry, dodge, block | Once each per attack that reaches them |
 | Effort | Once when a blow begins, once per blow defended against, and once each time a fighter's [movement](#distance) is worked out and they move or struggle, if the body has an effort challenge. Each attack, parry or block with a weapon in too few hands counts for more |
 | Power | Once per blow that gets through, if the attack names power skills |
@@ -223,7 +223,9 @@ Warding off is rolled when the blow lands, so a defender who did
 nothing else while it was on its way has rested for that time.
 
 A blow is not begun at a target out of reach, so nothing is rolled or
-paid for it. One that is begun and falls short was swung all the same.
+paid for it. One that is begun and falls short was swung all the same:
+its attack skills are rolled, and train as by a blow at an equal. Aim
+and stance are not rolled for it.
 
 Stamina is an ordinary skill with a long recharge time, and a reuse near
 1, so that a second of work takes little of it. With the reuse of 0 that a skill
@@ -458,11 +460,10 @@ For parry, dodge and block the amount is a roll of the defender's skill.
   when it is longer than the skill's. A dodge is not made with a weapon. It
   can have a recovery time of its own, which no body type sets yet.
 - A parry that stops a blow outright leaves the attacker *open*: their
-  weapon is knocked out of line and they are off balance. Until their
-  next blow with that weapon lands, they lose 3 levels off their dodge
-  and off the parry and block of that weapon. That next blow is not
-  itself lowered. If none begins, the opening lasts as long as the
-  parried blow took to make.
+  weapon is knocked out of line and they are off balance. For as long as
+  the parried blow took to make, they lose 3 levels off their dodge
+  and off the parry and block of that weapon. Their own blows are not
+  lowered: it is their guard that is open.
   Anyone can use the opening, not only the one who parried. What they
   hold in the other hand is where it was, so a shield or second weapon
   is not affected, and a fighter with two weapons parries with the other
@@ -613,8 +614,10 @@ and slow to bring back, so the pace sets both:
   roll costs.
 - A blow begins when the weapon is free and its target is in reach: when
   the fight starts, when the target comes into reach, or when the last
-  blow with it has landed. It lands when its time is up, whatever has
-  happened since.
+  blow with it has landed. It lands when its time is up, wherever the
+  target is by then. A blow on its way is given up, with nothing more
+  rolled, if the fighter passes out, starts to [flee](#fleeing), or
+  takes another weapon or [target](#targets).
 - Its parry and block are at full strength two thirds of a pace after
   their last use, and [weaker sooner](#phases). A weapon is back on
   guard sooner than it strikes again. The two thirds is one number in
@@ -1266,8 +1269,8 @@ line on what its simulation showed and what changed because of it, under
 | 43 | Distances within a thousandth of a millimetre are the same, in the rules and not on the line | Does anything move? | accepted |
 | 44 | An attack out of reach rolls nothing, and only the main attack moves the fighter | Does a second weapon still pay? Do chases still end? | accepted |
 | 45 | Movement is rolled forwards: fighters move along the line at a speed, a blow begins in reach and lands when its time is up | Do ordinary fights stay as they were? What does it do to fleeing and to reach? | accepted |
-| 46 | The loser of the footwork gives ground instead of standing | Does the balance hold? | simulated |
-| 47 | Footwork holds no longer once the winner has won their way out of reach | What does it do to fleeing? | simulated |
+| 46 | The loser of the footwork gives ground instead of standing | Does the balance hold? | accepted |
+| 47 | Footwork holds no longer once the winner has won their way out of reach | What does it do to fleeing? | accepted |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -3243,8 +3246,9 @@ gave it to speed, and was not kept: see B39 in the
 The run also holds two fixes from the review of the whole system when
 step 45 was accepted. Since step 45 the opening after a parry had
 lasted as long as the parried blow took, so it cost the attacker's own
-next blow whenever that was the quicker one. It ends when that blow
-lands again. And a blow that falls short trained its skill four times
+next blow whenever that was the quicker one. In this run it ended when
+that blow landed. Since the review at the acceptance of step 47 it
+lowers no blow of the fighter's own at all. And a blow that falls short trained its skill four times
 as much as one at an equal, and now trains like one.
 
 2,000 fights each. Chance moves a row by about 1.5 points, so among
@@ -3303,3 +3307,11 @@ It let 51% get away from a sword. It was not kept: see B39 in the
 - Little moved. Of 250 rows 27 changed at all, none by 3 points or more
   in wins and 2 in escapes, both of a tired runner in mail.
 - Six in ten still get away from an equal swordsman.
+
+The review of the whole system at the acceptance of steps 46 and 47
+changed two rules. The opening after a parry lowers the fighter's
+dodge and the parry and block of the parried weapon for as long as the
+parried blow took, and no blow of their own. And a blow that falls
+short trains as one at an equal, however clumsy it was. In a run of
+2,000 fights each, one row of 250 moved by 3 points or more: both
+fists against one fist, 74.8% to 79.2%.

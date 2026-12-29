@@ -312,17 +312,23 @@ func (g Gear) Broken() bool {
 	return g.Item != nil && g.Item.Dead()
 }
 
-// penalty is how many levels a roll made with the item loses: to its
-// condition, and to having just been parried, see CombatRules.Opening.
+// penalty is how many levels a defence made with the item loses: to
+// its condition, and to having just been parried, see
+// CombatRules.Opening.
 func (g Gear) penalty(ctx Context) float64 {
 	if g.Item == nil {
 		return 0
 	}
-	penalty := g.Item.opening(ctx)
-	if g.Item.Unsafe.MaxHealth > 0 {
-		penalty += g.ConditionPenalty * float64(1-g.Item.Unsafe.Health/g.Item.Unsafe.MaxHealth)
+	return g.Item.opening(ctx) + g.worn()
+}
+
+// worn is how many levels a roll made with the item loses to its
+// condition.
+func (g Gear) worn() float64 {
+	if g.Item == nil || g.Item.Unsafe.MaxHealth <= 0 {
+		return 0
 	}
-	return penalty
+	return g.ConditionPenalty * float64(1-g.Item.Unsafe.Health/g.Item.Unsafe.MaxHealth)
 }
 
 // wear damages the item through the normal damage rule. An item without a
@@ -506,7 +512,9 @@ type Blow struct {
 //
 // A blow is begun when the weapon is free and the target in reach, see
 // Attack.Reaches: nobody swings at someone they cannot touch. It lands
-// when its time is up, whatever has happened since, see Attack.Resolve.
+// when its time is up, wherever the target is by then, see
+// Attack.Resolve, unless whoever runs the fight gives it up: a blow of
+// one who passes out, flees, or takes another weapon or target.
 // Caller must hold write access to the attacker. rng must not be nil.
 func (a *Attack) Begin(act *Action, attacker *Object, targetID string, rng *rand.Rand) Blow {
 	blow := Blow{Handicap: a.handicap(act, attacker, targetID, rng)}
@@ -516,16 +524,6 @@ func (a *Attack) Begin(act *Action, attacker *Object, targetID string, rng *rand
 	}
 	blow.Took = time.Duration(float64(a.Pace.Duration()) / stretch(score-blow.Handicap-a.Penalty, act.ServerConfig().GetCombatRules().Stretch))
 	blow.Effort = a.Effort.cost(act, attacker, targetID, rng)
-	// A weapon knocked out of line is back when its next blow lands:
-	// the opening is for what the fighter does until then, not for
-	// that blow.
-	if attacker.opening(act) > 0 && (a.Weapon.Item == nil || a.Weapon.Item.opening(act) > 0) {
-		until := Stamp(act.Now().Add(blow.Took)).Uint64()
-		attacker.Unsafe.Effects[Opened] = Effect{ExpiresAt: until}
-		if a.Weapon.Item != nil {
-			a.Weapon.Item.Unsafe.Effects[Opened] = Effect{ExpiresAt: until}
-		}
-	}
 	act.work(attacker, a.Effort.Challenge.Skills, blow.Took, a.Overwork)
 	return blow
 }
@@ -865,9 +863,10 @@ func (a *Attack) severity(share float64) float64 {
 func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defences, blow Blow, distance float64, rng *rand.Rand) AttackResult {
 	rules := act.ServerConfig().GetCombatRules()
 	if !a.Reaches(act, distance) {
-		level := attacker.EffectiveSkills(act, a.Skills) - a.Penalty - blow.Handicap - blow.Effort
-		// It trains as a blow at their equal would, who defends at
-		// the defence penalty.
+		// Nothing comes of the roll: it is made for the use and the
+		// training, as by a blow at their equal, who defends at the
+		// defence penalty.
+		level := attacker.EffectiveSkills(act, a.Skills)
 		attacker.Roll(act, a.Skills, defender.Unsafe.ID, level, level-rules.DefencePenalty, rng)
 		return AttackResult{OutOfReach: true}
 	}
@@ -918,7 +917,7 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 	// rolled would forget the skill without using it. The first phase is
 	// always reached, and its level is what the attack skills learn
 	// against, unless an earlier roll of the attacker named them.
-	attackLevel := attacker.EffectiveSkills(act, a.Skills) - a.distancePenalty(rules, distance) - a.MovePenalty*a.Moved - a.Penalty - a.Weapon.penalty(act) - blow.Handicap - blow.Effort +
+	attackLevel := attacker.EffectiveSkills(act, a.Skills) - a.distancePenalty(rules, distance) - a.MovePenalty*a.Moved - a.Penalty - a.Weapon.worn() - blow.Handicap - blow.Effort +
 		a.Stance.attack(act, attacker, defender.Unsafe.ID, rng)
 	aimed, aimCost := aim.roll(act, attacker, defender.Unsafe.ID, a.Handling+a.Penalty, rng)
 	attackLevel -= aimCost
@@ -967,8 +966,7 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 	// again as they say. Which of them the blow got to is known only now.
 	act.work(defender, defences.Effort.Challenge.Skills, warding, overworked)
 	// A parry opens the attacker by knocking the weapon they hold out of
-	// line, until their next blow with it lands, see Attack.Begin, and
-	// for as long as this blow took if none begins. A missile has left
+	// line, for as long as the blow took to make. A missile has left
 	// their hands.
 	if result.StoppedBy == ParryPhase && !a.Missile {
 		until := Stamp(act.Now().Add(blow.Took)).Uint64()

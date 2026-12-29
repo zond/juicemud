@@ -93,7 +93,7 @@ Generates a uniform roll and handles side effects. Returns a value for compariso
 ## Actions
 
 Something done in one go can take several rolls. A blow in a fight rolls
-for its force, for its damage and for the time until the next one, and
+for its force, for its damage and for the time the next one takes, and
 the same skill may be named in all three. Rolled one after the other,
 the first roll would use the skill, and with a recharge time the second
 would find it spent.

@@ -1809,87 +1809,148 @@ func TestParriedBlowOpensTheAttackerAndTheirWeaponForAsLongAsItTook(t *testing.T
 	}
 }
 
-// The opening is for what the fighter does until their next blow with
-// the weapon lands, not for that blow: it ends when that one lands,
-// whether it is quicker or slower than the one that was parried.
-func TestTheOpeningEndsWhenTheNextBlowWithTheWeaponLands(t *testing.T) {
+// The opening is in the fighter's guard: it lowers their dodge and the
+// parry and block of the parried weapon for as long as the parried blow
+// took, and never their own blows, whatever they begin meanwhile.
+func TestTheOpeningLowersTheGuardAndNotTheFightersOwnBlows(t *testing.T) {
 	now := time.Unix(1000, 0)
 	config := testConfig()
 	ctx := newTestContext(config, now)
-	skills := map[string]float32{"sword": 20, "parry": 20, "dodge": 20}
+	at := func(after time.Duration) Context { return newTestContext(config, now.Add(after)) }
+	skills := map[string]float32{"sword": 20, "parry": 20, "dodge": 20, "block": 20}
 	parry := Defences{Parry: Defence{Skills: map[string]bool{"parry": true}}}
 	item := func(id string) Gear {
 		return Gear{Item: &Object{Unsafe: &ObjectDO{ID: id, Health: 10, MaxHealth: 10}}}
 	}
-	// parried is a fighter whose blow with the attack, which took 3 s,
-	// has just been parried.
-	parried := func(with *Attack) *Object {
-		attacker := fighter("a", 100, skills)
-		if r := with.Resolve(Act(ctx), attacker, fighter("d", 100, skills), parry, Blow{Took: 3 * time.Second}, 0, fixedRng(t, 0.1, 0.9)); r.StoppedBy != ParryPhase {
+	// parried has the attacker's blow with the attack, which took that
+	// long, stopped by a parry now.
+	parried := func(attacker *Object, with *Attack, took time.Duration) {
+		t.Helper()
+		if r := with.Resolve(Act(ctx), attacker, fighter("d", 100, skills), parry, Blow{Took: took}, 0, fixedRng(t, 0.1, 0.9)); r.StoppedBy != ParryPhase {
 			t.Fatalf("stopped by %q, want the parry", r.StoppedBy)
 		}
-		return attacker
 	}
 	ends := func(o *Object) time.Duration {
 		return Timestamp(o.Unsafe.Effects[Opened].ExpiresAt).Time().Sub(now)
 	}
+	force := func(ctx Context, who *Object, with *Attack, blow Blow) float64 {
+		return with.Resolve(Act(ctx), who, fighter("d", 100, nil), Defences{}, blow, 0, fixedRng(t, 0.5, 0, 0, 0, 0, 0)).Force
+	}
+	fresh := *testSword
+	fresh.Weapon = item("unparried")
+	want := force(ctx, fighter("b", 100, skills), &fresh, paced(&fresh))
+
+	// The next blow with the parried weapon, quicker or slower than the
+	// parried one, leaves the opening as it was and is not lowered by it.
 	for _, pace := range []SkillDuration{1, 5} {
 		swing := *testSword
 		swing.Weapon = item("blade")
-		attacker := parried(&swing)
+		attacker := fighter("a", 100, skills)
+		parried(attacker, &swing, 3*time.Second)
 		swing.Pace = pace
 		next := swing.Begin(Act(ctx), attacker, "d", fixedRng(t))
-		if got := ends(attacker); got != next.Took || ends(swing.Weapon.Item) != next.Took {
-			t.Errorf("a next blow of %v: the fighter is open for %v and the weapon for %v, want both until it lands", next.Took, got, ends(swing.Weapon.Item))
+		if got := ends(attacker); got != 3*time.Second || ends(swing.Weapon.Item) != 3*time.Second {
+			t.Errorf("after beginning a blow of %v the fighter is open for %v and the weapon for %v, want the 3 s of the parried blow", next.Took, got, ends(swing.Weapon.Item))
 		}
-		// Until it lands they dodge and parry worse.
-		before := newTestContext(config, now.Add(next.Took-time.Millisecond))
-		if attacker.opening(before) == 0 || swing.Weapon.penalty(before) == 0 {
-			t.Errorf("a next blow of %v: no longer open just before it lands", next.Took)
-		}
-		// The blow itself is as good as one by a fighter nobody parried.
-		lands := newTestContext(config, now.Add(next.Took))
-		force := func(who *Object) float64 {
-			return swing.Resolve(Act(lands), who, fighter("d", 100, nil), Defences{}, next, 0, fixedRng(t, 0.5, 0, 0, 0, 0, 0)).Force
-		}
-		if got, want := force(attacker), force(fighter("b", 100, skills)); math.Abs(got-want) > 0.01 {
-			t.Errorf("a next blow of %v has force %v, want the %v of one by a fighter who is not open", next.Took, got, want)
+		if got := force(at(next.Took), attacker, &swing, next); !near(got, want) {
+			t.Errorf("a next blow of %v has force %v, want the %v of one by a fighter nobody parried", next.Took, got, want)
 		}
 	}
-
-	// A blow with something else they hold leaves the opening alone.
+	// So is one that lands in the instant of the parry.
 	swing := *testSword
 	swing.Weapon = item("blade")
-	attacker := parried(&swing)
-	other := *testSword
-	other.Weapon, other.Pace = item("dagger"), 1
-	other.Begin(Act(ctx), attacker, "d", fixedRng(t))
-	if got := ends(attacker); got != 3*time.Second || ends(swing.Weapon.Item) != 3*time.Second {
-		t.Errorf("after a blow with another weapon the fighter is open for %v and the parried weapon for %v, want the 3 s of the parried blow", got, ends(swing.Weapon.Item))
+	attacker := fighter("a", 100, skills)
+	parried(attacker, &swing, 3*time.Second)
+	if attacker.opening(ctx) == 0 || swing.Weapon.penalty(ctx) == 0 {
+		t.Fatalf("a parried fighter and weapon are not open")
 	}
-	if _, found := other.Weapon.Item.Unsafe.Effects[Opened]; found {
-		t.Errorf("a blow by an open fighter with another weapon opened that weapon")
+	if got := force(ctx, attacker, &swing, paced(&swing)); !near(got, want) {
+		t.Errorf("a blow by an open fighter with the parried weapon has force %v, want %v", got, want)
 	}
 
-	// A bare part has no item to tell it by: its next blow ends the
-	// opening too.
+	// The parried weapon blocks worse until the time of the parried blow
+	// is up, and as well as ever from then on.
+	blocked := func(ctx Context, with Gear) float64 {
+		shield := Defences{Block: Defence{Skills: map[string]bool{"block": true}, Gear: with}}
+		return testSword.Resolve(Act(ctx), fighter("e", 100, skills), fighter("y", 100, skills), shield, paced(testSword), 0, fixedRng(t, 0.9, 0, 0.5, 0, 0, 0, 0)).Removed[BlockPhase]
+	}
+	steady := blocked(ctx, item("other"))
+	opening := DefaultCombatRules().Opening
+	if got, want := blocked(at(3*time.Second-time.Millisecond), swing.Weapon), steady*math.Pow(10, -opening/10); !near(got, want) {
+		t.Errorf("a block with the parried weapon took %v, want %v", got, want)
+	}
+	if got := blocked(at(3*time.Second), swing.Weapon); !near(got, steady) {
+		t.Errorf("a block with the parried weapon when the time is up took %v, want %v", got, steady)
+	}
+
+	// A punch after a parried sword changes nothing: the fist is not the
+	// weapon that was knocked out of line.
 	punch := *testSword
-	attacker = parried(&punch)
 	punch.Pace = 1
 	punch.Begin(Act(ctx), attacker, "d", fixedRng(t))
-	if got := ends(attacker); got != time.Second {
-		t.Errorf("after the next blow of a bare part the fighter is open for %v, want the 1s until it lands", got)
+	if got := ends(attacker); got != 3*time.Second || ends(swing.Weapon.Item) != 3*time.Second {
+		t.Errorf("after a punch the fighter is open for %v and the parried sword for %v, want 3 s for both", got, ends(swing.Weapon.Item))
 	}
 
-	// One who is not open is not opened by beginning a blow.
-	fresh := fighter("b", 100, skills)
-	swing.Weapon = item("sabre")
-	swing.Begin(Act(ctx), fresh, "d", fixedRng(t))
-	if _, found := fresh.Unsafe.Effects[Opened]; found || fresh.opening(ctx) != 0 {
-		t.Errorf("beginning a blow opened a fighter nobody had parried")
+	// With two weapons parried, the fighter is open for the longer of the
+	// two, and each weapon for its own time, also when both strike again.
+	both := fighter("c", 100, skills)
+	long, short := *testSword, *testSword
+	long.Weapon, short.Weapon = item("sword"), item("dagger")
+	parried(both, &long, 3*time.Second)
+	parried(both, &short, time.Second)
+	long.Begin(Act(ctx), both, "d", fixedRng(t))
+	short.Begin(Act(ctx), both, "d", fixedRng(t))
+	if got := ends(both); got != 3*time.Second || ends(long.Weapon.Item) != 3*time.Second || ends(short.Weapon.Item) != time.Second {
+		t.Errorf("with a sword parried for 3 s and a dagger for 1 s the fighter is open for %v, the sword for %v and the dagger for %v", got, ends(long.Weapon.Item), ends(short.Weapon.Item))
 	}
-	if _, found := swing.Weapon.Item.Unsafe.Effects[Opened]; found {
-		t.Errorf("beginning a blow opened the weapon of a fighter nobody had parried")
+	if after := at(2 * time.Second); both.opening(after) == 0 || long.Weapon.penalty(after) == 0 || short.Weapon.penalty(after) != 0 {
+		t.Errorf("2 s on, open: the fighter %v, the sword %v, the dagger %v; want the first two only", both.opening(after), long.Weapon.penalty(after), short.Weapon.penalty(after))
+	}
+
+	// A worn weapon still strikes worse, open or not.
+	worn := *testSword
+	worn.Weapon = Gear{Item: &Object{Unsafe: &ObjectDO{ID: "worn", Health: 5, MaxHealth: 10}}, ConditionPenalty: 6}
+	if got, want := force(ctx, fighter("b", 100, skills), &worn, paced(&worn)), want*math.Pow(10, -0.3); !near(got, want) {
+		t.Errorf("a blow with a weapon at half its condition has force %v, want %v: 3 levels less", got, want)
+	}
+}
+
+// A corpse does not bleed and does not heal: the blow that kills opens
+// no wound, and rolls nothing for one.
+func TestTheBlowThatKillsOpensNoWound(t *testing.T) {
+	ctx, defender := bodiedAs(t, healer())
+	// No number is given for a healing roll.
+	got := chop(t, ctx, defender, "slashing", 200, 0.9)
+	if !defender.Dead() {
+		t.Fatalf("a blow of 200 left a body of 100 alive")
+	}
+	if got.Bleeding != 0 || len(defender.Unsafe.Wounds) != 0 {
+		t.Errorf("the blow that killed opened a wound draining %v: %v", got.Bleeding, defender.Unsafe.Wounds)
+	}
+}
+
+// A defence made with a weapon is used with the weapon's recovery time:
+// that is how much of the skill a hurried second parry finds, and how
+// much it leaves.
+func TestADefenceIsAUseWithTheRecoveryTimeOfItsWeapon(t *testing.T) {
+	config := testConfig()
+	config.SetSkillConfig("parry", SkillConfig{Reuse: 0.5})
+	start := time.Unix(1000, 0)
+	defender := fighter("d", 1000, map[string]float32{"parry": 10})
+	guard := Defences{Parry: Defence{Skills: map[string]bool{"parry": true}, Recovery: 2}}
+	parry := func(after time.Duration) float32 {
+		ctx := newTestContext(config, start.Add(after))
+		testSword.Resolve(Act(ctx), fighter("a", 100, map[string]float32{"sword": 10}), defender, guard, paced(testSword), 0, fixedRng(t, 0.5, 0.5, 0, 0, 0, 0, 0, 0))
+		return defender.Unsafe.Skills["parry"].LastBase
+	}
+	if got := parry(0); got != 0.5 {
+		t.Fatalf("a first parry left %v of the skill, want 0.5", got)
+	}
+	// Half the recovery time later a quarter of the rest is back: 0.625,
+	// and the parry leaves half of that.
+	if got := parry(time.Second); !near(float64(got), 0.3125) {
+		t.Errorf("a second parry after half the recovery time left %v, want 0.3125", got)
 	}
 }
 

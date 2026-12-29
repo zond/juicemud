@@ -161,10 +161,10 @@ type CombatRules struct {
 	BackingPace float64
 
 	// Opening is how many levels a fighter loses when their blow is
-	// parried, until their next blow with the weapon lands, and for as
-	// long as the parried blow took if none begins: off their dodge,
+	// parried, for as long as that blow took to make: off their dodge,
 	// and off the parry and block of the weapon, which is knocked out
-	// of line. Whatever else they hold is where it was.
+	// of line. Their own blows are not lowered: it is their guard that
+	// is open. Whatever else they hold is where it was.
 	// A parry is a redirection, so this belongs to the parry alone.
 	Opening float64
 
@@ -190,7 +190,8 @@ type CombatRules struct {
 
 	// Step is the longest that one working out of a fighter's movement
 	// holds, see Line.Move: a pace is rolled for no longer than this, and
-	// footwork no more often while the two stay in reach of each other.
+	// footwork between the same two no more often, while they stay in
+	// reach of each other.
 	Step SkillDuration
 
 	// Start is how far apart, in metres, two fighters are when a fight

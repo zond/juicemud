@@ -98,9 +98,6 @@ func (l Line) Join(ctx Context, id, other string, distance float64) {
 func (l Line) settle(now time.Time, id string) Place {
 	place := l[id]
 	place.At, place.Speed, place.Since = place.at(now), place.speed(now), now
-	if place.Speed == 0 {
-		place.Until = time.Time{}
-	}
 	l[id] = place
 	return place
 }
@@ -186,10 +183,10 @@ func crossing(look, now time.Time, distance, rate, limit float64) time.Time {
 // far better one. Moving closer inside the reach of a weapon gets less
 // far, by CombatRules.ClosingPace. The loser gives ground against the
 // winner until the distance is what the winner won, or the time is up.
-// That holds for CombatRules.Step, so footwork is rolled no more often
-// than that, unless the winner gets out of the reach of both before:
-// when they are as far as they won, footwork decides no longer, and
-// that is the time to look again.
+// That holds for CombatRules.Step, so footwork between the two is
+// rolled no more often than that, unless the winner gets out of the
+// reach of both before: when they are as far as they won, footwork
+// decides no longer, and that is the time to look again.
 //
 // Otherwise nothing is in anybody's way and each moves at their speed,
 // see Object.Speed, towards the distance they want. One who has it keeps

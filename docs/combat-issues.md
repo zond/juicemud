@@ -10,8 +10,8 @@ and simple and logical comes first.
 
 Few of them are decided: an entry says so when it is.
 
-The whole rule system was last reviewed on 2026-12-29, before step 45
-was accepted. What the reviews found and was not fixed at once is
+The whole rule system was last reviewed on 2026-12-29, before steps 46
+and 47 were accepted. What the reviews found and was not fixed at once is
 below, marked (review).
 
 ## What to fix together
@@ -20,7 +20,7 @@ Many of the issues below are one problem seen from several sides. Each
 group here could be settled by one decision. The issues keep their own
 text further down.
 
-1. **Breaking contact.** B20, B26, B35, B37, B39, B41. What a struggle
+1. **Breaking contact.** B20, B26, B35, B37, B39, B41, B42. What a struggle
    wins, how far one must get to be away, and what a caught runner can
    still do are one question: how does a fighter get out of reach?
 2. **One fighter, several opponents.** A31, A33, A58, and the last
@@ -75,9 +75,7 @@ Recommendation: decide whether recovery should be counted per item.
 
 **A16. Uneven edges of the opening (review).** Being open costs dodge
 but not footwork. A parried fist keeps its full parry, where a parried
-weapon does not. A fighter who changes target has their next attack timed
-afresh, so it can come while they are still open, and then it loses the
-levels too. The marks on items are never removed, only overwritten.
+weapon does not. The marks on items are never removed, only overwritten.
 
 **A17. Bad condition lowers attack, parry and block but not speed,
 power or aim (review).** Too few hands lowers all six. Decided so, with no reason
@@ -253,7 +251,7 @@ work.
 ## B. Results that look wrong
 
 **B2. Footwork decides a fight between weapons of different length.** A
-long spear beats a sword 66% of the time, and 4% when the sword has 5
+long spear beats a sword 69% of the time, and 4% when the sword has 5
 levels more footwork. A dagger goes from 15% to 49% against a sword with
 5 levels more footwork. Three levels are a doubling, so some of this is
 right, but no source says how much.
@@ -268,10 +266,10 @@ still does better against a sword, 64% to 53%.
 
 **B17. The short spear is not clearly the better choice beside a shield
 (review).** Step 23 asked for that. Short spear and shield against sword
-and shield is 43%, inside the guess of 40% to 45% for the spear, and
-47% with stamina. The guess is opinion, so this
-may not matter. With stamina a lone dagger wins 43% against short spear
-and shield but 9% against sword and shield.
+and shield is 48%, above the guess of 40% to 45% for the spear, and
+51% with stamina. The guess is opinion, so this
+may not matter. With stamina a lone dagger wins 40% against short spear
+and shield but 8% against sword and shield.
 
 **B4. The dagger gains more from gradual impairment than heavy weapons
 do**, because many light wounds now each slow the opponent. Not verified:
@@ -287,7 +285,7 @@ of 2 m. Two rules for breaking contact. Could both want to be just out
 of reach, and run from there?
 
 **B37. A flight can go on without end (review).** In "flee: in mail
-from a sword" with stamina, about 4% of fights reach the 30 minute
+from a sword" with stamina, about 2% of fights reach the 30 minute
 limit. The distance swings: the pursuer catches up to 1.2 m and gets a
 few blows in, and the runner breaks away again, as far as 7 to 19 m,
 but never the 20 m it takes to be gone. Why is not known. In the table
@@ -302,6 +300,16 @@ begins, beside its time, and what the handicaps cost lowers both.
 won struggle gets, where the backing pace beside it scales a speed. Two
 rules for "moving this way is harder", and a name left from before.
 
+**B42. With several opponents footwork is rolled more often than once
+a step (review).** A fighter moves for one opponent: one who flees for
+the nearest pursuer. When another becomes the nearest in the middle of
+a step, the movement is worked out anew and footwork is rolled again,
+at times several times in one instant. Of the footwork rolls of one
+who flees from three swords, 72% come less than a step after the last,
+and 14% from one. Whoever runs the fight decides whom a fighter moves
+for, so the rule "no more often than a step" holds only between the
+same two. Hold the partner for the step, or let the roll hold?
+
 **B39. The footwork holds both for a whole step.** The winner gets to
 where they won, the loser gives ground until then, and both then wait
 until the 1.5 seconds are up, also when it took a tenth of a second,
@@ -309,7 +317,7 @@ unless the winner won their way out of reach. Two things were tried
 and not kept. Both move for the step, each at a share of their pace
 set by the roll, half each when it is even: footwork then decides
 little and speed much, a spear won 41% against a sword where it wins
-66%. And looking again the moment the two pass the edge of the reach:
+69%. And looking again the moment the two pass the edge of the reach:
 a quicker pursuer is back at the edge a millionth of a second later,
 and footwork was rolled up to 20 times in one instant. That version
 let 51% get away from a sword where 62% do.
@@ -340,7 +348,7 @@ with blades, in forensic studies from Quebec and Istanbul. The two numbers do no
 be low. Part of the real number comes from warding off blows with the
 arms, which we do not model.
 
-**B38. Two daggers win 45% against a sword at 10 better multi
+**B38. Two daggers win 44% against a sword at 10 better multi
 wielding.** It was 51% until step 44, when the off hand stopped moving
 the fighter. Whether 10 levels of using both hands should make up for
 the sword's reach is a guess either way.

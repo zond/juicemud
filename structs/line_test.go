@@ -883,3 +883,28 @@ func TestOneWhoFleesTurnsToRunWhenAStrideHasTakenThemOutOfReach(t *testing.T) {
 		t.Errorf("out of reach the one fleeing goes at %v m/s, want 8", got)
 	}
 }
+
+// Footwork trains against the footwork it is up against: much against an
+// equal, little against one far better. That holds for both of the two.
+func TestFootworkTrainsAgainstTheOpponentsFootwork(t *testing.T) {
+	grown := func(learner string, opponent float32) float32 {
+		f := face(t, 2)
+		who, other := f.a, f.d
+		if learner == "d" {
+			who, other = f.d, f.a
+		}
+		who.Unsafe.Learning = true
+		other.Unsafe.Skills["footwork"] = Skill{Name: "footwork", Practical: opponent, Theoretical: opponent}
+		f.move(0, pressedWanting(1), pressedWanting(2.5), 0.5, 0.5)
+		return who.Unsafe.Skills["footwork"].Theoretical - 10
+	}
+	for _, learner := range []string{"a", "d"} {
+		equal, better := grown(learner, 10), grown(learner, 40)
+		if equal <= 0 {
+			t.Fatalf("%v learned nothing from footwork against an equal", learner)
+		}
+		if better >= equal/2 {
+			t.Errorf("%v learned %v from footwork against one 30 levels better, and %v against an equal: want far less", learner, better, equal)
+		}
+	}
+}
