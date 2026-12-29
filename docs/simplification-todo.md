@@ -119,7 +119,7 @@ Last updated: 2026-01-09
 **Priority: MEDIUM**
 
 **Issues:**
-- Complex skill calculation with EMA, decay, recharge
+- Complex skill calculation with decay and recharge
 - Side effects during checks (updates LastUsedAt, applies learning)
 - `CheckWithDetails` duplicates logic from `Check`
 

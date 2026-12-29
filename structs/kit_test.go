@@ -567,7 +567,8 @@ func TestMainAttackIsTheOneTheFighterCanExpectMostFrom(t *testing.T) {
 		t.Errorf("with a half worn sword the lead is %q, want it kept on the sword", got)
 	}
 
-	// Choosing rolls nothing, and a parried weapon keeps the lead.
+	// Choosing rolls nothing, and an opening after a parry lowers no
+	// attack, so it does not move the lead either.
 	if used := even.Unsafe.Skills["sword"].LastUsedAt; used != 0 {
 		t.Errorf("choosing the lead used the sword skill")
 	}
@@ -576,6 +577,104 @@ func TestMainAttackIsTheOneTheFighterCanExpectMostFrom(t *testing.T) {
 	whole.Weapon.Item.open(math.MaxUint64)
 	if got := lead(even, map[string]Attack{"left": dagger, "right": whole}); got != "right" {
 		t.Errorf("with the sword just parried the lead is %q, want it kept on the sword", got)
+	}
+}
+
+// What a fighter has forgotten counts when the lead is picked, and
+// picking it does not write the forgetting down.
+func TestMainAttackCountsWhatHasBeenForgotten(t *testing.T) {
+	config := testConfig()
+	config.SetSkillConfig("sword", SkillConfig{Forget: Duration(time.Hour)})
+	now := time.Unix(1000000, 0)
+	ctx := newTestContext(config, now)
+	attacks := map[string]Attack{
+		"left":  {Skills: map[string]bool{"dagger": true}, Damage: map[string]float64{"piercing": 5}},
+		"right": {Skills: map[string]bool{"sword": true}, Damage: map[string]float64{"slashing": 10}},
+	}
+	who := fighter("a", 100, map[string]float32{"sword": 12, "dagger": 10})
+	if got, _ := who.MainAttack(ctx, attacks); got != "right" {
+		t.Fatalf("two better with the sword leads with %q, want the sword", got)
+	}
+	// Half of the sword skill is forgotten: six levels, where the sword's
+	// damage is worth three.
+	rusty := who.Unsafe.Skills["sword"]
+	rusty.LastUsedAt = Stamp(now.Add(-100 * time.Hour)).Uint64()
+	who.Unsafe.Skills["sword"] = rusty
+	if got, _ := who.MainAttack(ctx, attacks); got != "left" {
+		t.Errorf("with the sword long unused the lead is %q, want the dagger", got)
+	}
+	if got := who.Unsafe.Skills["sword"].Practical; got != 12 {
+		t.Errorf("picking the lead set the sword skill to %v", got)
+	}
+}
+
+// A hand on a disabled arm holds nothing, and only parts that can hold
+// hold things.
+func TestKitHoldsOnlyWithAPartThatCanAndWhoseArmWorks(t *testing.T) {
+	ctx := kitContext()
+	sword := weapon("sword", 10)
+
+	limp := human()
+	limp.Unsafe.BodyParts = map[string]BodyPartState{"rightArm": {Damage: 20}}
+	attacks, defences := limp.Kit(ctx, map[string]*Object{"rightHand": sword}, nil, nil)
+	if got := attackers(attacks); !maps.Equal(got, map[string]string{"leftHand": "unarmed"}) || defences.Parry.Item == sword {
+		t.Errorf("with a sword in the hand of a disabled arm: attacks with %v and parries with %+v, want only the other fist", got, defences.Parry)
+	}
+
+	attacks, defences = human().Kit(ctx, map[string]*Object{"leftArm": sword}, nil, nil)
+	if got := attackers(attacks); !maps.Equal(got, map[string]string{"leftHand": "unarmed", "rightHand": "unarmed"}) || defences.Parry.Item == sword {
+		t.Errorf("with a sword on an arm: attacks with %v and parries with %+v, want the two fists only", got, defences.Parry)
+	}
+}
+
+// A body type whose parts are attached in a ring must not hang or crash
+// the server.
+func TestKitOfABodyTypeWithARingOfParts(t *testing.T) {
+	ring := BodyConfig{Parts: map[string]BodyPartConfig{
+		"a": {Parent: "b", HealthFraction: 0.5, HitWeight: 1, CanHold: true, Impairs: map[string]float64{"footwork": -3}},
+		"b": {Parent: "a", HealthFraction: 0.5, HitWeight: 1},
+	}}
+	ctx := kitContext()
+	ctx.ServerConfig().SetBodyConfig("ring", ring)
+	who := fighter("r", 100, map[string]float32{"footwork": 20})
+	who.Unsafe.BodyConfigID = "ring"
+
+	attacks, _ := who.Kit(ctx, map[string]*Object{"a": weapon("sword", 10)}, nil, nil)
+	if len(attacks) != 1 {
+		t.Errorf("attacks %v, want the sword held in the one part that holds", attacks)
+	}
+	if got := who.EffectiveSkills(ctx, feet); !near(got, 20) {
+		t.Errorf("footwork at %v with nothing hurt, want 20", got)
+	}
+	who.Unsafe.BodyParts = map[string]BodyPartState{"b": {Damage: 50}}
+	if attacks, _ := who.Kit(ctx, map[string]*Object{"a": weapon("sword", 10)}, nil, nil); len(attacks) != 0 {
+		t.Errorf("attacks %v with the part it hangs from disabled, want none", attacks)
+	}
+	if ring.under("a", "nowhere") {
+		t.Errorf("a part of a ring is under a part that is not there")
+	}
+}
+
+// A part that hangs from one the body type does not have gives no use: a
+// mistyped parent must not make a hand that nothing can disable.
+func TestAPartWhoseParentIsMissingGivesNoUse(t *testing.T) {
+	loose := BodyConfig{Parts: map[string]BodyPartConfig{
+		"torso": {HealthFraction: 1, HitWeight: 1},
+		"hand":  {Parent: "gone", HealthFraction: 0.1, HitWeight: 1, CanHold: true, Impairs: map[string]float64{"footwork": -3}},
+	}}
+	ctx := kitContext()
+	ctx.ServerConfig().SetBodyConfig("loose", loose)
+	who := fighter("l", 100, map[string]float32{"footwork": 20})
+	who.Unsafe.BodyConfigID = "loose"
+
+	if attacks, _ := who.Kit(ctx, map[string]*Object{"hand": weapon("sword", 10)}, nil, nil); len(attacks) != 0 {
+		t.Errorf("attacks %v, want none from a hand that hangs from nothing", attacks)
+	}
+	if got := who.EffectiveSkills(ctx, feet); !near(got, 17) {
+		t.Errorf("footwork at %v, want 17: the hand gives no use, so all it impairs is lost", got)
+	}
+	if !loose.under("hand", "gone") {
+		t.Errorf("the hand is not under the part it names as its parent")
 	}
 }
 

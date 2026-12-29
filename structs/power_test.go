@@ -99,3 +99,22 @@ func TestPowerIsRolledOnlyForABlowThatGetsThrough(t *testing.T) {
 		t.Fatalf("the blow was stopped by %q, want the armour", got.StoppedBy)
 	}
 }
+
+// Power stretches what a critical hit adds even when it is of a type the
+// blow does not otherwise do.
+func TestPowerStretchesCriticalDamageOfAnotherType(t *testing.T) {
+	keen := *testSword
+	keen.CriticalShare, keen.CriticalDamage = 0.5, map[string]float64{"piercing": 10}
+	landed := func(swing Attack, rolls ...float64) map[string]float64 {
+		ctx := newTestContext(testConfig(), time.Unix(1000, 0))
+		attacker := fighter("a", 100, map[string]float32{"sword": 20, "strength": 30})
+		rolls = append([]float64{0.5, 0, 0}, rolls...)
+		return swing.Resolve(Act(ctx), attacker, fighter("d", 1000, nil), Defences{}, paced(&swing), 0, fixedRng(t, rolls...)).Damage
+	}
+	plain := landed(keen)
+	keen.Power, keen.Handling = map[string]bool{"strength": true}, 10
+	strong := landed(keen, 0.5, 0.5)
+	if plain["piercing"] <= 0 || !near(strong["piercing"], plain["piercing"]*math.Sqrt(10)) || !near(strong["slashing"], plain["slashing"]*math.Sqrt(10)) {
+		t.Errorf("a critical hit does %v without power and %v with twenty levels of it, want both types stretched by %v", plain, strong, math.Sqrt(10))
+	}
+}

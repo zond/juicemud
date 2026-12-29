@@ -221,3 +221,194 @@ func TestAStanceIsRolledOnlyForTheSideItChanges(t *testing.T) {
 		t.Errorf("a stance for parry and block only, on one who can do neither: rolled by the attacker %v and the defender %v, want neither", attacking, defending)
 	}
 }
+
+// The dead neither bleed nor heal: one brought back bleeds from then on.
+func TestOneBroughtBackDoesNotBleedForTheTimeTheyWereDead(t *testing.T) {
+	ctx, defender := bodiedAs(t, bleeder())
+	// The wound drains 0.2 a second at first and closes after 100.
+	chop(t, ctx, defender, "slashing", 20, 0.9)
+	defender.Unsafe.Health = 1
+	later(ctx, 10)
+	defender.SettleBody(ctx)
+	if !defender.Dead() {
+		t.Fatalf("health %v after bleeding 1.9, want dead", defender.Unsafe.Health)
+	}
+
+	later(ctx, 95)
+	defender.SettleBody(ctx)
+	defender.Unsafe.Health = 1
+	later(ctx, 200)
+	defender.SettleBody(ctx)
+
+	// Five seconds are left of the wound, at 0.01 a second and falling.
+	if got := float64(defender.Unsafe.Health); !near(got, 0.975) {
+		t.Errorf("health %v after being brought back with five seconds of the wound left, want 0.975", got)
+	}
+}
+
+func TestAPartBelowACutIsForgottenAtOnce(t *testing.T) {
+	ctx, defender := bodiedAs(t, healer())
+	if got := chop(t, ctx, defender, "slashing", 4, 0.3, 0.5, 0.5); got.Part != "hand" {
+		t.Fatalf("hit the %s, want the hand", got.Part)
+	}
+	if got := chop(t, ctx, defender, "slashing", 61, 0.1, 0.5, 0.5); !got.Severed {
+		t.Fatalf("the arm is still on")
+	}
+
+	later(ctx, 1)
+	defender.SettleBody(ctx)
+
+	if hand, hurt := defender.Unsafe.BodyParts["hand"]; hurt {
+		t.Errorf("the hand that went with the arm is still healing: %+v", hand)
+	}
+	if !defender.Unsafe.BodyParts["arm"].Severed {
+		t.Errorf("the cut is forgotten")
+	}
+}
+
+func TestForgettingNeverRaisesASkill(t *testing.T) {
+	config := testConfig()
+	config.SetSkillConfig("sword", SkillConfig{Forget: Duration(time.Hour)})
+	now := time.Unix(1000000, 0)
+	who := &Object{Unsafe: &ObjectDO{ID: "a", Skills: map[string]Skill{
+		"sword": {Name: "sword", Practical: 10, Theoretical: 50, LastUsedAt: Stamp(now.Add(-200 * time.Hour)).Uint64()},
+	}}}
+
+	if got := who.EffectiveSkills(newTestContext(config, now), map[string]bool{"sword": true}); !near(got, 10) {
+		t.Errorf("a skill at 10 of 50, long unused, is rolled at %v, want 10", got)
+	}
+
+	half := &Object{Unsafe: &ObjectDO{ID: "b", Skills: map[string]Skill{
+		"sword": {Name: "sword", Practical: 25, Theoretical: 50, LastUsedAt: Stamp(now.Add(-200 * time.Hour)).Uint64()},
+	}}}
+	if got := half.EffectiveSkills(newTestContext(config, now), map[string]bool{"sword": true}); got != 25 {
+		t.Errorf("a skill at half of what was learnt, long unused, is rolled at %v, want 25", got)
+	}
+
+	fresh := &Object{Unsafe: &ObjectDO{ID: "c", Skills: map[string]Skill{
+		"sword": {Name: "sword", Practical: 50, Theoretical: 50, LastUsedAt: Stamp(now.Add(-time.Nanosecond)).Uint64()},
+	}}}
+	if got := fresh.EffectiveSkills(newTestContext(config, now), map[string]bool{"sword": true}); got > 50 {
+		t.Errorf("a skill at 50 just used is rolled at %v, above what it is", got)
+	}
+}
+
+// An opening lowers the guard, not what is worn: a shield strapped on as
+// armour protects as well after it was knocked aside.
+func TestAnOpeningDoesNotWeakenArmour(t *testing.T) {
+	strapped := plate(10)
+	strapped.Gear = Gear{Item: item(10)}
+	strapped.Item.open(math.MaxUint64)
+
+	// The numbers past the blow's own are for the wear of the layer.
+	got, _ := armoured(t, testSword, map[string][]Armour{"torso": {strapped}}, 0.5, 0.5, 0.5, 0.5)
+
+	if !near(got.Removed[ArmourPhase], 5) {
+		t.Errorf("armour that was just parried removed %v, want the 5 it always does", got.Removed[ArmourPhase])
+	}
+}
+
+// What went beyond the health a part had counts towards cutting it off,
+// not what went beyond the health it would have had below nothing.
+func TestOverkillOnAPartBelowNothingIsTheWholeHitAndNoMore(t *testing.T) {
+	ctx, defender := bodiedAs(t, severable)
+	chop(t, ctx, defender, "slashing", 30, 0.1)
+	if left, _ := defender.partHealth("arm", severable.Parts["arm"]); !near(left, -10) {
+		t.Fatalf("the arm has %v left, want -10", left)
+	}
+
+	// 39 halved by slashing is 19.5: not the 20 it takes.
+	if got := chop(t, ctx, defender, "slashing", 39, 0.1); got.Severed {
+		t.Errorf("a blow of 39 cut off an arm of 20 that was at -10")
+	}
+	if got := chop(t, ctx, defender, "slashing", 41, 0.1); !got.Severed {
+		t.Errorf("a blow of 41 did not cut off an arm of 20 that was below nothing")
+	}
+}
+
+func TestThePartsDamageMultiplierCountsTowardsSevering(t *testing.T) {
+	soft := BodyConfig{Parts: maps.Clone(severable.Parts)}
+	arm := soft.Parts["arm"]
+	arm.DamageMult = 2
+	soft.Parts["arm"] = arm
+
+	// 29 doubled is 58, which is 38 over the arm's 20. Slashing halves
+	// that to 19: not enough. 31 gives 21.
+	ctx, defender := bodiedAs(t, soft)
+	if got := chop(t, ctx, defender, "slashing", 29, 0.1); got.Part != "arm" || got.Severed {
+		t.Errorf("a blow of 29 hit the %s and cut %v, want the arm still on", got.Part, got.Severed)
+	}
+	ctx, defender = bodiedAs(t, soft)
+	if got := chop(t, ctx, defender, "slashing", 31, 0.1); !got.Severed {
+		t.Errorf("a blow of 31 on an arm that takes double did not cut it off")
+	}
+}
+
+// A skill used with something slow recovers in the longer of the two
+// times, not in both after each other.
+func TestTheLongerOfRecoveryAndRechargeCounts(t *testing.T) {
+	config := testConfig()
+	config.SetSkillConfig("parry", SkillConfig{Recharge: 10})
+	now := time.Unix(1000, 0)
+	level := func(recovery SkillDuration) float64 {
+		who := &Object{Unsafe: &ObjectDO{ID: "a", Skills: map[string]Skill{
+			"parry": {Name: "parry", Practical: 10, Theoretical: 10, LastUsedAt: Stamp(now.Add(-5 * time.Second)).Uint64()},
+		}}}
+		return who.effectiveSkills(newTestContext(config, now), map[string]bool{"parry": true}, recovery)
+	}
+	// Half the time gives a quarter of the skill back.
+	quarter, sixteenth := 10+10*math.Log10(0.25), 10+10*math.Log10(1.0/16)
+	if got := level(0); !near(got, quarter) {
+		t.Errorf("half its own 10 seconds later the skill is at %v, want %v", got, quarter)
+	}
+	if got := level(10); !near(got, quarter) {
+		t.Errorf("with a recovery time as long as its own the skill is at %v, want %v", got, quarter)
+	}
+	if got := level(20); !near(got, sixteenth) {
+		t.Errorf("with a recovery time of 20 seconds the skill is at %v, want %v", got, sixteenth)
+	}
+}
+
+// The blame goes by the levels the skills were rolled at, with what an
+// effect or a hurt part takes off them.
+func TestCheckWithDetailsBlamesASkillAnEffectLowers(t *testing.T) {
+	config := testConfig()
+	config.SetEffect("numb", EffectConfig{Skills: map[string]float64{"left": -19}})
+	challenge := &Challenge{Skills: map[string]bool{"left": true, "right": true}, Level: 40}
+	blamed := map[string]int{}
+	for i := range 500 {
+		challenger := fighter("c", 100, map[string]float32{"left": 20, "right": 20})
+		challenger.Unsafe.Effects = map[string]Effect{"cold": {ConfigID: "numb"}}
+		ctx := newTestContext(config, time.Unix(int64(1000+i*100), 0))
+		if _, name := challenge.CheckWithDetails(ctx, challenger, "target"); name != "" {
+			blamed[name]++
+		}
+	}
+	if blamed["left"] <= 4*blamed["right"] {
+		t.Errorf("the lowered skill was blamed %v times and the other %v, want it blamed far more often", blamed["left"], blamed["right"])
+	}
+}
+
+// The numbers the design states for the built-in person and for where a
+// fight starts.
+func TestBuiltInNumbersAreTheOnesTheDesignStates(t *testing.T) {
+	person := DefaultBodyConfigs()["humanoid"]
+	if person.BleedFactor != 0.01 || person.LightBleed != 0.01 || person.WoundDuration != 60 || person.HealTime != 3600 {
+		t.Errorf("a person bleeds %v a second per point of damage, not below %v, for %v seconds, and heals in %v; want 0.01, 0.01, 60 and 3600",
+			person.BleedFactor, person.LightBleed, person.WoundDuration, person.HealTime)
+	}
+	type size struct{ weight, health float64 }
+	for name, want := range map[string]size{
+		"head": {0.09, 0.2}, "torso": {0.36, 0.5},
+		"leftArm": {0.07, 0.2}, "rightArm": {0.07, 0.2},
+		"leftHand": {0.02, 0.1}, "rightHand": {0.02, 0.1},
+		"leftLeg": {0.14, 0.3}, "rightLeg": {0.14, 0.3},
+	} {
+		if part := person.Parts[name]; part.HitWeight != want.weight || part.HealthFraction != want.health {
+			t.Errorf("%s has hit weight %v and health %v, want %v and %v", name, part.HitWeight, part.HealthFraction, want.weight, want.health)
+		}
+	}
+	if got := DefaultCombatRules().Start; got != 3 {
+		t.Errorf("fights start %v metres apart, want 3", got)
+	}
+}

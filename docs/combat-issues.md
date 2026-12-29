@@ -10,8 +10,8 @@ and simple and logical comes first.
 
 Few of them are decided: an entry says so when it is.
 
-The whole rule system was last reviewed on 2026-12-29, before steps 46
-and 47 were accepted. What the reviews found and was not fixed at once is
+The whole rule system was last reviewed on 2026-12-29, before step 48
+was accepted. What the reviews found and was not fixed at once is
 below, marked (review).
 
 ## What to fix together
@@ -27,20 +27,20 @@ text further down.
    lines of A32. Since step 42 fighters stand on a line and move once,
    but reach and who contests a distance still go by one opponent.
 3. **What trains a skill.** A50, A35, the "first roll
-   trains" entry in C, and the entry in F on rolling a skill over and
-   over.
+   trains" entry in C, and the entries in F on rolling a skill over and
+   over and on looking.
 4. **When a weapon is ready again.** A15, A16, and the entry in C on
    two defences that share a skill. Recovery is kept by skill and the
    opening by item.
 5. **Picking the best attack or defence.** A21, A22, A23, B13. One
    rule for what a blow or a parry can be expected to do.
-6. **What lowers which roll.** A17, A49, B40, and the entries in C on power.
+6. **What lowers which roll.** A17, A49, B40, B43, and the entries in C on power.
    Condition, too few hands, load and tiredness each lower a
    different set of rolls, with no written reason.
 7. **Settings that surprise or hang.** A18, A27, A34, and in C the
    entries on no pace and no step, an outer band of 0, a reuse below 0 and unset
    numbers. One pass that gives each a default or refuses it.
-8. **Server wiring.** A12, A25, A28, the rest of A32, and the entries
+8. **Server wiring.** A12, A25, A28, B44, the rest of A32, and the entries
     in F on what a server stores. To do when the server is wired,
     which comes last.
 9. **Tuning against the guesses.** B2, B4, B7, B10, B14, B16, B17,
@@ -48,7 +48,7 @@ text further down.
     have stopped moving, not before.
 
 On their own: A3, A19, A20, A24, A26, A44, A46, A52, A53, A54, A55,
-A56, A57, B24, the entries in C that are not numbers, the entry in F
+A56, A57, B24, the entries in C that are not numbers, the two entries in F
 on challenges, and sections D and E.
 
 ## A. How a roll becomes an effect
@@ -359,6 +359,22 @@ can expect the most damage from. With two equal weapons the left hand
 leads, because its name sorts first. And should aiming at a second target
 cost the leading attack too?
 
+**B43. A wounded hand punches at full strength (review).** A sword in
+a hand with half its health is missing half a hand: it pays the hand
+penalty and works harder. The fist of that hand pays nothing, and the
+hand penalty of a natural weapon is never used. Proposed: a natural
+weapon wants the one part it is on, so a hurt part is missing a share
+of it like any other weapon.
+
+**B44. Repair by adding health does not work (review).** The design
+says repair is a script adding health. A blow to an item is also
+written on its one part, and nothing takes that off: a shield mended
+after each blow stops taking wear after a few. Adding health to a
+person leaves the hurt parts hurt in the same way. Scripts need one
+call that mends the body and its parts together, and settles the body
+first, or one brought back pays for the time they were dead. To settle
+before the script functions are built.
+
 ## C. Numbers to look at again
 
 - Stamina's reuse in the simulations, 0.97 for a second of work, was
@@ -404,9 +420,8 @@ cost the leading attack too?
 - Two defences that share a skill and have different recovery times
   store the tiredness of the first only (review). It matters only with
   a reuse above 0.
-- Only the grip lowers power. Tiredness, handicaps, a worn weapon and
-  the opening after a parry do not, though boxers hit less hard when
-  tired (review).
+- Only the grip lowers power. Tiredness, handicaps and a worn weapon do
+  not, though boxers hit less hard when tired (review).
 - Power makes the blow that gets through stronger, and wears the
   attacker's weapon more. It does not help against armour or wear a
   shield that blocks (review).
@@ -471,9 +486,20 @@ cost the leading attack too?
 - The skill doc says challenges are only for the environment and not for
   combat. Effort, speed, aim, stance, armour use and healing are all
   challenges.
-- The skill doc says rolling a skill over and over does not train it, and
-  a code comment claims a six-minute floor. With the default recharge of 0
-  neither holds: 100 rolls in one instant raised a skill from 10 to 10.83.
+- The skill doc says rolling a skill over and over does not train it.
+  With the default recharge of 0 it does: 100 rolls in one instant raised
+  a skill from 10 to 10.83.
+- Looking is many uses of a skill, not one action (review). Each hidden
+  description is its own check. With a recharge on perception the first
+  one checked gets the rested roll and the rest get nothing, and which
+  is first is random. One look also trains once for each hidden thing.
+  It should be one action, as a blow is.
+- Challenge durations do not do what the skill doc says (review). Only
+  the random number is held and the level is read anew, so with a
+  recharge a thing seen is not seen a second later. An answer holds for
+  two to three times the duration set, and the next for what is left
+  of a third. Two descriptions of one object with the same skills
+  share their random numbers. Nothing but a test can set a duration.
 - The server stores body and damage types but no weapon types, so bare
   hands have no attack there, and it copies the built-in types into
   storage once, so later improvements never reach an existing server:

@@ -25,32 +25,38 @@ type weaponSource struct {
 // only if every part between it and the root does: a hand on a disabled arm
 // holds nothing.
 func (o *Object) usable(cfg BodyConfig, partID string) bool {
-	part, found := cfg.Parts[partID]
-	if !found || o.severed(cfg, partID) {
+	if _, found := cfg.Parts[partID]; !found || o.severed(cfg, partID) {
 		return false
 	}
-	if left, _ := o.partHealth(partID, part); left <= 0 {
-		return false
+	for id := range cfg.upward(partID) {
+		part, found := cfg.Parts[id]
+		if left, _ := o.partHealth(id, part); !found || left <= 0 {
+			return false
+		}
 	}
-	return part.Parent == "" || o.usable(cfg, part.Parent)
+	return true
 }
 
 // working is how much of its full use a part gives, from 0 to 1: the share
 // of health left in the worst hurt part from it up to, but not counting, the
 // root. Wounds to the root count through the body's health instead.
 func (o *Object) working(cfg BodyConfig, partID string) float64 {
-	part, found := cfg.Parts[partID]
-	if !found || o.severed(cfg, partID) {
+	if _, found := cfg.Parts[partID]; !found || o.severed(cfg, partID) {
 		return 0
 	}
-	if part.Parent == "" {
-		return 1
+	share := 1.0
+	for id := range cfg.upward(partID) {
+		part, found := cfg.Parts[id]
+		if found && part.Parent == "" {
+			break
+		}
+		left, full := o.partHealth(id, part)
+		if left <= 0 || full <= 0 {
+			return 0
+		}
+		share = min(share, left/full)
 	}
-	left, full := o.partHealth(partID, part)
-	if left <= 0 || full <= 0 {
-		return 0
-	}
-	return min(left/full, o.working(cfg, part.Parent))
+	return share
 }
 
 // weaponSources lists what the fighter can fight with: each weapon held in
@@ -230,10 +236,9 @@ func armourLoad(worn map[string][]Armour) float64 {
 // leads with the dagger, though a sword hits harder. Nothing is rolled.
 // Whatever comes and goes during a fight is left out, so that the lead
 // does not change from blow to blow: tiredness, what hurt parts take off
-// a skill, effects, and the weapon's condition and whether it was just
-// parried. Two equal daggers that wear unevenly would otherwise swap the
-// lead every few blows. A hand too hurt to grip does count, through the
-// grip.
+// a skill, effects, and the weapon's condition. Two equal daggers that
+// wear unevenly would otherwise swap the lead every few blows. A hand too
+// hurt to grip does count, through the grip.
 func (o *Object) MainAttack(ctx Context, attacks map[string]Attack) (part string, found bool) {
 	most := -1.0
 	for _, candidate := range slices.Sorted(maps.Keys(attacks)) {

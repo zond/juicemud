@@ -26,8 +26,9 @@ type BodyPartConfig struct {
 	// so that a part without one is an ordinary part.
 	DamageMult float64
 
-	// Vital means the body passes out while the part is disabled. The root
-	// is always vital.
+	// Vital means the body passes out while the part is disabled, and
+	// dies if it is cut off, alone or with a part above it. The root is
+	// always vital.
 	Vital bool
 
 	// BleedMult scales how fast a wound on the part bleeds. 0 means the
@@ -37,6 +38,8 @@ type BodyPartConfig struct {
 	// Impairs is how many levels each named skill changes by when the
 	// part gives no use at all: disabled, severed, or below a part that
 	// is. A wounded part gives a share of it. Several such parts add up.
+	// On the root it does nothing: wounds to the root make the body pass
+	// out instead.
 	Impairs map[string]float64
 
 	// CanHold is whether the part can hold things.
@@ -121,8 +124,8 @@ type DamageTypeConfig struct {
 	// cutting a part off. 0 means the damage type never severs.
 	SeverMult float64
 
-	// BleedingMult is the multiplier for bleeding checks.
-	// 0 = cannot cause bleeding (e.g., fire cauterizes), higher = more bleeding.
+	// BleedingMult scales how fast a wound from this damage bleeds. 0
+	// means it opens no wound: fire cauterizes.
 	BleedingMult float64
 }
 

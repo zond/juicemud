@@ -1164,7 +1164,6 @@ func (s *Skill) specificRecharge(at Timestamp, recharge SkillDuration) float64 {
 }
 
 // learningGains calculates skill improvement split into recovery and growth.
-// Learning uses max(6 minutes, configured Recharge) to prevent speed-learning exploits.
 //
 // Recovery: Practical catching up to Theoretical ("muscle memory").
 // - Always applies when Practical < Theoretical
@@ -1222,10 +1221,11 @@ func (s *Skill) practicalPostForget(ctx Context) float64 {
 		return float64(s.Practical)
 	}
 	forgetFraction := float64(s.sinceLastUse(Stamp(ctx.Now()))) / float64(config.Forget.Nanoseconds())
-	forgetCoeff := 1 + (-1 / (1 + math.Exp(8-8*forgetFraction))) + (1 / math.Exp(8))
+	forgetCoeff := min(1, 1+(-1/(1+math.Exp(8-8*forgetFraction)))+(1/math.Exp(8)))
 	permanentSkill := 0.5 * s.Theoretical
-	forgettableSkill := float64(s.Practical - permanentSkill)
-	return forgettableSkill*forgetCoeff + float64(permanentSkill)
+	// A skill set below what is never forgotten has nothing to forget.
+	forgettableSkill := max(0, float64(s.Practical-permanentSkill))
+	return forgettableSkill*forgetCoeff + float64(min(s.Practical, permanentSkill))
 }
 
 // rechargeCoeff returns the amount of skill level useable considering recharge time.

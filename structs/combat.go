@@ -1,6 +1,7 @@
 package structs
 
 import (
+	"iter"
 	"maps"
 	"math"
 	"math/rand/v2"
@@ -23,18 +24,28 @@ func (o *Object) partHealth(partID string, part BodyPartConfig) (left, full floa
 	return full - float64(o.Unsafe.BodyParts[partID].Damage), full
 }
 
+// upward walks from a part to the root: the part, what it is attached
+// to, and so on. A part the body type does not have is given too, and
+// ends the walk. It is capped so a body type with a loop in it cannot
+// hang the server.
+func (cfg BodyConfig) upward(partID string) iter.Seq[string] {
+	return func(yield func(string) bool) {
+		for range len(cfg.Parts) + 1 {
+			part, found := cfg.Parts[partID]
+			if partID == "" || !yield(partID) || !found {
+				return
+			}
+			partID = part.Parent
+		}
+	}
+}
+
 // under reports whether a part is the given part or attached below it.
 func (cfg BodyConfig) under(partID, topID string) bool {
-	// The walk is capped so a body type with a loop in it cannot hang the
-	// server.
-	for range len(cfg.Parts) {
-		if partID == "" {
-			return false
-		}
-		if partID == topID {
+	for id := range cfg.upward(partID) {
+		if id == topID {
 			return true
 		}
-		partID = cfg.Parts[partID].Parent
 	}
 	return false
 }
@@ -187,14 +198,19 @@ func (o *Object) bleedRate(at uint64) float64 {
 
 // SettleBody brings health, part damage and wounds up to the current game
 // time. Bleeding and healing are not ticked: they are worked out here, so
-// callers must settle a body before they read or change it.
+// callers must settle a body before they read or change it. The dead
+// lose and gain no health, so one brought back does not pay for the time
+// it was dead. Their wounds go on closing.
 func (o *Object) SettleBody(ctx Context) {
 	from, now := o.Unsafe.SettledAt, Stamp(ctx.Now()).Uint64()
 	cfg, ok := o.bodyConfig(ctx)
-	if !ok || from == 0 || now <= from || o.Dead() {
+	if !ok || from == 0 || now <= from {
 		return
 	}
 	o.Unsafe.SettledAt = now
+	if o.Dead() {
+		return
+	}
 	if !o.drain(from, now) {
 		o.Unsafe.Health = 0
 		return
@@ -243,11 +259,12 @@ func (o *Object) drain(from, to uint64) bool {
 }
 
 // healParts gives health back to every hurt part still on the body, each in
-// proportion to its size, and forgets the parts that are whole again, and
-// those the body type no longer has: nothing would ever heal them.
+// proportion to its size, and forgets the parts that are whole again. It
+// also forgets those the body type no longer has and the hurt of those
+// below a cut: nothing would ever heal them. A cut stays written down.
 func (o *Object) healParts(cfg BodyConfig, bodyHealed float64) {
 	for partID, state := range o.Unsafe.BodyParts {
-		if _, found := cfg.Parts[partID]; !found {
+		if _, found := cfg.Parts[partID]; !found || !state.Severed && o.severed(cfg, partID) {
 			delete(o.Unsafe.BodyParts, partID)
 			continue
 		}

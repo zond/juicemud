@@ -158,11 +158,11 @@ If the skill has a `Forget` duration configured:
 ```
 nanosSinceLastUse = max(0, now - skill.LastUsedAt)
 forgetFraction = nanosSinceLastUse / skillConfig.Forget
-forgetCoeff = 1 + (-1 / (1 + e^(8 - 8*forgetFraction))) + (1 / e^8)
+forgetCoeff = min(1, 1 + (-1 / (1 + e^(8 - 8*forgetFraction))) + (1 / e^8))
 
 permanentSkill = 0.5 * skill.Theoretical
-forgettableSkill = skill.Practical - permanentSkill
-forgottenPractical = forgettableSkill * forgetCoeff + permanentSkill
+forgettableSkill = max(0, skill.Practical - permanentSkill)
+forgottenPractical = forgettableSkill * forgetCoeff + min(skill.Practical, permanentSkill)
 ```
 
 **Formula analysis - forgetCoeff:**
@@ -174,7 +174,7 @@ forgottenPractical = forgettableSkill * forgetCoeff + permanentSkill
 - **Why sigmoid?** Forgetting isn't linear - you retain skills well initially, then decay accelerates, then plateaus as only "muscle memory" remains.
 
 **Formula analysis - forgottenPractical:**
-- **Range**: [`0.5 * skill.Theoretical`, `skill.Practical`]
+- **Range**: [`0.5 * skill.Theoretical`, `skill.Practical`]. A skill set below half its Theoretical stays where it is.
 - **Why this range?** You never forget everything - half your peak knowledge is permanently retained as "muscle memory."
 
 **Forgetting persists to Practical**: When `EffectiveSkills` is called, the decayed value is written back to `skill.Practical`. This ensures decay is remembered until recovered via learning.
@@ -303,7 +303,8 @@ Modifiers come from two places, and they add up:
   severed, or attached below a part that is, and in part while it is
   wounded: see [holding](combat-system.md#holding) for how much use a hurt
   part gives. Nothing is stored for this; it follows from the state of the
-  body. The built-in person loses up to 3 levels of footwork and of running for each foot.
+  body. On the root part it does nothing. The built-in person loses up to
+  3 levels of footwork and of running for each foot.
 - **Temporary effects.** An object stores effects in a map, keyed by an ID
   the caller picks. Each names an *effect type* from the server config and
   the game time it runs out; 0 is never. The effect type lists skills and

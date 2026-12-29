@@ -414,12 +414,12 @@ func (a Armour) covers(forces map[string]float64) bool {
 //
 // Protection is full from an even use roll, and deflection only starts
 // there: a wearer first learns to be protected and then to spare the armour.
-func (a Armour) stops(ctx Context, damageType string, quality, penetration float64) float64 {
+func (a Armour) stops(damageType string, quality, penetration float64) float64 {
 	level, protects := a.Protection[damageType]
 	if !protects {
 		return 0
 	}
-	return math.Pow(10, (level-a.Use.at(quality)-a.penalty(ctx)-penetration)/10) / 2
+	return math.Pow(10, (level-a.Use.at(quality)-a.worn()-penetration)/10) / 2
 }
 
 // deflected is the share of a blow the layer turns aside at a use roll of
@@ -774,7 +774,7 @@ func (a *Attack) land(ctx Context, attacker, defender *Object, cfg BodyConfig, l
 		}
 		stopped := make(map[string]float64, len(forces))
 		for damageType, force := range forces {
-			forces[damageType] = math.Max(0, force-layer.stops(ctx, damageType, quality, a.Penetration[damageType]))
+			forces[damageType] = math.Max(0, force-layer.stops(damageType, quality, a.Penetration[damageType]))
 			stopped[damageType] = written * (force - forces[damageType]) / result.Force * (1 - layer.deflected(quality))
 		}
 		layer.wear(ctx, stopped, rng)

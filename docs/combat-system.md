@@ -409,7 +409,7 @@ its written damage, critical damage included, at the level they have
 learnt its skills to, less what a bad grip costs. A dagger master leads
 with the dagger though a sword hits harder. Of equals it is the one whose
 part comes first in sorted order. Nothing is rolled for the choice, and
-tiredness, a worn weapon and a parried weapon do not change it, so the lead does not
+tiredness and a worn weapon do not change it, so the lead does not
 move from blow to blow. Letting a fighter choose is not designed. A spear and a
 dagger against one fighter always have one of the two at the right distance.
 
@@ -733,7 +733,9 @@ scripts. They wake when no vital part is disabled any more.
 
 Attackers do not stop when their target passes out. They stop when it dies. A
 dead object cannot be attacked. What happens to the dead is for scripts: a
-script that adds health to a dead body has brought it back.
+script that adds health to a dead body has brought it back. The dead
+lose and gain no health, so the time it was dead costs nothing. Their
+wounds go on closing.
 
 ### Severing
 
@@ -753,7 +755,8 @@ hit sits on the parent, the stump, and wounds on the lost parts are closed.
 The root is never severed. A body that can be cut in half gets a vital part
 below the root, such as an abdomen under a chest, with the legs below it.
 
-Severed parts do not heal. A script can restore one.
+Severed parts do not heal, and what a part below the cut had taken is
+forgotten. A script can restore one.
 
 ### Bleeding
 
@@ -1275,7 +1278,7 @@ line on what its simulation showed and what changed because of it, under
 | 45 | Movement is rolled forwards: fighters move along the line at a speed, a blow begins in reach and lands when its time is up | Do ordinary fights stay as they were? What does it do to fleeing and to reach? | accepted |
 | 46 | The loser of the footwork gives ground instead of standing | Does the balance hold? | accepted |
 | 47 | Footwork holds no longer once the winner has won their way out of reach | What does it do to fleeing? | accepted |
-| 48 | One who flees keeps the pursuer they run from until their movement is next due | Is footwork still rolled over and over against several? What does it do to fleeing from several? | simulated |
+| 48 | One who flees keeps the pursuer they run from until their movement is next due | Is footwork still rolled over and over against several? What does it do to fleeing from several? | accepted |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
