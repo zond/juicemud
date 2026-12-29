@@ -187,7 +187,9 @@ func crossing(look, now time.Time, distance, rate, limit float64) time.Time {
 // far, by CombatRules.ClosingPace. The loser gives ground against the
 // winner until the distance is what the winner won, or the time is up.
 // That holds for CombatRules.Step, so footwork is rolled no more often
-// than that.
+// than that, unless the winner gets out of the reach of both before:
+// when they are as far as they won, footwork decides no longer, and
+// that is the time to look again.
 //
 // Otherwise nothing is in anybody's way and each moves at their speed,
 // see Object.Speed, towards the distance they want. One who has it keeps
@@ -231,7 +233,9 @@ func (l Line) Move(act *Action, a, b *Object, mine, theirs Footing, rng *rand.Ra
 		pa.Speed, pb.Speed = 0, 0
 	case (mine.Distance-distance)*(theirs.Distance-distance) <= 0 && (mine.pressed(distance) || theirs.pressed(distance)):
 		pa.Speed, pb.Speed, pa.Until, pb.Until = 0, 0, look, look
-		struggle(act, &ma, &mb, &pa, &pb, distance, now, look, rng)
+		look = struggle(act, &ma, &mb, &pa, &pb, distance, now, look, rng)
+		act.work(a, mine.Effort.Challenge.Skills, look.Sub(now), 0)
+		act.work(b, theirs.Effort.Challenge.Skills, look.Sub(now), 0)
 		l[a.Unsafe.ID], l[b.Unsafe.ID] = pa, pb
 		return look
 	default:
@@ -271,11 +275,15 @@ func (l Line) Move(act *Action, a, b *Object, mine, theirs Footing, rng *rand.Ra
 // that, less the more clearly they lost: as far as the distance changes
 // if they nearly held, and not at all if they lost outright. So both
 // move, more the less even the rolls, and with even rolls nobody does.
-// If the time is up first, the distance has not changed as far. Struggling is work for both for all of
-// the time, and that pays for their moving too.
-func struggle(act *Action, a, b *mover, pa, pb *Place, distance float64, now, look time.Time, rng *rand.Rand) {
-	act.work(a.who, a.Effort.Challenge.Skills, look.Sub(now), 0)
-	act.work(b.who, b.Effort.Challenge.Skills, look.Sub(now), 0)
+// If the time is up first, the distance has not changed as far.
+//
+// It returns when to look again: look, or when the winner has got as
+// far as they won if that is out of the reach of both, since footwork
+// then decides no longer. Not sooner: one looked at as they pass the
+// edge of the reach is caught there again in no time by a quicker
+// pursuer, and footwork is rolled over and over in one instant.
+// The caller pays both for struggling until then.
+func struggle(act *Action, a, b *mover, pa, pb *Place, distance float64, now, look time.Time, rng *rand.Rand) time.Time {
 	aLevel := a.who.EffectiveSkills(act, a.Skills) - a.Effort.cost(act, a.who, b.who.Unsafe.ID, rng)
 	bLevel := b.who.EffectiveSkills(act, b.Skills) - b.Effort.cost(act, b.who, a.who.Unsafe.ID, rng)
 	aRoll := a.who.Roll(act, a.Skills, b.who.Unsafe.ID, aLevel, bLevel, rng)
@@ -292,7 +300,7 @@ func struggle(act *Action, a, b *mover, pa, pb *Place, distance float64, now, lo
 	}
 	goal := Within(distance+(winner.Distance-distance)*share, distance)
 	if goal == distance {
-		return
+		return look
 	}
 	won.Speed = winner.velocity(act, distance, goal, rng)
 	// The loser goes against the winner, away if the winner closes, and
@@ -302,6 +310,12 @@ func struggle(act *Action, a, b *mover, pa, pb *Place, distance float64, now, lo
 	lost.Speed = -math.Copysign(1, goal-distance) * loser.away * speed
 	until := crossing(look, now, distance, won.Speed*winner.away+lost.Speed*loser.away, goal)
 	won.Until, lost.Until = until, until
+	// At the edge of a reach one is still in it: out is the first
+	// distance that is not taken for the edge.
+	if out := max(a.Reach, b.Reach) + 2*hair; goal >= out {
+		return until
+	}
+	return look
 }
 
 // When is the next time after now that two on the line are at distance

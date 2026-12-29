@@ -667,3 +667,31 @@ func TestABlowThatTookNoTimeTiresNobody(t *testing.T) {
 		t.Errorf("a blow that took no time was %v uses for the attacker and %v for the defender, want none", uses(a), uses(d))
 	}
 }
+
+// A struggle that ends early, because the winner has got out of the
+// reach of both, is work until then and no longer, for both.
+func TestAStruggleThatEndsEarlyIsWorkUntilItEnds(t *testing.T) {
+	step := DefaultCombatRules().Step.Duration()
+	f := face(t, 1.5)
+	f.config.SetSkillConfig("stamina", SkillConfig{Recharge: 600, Reuse: 0.5})
+	for _, o := range []*Object{f.a, f.d} {
+		o.Unsafe.Skills["stamina"] = Skill{Name: "stamina", Practical: 100, Theoretical: 100}
+	}
+	mine, theirs := wanting(5), wanting(0.5)
+	mine.Reach, theirs.Reach = 2, 2
+	mine.Effort, theirs.Effort = testEffort, testEffort
+	look := f.move(0, mine, theirs, 0.5, 0.5, 0.5, 0.5, 0.75, 0.25)
+	lasted := look.Sub(then)
+	if lasted <= 0 || lasted >= step {
+		t.Fatalf("the struggle lasted %v, want less than the step of %v", lasted, step)
+	}
+	for _, o := range []*Object{f.a, f.d} {
+		skill := o.Unsafe.Skills["stamina"]
+		if got, want := float64(skill.LastBase), math.Pow(0.5, lasted.Seconds()); !near(got, want) {
+			t.Errorf("a struggle of %v left %v %v, want %v", lasted, o.Unsafe.ID, got, want)
+		}
+		if got, want := skill.LastUsedAt, Stamp(look).Uint64(); got != want {
+			t.Errorf("%v's struggle is paid until %v, want until it ends at %v", o.Unsafe.ID, got, want)
+		}
+	}
+}

@@ -132,7 +132,7 @@ Rolls are made at the moment of the action they affect:
 | Roll | When |
 |---|---|
 | Attack | Once per attack |
-| Footwork | Once each time the [movement](#distance) of two who contest a distance is worked out, if they do not want to go the same way and either is [pressed](#distance), and so at most once per step, 1.5 seconds. One who [flees](#fleeing) rolls the body's retreat skills in its place |
+| Footwork | Once each time the [movement](#distance) of two who contest a distance is worked out, if they do not want to go the same way and either is [pressed](#distance), and so once per step, 1.5 seconds, or sooner after one has won their way out of reach. One who [flees](#fleeing) rolls the body's retreat skills in its place |
 | Parry, dodge, block | Once each per attack that reaches them |
 | Effort | Once when a blow begins, once per blow defended against, and once each time a fighter's [movement](#distance) is worked out and they move or struggle, if the body has an effort challenge. Each attack, parry or block with a weapon in too few hands counts for more |
 | Power | Once per blow that gets through, if the attack names power skills |
@@ -200,7 +200,7 @@ effort skills.
 | Warding off a blow | From when it lands, for as long as the blow took |
 | Warding off a [missile](#missiles) | A second from when it lands, or the time of the shot if that is less: it presses nobody, and the time is the shooter's own |
 | Moving | From now for as long as the movement worked out now lasts, see [distance](#distance) |
-| A struggle over the distance | From now for a step, 1.5 seconds, for both |
+| A struggle over the distance | From now for a step, 1.5 seconds, for both, or until the winner is as far as they won if that is out of the reach of both |
 
 Standing at the distance one wants is no work.
 
@@ -307,7 +307,10 @@ Working out a fighter's movement rolls how they move from now on:
   off is followed. That holds for a *step*, 1.5 seconds, one number in
   the combat rules, and then it is rolled again. If the step is over
   before the distance is what the winner won, it has not changed as
-  far.
+  far. If what the winner won is out of the reach of both, footwork
+  decides no longer once they are there, and the movement of the two
+  is worked out again at that moment: one who backed out of reach to
+  get away turns and runs, and the pursuer runs after them.
   Either can win, so a spear fighter can keep backing away from a knife
   fighter.
 - A pressed fighter who wins and closes gets 80% as far. They do it
@@ -1264,6 +1267,7 @@ line on what its simulation showed and what changed because of it, under
 | 44 | An attack out of reach rolls nothing, and only the main attack moves the fighter | Does a second weapon still pay? Do chases still end? | accepted |
 | 45 | Movement is rolled forwards: fighters move along the line at a speed, a blow begins in reach and lands when its time is up | Do ordinary fights stay as they were? What does it do to fleeing and to reach? | accepted |
 | 46 | The loser of the footwork gives ground instead of standing | Does the balance hold? | simulated |
+| 47 | Footwork holds no longer once the winner has won their way out of reach | What does it do to fleeing? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -3268,3 +3272,34 @@ as much as one at an equal, and now trains like one.
 - Why fleeing from a spear and from three is somewhat harder is not
   known. Nobody is driven back onto another pursuer: all pursuers are
   on one side of the one fleeing.
+
+### Step 47: footwork holds no longer out of reach
+
+A footwork roll held both fighters for the whole step. One who won
+their way out of reach got there and then waited, and the pursuer with
+them. Now the movement of the two is worked out again when the winner
+is as far as they won, if that is out of the reach of both: one who
+flees turns and runs, and the pursuer runs after them.
+
+A first version looked again the moment the two passed the edge of the
+reach. A quicker pursuer was then back at the edge a millionth of a
+second later, and footwork was rolled up to 20 times in one instant.
+It let 51% get away from a sword. It was not kept: see B39 in the
+[issues](combat-issues.md).
+
+2,000 fights each, against step 46.
+
+| Fight | Step 46 | Now |
+|---|---|---|
+| Flee from a sword, escapes | 61.5% | 62.9% |
+| Flee from a dagger, escapes | 49.6% | 48.5% |
+| Flee from a spear, escapes | 53.1% | 55.9% |
+| Flee from a sword, 5 better footwork, escapes | 97.3% | 97.3% |
+| Flee from two swords, escapes | 10.5% | 10.5% |
+| Flee from three swords, 5 better footwork, escapes | 16.9% | 16.9% |
+| Flee in mail from a sword, straight from one fight, escapes | 67.8% | 62.0% |
+| Bow that backs away against sword, from 30 m | 33.2% | 32.5% |
+
+- Little moved. Of 250 rows 27 changed at all, none by 3 points or more
+  in wins and 2 in escapes, both of a tired runner in mail.
+- Six in ten still get away from an equal swordsman.

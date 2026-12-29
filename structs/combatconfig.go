@@ -190,7 +190,7 @@ type CombatRules struct {
 
 	// Step is the longest that one working out of a fighter's movement
 	// holds, see Line.Move: a pace is rolled for no longer than this, and
-	// footwork no more often.
+	// footwork no more often while the two stay in reach of each other.
 	Step SkillDuration
 
 	// Start is how far apart, in metres, two fighters are when a fight

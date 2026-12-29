@@ -2,6 +2,7 @@ package structs
 
 import (
 	"math"
+	"math/rand/v2"
 	"testing"
 	"time"
 )
@@ -737,5 +738,148 @@ func TestTwoAtOnePlacePartTowardsTheSidesTheyCameFrom(t *testing.T) {
 		if a, d := f.line.At(ctx, "a"), f.line.At(ctx, "d"); !near(math.Abs(a-d), 2) || (a > d) != c.up {
 			t.Errorf("%s: the two ended at %v and %v, want 2 m apart with the mover up the line: %v", name, a, d, c.up)
 		}
+	}
+}
+
+// Footwork decides only while one of the two is in the other's reach.
+// A winner who backs out of it has the movement worked out again when
+// they have got as far as they won, and it is then a run. Not as they
+// pass the edge: see TestFootworkIsNotRolledOverAndOverAtTheEdgeOfAReach.
+func TestAStruggleEndsWhereTheWinnerGotToOutOfReach(t *testing.T) {
+	step := DefaultCombatRules().Step.Duration()
+	backing := DefaultCombatRules().BackingPace
+	// A margin of a half: the winner backs at their backing pace and
+	// the loser follows at a third of that, to half the way to the wish.
+	rate := 8 * backing * 2 / 3
+	for name, c := range map[string]struct {
+		wish, mine, theirs float64
+		rolls              []float64
+		out                bool
+	}{
+		"out of the one reach":            {5, 2, 0, []float64{0.6, 0.2}, true},
+		"out of the other's reach":        {5, 0, 2, []float64{0.6, 0.2}, true},
+		"out of the larger, theirs":       {9, 2, 4, []float64{0.6, 0.2}, true},
+		"out of the larger, mine":         {9, 4, 2, []float64{0.6, 0.2}, true},
+		"won to just past the edge":       {2.5 + 6*hair, 2, 2, []float64{0.6, 0.2}, true},
+		"won to inside the reach":         {1.9, 2, 2, []float64{0.6, 0.2}, false},
+		"won to the edge and no further":  {2.5, 2, 2, []float64{0.6, 0.2}, false},
+		"won to a hair past the edge":     {2.5 + 2*hair, 2, 2, []float64{0.6, 0.2}, false},
+		"won to inside the larger reach":  {5, 2, 4, []float64{0.6, 0.2}, false},
+		"the closer wins":                 {5, 2, 2, []float64{0.2, 0.6}, false},
+		"even rolls":                      {5, 2, 2, []float64{0.4, 0.4}, false},
+		"a reach that reaches everywhere": {5, 2, inReach, []float64{0.6, 0.2}, false},
+	} {
+		f := face(t, 1.5)
+		mine, theirs := wanting(c.wish), wanting(0.5)
+		mine.Reach, theirs.Reach = c.mine, c.theirs
+		look := f.move(0, mine, theirs, c.rolls...)
+		if !c.out {
+			if !look.Equal(then.Add(step)) {
+				t.Errorf("%s: looked at again after %v, want after the step", name, look.Sub(then))
+			}
+			continue
+		}
+		goal := 1.5 + (c.wish-1.5)/2
+		want := time.Duration((goal - 1.5) / rate * float64(time.Second))
+		after := look.Sub(then)
+		if after < want || after > want+time.Microsecond {
+			t.Errorf("%s: looked at again after %v, want when they are %v m apart, after %v", name, after, goal, want)
+			continue
+		}
+		// They are where the winner won to, out of reach by more than
+		// is taken for the edge, and both have stopped.
+		if got := f.distance(after); Within(goal, got) != got || got <= max(c.mine, c.theirs)+hair {
+			t.Errorf("%s: they are %v m apart then, want %v", name, got, goal)
+		}
+		if a, d := f.line["a"].Until, f.line["d"].Until; !a.Equal(look) || !d.Equal(look) {
+			t.Errorf("%s: they move until %v and %v, want both until they are looked at again, %v", name, a.Sub(then), d.Sub(then), after)
+		}
+		// Nobody is pressed, so nothing is rolled: it is a run. The one
+		// who backs goes on at their backing pace, and the other after
+		// them at their own.
+		f.move(after, mine, theirs)
+		if a, d := f.line["a"].Speed, f.line["d"].Speed; a != 8*backing || d != 8 {
+			t.Errorf("%s: out of reach they go at %v and %v, want a run at %v and 8", name, a, d, 8*backing)
+		}
+	}
+}
+
+// One with the better footwork who flees from a quicker pursuer wins
+// their way out of reach and is caught again, over and over. Each time
+// takes its time: were the two looked at as the runner passes the edge
+// of the reach, the pursuer would be back at it in a millionth of a
+// second, and footwork would be rolled many times in one instant.
+func TestFootworkIsNotRolledOverAndOverAtTheEdgeOfAReach(t *testing.T) {
+	config := kitContext().ServerConfig()
+	config.SetSpeed(DefaultSpeed())
+	runner, chaser := human(), human()
+	chaser.Unsafe.ID = "chaser"
+	for name, level := range map[string]float32{"footwork": 20, "running": 10} {
+		runner.Unsafe.Skills[name] = Skill{Name: name, Practical: level, Theoretical: level}
+	}
+	for name, level := range map[string]float32{"footwork": 10, "running": 20} {
+		chaser.Unsafe.Skills[name] = Skill{Name: name, Practical: level, Theoretical: level}
+	}
+	const reach, fight = 1.5, 30 * time.Second
+	step := DefaultCombatRules().Step.Duration()
+	rng := rand.New(rand.NewPCG(1, 1))
+	line := Line{"h": {At: 1, Far: true}, "chaser": {}}
+	struggles, soon := 0, 0
+	var last time.Time
+	for now := then; now.Before(then.Add(fight)); {
+		ctx := newTestContext(config, now)
+		distance := line.Distance(ctx, "h", "chaser")
+		away, _ := runner.Retreating(ctx, distance, reach)
+		if distance <= reach {
+			struggles++
+			if now.Sub(last) < ms {
+				soon++
+			}
+			last = now
+		}
+		look := line.Move(Act(ctx), runner, chaser, away, chaser.Footing(ctx, 1), rng)
+		if look.IsZero() {
+			look = now.Add(step)
+		}
+		if !look.After(now) {
+			t.Fatalf("%v into the flight no time passes", now.Sub(then))
+		}
+		now = look
+	}
+	if struggles < 10 {
+		t.Fatalf("the runner was in reach %v times in %v, want a flight in which they are caught again and again", struggles, fight)
+	}
+	if soon > 0 {
+		t.Errorf("of %v times the two were looked at in reach, %v came within a millisecond of the last", struggles, soon)
+	}
+}
+
+// One who flees backs off inside a reach, and turns to run when a won
+// stride has taken them out of it: not when the step is over.
+func TestOneWhoFleesTurnsToRunWhenAStrideHasTakenThemOutOfReach(t *testing.T) {
+	ctx := kitContext()
+	ctx.ServerConfig().SetSpeed(Speed{Pace: 8})
+	runner, chaser := human(), human()
+	chaser.Unsafe.ID = "chaser"
+	line := Line{"h": {At: 1, Far: true}, "chaser": {}}
+	const reach = 1.5
+	away, _ := runner.Retreating(ctx, 1, reach)
+	look := line.Move(Act(ctx), runner, chaser, away, chaser.Footing(ctx, 1), fixedRng(t, 0.75, 0.25))
+	if step := ctx.ServerConfig().GetCombatRules().Step.Duration(); !look.Before(ctx.Now().Add(step)) {
+		t.Fatalf("one who won their way out of reach is looked at again after %v, want before the step of %v is over", look.Sub(ctx.Now()), step)
+	}
+	later := newTestContext(ctx.ServerConfig(), look)
+	away, _ = runner.Retreating(later, line.Distance(later, "h", "chaser"), reach)
+	// A stride of 2 m won by a half is 1 m, from 1 m.
+	if got := line.Distance(later, "h", "chaser"); !near(got, 2) {
+		t.Fatalf("the one fleeing is looked at again %v m from the pursuer, want where the won stride took them, 2 m", got)
+	}
+	if !away.Turned {
+		t.Fatalf("%v m from a weapon that reaches %v, the one fleeing has not turned to run", line.Distance(later, "h", "chaser"), reach)
+	}
+	// Nothing is rolled: it is a race, at the full pace of one who has turned.
+	line.Move(Act(later), runner, chaser, away, chaser.Footing(later, 1), fixedRng(t))
+	if got := line["h"].Speed; got != 8 {
+		t.Errorf("out of reach the one fleeing goes at %v m/s, want 8", got)
 	}
 }

@@ -304,16 +304,15 @@ rules for "moving this way is harder", and a name left from before.
 
 **B39. The footwork holds both for a whole step.** The winner gets to
 where they won, the loser gives ground until then, and both then wait
-until the 1.5 seconds are up, also when it took a tenth of a second.
-It keeps footwork from being rolled many times a second, but one who
-has lost cannot turn to run. Nor is one who wins their way out of
-reach seen to be out until the step is over, which helps them: with a
-look as they cross the edge of the reach, 51% got away from a sword
-where 62% do, 41% from a dagger where 52% do (review, at step 45). Tried and not kept: both move for the
-step, each at a share of their pace set by the roll, half each when it
-is even. Footwork then decides little and speed much: a spear won 41%
-against a sword where it wins 66%, and 76% got away from a sword with
-footwork 5 worse where 20% do.
+until the 1.5 seconds are up, also when it took a tenth of a second,
+unless the winner won their way out of reach. Two things were tried
+and not kept. Both move for the step, each at a share of their pace
+set by the roll, half each when it is even: footwork then decides
+little and speed much, a spear won 41% against a sword where it wins
+66%. And looking again the moment the two pass the edge of the reach:
+a quicker pursuer is back at the edge a millionth of a second later,
+and footwork was rolled up to 20 times in one instant. That version
+let 51% get away from a sword where 62% do.
 
 **B35. A pursuer who wins a struggle can move away (review).** One who
 flees from 0.3 m wants 2.3, and the spear after them wants 2.5. If the
