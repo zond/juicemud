@@ -126,6 +126,21 @@ Since step 42 fighters stand on a line and move once, but reach and who
 contests a distance still go by one opponent. The duties this leaves to
 the caller are in A32.
 
+**Surrounding is not modelled (idea).** Everyone who attacks the same
+fighter joins the line from the same side, so nobody is ever behind
+anybody. Three against one is hard to flee from only because three
+strike. Sketch: "surrounded" is having enemies on both sides of the
+line, where a step away from one is already a step towards the other.
+A won footwork struggle could be spent on passing to the far side, and
+one with enemies on both sides defends worse. A wall or allies beside
+one would stop the passing. One roll for a whole side is not proposed:
+pairwise struggles keep who is good at what. Whether one line is
+enough for many against many is open. To do after disengaging.
+
+**Cover is not modelled (idea).** A missile holds nobody in place, so
+one under arrows just leaves. Something to stay behind would give a
+reason not to, and would let an archer pin somebody.
+
 **A58. A line has no way round (step 42).** Nobody is in an ally's
 way. One who backs away from two opponents on the same side gets away
 from both at once, and three pursuers catch no better than their best
