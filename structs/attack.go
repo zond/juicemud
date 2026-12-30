@@ -544,7 +544,7 @@ func (a *Attack) Begin(act *Action, attacker *Object, targetID string, rng *rand
 type Retreat struct {
 	// Skills are rolled together against a pursuer's footwork when it
 	// comes to a struggle, inside the reach of their weapon. If empty
-	// the body cannot back out.
+	// the body rolls at level 0.
 	Skills map[string]bool
 	// Stride is how many metres further away the body gets inside that
 	// reach, if it wins the contest outright. Out of reach it runs, see
@@ -571,11 +571,12 @@ func (r Retreat) Clear(distance float64) bool {
 
 // Retreating is how the object contests distance while it gets out of a
 // fight, from an opponent now at distance whose weapon has the given
-// reach, see Attack.Reach, and whether its body can. Inside the reach it
-// backs away, and wants the opponent one stride further off than they
-// are. Out of reach it turns and runs for the distance at which it can
-// leave, and never towards the opponent.
-func (o *Object) Retreating(ctx Context, distance, reach float64) (Footing, bool) {
+// reach, see Attack.Reach. Inside the reach it backs away, and wants the
+// opponent one stride further off than they are. Out of reach it turns
+// and runs for the distance at which it can leave, and never towards the
+// opponent. It does not say whether the object can move, see
+// Object.Mobile: one that cannot does not get away.
+func (o *Object) Retreating(ctx Context, distance, reach float64) Footing {
 	cfg, _ := o.bodyConfig(ctx)
 	footing := Footing{Skills: cfg.Retreat.Skills, Reach: reach}
 	alike(distance, &footing)
@@ -584,7 +585,7 @@ func (o *Object) Retreating(ctx Context, distance, reach float64) (Footing, bool
 	} else {
 		footing.Distance, footing.Turned = max(distance, cfg.Retreat.Distance), true
 	}
-	return footing, len(cfg.Retreat.Skills) > 0
+	return footing
 }
 
 // Footing is how a fighter contests the distance to an opponent.
@@ -635,7 +636,8 @@ func DefaultSpeed() Speed {
 // Speed rolls how fast the object moves right now, in metres per second.
 // effort is rolled too, and what it costs comes off the speed roll:
 // hurrying is work. The caller says for how long, see Action.work: the
-// roll cannot know.
+// roll cannot know. It does not say whether the object can move at all,
+// see Object.Mobile.
 // Caller must hold write access to the object. rng must not be nil.
 func (o *Object) Speed(ctx Context, targetID string, effort Requirement, rng *rand.Rand) float64 {
 	speed := ctx.ServerConfig().GetSpeed()

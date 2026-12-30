@@ -48,6 +48,11 @@ type BodyPartConfig struct {
 	// NaturalAttack names the weapon type the part attacks with when it
 	// holds nothing. Empty means the bare part cannot attack.
 	NaturalAttack string
+
+	// Carries means the body moves on this part: a foot, a snake's
+	// belly. A body can move while one such part works, see
+	// Object.Mobile, so a body type without any stays where it is.
+	Carries bool
 }
 
 // BodyConfig defines a body type (humanoid, quadruped, etc.).
@@ -62,7 +67,8 @@ type BodyConfig struct {
 	Dodge Defence
 
 	// Footwork is the skills rolled together to get to, or keep, a
-	// distance in a fight. If empty the body rolls at level 0.
+	// distance in a fight. If empty the body rolls at level 0. A body
+	// that cannot move at all has no part that carries it.
 	Footwork map[string]bool
 
 	// Retreat is how the body backs out of a fight.
@@ -326,6 +332,7 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 					Vital:          false,
 					BleedMult:      1,
 					Impairs:        map[string]float64{"footwork": -3, "running": -3},
+					Carries:        true,
 				},
 				"rightFoot": {
 					Parent:         "rightLeg",
@@ -334,6 +341,7 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 					Vital:          false,
 					BleedMult:      1,
 					Impairs:        map[string]float64{"footwork": -3, "running": -3},
+					Carries:        true,
 				},
 			},
 		},

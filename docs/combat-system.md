@@ -341,8 +341,17 @@ Working out a fighter's movement rolls how they move from now on:
 - A body with no footwork skills moves like any other, and rolls its
   footwork at level 0.
 
+A body moves on the parts that carry it. A person's feet do. One whose
+carrying parts are all disabled or gone cannot move, and neither can
+one who is unconscious, or a body type with no such part: a crate, a
+plant. One who cannot move stands where they are, rolls no footwork and
+cannot flee. Whoever fights them picks the distance. Until the last
+foot is lost, each lost foot only costs levels, see
+[skill modifiers](skill-system.md#skill-modifiers).
+
 A fighter's movement is worked out again when its time is up, when what
-they want changes, and when the one they move for was set moving anew.
+they want changes, when they can no longer move or can again, and when
+the one they move for was set moving anew.
 Nothing else touches it: a blow that lands moves nobody.
 
 Speed is one server setting: the skills rolled for it, `running` unless a
@@ -401,7 +410,8 @@ Anyone else attacking them gets their own best distance.
 Hurt legs count through [skill modifiers](skill-system.md#skill-modifiers):
 a person loses up to 3 levels of footwork and of running for each foot, by
 [how hurt](#holding) the foot or the leg above it is. Three levels halve a
-roll, so one useless foot is half the footwork and two are a quarter.
+roll, so one useless foot is half the footwork. With no foot left the
+fighter [cannot move](#distance).
 
 A fighter with several attacks wants one distance, that of their main
 attack, and contests it with the target of that attack. A swordsman does
@@ -673,6 +683,7 @@ A body type has parts, held in a map keyed by part ID. Each part has:
 | Bleed multiplier | 0 means it does not bleed. |
 | Can hold | Whether it can hold things. |
 | Natural attack | A weapon type for attacking with the bare part, if any. |
+| Carries | The body moves on this part: a foot, a snake's belly. See [who cannot move](#distance). |
 | Impairs | Skills that change as the part is hurt, and by how many levels each when it gives [no use](#holding) at all. See [skill modifiers](skill-system.md#skill-modifiers). |
 
 The body type itself has its dodge skills and dodge bonus, an [effort](#effort) challenge and
@@ -977,7 +988,9 @@ decide.
 
 A fighter leaves a fight by getting far enough away from everyone awake
 who aims at them. How far is set on the body type: 20 metres for a person.
-With nobody aiming at them, leaving costs nothing.
+With nobody aiming at them, leaving costs nothing. One who
+[cannot move](#distance) cannot leave: in the simulation they fight on
+where they are.
 
 One who flees [moves](#distance) like anybody else, for the nearest
 pursuer: that is the one they run from. On a [line](#distance) a step
@@ -986,7 +999,7 @@ away from one pursuer is a step towards any on the other side.
 - Inside the reach of the pursuer's weapon, the one fleeing backs away.
   They want to be one *stride* further off, 2 metres for a person. If
   it comes to footwork, they roll the body type's retreat skills
-  against the pursuer's footwork.
+  against the pursuer's footwork, at level 0 if it names none.
 - Out of reach they turn and run. It is then a race: both roll their
   speed, and the one fleeing is not slowed as one who backs away is.
   They never run towards a pursuer who is already further off than they
@@ -1302,6 +1315,7 @@ line on what its simulation showed and what changed because of it, under
 | 47 | Footwork holds no longer once the winner has won their way out of reach | What does it do to fleeing? | accepted |
 | 48 | One who flees keeps the pursuer they run from until their movement is next due | Is footwork still rolled over and over against several? What does it do to fleeing from several? | accepted |
 | 49 | A natural weapon is held by the part it is on: a hurt hand punches worse, and a parried fist parries worse | Do fist fights change? Does a hurt hand show? | accepted |
+| 50 | A body moves on the parts that carry it: without one that works it stands, rolls no footwork and cannot flee | Does anything change for fighters with feet? Does a fighter with no feet left stand? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -3423,3 +3437,33 @@ other. The simulation finishes the blow under way first.
   when the other hand is busy, hurt or gone.
 - A natural weapon still takes no wear, see B43 in the
   [issues](combat-issues.md).
+
+### Step 50: a body moves on the parts that carry it
+
+One with no such part that works stands where they are, rolls no
+footwork and cannot flee: in the simulation they fight on. 2,000 fights
+each.
+
+| Fight | Before | Now |
+|---|---|---|
+| Sword on no feet against sword, A wins | 48.3% | 48.8% |
+| Spear on no feet against sword, A wins | 2.4% | 0.1% |
+| Spear against sword on no feet, A wins | 100% | 100% |
+| Flee on no feet from a sword, A wins | 0.0% | 49.0% |
+| Flee on one foot from a sword, A wins | 0.0% | 6.7% |
+| Flee on one foot from a sword, gets away | 0.1% | 0.1% |
+| Flee on one foot, 5 better footwork, from a sword, A wins | 0.0% | 6.7% |
+| Flee from a sword on no feet, median time to get away | 24 s | 3 s |
+
+- One who would flee and has no feet turned their back and was cut
+  down. Now they stand and fight, and win as often as any swordsman
+  without feet. One who loses their last foot on the run does the same.
+- A spear that cannot move never keeps a sword off: the sword picks the
+  distance.
+- A pursuer without feet no longer follows, so one who flees them is
+  away in 3 seconds.
+- Of the other 232 fights none moved by more than 2 points in who
+  wins. They change at all because one who loses both feet in a fight
+  now stands, and fights back if they were fleeing.
+- A swordsman without feet still wins half against an equal. Whether
+  that should cost more is in the [issues](combat-issues.md).

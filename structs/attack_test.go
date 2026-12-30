@@ -1,6 +1,7 @@
 package structs
 
 import (
+	"maps"
 	"math"
 	"math/rand/v2"
 	"testing"
@@ -29,9 +30,18 @@ func fixedRng(t *testing.T, floats ...float64) *rand.Rand {
 }
 
 // testConfig is a server config with the built-in body and damage types.
+// Its object body can move, unlike the built-in one: the fighters of most
+// tests have that body, for its one part, and many of them move.
 func testConfig() *ServerConfig {
 	config := NewServerConfig()
 	for name, body := range DefaultBodyConfigs() {
+		if name == "object" {
+			body.Parts = maps.Clone(body.Parts)
+			for partID, part := range body.Parts {
+				part.Carries = true
+				body.Parts[partID] = part
+			}
+		}
 		config.SetBodyConfig(name, body)
 	}
 	for name, kind := range DefaultDamageTypes() {

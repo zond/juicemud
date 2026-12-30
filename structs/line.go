@@ -173,6 +173,9 @@ func crossing(look, now time.Time, distance, rate, limit float64) time.Time {
 // Then both are set moving here, and the time returned holds for both.
 // Otherwise it is nil, and the other keeps moving as they were.
 //
+// One who cannot move, see Object.Mobile, stands and rolls nothing, and
+// the other of a pair then moves as if alone.
+//
 // When both have the distance they want, nothing is rolled and nobody
 // moves.
 //
@@ -198,13 +201,25 @@ func crossing(look, now time.Time, distance, rate, limit float64) time.Time {
 // roll.
 //
 // Whoever runs the fight calls this for a fighter when the time it
-// returned has come, when what the fighter wants has changed, and when
-// the one they move for was set moving anew by someone else. They
+// returned has come, when what the fighter wants has changed, when the
+// fighter can no longer move or can again, and when the one they move
+// for was set moving anew by someone else. They
 // should not let a fighter switch opponents in the middle of a step
 // without need: each call can roll footwork.
 // Both must be on the line. Caller must hold write access to both
 // objects. rng must not be nil.
 func (l Line) Move(act *Action, a, b *Object, mine Footing, other *Footing, rng *rand.Rand) time.Time {
+	if other != nil && !b.Mobile(act) {
+		l.Stand(act, b.Unsafe.ID)
+		other = nil
+	}
+	if !a.Mobile(act) {
+		l.Stand(act, a.Unsafe.ID)
+		if other == nil {
+			return time.Time{}
+		}
+		return l.Move(act, b, a, *other, nil, rng)
+	}
 	now := act.Now()
 	pa, pb := l.settle(now, a.Unsafe.ID), l.settle(now, b.Unsafe.ID)
 	distance := math.Abs(pa.At - pb.At)

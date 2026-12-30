@@ -602,7 +602,7 @@ func TestLimitsAHairApartAreTheSameWhereverTheFightersStart(t *testing.T) {
 
 func TestNoReachIsNoReachHoweverNearTheOpponent(t *testing.T) {
 	ctx, o := bodied(t)
-	if footing, _ := o.Retreating(ctx, hair/2, 0); !footing.Turned || footing.Reach != 0 {
+	if footing := o.Retreating(ctx, hair/2, 0); !footing.Turned || footing.Reach != 0 {
 		t.Errorf("one half a hair from an unarmed opponent backs away from a reach: %+v", footing)
 	}
 	// Nor is it one when two move. No rolls are handed out: with a reach
@@ -635,10 +635,10 @@ func TestAHairsBreadthIsNoDistance(t *testing.T) {
 func TestOneWhoFleesIsPressedAHairOutsideAReach(t *testing.T) {
 	ctx, o := bodied(t)
 	reach := 5.0 / 3
-	if footing, _ := o.Retreating(ctx, reach+hair/10, reach); footing.Turned {
+	if footing := o.Retreating(ctx, reach+hair/10, reach); footing.Turned {
 		t.Errorf("one a tenth of a hair outside a reach turned to run: %+v", footing)
 	}
-	if footing, _ := o.Retreating(ctx, reach+hair*10, reach); !footing.Turned {
+	if footing := o.Retreating(ctx, reach+hair*10, reach); !footing.Turned {
 		t.Errorf("one ten hairs outside a reach did not turn to run: %+v", footing)
 	}
 }
@@ -840,7 +840,7 @@ func TestFootworkIsNotRolledOverAndOverAtTheEdgeOfAReach(t *testing.T) {
 	for now := then; now.Before(then.Add(fight)); {
 		ctx := newTestContext(config, now)
 		distance := line.Distance(ctx, "h", "chaser")
-		away, _ := runner.Retreating(ctx, distance, reach)
+		away := runner.Retreating(ctx, distance, reach)
 		if distance <= reach {
 			struggles++
 			if now.Sub(last) < ms {
@@ -875,14 +875,14 @@ func TestOneWhoFleesTurnsToRunWhenAStrideHasTakenThemOutOfReach(t *testing.T) {
 	chaser.Unsafe.ID = "chaser"
 	line := Line{"h": {At: 1, Far: true}, "chaser": {}}
 	const reach = 1.5
-	away, _ := runner.Retreating(ctx, 1, reach)
+	away := runner.Retreating(ctx, 1, reach)
 	after := chaser.Footing(ctx, 1)
 	look := line.Move(Act(ctx), runner, chaser, away, &after, fixedRng(t, 0.75, 0.25))
 	if step := ctx.ServerConfig().GetCombatRules().Step.Duration(); !look.Before(ctx.Now().Add(step)) {
 		t.Fatalf("one who won their way out of reach is looked at again after %v, want before the step of %v is over", look.Sub(ctx.Now()), step)
 	}
 	later := newTestContext(ctx.ServerConfig(), look)
-	away, _ = runner.Retreating(later, line.Distance(later, "h", "chaser"), reach)
+	away = runner.Retreating(later, line.Distance(later, "h", "chaser"), reach)
 	// A stride of 2 m won by a half is 1 m, from 1 m.
 	if got := line.Distance(later, "h", "chaser"); !near(got, 2) {
 		t.Fatalf("the one fleeing is looked at again %v m from the pursuer, want where the won stride took them, 2 m", got)
@@ -962,5 +962,149 @@ func TestOneWithoutFootworkStrugglesAtLevelZero(t *testing.T) {
 	f.pair(0, bare, Footing{Distance: 0.5, Reach: inReach}, 0.6, 0.2)
 	if got := f.distance(time.Minute); got <= 1 {
 		t.Errorf("of two without footwork the better roll did not win: %v m apart, from 1", got)
+	}
+}
+
+func TestABodyMovesWhileAPartThatCarriesItWorks(t *testing.T) {
+	// The built-in bodies as they are: the test config lets the object
+	// body move.
+	config := NewServerConfig()
+	for name, body := range DefaultBodyConfigs() {
+		config.SetBodyConfig(name, body)
+	}
+	ctx := newTestContext(config, then)
+	gone := BodyPartState{Damage: 1000}
+	for name, tc := range map[string]struct {
+		parts  map[string]BodyPartState
+		health float32
+		want   bool
+	}{
+		"a healthy person":      {nil, 100, true},
+		"both feet disabled":    {map[string]BodyPartState{"leftFoot": gone, "rightFoot": gone}, 100, false},
+		"both feet severed":     {map[string]BodyPartState{"leftFoot": {Severed: true}, "rightFoot": {Severed: true}}, 100, false},
+		"both legs disabled":    {map[string]BodyPartState{"leftLeg": gone, "rightLeg": gone}, 100, false},
+		"both legs severed":     {map[string]BodyPartState{"leftLeg": {Severed: true}, "rightLeg": {Severed: true}}, 100, false},
+		"one foot disabled":     {map[string]BodyPartState{"leftFoot": gone}, 100, true},
+		"a foot and a leg gone": {map[string]BodyPartState{"leftFoot": {Severed: true}, "rightLeg": gone}, 100, false},
+		"one leg severed":       {map[string]BodyPartState{"rightLeg": {Severed: true}}, 100, true},
+		"unconscious":           {map[string]BodyPartState{"head": gone}, 100, false},
+		"dead":                  {nil, 0, false},
+	} {
+		o := human()
+		o.Unsafe.BodyParts, o.Unsafe.Health = tc.parts, tc.health
+		if got := o.Mobile(ctx); got != tc.want {
+			t.Errorf("%s: mobile is %v, want %v", name, got, tc.want)
+		}
+	}
+	if fighter("crate", 10, nil).Mobile(ctx) {
+		t.Errorf("the built-in object body, which no part carries, can move")
+	}
+	if (&Object{Unsafe: &ObjectDO{ID: "ghost"}}).Mobile(ctx) {
+		t.Errorf("an object without a body can move")
+	}
+}
+
+// rooted makes the fighters named have a body that no part carries.
+func (f *facing) rooted(who ...*Object) {
+	f.config.SetBodyConfig("rooted", BodyConfig{Parts: map[string]BodyPartConfig{"body": {HealthFraction: 1, HitWeight: 1}}})
+	for _, o := range who {
+		o.Unsafe.BodyConfigID = "rooted"
+	}
+}
+
+func TestOneWhoCannotMoveStandsAndTheOtherMovesAsIfAlone(t *testing.T) {
+	unused := func(f *facing) {
+		t.Helper()
+		for _, o := range []*Object{f.a, f.d} {
+			if got := o.Unsafe.Skills["footwork"]; got.LastUsedAt != 0 {
+				t.Errorf("the footwork of %s was used: %+v", o.Unsafe.ID, got)
+			}
+		}
+	}
+	// Alone: they stand, with no time to look again and nothing rolled.
+	f := face(t, 1)
+	f.rooted(f.a)
+	before := f.line["d"]
+	if look := f.line.Move(Act(f.ctx(0)), f.a, f.d, pressedWanting(3), nil, fixedRng(t)); !look.IsZero() {
+		t.Errorf("one who cannot move is to be looked at again at %v", look)
+	}
+	if got := f.line["a"]; got.Speed != 0 || got.At != 1 {
+		t.Errorf("one who cannot move is at %+v, want standing at 1", got)
+	}
+	if got := f.line["d"]; got != before {
+		t.Errorf("the other was changed from %+v to %+v", before, got)
+	}
+	unused(f)
+
+	// In a pair, pressed and wanting different ways, the other goes
+	// where they want at their speed. No footwork is rolled, and the
+	// time is the other's: here when they have their half metre, at 8
+	// m/s from one metre.
+	arrives := then.Add(time.Second / 16)
+	f = face(t, 1)
+	f.rooted(f.a)
+	look := f.pair(0, pressedWanting(3), pressedWanting(0.5))
+	if got := f.line["a"]; got.Speed != 0 || got.At != 1 {
+		t.Errorf("one who cannot move, in a pair, is at %+v, want standing at 1", got)
+	}
+	if got := f.line["d"].Speed; !near(got, 8) {
+		t.Errorf("the other of one who cannot move closes at %v m/s, want their speed, 8", got)
+	}
+	if look.Sub(arrives).Abs() > time.Microsecond || !f.line["d"].Until.Equal(look) {
+		t.Errorf("the pair is to be looked at again at %v and the other moves until %v, want both when they arrive, %v", look, f.line["d"].Until, arrives)
+	}
+	if got := f.distance(time.Minute); !near(got, 0.5) {
+		t.Errorf("the other of one who cannot move ends %v m off, want their 0.5", got)
+	}
+	unused(f)
+
+	// The same with the one who cannot move as the other of the two.
+	f = face(t, 1)
+	f.rooted(f.d)
+	look = f.pair(0, pressedWanting(0.5), pressedWanting(3))
+	if got := f.line["d"]; got.Speed != 0 || got.At != 0 {
+		t.Errorf("the other, who cannot move, is at %+v, want standing at 0", got)
+	}
+	if got := f.line["a"].Speed; !near(got, -8) {
+		t.Errorf("one whose opponent cannot move closes at %v m/s, want -8", got)
+	}
+	if look.Sub(arrives).Abs() > time.Microsecond {
+		t.Errorf("the pair is to be looked at again at %v, want when the mover arrives, %v", look, arrives)
+	}
+	if got := f.distance(time.Minute); !near(got, 0.5) {
+		t.Errorf("one whose opponent cannot move ends %v m off, want their 0.5", got)
+	}
+	unused(f)
+
+	// Neither can move: both stand.
+	f = face(t, 1)
+	f.rooted(f.a, f.d)
+	if look := f.pair(0, pressedWanting(3), pressedWanting(0.5)); !look.IsZero() {
+		t.Errorf("two who cannot move are to be looked at again at %v", look)
+	}
+	if a, d := f.line["a"], f.line["d"]; a.Speed != 0 || d.Speed != 0 || f.distance(time.Minute) != 1 {
+		t.Errorf("two who cannot move are at %+v and %+v", a, d)
+	}
+	unused(f)
+}
+
+func TestOneWhoCanNoLongerMoveIsStoppedWhereTheyAre(t *testing.T) {
+	for name, paired := range map[string]bool{"alone": false, "in a pair": true} {
+		f := face(t, 10)
+		f.line["a"] = Place{At: 10, Far: true, Speed: -2, Since: then, Until: then.Add(time.Minute)}
+		f.line["d"] = Place{Speed: 1, Since: then, Until: then.Add(time.Minute)}
+		f.rooted(f.a, f.d)
+		if paired {
+			f.pair(time.Second, wanting(1), wanting(1))
+		} else {
+			f.line.Move(Act(f.ctx(time.Second)), f.a, f.d, wanting(1), nil, fixedRng(t))
+		}
+		if got := f.line.At(f.ctx(time.Minute), "a"); !near(got, 8) {
+			t.Errorf("%s: one who was moving and can no longer is at %v a minute on, want where they were stopped, 8", name, got)
+		}
+		// One who is not moved by the call keeps moving as they were.
+		if got, want := f.line.At(f.ctx(time.Minute), "d"), map[bool]float64{true: 1, false: 60}[paired]; !near(got, want) {
+			t.Errorf("%s: the other is at %v a minute on, want %v", name, got, want)
+		}
 	}
 }

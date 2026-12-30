@@ -24,29 +24,30 @@ func TestFootingUsesTheFootworkOfTheBodyType(t *testing.T) {
 func TestRetreatingBacksOffInReachAndRunsOutOfIt(t *testing.T) {
 	ctx := kitContext()
 
-	got, can := human().Retreating(ctx, 1, 1.5)
-	if !can || !got.Skills["footwork"] || got.Distance != 3 || got.Reach != 1.5 || got.Turned {
-		t.Errorf("a person in reach retreats with %+v, can %v", got, can)
+	got := human().Retreating(ctx, 1, 1.5)
+	if !got.Skills["footwork"] || got.Distance != 3 || got.Reach != 1.5 || got.Turned {
+		t.Errorf("a person in reach retreats with %+v", got)
 	}
 	body, _ := human().bodyConfig(ctx)
 	if body.Retreat.Distance != 20 {
 		t.Errorf("a person gets away at %v m, want 20", body.Retreat.Distance)
 	}
-	got, can = human().Retreating(ctx, 3, 1.5)
-	if !can || !got.Skills["footwork"] || got.Distance != body.Retreat.Distance || !got.Turned {
-		t.Errorf("a person out of reach retreats with %+v, can %v", got, can)
+	got = human().Retreating(ctx, 3, 1.5)
+	if !got.Skills["footwork"] || got.Distance != body.Retreat.Distance || !got.Turned {
+		t.Errorf("a person out of reach retreats with %+v", got)
 	}
 	// One who is already further off than they need to be does not run
 	// back towards the opponent.
-	if got, _ = human().Retreating(ctx, 30, 1.5); got.Distance != 30 {
+	if got = human().Retreating(ctx, 30, 1.5); got.Distance != 30 {
 		t.Errorf("a person 30 m off retreats to %v m, want to stay at 30", got.Distance)
 	}
 	// Nobody is pressed by one with no weapon to hand.
-	if got, _ = human().Retreating(ctx, 1, 0); !got.Turned {
+	if got = human().Retreating(ctx, 1, 0); !got.Turned {
 		t.Errorf("a person retreating from no weapon does not turn to run: %+v", got)
 	}
-	if _, can := fighter("crate", 10, nil).Retreating(ctx, 1, inReach); can {
-		t.Errorf("a crate can retreat")
+	// The object body has no retreat skills: it rolls at level 0.
+	if got := fighter("crate", 10, nil).Retreating(ctx, 1, inReach); len(got.Skills) != 0 {
+		t.Errorf("a crate retreats with %+v", got)
 	}
 }
 
@@ -58,7 +59,7 @@ func TestRetreatMovesTheDistanceByTheContest(t *testing.T) {
 	chaser.Unsafe.ID = "chaser"
 	step := func(from float64, contested bool, rolls ...float64) float64 {
 		line := Line{"h": {At: from, Far: true}, "chaser": {}}
-		away, _ := runner.Retreating(ctx, from, inReach)
+		away := runner.Retreating(ctx, from, inReach)
 		var after *Footing
 		if contested {
 			footing := chaser.Footing(ctx, 1)

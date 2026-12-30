@@ -262,6 +262,12 @@ gaps of the same kind. For load see A49.
 - What the handicaps cost lowers the attack and its time, not its
   power.
 
+**No feet cost a swordsman nothing against an equal (step 50).** Feet
+lower footwork and running, and one with none left cannot move. An
+attack or a defence is as good as on two feet, and two swords want the
+same distance, see the results of step 50. A wizard can name other
+skills on the feet.
+
 **B43. A natural weapon takes no wear (review).** Since step 49 a
 natural weapon is held by the part it is on, for grip and for the
 opening after a parry. Wear is still left out: a punch that lands wears
@@ -304,6 +310,9 @@ that hang must be done before the server is wired.
 - A reuse below 0 is not refused when a skill is configured, and with
   work that is not a whole number of seconds it stores a skill that is
   not a number.
+- A body type with an empty retreat setting leaves a fight at once:
+  with a distance of 0 everybody is far enough away, and with a stride
+  of 0 one who backs away wants the distance they have.
 - A body with a healing challenge and no heal time never heals, and
   with no wound duration no wound opens (read from the code).
 
@@ -384,6 +393,12 @@ at each event. Either a server does the same, or the engine settles a
 body whenever it reads it, which needs write access for what is now a
 read.
 
+**Bleeding to death is not an event.** The engine cannot say when a
+body will bleed out, so whoever runs the fight only finds out when
+something else happens. In the simulator two who cannot move and
+cannot reach each other end with no result, though one may be bleeding
+to death. A server needs the time for its queue.
+
 **A12. Set values and filled-in values share one struct (review).** An
 attack holds what a wizard writes next to what the kit overwrites for the
 fighter, and the comments that say which is which are incomplete. A stance
@@ -417,7 +432,8 @@ before the script functions are built.
 **What a server stores.** It stores body and damage types but no
 weapon types, so bare hands have no attack there, and it copies the
 built-in types into storage once, so later improvements never reach an
-existing server: its person has no dodge and no effort. Stored settings
+existing server: its person has no dodge, no effort and no part that
+carries it. Only the test setup is such a server today. Stored settings
 with the old reach and penalties per metre are ignored when read; no
 server has any yet.
 

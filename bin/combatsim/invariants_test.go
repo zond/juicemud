@@ -1048,17 +1048,154 @@ func TestThoseWithoutFootworkWalkUpAndFight(t *testing.T) {
 	}
 }
 
-// A body that cannot back out of a fight stands when it would flee.
-func TestOneWhoCannotRetreatStands(t *testing.T) {
-	sc := scenario{A: with(person("A", 10), fleer), B: person("B", 10)}
+// A body without retreat skills backs out like any other, and rolls for
+// it at level 0.
+func TestOneWithoutRetreatSkillsStrugglesToGetAway(t *testing.T) {
+	// At 1.5 m the pursuer wants to be nearer and the one fleeing further.
+	sc := scenario{A: with(person("A", 10), fleer), B: person("B", 10), Start: 1.5}
 	b := reshaped(sc, func(body *structs.BodyConfig) { body.Retreat.Skills = nil })
 	b.plan()
 	a, pursuer := b.teams[0][0], b.teams[1][0]
-	if got := b.line[a.object.Unsafe.ID]; got.Speed != 0 || !a.look.IsZero() {
-		t.Errorf("one who cannot retreat moves: %+v, to be looked at %v", got, a.look)
+	if a.look.IsZero() || !a.look.Equal(pursuer.look) {
+		t.Errorf("one without retreat skills, in reach of the pursuer, is to be looked at %v and the pursuer %v, want one time for the pair", a.look, pursuer.look)
 	}
-	if got := b.line[pursuer.object.Unsafe.ID]; got.Speed == 0 {
-		t.Errorf("the pursuer of one who stands does not come: %+v", got)
+	if got := pursuer.object.Unsafe.Skills["footwork"]; got.LastUsedAt == 0 {
+		t.Errorf("no footwork was rolled against one who backs away without retreat skills")
+	}
+	if got := a.object.Unsafe.Skills["footwork"]; got.LastUsedAt != 0 {
+		t.Errorf("one without retreat skills rolled footwork to back away: %+v", got)
+	}
+}
+
+// noFeet disables both feet: nothing carries the body.
+func noFeet(s *side) { s.Hurt = map[string]float32{"leftFoot": 100, "rightFoot": 100} }
+
+// One who cannot move stands, and whoever fights them picks the distance.
+func TestOneWithoutFeetStandsAndTheOpponentPicksTheDistance(t *testing.T) {
+	b := mustered(t, scenario{A: person("A", 10), B: with(person("B", 10), noFeet)})
+	a, rooted := b.teams[0][0], b.teams[1][0]
+	if rooted.object.Mobile(b.ctx) {
+		t.Fatalf("one with both feet disabled can move")
+	}
+	if got := b.line[rooted.object.Unsafe.ID]; got.Speed != 0 {
+		t.Errorf("one without feet moves: %+v", got)
+	}
+	place := b.line[a.object.Unsafe.ID]
+	if place.Speed == 0 || place.Until.IsZero() {
+		t.Fatalf("the opponent of one without feet does not come: %+v", place)
+	}
+	b.ctx.now = place.Until
+	if got, want := b.distance(a, rooted), a.attacks[a.main].Distance; math.Abs(got-want) > 1e-3 {
+		t.Errorf("the opponent of one without feet stops %v m off, want their best distance, %v", got, want)
+	}
+	for n := range 30 {
+		b := muster(scenario{A: person("A", 10), B: with(person("B", 10), noFeet)}, rand.New(rand.NewPCG(1, uint64(n))), io.Discard)
+		was := b.line[b.teams[1][0].object.Unsafe.ID].At
+		fighters := []*fighter{b.teams[0][0], b.teams[1][0]}
+		b.run()
+		if got := fighters[1].at; got != was {
+			t.Errorf("fight %d: one without feet went from %v to %v", n, was, got)
+		}
+		for _, f := range fighters {
+			if got := f.object.Unsafe.Skills["footwork"]; got.LastUsedAt != 0 {
+				t.Errorf("fight %d: %s rolled footwork in a fight with one who cannot move", n, f.Name)
+			}
+		}
+		if b.result.Attacks == 0 {
+			t.Errorf("fight %d: nobody attacked", n)
+		}
+	}
+}
+
+// One who cannot move cannot flee.
+func TestOneWithoutFeetDoesNotGetAway(t *testing.T) {
+	escaped := func(change func(*side)) (n int) {
+		for seed := range 60 {
+			b := muster(scenario{A: with(with(person("A", 10), fleer), change), B: person("B", 10)}, rand.New(rand.NewPCG(1, uint64(seed))), io.Discard)
+			b.run()
+			n += b.escaped[0]
+		}
+		return n
+	}
+	if got := escaped(func(*side) {}); got < 20 {
+		t.Fatalf("%d of 60 with feet get away from a sword, want many: the test shows nothing", got)
+	}
+	if got := escaped(noFeet); got != 0 {
+		t.Errorf("%d of 60 without feet get away from a sword, want none", got)
+	}
+}
+
+// lame disables both of a fighter's feet in the middle of a fight.
+func lame(f *fighter) {
+	f.object.Unsafe.BodyParts = map[string]structs.BodyPartState{"leftFoot": {Damage: 100}, "rightFoot": {Damage: 100}}
+}
+
+// One who can no longer move is stopped when it happens, not when their
+// time to be looked at comes: nothing else about what they want changed.
+func TestOneWhoLosesTheirFeetOnTheWayStopsAtOnce(t *testing.T) {
+	b := mustered(t, scenario{A: person("A", 10), B: person("B", 10), Start: 30})
+	a := b.teams[0][0]
+	if got := b.line[a.object.Unsafe.ID]; got.Speed == 0 {
+		t.Fatalf("a swordsman 30 m from their target stands: %+v", got)
+	}
+	b.ctx.now = b.ctx.now.Add(50 * time.Millisecond)
+	if !b.ctx.now.Before(a.look) {
+		t.Fatalf("the swordsman is due to be looked at already: the test shows nothing")
+	}
+	lame(a)
+	b.plan()
+	if got := b.line[a.object.Unsafe.ID]; got.Speed != 0 {
+		t.Errorf("one who lost both feet 50 ms ago still moves: %+v", got)
+	}
+}
+
+// One who flees and can no longer move flees no longer: they stand and
+// fight on.
+func TestOneWhoFleesAndLosesTheirFeetFightsOn(t *testing.T) {
+	b := mustered(t, scenario{A: with(person("A", 10), fleer), B: person("B", 10)})
+	a := b.teams[0][0]
+	if got := b.line[a.object.Unsafe.ID]; !a.fleeing || got.Speed == 0 || len(a.attacks) != 0 {
+		t.Fatalf("one who flees: fleeing %v, moving %+v, %d attacks", a.fleeing, got, len(a.attacks))
+	}
+	b.ctx.now = b.ctx.now.Add(50 * time.Millisecond)
+	lame(a)
+	b.plan()
+	if got := b.line[a.object.Unsafe.ID]; got.Speed != 0 {
+		t.Errorf("one who fled and lost both feet still moves: %+v", got)
+	}
+	if a.fleeing || len(a.attacks) == 0 {
+		t.Errorf("one who fled and lost both feet: fleeing %v, %d attacks, want to fight on", a.fleeing, len(a.attacks))
+	}
+}
+
+// One who cannot move does not leave a fight, however far off everybody
+// is, and strikes at whoever comes into reach.
+func TestOneWithoutFeetWhoWouldFleeStaysAndStrikesBack(t *testing.T) {
+	rooted := with(with(person("A", 10), fleer), noFeet)
+	struck := 0
+	for seed := range 20 {
+		b := muster(scenario{A: rooted, B: person("B", 10), Start: 25}, rand.New(rand.NewPCG(1, uint64(seed))), io.Discard)
+		a := b.teams[0][0]
+		b.run()
+		if b.escaped[0] != 0 {
+			t.Errorf("fight %d: one without feet got away from an opponent 25 m off", seed)
+		}
+		if got := a.object.Unsafe.Skills["sword"]; got.LastUsedAt != 0 {
+			struck++
+		}
+		if b.result.Winner == "" {
+			t.Errorf("fight %d: no winner after %v", seed, b.result.Duration)
+		}
+	}
+	// Not all: the opponent comes in as they like, and may fell them
+	// with the first blow.
+	if struck < 15 {
+		t.Errorf("one without feet struck at the opponent who came in %d of 20 fights, want nearly all", struck)
+	}
+	b := muster(scenario{A: rooted, B: with(with(person("B", 10), fleer), noFeet), Start: 25}, rand.New(rand.NewPCG(1, 1)), io.Discard)
+	b.run()
+	if b.escaped[0] != 0 || b.escaped[1] != 0 || b.result.Winner != "" || b.result.Duration != fightLimit {
+		t.Errorf("two without feet, 25 m apart: %v and %v got away, winner %q after %v, want no result", b.escaped[0], b.escaped[1], b.result.Winner, b.result.Duration)
 	}
 }
 

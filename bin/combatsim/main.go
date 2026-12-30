@@ -85,7 +85,7 @@ type side struct {
 func (f *fighter) footing(ctx *simContext, opponent *fighter, distance float64) (footing structs.Footing, moves bool) {
 	footing.Reach = opponent.reach(ctx)
 	if f.fleeing {
-		footing, moves = f.object.Retreating(ctx, distance, footing.Reach)
+		footing, moves = f.object.Retreating(ctx, distance, footing.Reach), true
 	} else if attack, found := f.attacks[f.main]; found {
 		footing.Skills, footing.Distance = f.object.Footing(ctx, attack.Distance).Skills, attack.Distance
 		// One whose attack is spoilt by moving stands still while the
@@ -94,6 +94,9 @@ func (f *fighter) footing(ctx *simContext, opponent *fighter, distance float64) 
 		// attack's best distance, and then backs away.
 		moves = attack.MovePenalty <= 0 || !attack.Reaches(ctx, distance) || f.Kites && distance < structs.Within(attack.Distance, distance)
 	}
+	// In the wish, so that one who can no longer move is stopped at once
+	// and not when their time for it comes.
+	moves = moves && f.object.Mobile(ctx)
 	footing.Effort = f.defences.Effort
 	return footing, moves
 }
@@ -119,7 +122,8 @@ func (f *fighter) ready(ctx *simContext, enemies []*fighter) {
 	f.attacks = map[string]structs.Attack{}
 	candidates := worthAttacking(ctx, enemies)
 	awake := !f.object.Unconscious(ctx)
-	f.fleeing = awake && (f.fleeing || f.object.Unsafe.Health <= f.FleeAt*f.Health)
+	// One who cannot move cannot flee, and fights on where they are.
+	f.fleeing = f.object.Mobile(ctx) && (f.fleeing || f.object.Unsafe.Health <= f.FleeAt*f.Health)
 	switch {
 	case f.fleeing:
 		f.kit(ctx, candidates)
@@ -280,7 +284,7 @@ type fighter struct {
 	// team is 0 for A and 1 for B, and slot the fighter's number in it.
 	team, slot int
 	// fleeing is whether the fighter is backing out of the fight. One who
-	// has started does not stop.
+	// has started goes on for as long as they can move.
 	fleeing bool
 }
 
