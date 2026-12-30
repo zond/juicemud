@@ -138,16 +138,18 @@ func (m mover) velocity(act *Action, distance, goal float64, rng *rand.Rand) flo
 // follow rolls how fast the mover goes along the line when nothing is in
 // their way and the other moves at speed: towards the distance they
 // want, or if they have it, with the other as far as they are quick
-// enough.
+// enough. One who flees keeps away from one who comes at them so, and
+// does not go after one who leaves.
 func (m mover) follow(act *Action, distance, speed float64, rng *rand.Rand) float64 {
 	if m.Distance != distance {
 		return m.velocity(act, distance, m.Distance, rng)
 	}
-	if speed == 0 {
+	// The other comes towards the mover if they go the mover's way.
+	coming := speed*m.away > 0
+	if speed == 0 || m.Flees && !coming {
 		return 0
 	}
-	// The other comes towards the mover if they go the mover's way.
-	limit := m.pace(act, speed*m.away > 0, rng)
+	limit := m.pace(act, coming, rng)
 	return max(-limit, min(limit, speed))
 }
 

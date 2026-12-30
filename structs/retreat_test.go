@@ -63,13 +63,17 @@ func TestRetreatingBacksOffInReachAndRunsOutOfIt(t *testing.T) {
 	if made := (Footing{Distance: 20}); made.Turned(30) {
 		t.Errorf("one who does not flee has turned")
 	}
-	// Nobody is pressed by one with no weapon to hand, or with a bow:
-	// the margin is all there is to run.
-	if got = human().Retreating(ctx, 1, 0, margin); !got.Turned(1) || got.Distance != margin || Clear(1, 0, margin) {
-		t.Errorf("a person 1 m from no weapon retreats with %+v, clear %v; want turned, for %v m", got, Clear(1, 0, margin), margin)
+	// One with no weapon to hand, or with a bow, holds nobody: the
+	// fighter is clear of them anywhere, has turned, and wants them
+	// where they are, whatever the margin.
+	for _, distance := range []float64{0, 1, margin - 1, margin, 3000} {
+		got = human().Retreating(ctx, distance, 0, margin)
+		if !got.Flees || !got.Turned(distance) || got.Distance != distance || !Clear(distance, 0, margin) {
+			t.Errorf("a person %v m from no weapon retreats with %+v, clear %v; want turned, to stay that far, and clear", distance, got, Clear(distance, 0, margin))
+		}
 	}
-	if !Clear(margin, 0, margin) || !Clear(0, 0, 0) {
-		t.Errorf("from no weapon, clear at the margin: %v, and with no margin at no distance: %v", Clear(margin, 0, margin), Clear(0, 0, 0))
+	if !Clear(0, 0, 0) {
+		t.Errorf("from no weapon and with no margin, one is not clear at no distance")
 	}
 	// With no margin, out of reach is enough.
 	if got = human().Retreating(ctx, 1.6, reach, 0); !Clear(1.6, reach, 0) || got.Distance != 1.6 {
@@ -273,6 +277,32 @@ func TestOneWhoBacksOffInReachKeepsNobodyOff(t *testing.T) {
 		}
 		if got := sound(t, ctx, line, look, look.Sub(ctx.Now())); !near(got, 2) {
 			t.Errorf("runner first %v: the two are looked at again %v m apart, want the 2 m the stride won", runnerFirst, got)
+		}
+	}
+}
+
+// One who is clear of an opponent wants them no nearer. They do not go
+// after one who leaves, and keep away from one who comes.
+func TestOneWhoIsClearDoesNotFollow(t *testing.T) {
+	for name, c := range map[string]struct {
+		wanted, runner, chaser float64
+	}{
+		"an opponent who backs off": {42, 0, -8 * 0.7},
+		"an opponent who comes":     {1, 8, 8},
+	} {
+		ctx, runner, chaser, line := flight(t)
+		line["h"] = Place{At: 30, Far: true}
+		after := chaser.Footing(ctx, c.wanted)
+		away := runner.Retreating(ctx, 30, 1.5, 20)
+		if !Clear(30, 1.5, 20) || away.Distance != 30 {
+			t.Fatalf("one 30 m from a weapon that reaches 1.5 m, with a margin of 20, wants %v m", away.Distance)
+		}
+		line.Move(Act(ctx), runner, chaser, away, &after, fixedRng(t))
+		if got := line["h"].Speed; !near(got, c.runner) {
+			t.Errorf("%s: one who is clear of them goes at %v m/s, want %v", name, got, c.runner)
+		}
+		if got := line["chaser"].Speed; !near(got, c.chaser) {
+			t.Errorf("%s: they go at %v m/s, want %v", name, got, c.chaser)
 		}
 	}
 }

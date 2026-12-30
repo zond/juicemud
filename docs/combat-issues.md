@@ -128,19 +128,15 @@ one would stop the passing. One roll for a whole side is not proposed:
 pairwise struggles keep who is good at what. Whether one line is
 enough for many against many is open. To do after disengaging.
 
-**One who flees between opponents on both sides never gets clear
+**One who flees between hand weapons on both sides never gets clear
 (review, step 53).** They run from the nearest pursuer they are not
-clear of. Past the midpoint the other is nearest, and they turn round.
-Between two standing archers 30 m apart nobody of 200 gets away, where
-all do from two archers on one side; between two swordsmen without
-feet 30 to 43 m apart one runs to and fro to the 30 minute limit. No
+clear of. Past the midpoint the other is nearest, and they turn round:
+between two swordsmen without feet 30 to 43 m apart one runs to and
+fro to the 30 minute limit, though neither sword reaches them. No
 simulated fight has it, since all who attack one fighter join from one
-side, but a server can place fighters behind somebody. Two questions:
-should one who is aimed at with missiles only be clear of that
-opponent at any distance, since a missile holds nobody; and should one
-who flees keep their direction until clear. The margin stands for the
-way to an exit, which is a place in the room and not a distance from
-an opponent, so both may wait for rooms.
+side, but a server can place fighters behind somebody. The margin
+stands for the way to an exit, which is a place in the room and not a
+distance from an opponent. To settle with surrounding and rooms.
 
 **Cover is not modelled (idea).** A missile holds nobody in place, so
 one under arrows just leaves. Something to stay behind would give a

@@ -564,20 +564,24 @@ func (o *Object) Footing(ctx Context, distance float64) Footing {
 // fight, from an opponent now at distance whose weapon has the given
 // reach, see Attack.Reach. Inside the reach it backs away, and wants the
 // opponent one stride further off than they are. Out of reach it turns
-// and runs until it is margin metres beyond the reach, and never towards
-// the opponent. The margin is how much room whoever runs the fight wants
-// between the two before the object is free to go, see Clear. The reach
-// is 0 for an opponent who flees too: they keep nobody off. It does not
-// say whether the object can move, see Object.Mobile: one that cannot
-// does not get away.
+// and runs until it is margin metres beyond the reach. Clear of the
+// opponent, see Clear, it wants them no nearer than they are. The margin is how
+// much room whoever runs the fight wants between the two before the
+// object is free to go. The reach is 0 for an opponent who aims no
+// weapon in the hand at the object, or flees too: they hold nobody. It
+// does not say whether the object can move, see Object.Mobile: one that
+// cannot does not get away.
 func (o *Object) Retreating(ctx Context, distance, reach, margin float64) Footing {
 	cfg, _ := o.bodyConfig(ctx)
 	footing := Footing{Skills: cfg.Retreat.Skills, Reach: reach, Flees: true}
 	alike(distance, &footing)
-	if footing.pressed(distance) {
+	switch {
+	case footing.pressed(distance):
 		footing.Distance = distance + cfg.Retreat.Stride
-	} else {
-		footing.Distance = max(distance, Within(reach+margin, distance))
+	case Clear(distance, reach, margin):
+		footing.Distance = distance
+	default:
+		footing.Distance = Within(reach+margin, distance)
 	}
 	return footing
 }
@@ -618,10 +622,12 @@ func (f Footing) Turned(distance float64) bool {
 // Clear says one who flees is free to go as far as one opponent is
 // concerned, who is now at distance and whose weapon has the given
 // reach: out of the reach and margin metres beyond, see
-// Object.Retreating. Whoever runs the fight asks it of everyone who aims
-// at the fighter, and has them run from one they are not clear of.
+// Object.Retreating. An opponent with no reach holds nobody, as one who
+// only shoots: the fighter is clear of them anywhere. Whoever runs the
+// fight asks it of everyone who aims at the fighter, and has them run
+// from one they are not clear of.
 func Clear(distance, reach, margin float64) bool {
-	return !Footing{Reach: Within(reach, distance)}.pressed(distance) && distance >= Within(reach+margin, distance)
+	return reach <= 0 || distance > Within(reach, distance) && distance >= Within(reach+margin, distance)
 }
 
 // Speed is how fast bodies move under their own power. It is one server

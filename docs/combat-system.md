@@ -427,8 +427,8 @@ distance and a long reach. Three things on the attack set it apart, and
 each can be used alone:
 
 - **It is a missile.** It presses nobody, so an opponent simply runs at
-  it, see [Distance](#distance), or runs from it: an archer holds
-  nobody in a fight, and can only shoot at their back. A parry of it
+  it, see [Distance](#distance), or [leaves](#fleeing): an archer
+  holds nobody in a fight, and can only shoot at their back. A parry of it
   [opens](#phases) nobody, and warding it off is at most a second of
   [work](#effort).
 - **It is worse on the move.** The attack loses a number of levels for
@@ -1023,14 +1023,15 @@ aimed at them, where they are [pressed](#distance), and then on by a
 *margin* that whoever runs the fight asks for. A [missile](#missiles)
 presses nobody: one under arrows can leave, and is shot at on the way.
 They are *clear* of an opponent when they are the margin beyond the
-reach of the hand weapons that opponent aims at them, or the margin
-from the opponent if they aim only missiles. They are *free to go*
+reach of the hand weapons that opponent aims at them, and at any
+distance if the opponent aims only missiles. They are *free to go*
 when they are clear of everyone who aims at them. The engine says whether they are clear of an
 opponent. What happens then is for scripts: they take an exit, or
 run on. Planned for the wiring: trying to leave a room in a fight is
 fleeing, the margin comes from the room, and the exit is taken when
 the fighter is clear of everyone. The simulation has no rooms and asks
-for 20 metres. One who [cannot move](#distance) does not get away: in
+for 20 metres. From archers alone it lets one go at once, so it shows
+nothing of a flight under arrows. One who [cannot move](#distance) does not get away: in
 the simulation they fight on where they are.
 
 One who flees [moves](#distance) like anybody else, for the nearest
@@ -1043,8 +1044,9 @@ away from one pursuer is a step towards any on the other side.
   against the pursuer's footwork, at level 0 if it names none.
 - Out of reach they turn and run. It is then a race: both roll their
   speed, and the one fleeing is not slowed as one who backs away is.
-  They run until they are the margin beyond the reach, and never
-  towards a pursuer who is already further off.
+  They run until they are the margin beyond the reach. Clear of a
+  pursuer, they keep away from one who comes at them and do not go
+  after one who leaves.
 
 A pursuer takes part only if the one fleeing is their target.
 
@@ -3622,9 +3624,9 @@ distance. 2,000 fights each.
   2,000, and "flee: from two swords" by 0.01 limbs lost a fight. One
   who is clear of a pursuer no longer runs on from them, as they did
   since step 52, and runs from the nearest they are not clear of.
-- A bow holds nobody, so one who flees from an archer is free to go
-  20 m off, where since the change after step 52 it took 80 m. No
-  simulated fight has that.
+- A bow holds nobody, so one who flees from an archer no longer has
+  to get 80 m off, as since the change after step 52. No simulated
+  fight has that.
 
 After the review for accepting the step, two things went from the
 simulator: a look of its own at the distance where one who flees is
@@ -3632,3 +3634,9 @@ clear, which the engine's movement already gives, and old targets of
 parts that no longer attack, which had counted as aiming at one who
 flees. Three flee fights against several swords moved by 0.1 or less
 in side columns; wins and escapes did not move.
+
+Last, one who flees is clear of an opponent who aims only missiles at
+any distance, where it took the margin from them: between two archers
+30 m apart nobody of 200 had got away, turning round at the midpoint
+each time. No simulated fight has one who flees from a bow, and no row
+moved.
