@@ -74,6 +74,7 @@ Computes the mean effective level for a set of skills. **Must be called immediat
 For each skill:
 1. **Forget**: Apply forgetting formula and **persist the lowered value to Practical**
 2. **Recharge**: Fold recharge penalty into effective: `effective = Practical + 10 * log10(rechargeCoeff)`
+3. **Modifiers**: Add the skill's [modifiers](#skill-modifiers)
 
 Returns the arithmetic mean of all effective values (equivalent to geometric mean in power-space, ensuring skills 10+30 ≡ skills 20+20).
 
@@ -522,7 +523,7 @@ This enables:
 
 **Skill level 0**: Produces rolls in `Uniform(0, 10^0) = Uniform(0, 1)`. Still functional, just very weak.
 
-**Negative effective** (due to extreme recharge penalty): Possible if `rechargeCoeff` is very low. For example, `Practical = 10` and `rechargeCoeff = 0.001` gives `effective = 10 + 10*log10(0.001) = 10 - 30 = -20`. This produces rolls in `Uniform(0, 10^(-2)) = Uniform(0, 0.01)`. Very weak but still functional due to `MinValue` floor.
+**Negative effective** (due to extreme recharge penalty or a [modifier](#skill-modifiers)): Possible if `rechargeCoeff` is very low or a modifier takes off more levels than the skill has. For example, `Practical = 10` and `rechargeCoeff = 0.001` gives `effective = 10 + 10*log10(0.001) = 10 - 30 = -20`. This produces rolls in `Uniform(0, 10^(-2)) = Uniform(0, 0.01)`. Very weak but still functional due to `MinValue` floor.
 
 ## Design Rationale
 

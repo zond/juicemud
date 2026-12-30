@@ -362,9 +362,9 @@ type Lameness struct {
 // DefaultLameness returns the lameness of a server that has set none. A
 // useless foot of two halves a footwork or dodge roll. Speed is
 // stretched over more levels, see CombatRules.Stretch, so running needs
-// a larger number: the same foot leaves 71% of the speed.
+// a larger number, which halves the speed for the same foot.
 func DefaultLameness() Lameness {
-	return Lameness{Skills: map[string]float64{"footwork": 6, "dodge": 6, "running": 30}}
+	return Lameness{Skills: map[string]float64{"footwork": 6, "dodge": 6, "running": 60}}
 }
 
 // DefaultDamageTypes returns the built-in damage type configurations.

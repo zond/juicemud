@@ -43,7 +43,7 @@ type Attack struct {
 	Sparing float64
 	// Penalty is how many levels the attack roll, the speed roll, the
 	// power roll and the aim roll lose to how the weapon is held, such as
-	// a two-handed sword in one hand.
+	// a two-handed sword in one hand, and to hurt legs.
 	Penalty float64
 	// Stance is the stance the attacker fights in.
 	Stance Stance
@@ -705,8 +705,9 @@ func (a *Attack) offDistance(rules CombatRules, distance float64) float64 {
 }
 
 // power rolls the weight behind a blow that got through, and returns what
-// its damage is multiplied by. What the weapon loses in too few hands
-// comes off the roll, as it does off every roll made with the weapon.
+// its damage is multiplied by. What the weapon loses in too few hands and
+// on hurt legs comes off the roll, as it does off every roll made with the
+// weapon.
 func (a *Attack) power(ctx Context, attacker *Object, targetID string, rng *rand.Rand) float64 {
 	if len(a.Power) == 0 {
 		return 1

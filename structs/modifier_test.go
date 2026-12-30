@@ -8,23 +8,21 @@ import (
 
 var feet = map[string]bool{"footwork": true}
 
-func TestEffectiveSkillsAreLoweredByHurtParts(t *testing.T) {
+// How much use a part gives goes by the worst hurt part from it up to
+// the root. The shares of use lost are in lameness_test.go.
+func TestAPartWorksAsWellAsTheWorstPartAboveIt(t *testing.T) {
 	ctx := kitContext()
 	for _, c := range []struct {
 		name  string
 		parts map[string]BodyPartState
 		want  float64
 	}{
-		{"whole", nil, 20},
-		{"a disabled foot", map[string]BodyPartState{"leftFoot": {Damage: 10}}, 17},
 		// The foot is whole, but the leg above it does not work.
 		{"a disabled leg", map[string]BodyPartState{"leftLeg": {Damage: 30}}, 17},
-		{"a lost leg and a disabled foot", map[string]BodyPartState{"leftLeg": {Severed: true}, "rightFoot": {Damage: 10}}, 14},
-		{"a disabled arm", map[string]BodyPartState{"leftArm": {Damage: 20}}, 20},
-		{"a foot at half health", map[string]BodyPartState{"leftFoot": {Damage: 5}}, 18.5},
 		{"a leg at half health", map[string]BodyPartState{"leftLeg": {Damage: 15}}, 18.5},
 		// The worst hurt part on the way up counts, not the sum.
 		{"a leg at half health and its foot less hurt", map[string]BodyPartState{"leftLeg": {Damage: 15}, "leftFoot": {Damage: 2}}, 18.5},
+		{"a foot at half health and its leg less hurt", map[string]BodyPartState{"leftLeg": {Damage: 6}, "leftFoot": {Damage: 5}}, 18.5},
 		// Wounds to the root do not lame anybody.
 		{"a hurt torso", map[string]BodyPartState{"torso": {Damage: 25}}, 20},
 	} {
@@ -36,6 +34,45 @@ func TestEffectiveSkillsAreLoweredByHurtParts(t *testing.T) {
 		}
 		if got := who.Unsafe.Skills["footwork"].Practical; got != 20 {
 			t.Errorf("%s: the skill itself changed to %v", c.name, got)
+		}
+	}
+}
+
+func TestAPartLowersTheSkillsItListsByTheUseItHasLost(t *testing.T) {
+	ctx := kitContext()
+	fingers := map[string]float64{"lockpicking": -4}
+	ctx.ServerConfig().SetBodyConfig("thief", BodyConfig{Parts: map[string]BodyPartConfig{
+		"body":      {HealthFraction: 1, HitWeight: 1, Impairs: map[string]float64{"lockpicking": -10}},
+		"leftArm":   {Parent: "body", HealthFraction: 0.2, HitWeight: 1},
+		"leftHand":  {Parent: "leftArm", HealthFraction: 0.1, HitWeight: 1, Impairs: fingers},
+		"rightHand": {Parent: "body", HealthFraction: 0.1, HitWeight: 1, Impairs: fingers},
+	}})
+	for _, c := range []struct {
+		name  string
+		parts map[string]BodyPartState
+		want  float64
+	}{
+		{"whole", nil, 20},
+		{"a hand at half health", map[string]BodyPartState{"leftHand": {Damage: 5}}, 18},
+		{"a useless hand", map[string]BodyPartState{"leftHand": {Damage: 10}}, 16},
+		{"a hand cut off", map[string]BodyPartState{"leftHand": {Severed: true}}, 16},
+		// The hand is whole, but the arm above it does not work.
+		{"a useless arm", map[string]BodyPartState{"leftArm": {Damage: 20}}, 16},
+		// The worst hurt part on the way up counts, not the sum.
+		{"an arm at half health and its hand less hurt", map[string]BodyPartState{"leftArm": {Damage: 10}, "leftHand": {Damage: 2}}, 18},
+		// Each part that lists the skill lowers it.
+		{"a useless hand and the other at half health", map[string]BodyPartState{"leftHand": {Damage: 10}, "rightHand": {Damage: 5}}, 14},
+		{"both hands useless", map[string]BodyPartState{"leftHand": {Damage: 10}, "rightHand": {Damage: 10}}, 12},
+		// Wounds to the root count through the body's health, not here.
+		{"a hurt body", map[string]BodyPartState{"body": {Damage: 50}}, 20},
+	} {
+		who := fighter("thief", 100, map[string]float32{"lockpicking": 20, "sword": 20})
+		who.Unsafe.BodyConfigID, who.Unsafe.BodyParts = "thief", c.parts
+		if got := level(ctx, who, "lockpicking"); !near(got, c.want) {
+			t.Errorf("%s: lockpicking at %v, want %v", c.name, got, c.want)
+		}
+		if got := level(ctx, who, "sword"); !near(got, 20) {
+			t.Errorf("%s: a skill no part lists at %v, want 20", c.name, got)
 		}
 	}
 }

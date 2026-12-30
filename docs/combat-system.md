@@ -96,7 +96,7 @@ Three things recur below.
   others. See [skill modifiers](skill-system.md#skill-modifiers). A *roll
   modifier* is narrow: it changes only the rolls of the actions it is
   about, and is not averaged with anything. Distance, a weapon in too few
-  hands, damaged gear, a stance, the defence penalty, what a weapon
+  hands or on [hurt legs](#hurt-legs), damaged gear, a stance, the defence penalty, what a weapon
   takes off the defences against it, moving before a shot, what effort,
   handicaps, aiming and protecting cost, and the opening after a parry
   are of this kind. The narrow kind is
@@ -582,7 +582,8 @@ even roll gives the damage as above. Ten levels better give 78% more,
 with 40 levels for ten times. That is steeper than for speed, because
 hitting counts for much more than hitting hard: at the 100 of speed,
 strength was hardly worth training. What a weapon loses
-[in too few hands](#holding) comes off this roll too. An attack that
+[in too few hands](#holding) or on [hurt legs](#hurt-legs) comes off
+this roll too. An attack that
 names no power skills rolls nothing.
 
 ### Critical hits
@@ -625,7 +626,8 @@ and slow to bring back, so the pace sets both:
   begins, against its [handling level](#weapons), and the result
   [stretches](#rolls) the time: ten levels better is 21% sooner, ten
   worse 26% later. What the attack's [handicaps](#targets) cost, and
-  the penalty for [too few hands](#holding), come off the roll first.
+  the penalties for [too few hands](#holding) and
+  [hurt legs](#hurt-legs), come off the roll first.
   What the handicaps cost is kept for the blow, and comes off its
   attack roll too when it lands. So is what its [effort](#effort)
   roll costs.
@@ -712,13 +714,15 @@ Two things are lowered by that share:
 
 - **Movement skills.** One server setting lists the skills that need
   moving about, each with the levels it loses when all is lost. The
-  built-in list is footwork 6, dodge 6 and running 30. Three levels
+  built-in list is footwork 6, dodge 6 and running 60. Three levels
   halve a roll, so one useless foot halves a person's footwork and
-  dodge. Speed is [stretched](#distance) over more levels, and the
-  same foot leaves 71% of it. The lowering is a
-  [skill modifier](skill-system.md#skill-modifiers), so it holds
-  outside fights too: a wizard adds sneaking or climbing to the list
-  and a lame character is worse at them wherever they are rolled.
+  dodge. Speed is [stretched](#distance) over more levels, so running
+  needs the larger number for the same foot to halve it. The lowering
+  is a [skill modifier](skill-system.md#skill-modifiers), so it holds
+  outside fights too: with sneaking or climbing on the list a lame
+  character is worse at them wherever they are rolled. No script
+  function for the list is planned yet, see A28 in the
+  [issues](combat-issues.md).
 - **Weapons.** A weapon type has a penalty for hurt legs, in levels
   when all is lost. Every roll with the weapon loses it, like the
   penalty for a [missing hand](#holding). A dagger, which is all
@@ -1222,7 +1226,8 @@ Each is rolled once per attack: aim by the attacker, with skills named by
 the attack against its [handling level](#weapons), and protect by the
 defender, with a challenge named by the body type. Either is rolled at
 its level plus the strength, so a harder try is harder to pull off. A
-weapon in [too few hands](#holding) adds its penalty to the aim's level.
+weapon in [too few hands](#holding) or on [hurt legs](#hurt-legs) adds
+its penalty to the aim's level.
 An attack can write an aim level of its own on top, for a weapon that is
 harder to place than to swing.
 
@@ -1348,7 +1353,7 @@ line on what its simulation showed and what changed because of it, under
 | 48 | One who flees keeps the pursuer they run from until their movement is next due | Is footwork still rolled over and over against several? What does it do to fleeing from several? | accepted |
 | 49 | A natural weapon is held by the part it is on: a hurt hand punches worse, and a parried fist parries worse | Do fist fights change? Does a hurt hand show? | accepted |
 | 50 | A body moves on the parts that carry it: without one that works it stands, rolls no footwork and cannot flee | Does anything change for fighters with feet? Does a fighter with no feet left stand? | accepted |
-| 51 | Hurt legs: one list of movement skills for the server and a penalty on each weapon type, both by the share of the carrying parts that is lost | Does a fighter on hurt feet lose more? Do healthy fights stay as they were? | simulated |
+| 51 | Hurt legs: one list of movement skills for the server and a penalty on each weapon type, both by the share of the carrying parts that is lost | Does a fighter on hurt feet lose more? Do healthy fights stay as they were? | accepted |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -1365,9 +1370,10 @@ line on what its simulation showed and what changed because of it, under
   wound levels and the other [body moments](#body-moments) have no events
   yet: that is the last step, the server wiring.
 - `structs/combatconfig.go` has the body types, damage types, weapon
-  types and combat rules, with one weapon type built in, `fist`. The
-  speed roll is in `structs/attack.go`, and its setting is read and
-  set in `structs/serverconfig.go`.
+  types, combat rules and the movement skills that
+  [hurt legs](#hurt-legs) lower, with one weapon type built in, `fist`.
+  The speed roll is in `structs/attack.go`. Its setting and the
+  movement skills are read and set in `structs/serverconfig.go`.
 - `structs/kit.go` works out a fighter's attacks, parry, dodge and block
   from their body, what their parts hold and whom each part is aimed at, with the
   handicaps for multi wielding and multi targeting. An object can store its
@@ -3504,7 +3510,7 @@ each.
 ### Step 51: hurt legs
 
 The feet of the built-in person no longer list skills. The server lists
-movement skills, footwork 6, dodge 6 and running 30, and each test
+movement skills, footwork 6, dodge 6 and running 60, and each test
 weapon has a penalty for hurt legs: 1.5 for the swords, spears and the
 shield, 2.25 for the daggers and 0.75 for the bow. The built-in fist
 has 2.25. 2,000 fights each, A wins.
@@ -3512,20 +3518,20 @@ has 2.25. 2,000 fights each, A wins.
 | Fight | Before | Now |
 |---|---|---|
 | Sword against sword | 49.1% | 50.6% |
-| Spear against sword | 70.2% | 70.3% |
-| Dagger against sword | 15.4% | 16.7% |
-| Sword on one foot against sword | 49.4% | 26.3% |
+| Spear against sword | 70.2% | 70.1% |
+| Dagger against sword | 15.4% | 16.8% |
+| Sword on one foot against sword | 49.4% | 26.4% |
 | Sword on no feet against sword | 48.8% | 12.4% |
 | Sword with no penalty for hurt legs, on no feet, against sword | | 38.3% |
-| Spear on one foot against sword | 14.4% | 9.9% |
+| Spear on one foot against sword | 14.4% | 9.1% |
 | Dagger against sword on one foot | 36.5% | 59.0% |
 | 5 better at sword only | 83.2% | 84.0% |
-| One, 5 better, against three | 66.5% | 58.5% |
-| Bow against sword, from 30 m | 59.9% | 68.8% |
-| Bow against sword, both in mail, from 30 m | 42.9% | 52.0% |
-| Bow against sword in plate, from 30 m | 4.2% | 4.7% |
+| One, 5 better, against three | 66.5% | 58.6% |
+| Bow against sword, from 30 m | 59.9% | 71.3% |
+| Bow against sword, both in mail, from 30 m | 42.9% | 54.8% |
+| Bow against sword in plate, from 30 m | 4.2% | 5.2% |
 | Aims at the head, 5 better at aim, against a mail shirt | 40.0% | 40.1% |
-| Does not aim, against a mail shirt | 36.3% | 39.6% |
+| Does not aim, against a mail shirt | 36.3% | 39.5% |
 
 - One useless foot costs a swordsman about half their wins against an
   equal, and two leave one in eight.
@@ -3534,8 +3540,8 @@ has 2.25. 2,000 fights each, A wins.
   off the attack, its speed, power and aim, and the parry, all at once.
 - Healthy, equal fights stay where they were, and so does getting away
   from a sword (59%).
-- The bow gains about 9 points from 30 m against anyone not in plate
-  or behind a shield. An arrow in the foot makes the next ones harder
+- The bow gains 11 to 13 points from 30 m against anyone not in
+  plate. An arrow in the foot makes the next ones harder
   to dodge.
 - Blows that land anywhere are worth more, since some find a foot. One
   against several loses more, and aiming at the head gains less: with 5
@@ -3544,9 +3550,13 @@ has 2.25. 2,000 fights each, A wins.
 - One who would flee and has no feet wins 11% where they won 49%, and
   one dagger, 3 better, against two wins 58% where it won 69%.
 - A bow that backs away from a sword now reaches the 30 minute limit in
-  13% of fights, up from none: a swordsman with an arrow in the leg no
+  18% of fights, up from none: a swordsman with an arrow in the leg no
   longer catches the archer. See the [issues](combat-issues.md).
-- 38 of the 236 fights that were there before moved by more than 3
+- 40 of the 236 fights that were there before moved by more than 3
   points in who wins.
+- Running was first built at 30 levels, which leaves 71% of the speed
+  on one foot, and then set to 60, which halves it. Only fights with a
+  bow moved by more than chance: 2 to 5 points to the bow, and the
+  fights that reach the limit from 13% to 18%.
 - The test sword and body with footwork in the attack and the dodge are
   gone, since every sword and dodge now loses with the legs.

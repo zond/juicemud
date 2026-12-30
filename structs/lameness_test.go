@@ -36,7 +36,7 @@ func TestTheSkillsThatNeedMovingLoseTheShareOfCarryingUseLost(t *testing.T) {
 	} {
 		who := skilled("dodge", "footwork", "running", "sword")
 		who.Unsafe.BodyParts = c.parts
-		for skill, levels := range map[string]float64{"dodge": 6, "footwork": 6, "running": 30, "sword": 0} {
+		for skill, levels := range map[string]float64{"dodge": 6, "footwork": 6, "running": 60, "sword": 0} {
 			if got, want := level(ctx, who, skill), 20-levels*c.share; !near(got, want) {
 				t.Errorf("%s: %s at %v, want %v", c.name, skill, got, want)
 			}
@@ -70,7 +70,7 @@ func TestABodyThatNothingCarriesOrThatItsRootCarriesIsNeverLame(t *testing.T) {
 func TestLamenessIsASettingOfTheServer(t *testing.T) {
 	config := kitContext().ServerConfig()
 	ctx := newTestContext(config, kitContext().Now())
-	if got, want := config.GetLameness().Skills, (map[string]float64{"footwork": 6, "dodge": 6, "running": 30}); !maps.Equal(got, want) {
+	if got, want := config.GetLameness().Skills, (map[string]float64{"footwork": 6, "dodge": 6, "running": 60}); !maps.Equal(got, want) {
 		t.Fatalf("lameness of a server that set none lowers %v, want %v", got, want)
 	}
 	if data, err := config.MarshalJSON(); err != nil || strings.Contains(string(data), "Lameness") {
@@ -100,12 +100,24 @@ func TestLamenessIsASettingOfTheServer(t *testing.T) {
 
 	// One that is set and empty lowers nothing: it is not the default.
 	config.SetLameness(Lameness{})
+	if data, err = config.MarshalJSON(); err != nil {
+		t.Fatal(err)
+	}
+	loaded = NewServerConfig()
+	if err := loaded.UnmarshalJSON(data); err != nil {
+		t.Fatal(err)
+	}
+	if got := loaded.GetLameness().Skills; len(got) != 0 {
+		t.Errorf("an empty lameness read back as %v", got)
+	}
 	if dodge, climbing := level(ctx, footless(), "dodge"), level(ctx, footless(), "climbing"); !near(dodge, 20) || !near(climbing, 20) {
 		t.Errorf("with nothing listed, one without feet dodges at %v and climbs at %v, want 20 and 20", dodge, climbing)
 	}
 }
 
-func TestAWeaponLosesItsLamePenaltyByTheShareOnEveryRoll(t *testing.T) {
+// Attack.Penalty is what the attack, speed, power and aim rolls lose, and
+// each has a test of its own for that.
+func TestAWeaponsAttackParryAndBlockLoseItsLamePenaltyByTheShare(t *testing.T) {
 	ctx := kitContext()
 	config := ctx.ServerConfig()
 	for name, lame := range map[string]float64{"sword": 2, "greatsword": 2, "shield": 4} {

@@ -598,9 +598,9 @@ func (o *Object) effectiveSkills(ctx Context, skills map[string]bool, recovery S
 }
 
 // skillModifiers is how many levels each skill is changed by right now: by
-// body parts that do not work and by the temporary effects on the object.
-// They change what a roll is made at, not the skill itself. Effects that
-// have run out are removed.
+// body parts that do not work, by hurt legs and by the temporary effects on
+// the object. They change what a roll is made at, not the skill itself.
+// Effects that have run out are removed.
 // Caller must hold write access to the object.
 func (o *Object) skillModifiers(ctx Context) map[string]float64 {
 	modifiers := map[string]float64{}

@@ -169,9 +169,9 @@ func TestUselessFeetSlowAPersonsRunning(t *testing.T) {
 		lost  float64
 	}{
 		{"whole", nil, 0},
-		{"with a foot at half health", map[string]BodyPartState{"leftFoot": {Damage: 5}}, 7.5},
-		{"with a useless foot", map[string]BodyPartState{"leftFoot": {Damage: 10}}, 15},
-		{"with a leg cut off", map[string]BodyPartState{"rightLeg": {Severed: true}}, 15},
+		{"with a foot at half health", map[string]BodyPartState{"leftFoot": {Damage: 5}}, 15},
+		{"with a useless foot", map[string]BodyPartState{"leftFoot": {Damage: 10}}, 30},
+		{"with a leg cut off", map[string]BodyPartState{"rightLeg": {Severed: true}}, 30},
 	} {
 		who := human()
 		who.Unsafe.Skills["running"] = Skill{Name: "running", Practical: 10, Theoretical: 10}

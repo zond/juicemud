@@ -404,15 +404,27 @@ func TestBuiltInNumbersAreTheOnesTheDesignStates(t *testing.T) {
 		t.Errorf("a person bleeds %v a second per point of damage, not below %v, for %v seconds, and heals in %v; want 0.01, 0.01, 60 and 3600",
 			person.BleedFactor, person.LightBleed, person.WoundDuration, person.HealTime)
 	}
-	type size struct{ weight, health float64 }
-	for name, want := range map[string]size{
-		"head": {0.09, 0.2}, "torso": {0.36, 0.5},
-		"leftArm": {0.07, 0.2}, "rightArm": {0.07, 0.2},
-		"leftHand": {0.02, 0.1}, "rightHand": {0.02, 0.1},
-		"leftLeg": {0.14, 0.3}, "rightLeg": {0.14, 0.3},
-	} {
-		if part := person.Parts[name]; part.HitWeight != want.weight || part.HealthFraction != want.health {
+	type size struct {
+		weight, health float64
+		carries        bool
+	}
+	parts := map[string]size{
+		"head": {0.09, 0.2, false}, "torso": {0.36, 0.5, false},
+		"leftArm": {0.07, 0.2, false}, "rightArm": {0.07, 0.2, false},
+		"leftHand": {0.02, 0.1, false}, "rightHand": {0.02, 0.1, false},
+		"leftLeg": {0.14, 0.3, false}, "rightLeg": {0.14, 0.3, false},
+		"leftFoot": {0.04, 0.1, true}, "rightFoot": {0.04, 0.1, true},
+	}
+	if len(person.Parts) != len(parts) {
+		t.Errorf("a person has %v parts, want %v", len(person.Parts), len(parts))
+	}
+	for name, want := range parts {
+		part := person.Parts[name]
+		if part.HitWeight != want.weight || part.HealthFraction != want.health {
 			t.Errorf("%s has hit weight %v and health %v, want %v and %v", name, part.HitWeight, part.HealthFraction, want.weight, want.health)
+		}
+		if part.Carries != want.carries {
+			t.Errorf("%s carries the body: %v, want %v", name, part.Carries, want.carries)
 		}
 	}
 	if got := DefaultCombatRules().Start; got != 3 {

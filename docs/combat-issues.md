@@ -10,7 +10,7 @@ and simple and logical comes first.
 
 Few of them are decided: an entry says so when it is.
 
-The whole rule system was last reviewed on 2026-12-30, before step 50
+The whole rule system was last reviewed on 2026-12-30, before step 51
 was accepted. What the reviews found and was not fixed at once is
 below, marked (review).
 
@@ -63,14 +63,14 @@ are between the same two, after one won their way out of reach, as
 step 47 has it.
 
 **B37. A flight can go on without end (review).** In "flee: in mail
-from a sword" with stamina, about 2% of fights reach the 30 minute
+from a sword" with stamina, about 0.5% of fights reach the 30 minute
 limit. The distance swings: the pursuer catches up to 1.2 m and gets a
 few blows in, and the runner breaks away again, as far as 7 to 19 m,
 but never the 20 m it takes to be gone. Why is not known. In the table
 these fights are the "no result" column less the "escaped" column.
 
 **A lame pursuer and an archer who backs away never finish (review,
-step 51).** In "A bow that backs away, B sword, from 30 m" 13% of
+step 51).** In "A bow that backs away, B sword, from 30 m" 18% of
 fights reach the 30 minute limit, where none did. Two arrows in a leg
 and the swordsman no longer gets in reach, while the archer's shots on
 the move do nothing. Neither gives up or changes tactics; see also B24
@@ -83,7 +83,7 @@ full strength.**
 50).** Getting inside a spear takes footwork because the spear is in
 the way. Against a spearman with no feet a sword walks in from 3 m with
 no roll and at full pace, though one who can move and has no footwork
-skill still contests at level 0. The spear wins 10% on one foot and
+skill still contests at level 0. The spear wins 9% on one foot and
 never on none. Proposed: one who cannot move still rolls footwork for
 keeping the other out, and only cannot move themselves.
 
@@ -278,6 +278,29 @@ gaps of the same kind. For load see A49.
 - What the handicaps cost lowers the attack and its time, not its
   power.
 
+**The rules for hurt parts do not share a shape (review, step 51).**
+Four rules lower rolls for a hurt body, each its own way:
+
+| Rule | Counts | Its levels are | A loss is written | Extra work |
+|---|---|---|---|---|
+| Hand penalty of a weapon | missing hands, summed | for each hand | positive | yes |
+| Hurt-legs penalty of a weapon | mean over carrying parts | for all lost | positive | no |
+| Movement skills of the server | mean over carrying parts | for all lost | positive | no |
+| Skills a part impairs | the parts, summed | for each part | negative | no |
+
+- A wizard who copies a number from the movement skills to a part's
+  list makes the hurt character better. Nothing warns.
+- No built-in or simulated body uses a part's own list since step 51;
+  only tests do. Step 14 brought it in so that one rule covered legs,
+  hands and curses, and step 51 took the legs out again. Keep it for
+  parts like a wing, or remove it until something needs it?
+- A carrying part with a natural weapon is charged twice for one
+  wound: a paw at half health loses its share of the hand penalty and
+  its share of the hurt-legs penalty, and is more work.
+- A body type with no carrying part, which stands rooted (see the
+  defaults that surprise in section 8), dodges and strikes at full
+  strength, where a person who lost both feet dodges six levels worse.
+
 **A weapon's penalty for hurt legs lowers six rolls at once (step
 51).** Like the hand penalty it comes off attack, speed, power, aim,
 parry and block. At 1.5 levels it is most of what no feet cost a
@@ -347,6 +370,11 @@ config.
   reach.
 - A weapon that wants two hands costs nothing in one unless a hand
   penalty is written or the body has an effort challenge.
+- A weapon type with no penalty for hurt legs loses nothing on them,
+  which is most of what no feet cost (section 7).
+- A stored list of movement skills replaces the built-in one whole,
+  where stored combat rules are laid over the defaults: storing only
+  climbing drops footwork, dodge and running.
 - An unset handling level makes speed and aim easy and spares the
   weapon. An unset load is free.
 - An effort challenge whose skill has no recharge time costs levels
@@ -364,11 +392,21 @@ setting and does not list them, lame fighters run at full speed. A
 stored speed setting with only a pace also drops the built-in skill, so
 everyone runs alike.
 
-**One useless foot leaves 71% of the speed, and the second stops it
-(step 51).** Running loses 30 levels with no feet, and speed stretches
-over 100. Halving the speed on one foot needs 60. In the simulation it
-makes little difference: bow against sword from 30 m is 69% at 30 and
-71% at 60.
+**One useless foot halves the speed, and the second stops it (step
+51).** Running loses 60 levels with no feet, so a body on no feet
+would run at a quarter of its speed, but it [cannot move](combat-system.md#hurt-legs)
+at all. The step from half speed to none is sudden.
+
+**Reading a skill walks the whole body (review, step 51).** Every
+skill read of an object with a body checks each part for what it
+impairs and each carrying part for lameness, hurt or not: about 600 ns
+against 150 ns for an object without a body. Looking pays it too. A
+shortcut for "nothing hurt" is not safe as is, since a part with a
+missing parent gives no use with nothing recorded. These sums, and
+those over effects and over the skills of a roll, are also added in
+map order, so the last bit of a result can differ between two
+identical reads when three or more things add to one skill. Walking
+the parts in sorted order fixes that for twice the time.
 
 **Limits.** Movement speed has no top below ten times the pace: 90
 levels better than the challenge runs at 42 m/s. Two attacks of one
@@ -446,8 +484,8 @@ second target or adding effects, the event table nothing for distance
 or getting away, and the config list no speed setting. The speed roll
 that scripts are planned to get for travel has no function named.
 Nothing tells a script or the fight text how much power a blow had.
-The movement skills have no function either. An effect cannot stop a body from moving or free it, as a net or a
-spell would: whether a body can move goes by body type, wounds and
+The setting for the movement skills has no function. An effect cannot
+stop a body from moving or free it, as a net or a spell would: whether a body can move goes by body type, wounds and
 consciousness only.
 
 **Whether one who cannot move can use an exit is not decided (review,
@@ -495,16 +533,16 @@ still does better against a sword, 64% to 53%.
 
 **B17. The short spear is not clearly the better choice beside a shield
 (review).** Step 23 asked for that. Short spear and shield against sword
-and shield is 48%, above the guess of 40% to 45% for the spear, and
+and shield is 50%, above the guess of 40% to 45% for the spear, and
 51% with stamina. The guess is opinion, so this
-may not matter. With stamina a lone dagger wins 40% against short spear
-and shield but 8% against sword and shield.
+may not matter. With stamina a lone dagger wins 38% against short spear
+and shield but 9% against sword and shield.
 
 **B4. The dagger gains more from gradual impairment than heavy weapons
 do**, because many light wounds now each slow the opponent. Not verified:
 it is the best explanation of the numbers.
 
-**B19. Plate stops nearly every arrow.** The archer wins 3% against
+**B19. Plate stops nearly every arrow.** The archer wins 5% against
 plate, for a guess of 10% to 15%, which counted on a sidearm.
 
 **B7. Aiming at what armour leaves bare pays only for a trained aimer.**
@@ -525,7 +563,7 @@ with blades, in forensic studies from Quebec and Istanbul. The two numbers do no
 be low. Part of the real number comes from warding off blows with the
 arms, which we do not model.
 
-**B38. Two daggers win 44% against a sword at 10 better multi
+**B38. Two daggers win 46% against a sword at 10 better multi
 wielding.** It was 51% until step 44, when the off hand stopped moving
 the fighter. Whether 10 levels of using both hands should make up for
 the sword's reach is a guess either way.
@@ -554,9 +592,9 @@ the sword's reach is a guess either way.
   two ends. Should they stretch too, so that there is one rule for "how
   fast"?
 - The test bow: every number, and the arrow's penalties above all. It
-  gained about 9 points from 30 m in step 51.
+  gained 11 to 13 points from 30 m in step 51.
 - The penalties for hurt legs, 1.5 for a sword and the rest by guess,
-  and the movement skills' 6, 6 and 30.
+  and the movement skills' 6, 6 and 60.
 - How well plate protects.
 - Damage, critical damage and critical share of weapons were set for
   unarmoured fighters.
