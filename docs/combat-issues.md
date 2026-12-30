@@ -2,7 +2,8 @@
 
 Open questions about the [combat system](combat-system.md), to be settled
 one at a time. An issue is removed from this file when it is settled: the
-decision goes into the design, not here.
+decision goes into the design, not here. A few entries are decisions
+that may play wrong, kept to be looked at again; they say so.
 
 Every issue and every fix is held to the two tests in the
 [design goals](combat-system.md#design-goals): every rule serves a purpose,
@@ -43,8 +44,8 @@ both back off: the pursuer helps the one fleeing out of reach.
 step 52).** A runner who won their way out of reach is to keep going
 to where they won, and only then turn and run. The simulator works out
 a fleer's wish anew at every event, so a blow landing while they are
-past the edge makes them turn early: 190 times in 500 fights of "flee:
-from a sword". Taking that out moves escapes by 0 to 2 points. It also
+past the edge makes them turn early: about 200 times in 500 fights of
+"flee: from a sword". Taking that out moves escapes by 0 to 2 points. It also
 hides the next entry, so the two go together.
 
 **The edge of a reach is not looked at when the two are not a pair
@@ -71,14 +72,15 @@ little and speed much, a spear won 41% against a sword where it wins
 69%. And looking again the moment the two pass the edge of the reach:
 a quicker pursuer is back at the edge a millionth of a second later,
 and footwork was rolled up to 20 times in one instant. That version
-let 51% get away from a sword where 62% do.
+let 11 points fewer get away from a sword.
 
 **B42. With several pursuers footwork is still rolled more often than
 once a step (review).** Since step 48 one who flees keeps the pursuer
 they run from until their movement is next due. Against three swords,
-with 5 better footwork, 39% of the footwork rolls still come less than
-a step after the fighter's last, where 16% do against one sword. Six
-in ten of those are against another opponent than the last roll: when
+with 5 better footwork, about a third of the footwork rolls still come
+less than a step after the fighter's last, where about one in six do
+against one sword. About half of those are against another opponent
+than the last roll: when
 the time for one pursuer is up the next one can be another. The rest
 are between the same two, after one won their way out of reach, as
 step 47 has it.
@@ -116,15 +118,29 @@ contests a distance still go by one opponent. The duties this leaves to
 the caller are in A32.
 
 **Surrounding is not modelled (idea).** Everyone who attacks the same
-fighter joins the line from the same side, so nobody is ever behind
-anybody. Three against one is hard to flee from only because three
-strike. Sketch: "surrounded" is having enemies on both sides of the
+fighter joins the line from the same side, so nobody starts behind
+anybody; what the line does with opponents on both sides is in A58.
+Sketch: "surrounded" is having enemies on both sides of the
 line, where a step away from one is already a step towards the other.
 A won footwork struggle could be spent on passing to the far side, and
 one with enemies on both sides defends worse. A wall or allies beside
 one would stop the passing. One roll for a whole side is not proposed:
 pairwise struggles keep who is good at what. Whether one line is
 enough for many against many is open. To do after disengaging.
+
+**One who flees between opponents on both sides never gets clear
+(review, step 53).** They run from the nearest pursuer they are not
+clear of. Past the midpoint the other is nearest, and they turn round.
+Between two standing archers 30 m apart nobody of 200 gets away, where
+all do from two archers on one side; between two swordsmen without
+feet 30 to 43 m apart one runs to and fro to the 30 minute limit. No
+simulated fight has it, since all who attack one fighter join from one
+side, but a server can place fighters behind somebody. Two questions:
+should one who is aimed at with missiles only be clear of that
+opponent at any distance, since a missile holds nobody; and should one
+who flees keep their direction until clear. The margin stands for the
+way to an exit, which is a place in the room and not a distance from
+an opponent, so both may wait for rooms.
 
 **Cover is not modelled (idea).** A missile holds nobody in place, so
 one under arrows just leaves. Something to stay behind would give a
@@ -145,8 +161,7 @@ tested.
 
 **A33. Reach counts against one opponent only (review).** When the
 defender's target is someone else, the attacker walks to their distance
-and the defender's spear does not slow them. Nothing tests the
-simulator's choice of whose weapon presses a fighter (review).
+and the defender's spear does not slow them.
 
 **A31. The move penalty knows nothing of standing still (review).** It
 is per metre since the last attack. An archer who ran 10 m and then
@@ -475,12 +490,10 @@ To do when the server is wired, which comes last.
 **A32. What the caller of the engine must do is not written in one
 place (review).** Not stated anywhere: `Resolve` settles only the
 defender; which weapon sets `Footing.Reach` when the opponent holds
-several, or flees, or has a missile in front. The
-simulator also decides things the engine or the design should own: an
-archer standing still, who counts as a pursuer, whom a fighter moves for and for how long one who flees keeps
-the pursuer they run from, and when their movement is worked out
-again. Old targets that no longer aim at a fleer still
-hold them in the fight. More the simulator does and a server must:
+several (the simulator takes the main attack, and for one who flees
+the furthest one aimed at them). The simulator also decides that an
+archer stands still, which the engine or the design should own. More
+the simulator does and a server must:
 work out the defender's kit as a blow lands, take away what fell with a
 severed part (the simulator leaves out the condition a worn item loses
 when it covers both sides of the cut), keep the action of a landing for the blow begun in the
@@ -516,8 +529,9 @@ the blow under way.
 combat rules (review).** The list of configs in the design doc leaves
 them out, though the doc says a wizard can set the rules. The function
 table also has nothing for fleeing, distance, aiming, protecting, a
-second target or adding effects, the event table nothing for distance
-or getting away, and the config list no speed setting. The speed roll
+second target or adding effects, and the config list no speed
+setting. For getting away see "What scripts do with one who is free to
+go". The speed roll
 that scripts are planned to get for travel has no function named.
 Nothing tells a script or the fight text how much power a blow had.
 The setting for the movement skills has no function. An effect cannot
@@ -574,7 +588,7 @@ the guess. The guess is opinion, so this may not matter.
 
 **B16. The invariant on the two spears does not single out the band.**
 The long spear also hits harder and is longer. With the same damage it
-still does better against a sword, 64% to 53%.
+still does better against a sword, 68% to 53%.
 
 **B17. The short spear is not clearly the better choice beside a shield
 (review).** Step 23 asked for that. Short spear and shield against sword

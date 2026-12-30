@@ -286,10 +286,10 @@ target comes into reach can be put in the [queue](#attacks-in-the-queue)
 ahead of time.
 
 A fighter moves for one opponent: the target of their main attack, or
-the nearest pursuer if they [flee](#fleeing). Whoever runs the fight
-picks that opponent. One who flees should keep the pursuer they run
-from until their movement was to be worked out next, while that one is
-still after them: who is nearest can change many times in a step, and
+if they [flee](#fleeing) the nearest pursuer they are not
+[clear](#fleeing) of. Whoever runs the fight picks that opponent. One
+who flees should keep the pursuer they run from until their movement
+was to be worked out next, while they are not clear of that one: who is nearest can change many times in a step, and
 footwork would be rolled each time. The simulation does so. They want
 that opponent at the best distance of their main attack. Their other
 attacks are made from wherever that leaves them. Two *contest* a
@@ -1023,8 +1023,9 @@ aimed at them, where they are [pressed](#distance), and then on by a
 *margin* that whoever runs the fight asks for. A [missile](#missiles)
 presses nobody: one under arrows can leave, and is shot at on the way.
 They are *clear* of an opponent when they are the margin beyond the
-reach of what that opponent aims at them, and *free to go* when they
-are clear of everyone. The engine says whether they are clear of an
+reach of the hand weapons that opponent aims at them, or the margin
+from the opponent if they aim only missiles. They are *free to go*
+when they are clear of everyone who aims at them. The engine says whether they are clear of an
 opponent. What happens then is for scripts: they take an exit, or
 run on. Planned for the wiring: trying to leave a room in a fight is
 fleeing, the margin comes from the room, and the exit is taken when
@@ -1064,8 +1065,7 @@ it lands. When it comes due, Go code locks both fighters and works out
 the blow. The other kind of event is a look at somebody's movement:
 when its time is up, when a target comes into reach of a free weapon,
 or when the time one who flees
-[keeps a pursuer](#distance) is up. The simulator also looks when one
-who flees comes to where it lets them go. After any event, every blow that can
+[keeps a pursuer](#distance) is up. After any event, every blow that can
 begin is begun and queued. Movement is worked out again only for the
 reasons given under [Distance](#distance).
 
@@ -1099,9 +1099,10 @@ attacks again. Nothing is corrupted.
 
 ### What you cannot perceive
 
-A defender who detects none of the attacker's descriptions cannot parry or
-block, and dodges at the body bonus alone. The check is the existing
-description check, made at each attack.
+Planned, for the server wiring: a defender who detects none of the
+attacker's descriptions cannot parry or block, and dodges at the body
+bonus alone. The check is the existing description check, made at each
+attack. Today only an unconscious defender is treated so.
 
 That is the engine's only rule about hiding. The rest is script, using
 description challenges as they already work:
@@ -1362,7 +1363,7 @@ line on what its simulation showed and what changed because of it, under
 | 50 | A body moves on the parts that carry it: without one that works it stands, rolls no footwork and cannot flee | Does anything change for fighters with feet? Does a fighter with no feet left stand? | accepted |
 | 51 | Hurt legs: one list of movement skills for the server and a penalty on each weapon type, both by the share of the carrying parts that is lost | Does a fighter on hurt feet lose more? Do healthy fights stay as they were? | accepted |
 | 52 | No distance at which a body has got away: one who flees out of reach runs on, and scripts say when they are gone | Does anything change in the simulation, which keeps 20 m of its own? | accepted |
-| 53 | Disengaging: one who flees is free to go a margin beyond the reach of every hand weapon aimed at them | Does anything change in the simulation? | simulated |
+| 53 | Disengaging: one who flees is free to go a margin beyond the reach of every hand weapon aimed at them | Does anything change in the simulation? | accepted |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -3624,3 +3625,10 @@ distance. 2,000 fights each.
 - A bow holds nobody, so one who flees from an archer is free to go
   20 m off, where since the change after step 52 it took 80 m. No
   simulated fight has that.
+
+After the review for accepting the step, two things went from the
+simulator: a look of its own at the distance where one who flees is
+clear, which the engine's movement already gives, and old targets of
+parts that no longer attack, which had counted as aiming at one who
+flees. Three flee fights against several swords moved by 0.1 or less
+in side columns; wins and escapes did not move.

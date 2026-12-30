@@ -570,12 +570,6 @@ func TestTheFightIsLookedAtWhenATargetComesToADistanceThatMatters(t *testing.T) 
 			set:   func(b *battle, a, _ *fighter) float64 { return a.attacks[a.main].Distance + 10 },
 			speed: -5,
 		},
-		// The pursuer is 10 m short of far enough, and falls behind at 5 m/s.
-		"one who flees, when the pursuer is far enough behind": {
-			a:     with(person("A", 10), func(s *side) { s.FleeAt = 1 }),
-			set:   func(b *battle, a, pursuer *fighter) float64 { return pursuer.holds(b.ctx, a) + exit - 10 },
-			speed: 5,
-		},
 	} {
 		b := mustered(t, scenario{A: c.a, B: person("B", 10), Start: 5})
 		a, target := b.teams[0][0], b.teams[1][0]
@@ -1414,5 +1408,58 @@ func TestOneWhoFleesIsHeldByTheFurthestAttackAimedAtThem(t *testing.T) {
 	if a.wish.reach != reach || a.wish.turned != turned || !turned || a.look.Equal(look) {
 		t.Errorf("when the long attack is gone, the wish is for a reach of %v m, want %v; turned %v, was %v; looked at anew: %v",
 			a.wish.reach, reach, a.wish.turned, turned, !a.look.Equal(look))
+	}
+}
+
+// One who flees is let go when their own run has taken them clear: the
+// time their movement is to be looked at again is enough, with nothing
+// else happening in the fight.
+func TestOneWhoFleesIsLetGoWhenTheirRunHasTakenThemClear(t *testing.T) {
+	b := mustered(t, scenario{A: with(person("A", 10), fleer), B: with(person("B", 10), noFeet), Start: 5})
+	a, pursuer := b.teams[0][0], b.teams[1][0]
+	if len(b.holding(a)) != 1 || a.look.IsZero() {
+		t.Fatalf("5 m from a swordsman, one who flees is held by %v and looked at again: %v", len(b.holding(a)), !a.look.IsZero())
+	}
+	clear := pursuer.holds(b.ctx, a) + exit
+	b.run()
+	if b.escaped[0] != 1 || b.result.Duration > time.Minute {
+		t.Fatalf("one who flees from a swordsman who cannot follow: %v got away, after %v", b.escaped[0], b.result.Duration)
+	}
+	// They went at the moment they were clear, and no further.
+	if got := math.Abs(a.at - pursuer.at); got < clear || got > clear+0.01 {
+		t.Errorf("one who flees was let go %v m from the swordsman, want at %v m", got, clear)
+	}
+}
+
+// Only an attack the pursuer has now holds one who flees: a target left
+// from a part that attacks no longer does not.
+func TestAnOldTargetHoldsNobody(t *testing.T) {
+	b := mustered(t, scenario{A: with(person("A", 10), fleer), B: person("B", 10), Start: 5})
+	a, pursuer := b.teams[0][0], b.teams[1][0]
+	if got := b.pursuers(a); len(got) != 1 {
+		t.Fatalf("one who flees from a swordsman has %v pursuers: the test shows nothing", len(got))
+	}
+	pursuer.targets = map[string]*fighter{"a part that attacked once": a}
+	if got := b.pursuers(a); len(got) != 0 {
+		t.Errorf("one whose attacks aim at nobody is a pursuer of the one an old target names")
+	}
+	if got := b.holding(a); len(got) != 0 {
+		t.Errorf("one whose attacks aim at nobody holds the one an old target names")
+	}
+}
+
+// One who flees does not attack, but still tires: the effort of their
+// kit is worked out, and what they do to get away is paid with it.
+func TestOneWhoFleesStillHasTheEffortOfTheirKit(t *testing.T) {
+	b := mustered(t, winded(scenario{A: with(person("A", 10), fleer), B: person("B", 10), Start: 5}))
+	a := b.teams[0][0]
+	if !a.fleeing || len(a.attacks) != 0 {
+		t.Fatalf("the one who flees flees %v and has %v attacks", a.fleeing, len(a.attacks))
+	}
+	if !a.defences.Effort.Challenge.Skills["stamina"] {
+		t.Errorf("one who flees has the effort %+v, want that of their kit", a.defences.Effort)
+	}
+	if footing, _ := a.footing(b.ctx, b.teams[1][0], 5); !footing.Effort.Challenge.Skills["stamina"] {
+		t.Errorf("one who flees moves with the effort %+v, want that of their kit", footing.Effort)
 	}
 }

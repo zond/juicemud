@@ -261,7 +261,8 @@ type wish struct {
 	fleeing, moves, mobile, turned bool
 	// distance is the best distance of the main attack of one who does
 	// not flee, and reach how far the partner's weapon reaches. One who
-	// flees wants something new wherever they are, and is always moving.
+	// flees wants a stride more wherever they are while that weapon
+	// reaches them, and is always moving.
 	distance, reach float64
 }
 
@@ -684,8 +685,11 @@ func (b *battle) walked() {
 func (b *battle) pursuers(f *fighter) []*fighter {
 	var pursuers []*fighter
 	for _, enemy := range b.teams[1-f.team] {
-		if slices.Contains(slices.Collect(maps.Values(enemy.targets)), f) && len(enemy.attacks) > 0 {
-			pursuers = append(pursuers, enemy)
+		for key := range enemy.attacks {
+			if enemy.targets[key] == f {
+				pursuers = append(pursuers, enemy)
+				break
+			}
 		}
 	}
 	slices.SortStableFunc(pursuers, func(x, y *fighter) int {
@@ -906,11 +910,6 @@ func (b *battle) horizon() time.Time {
 			}
 			if f.Kites && attack.MovePenalty > 0 {
 				when(f, f.targets[key], attack.Distance)
-			}
-		}
-		if f.fleeing {
-			for _, enemy := range b.pursuers(f) {
-				when(f, enemy, enemy.holds(b.ctx, f)+exit)
 			}
 		}
 	}

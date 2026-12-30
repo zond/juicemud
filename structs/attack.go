@@ -539,8 +539,8 @@ func (a *Attack) Begin(act *Action, attacker *Object, targetID string, rng *rand
 	return blow
 }
 
-// Retreat is how a body backs out of a fight: away from whoever is after
-// it, see Line.Move, until no weapon in their hands reaches it.
+// Retreat is how a body backs away from a pursuer whose weapon reaches
+// it, see Line.Move and Object.Retreating.
 type Retreat struct {
 	// Skills are rolled together against a pursuer's footwork when it
 	// comes to a struggle, inside the reach of their weapon. If empty
