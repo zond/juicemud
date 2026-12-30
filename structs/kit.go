@@ -13,7 +13,8 @@ type weaponSource struct {
 	parts  []string
 	weapon WeaponConfig
 	gear   Gear
-	// penalty is in levels, for holding parts the weapon wants and lacks.
+	// penalty is in levels, for holding parts the weapon wants and lacks
+	// and for hurt legs, see WeaponConfig.LamePenalty.
 	penalty float64
 	// missing is how many holding parts the weapon wants and lacks. A
 	// wounded part counts as part of one.
@@ -60,6 +61,23 @@ func (o *Object) working(cfg BodyConfig, partID string) float64 {
 	return share
 }
 
+// lame is the share of their use that the parts carrying the body have
+// lost, from 0 to 1. A body with no such part has lost nothing: it never
+// had the use.
+func (o *Object) lame(cfg BodyConfig) float64 {
+	parts, lost := 0, 0.0
+	for partID, part := range cfg.Parts {
+		if part.Carries {
+			parts++
+			lost += 1 - o.working(cfg, partID)
+		}
+	}
+	if parts == 0 {
+		return 0
+	}
+	return lost / float64(parts)
+}
+
 // weaponSources lists what the fighter can fight with: each weapon held in
 // at least one working part, and the natural attack of each working part
 // that holds nothing. A part holding something that is not a weapon is busy.
@@ -69,6 +87,7 @@ func (o *Object) weaponSources(ctx Context, cfg BodyConfig, held map[string]*Obj
 		_, aimed := aims[partID]
 		return aims == nil || aimed
 	}
+	lame := o.lame(cfg)
 	holders, attacks := map[*Object]float64{}, map[*Object]bool{}
 	using := map[*Object][]string{}
 	var items []*Object
@@ -92,7 +111,7 @@ func (o *Object) weaponSources(ctx Context, cfg BodyConfig, held map[string]*Obj
 				missing := 1 - o.working(cfg, partID)
 				sources = append(sources, weaponSource{
 					parts: []string{partID}, weapon: weapon, gear: Gear{Part: partID},
-					penalty: weapon.HandPenalty * missing, missing: missing,
+					penalty: weapon.HandPenalty*missing + weapon.LamePenalty*lame, missing: missing,
 					attacks: on(partID),
 				})
 			}
@@ -107,7 +126,7 @@ func (o *Object) weaponSources(ctx Context, cfg BodyConfig, held map[string]*Obj
 		missing := max(0, float64(max(1, weapon.Hands))-holders[item])
 		sources = append(sources, weaponSource{
 			parts: using[item], weapon: weapon, gear: gear,
-			penalty: weapon.HandPenalty * missing, missing: missing,
+			penalty: weapon.HandPenalty*missing + weapon.LamePenalty*lame, missing: missing,
 			attacks: attacks[item],
 		})
 	}
@@ -143,6 +162,8 @@ func (o *Object) weaponSources(ctx Context, cfg BodyConfig, held map[string]*Obj
 // part counts as part of one, by the share of health it has left. A
 // disabled or severed part holds and attacks with nothing, so a fighter who
 // loses a hand keeps a two-handed sword in the other, at that penalty.
+// Hurt legs add to the penalty of each weapon by what it says they cost
+// it, see WeaponConfig.LamePenalty.
 // What is held in or worn on such a part still counts as load: callers
 // take away what fell with a part that was cut off.
 //
@@ -250,13 +271,14 @@ func armourLoad(worn map[string][]Armour) float64 {
 // for the other parts attacking beside it.
 //
 // What to expect is the written damage at the level the fighter knows the
-// attack's skills to, less what the grip costs. Power is left out. A dagger master
+// attack's skills to, less what the grip and hurt legs cost the weapon. Power is left out. A dagger master
 // leads with the dagger, though a sword hits harder. Nothing is rolled.
 // Whatever comes and goes during a fight is left out, so that the lead
 // does not change from blow to blow: tiredness, what hurt parts take off
 // a skill, effects, and the weapon's condition. Two equal daggers that
 // wear unevenly would otherwise swap the lead every few blows. A hand too
-// hurt to grip does count, through the grip.
+// hurt to grip does count, through the grip, and so do hurt legs between
+// weapons that need them differently.
 func (o *Object) MainAttack(ctx Context, attacks map[string]Attack) (part string, found bool) {
 	most := -1.0
 	for _, candidate := range slices.Sorted(maps.Keys(attacks)) {

@@ -10,7 +10,7 @@ and simple and logical comes first.
 
 Few of them are decided: an entry says so when it is.
 
-The whole rule system was last reviewed on 2026-12-30, before step 49
+The whole rule system was last reviewed on 2026-12-30, before step 50
 was accepted. What the reviews found and was not fixed at once is
 below, marked (review).
 
@@ -69,8 +69,23 @@ few blows in, and the runner breaks away again, as far as 7 to 19 m,
 but never the 20 m it takes to be gone. Why is not known. In the table
 these fights are the "no result" column less the "escaped" column.
 
+**A lame pursuer and an archer who backs away never finish (review,
+step 51).** In "A bow that backs away, B sword, from 30 m" 13% of
+fights reach the 30 minute limit, where none did. Two arrows in a leg
+and the swordsman no longer gets in reach, while the archer's shots on
+the move do nothing. Neither gives up or changes tactics; see also B24
+and B37.
+
 **B26. One who has turned to run still parries, dodges and blocks at
 full strength.**
+
+**The weapon of one who cannot move is in nobody's way (review, step
+50).** Getting inside a spear takes footwork because the spear is in
+the way. Against a spearman with no feet a sword walks in from 3 m with
+no roll and at full pace, though one who can move and has no footwork
+skill still contests at level 0. The spear wins 10% on one foot and
+never on none. Proposed: one who cannot move still rolls footwork for
+keeping the other out, and only cannot move themselves.
 
 ## 2. One fighter, several opponents
 
@@ -242,7 +257,8 @@ should aiming at a second target cost the leading attack too?
 out wear and tiredness so that the lead holds still, but a hurt hand
 raises the penalty for too few hands, which is counted. Since step 49
 this holds for fists too: a scratch on the leading hand moves the lead
-to the other. The simulation finishes the blow under way first.
+to the other. The simulation finishes the blow under way first. Hurt
+legs do the same between weapons with different penalties for them.
 
 ## 7. What lowers which roll
 
@@ -262,11 +278,11 @@ gaps of the same kind. For load see A49.
 - What the handicaps cost lowers the attack and its time, not its
   power.
 
-**No feet cost a swordsman nothing against an equal (step 50).** Feet
-lower footwork and running, and one with none left cannot move. An
-attack or a defence is as good as on two feet, and two swords want the
-same distance, see the results of step 50. A wizard can name other
-skills on the feet.
+**A weapon's penalty for hurt legs lowers six rolls at once (step
+51).** Like the hand penalty it comes off attack, speed, power, aim,
+parry and block. At 1.5 levels it is most of what no feet cost a
+swordsman: 12% against an equal with it, 38% without. Should it lower
+power and aim?
 
 **B43. A natural weapon takes no wear (review).** Since step 49 a
 natural weapon is held by the part it is on, for grip and for the
@@ -337,11 +353,22 @@ config.
   but never tires anyone. The built-in person has no effort challenge
   at all, so nobody tires unless a wizard sets one. Should they?
 - The built-in fist names no power skills.
+- A body type with no part marked as carrying it stands rooted, even
+  when it names footwork skills (review, step 50). Two such with fists
+  stand 3 m apart for the whole fight. Nothing warns. A check when the
+  setting is stored could refuse footwork skills without such a part.
 
-**A34. Hurt feet slow running by skill name (review).** The body lists
-`running`. If a wizard names other skills in the speed setting, lame
-fighters run at full speed. A stored speed setting with only a pace
-also drops the built-in skill, so everyone runs alike.
+**A34. Hurt legs slow running by skill name (review).** The movement
+skills list `running`. If a wizard names other skills in the speed
+setting and does not list them, lame fighters run at full speed. A
+stored speed setting with only a pace also drops the built-in skill, so
+everyone runs alike.
+
+**One useless foot leaves 71% of the speed, and the second stops it
+(step 51).** Running loses 30 levels with no feet, and speed stretches
+over 100. Halving the speed on one foot needs 60. In the simulation it
+makes little difference: bow against sword from 30 m is 69% at 30 and
+71% at 60.
 
 **Limits.** Movement speed has no top below ten times the pace: 90
 levels better than the challenge runs at 42 m/s. Two attacks of one
@@ -419,6 +446,14 @@ second target or adding effects, the event table nothing for distance
 or getting away, and the config list no speed setting. The speed roll
 that scripts are planned to get for travel has no function named.
 Nothing tells a script or the fight text how much power a blow had.
+The movement skills have no function either. An effect cannot stop a body from moving or free it, as a net or a
+spell would: whether a body can move goes by body type, wounds and
+consciousness only.
+
+**Whether one who cannot move can use an exit is not decided (review,
+step 50).** The design says the unconscious cannot. If the wiring asks
+`Mobile`, anything without a body type stops too. To settle before
+movement is wired.
 
 **B44. Repair by adding health does not work (review).** The design
 says repair is a script adding health. A blow to an item is also
@@ -433,7 +468,10 @@ before the script functions are built.
 weapon types, so bare hands have no attack there, and it copies the
 built-in types into storage once, so later improvements never reach an
 existing server: its person has no dodge, no effort and no part that
-carries it. Only the test setup is such a server today. Stored settings
+carries it, so it gets no lameness and no weapon penalty for hurt
+legs, and its feet still list footwork and running. A person stored
+after step 50 has both, and loses twice. Only the test setup is such a
+server today. Stored settings
 with the old reach and penalties per metre are ignored when read; no
 server has any yet.
 
@@ -442,8 +480,8 @@ server has any yet.
 Worth one pass when the rules above have stopped moving, not before.
 
 **B2. Footwork decides a fight between weapons of different length.** A
-long spear beats a sword 69% of the time, and 4% when the sword has 5
-levels more footwork. A dagger goes from 15% to 49% against a sword with
+long spear beats a sword 70% of the time, and 4% when the sword has 5
+levels more footwork. A dagger goes from 17% to 50% against a sword with
 5 levels more footwork. Three levels are a doubling, so some of this is
 right, but no source says how much.
 
@@ -470,9 +508,13 @@ it is the best explanation of the numbers.
 plate, for a guess of 10% to 15%, which counted on a sidearm.
 
 **B7. Aiming at what armour leaves bare pays only for a trained aimer.**
-Against a mail shirt, where not aiming wins 36%, aiming at the head wins
-43% for an aimer 5 better and 34% for one of equal skill. Aiming at head
-and legs together loses. In the mass graves of Visby (1361) and Towton
+Against a mail shirt, where not aiming wins 40%, aiming at the head wins
+40% for an aimer 5 better, 52% for one 10 better and 34% for one of
+equal skill. Aiming at head and legs together wins 41% for one 5
+better. Since step 51 a blow that finds a foot counts for more, so not
+aiming gained. Without armour, aiming at the head with 10 better aim
+gains 1 to 5 points over five seeds, which the test for it passes
+narrowly. In the mass graves of Visby (1361) and Towton
 (1461) the wounds are on heads and limbs where the torso was armoured.
 Looked at in step 22 and left: it is a trade that takes training.
 
@@ -511,7 +553,10 @@ the sword's reach is a guess either way.
 - Healing and the time to take a stance still use the rate rule, between
   two ends. Should they stretch too, so that there is one rule for "how
   fast"?
-- The test bow: every number, and the arrow's penalties above all.
+- The test bow: every number, and the arrow's penalties above all. It
+  gained about 9 points from 30 m in step 51.
+- The penalties for hurt legs, 1.5 for a sword and the rest by guess,
+  and the movement skills' 6, 6 and 30.
 - How well plate protects.
 - Damage, critical damage and critical share of weapons were set for
   unarmoured fighters.
@@ -530,7 +575,8 @@ are not simulated.
 - The time it takes to get into a stance is not simulated.
 - No simulated fight has a skill with a recharge time, other than for
   effort, named for both moving and fighting, so step 32 is tested by
-  unit tests only (review). A nimble sword against a spear would do it.
+  unit tests only (review). A sword whose attack names footwork,
+  against a spear, would do it.
 - There is no scenario for a fighter who starts wounded in the body.
 - Claims in the results of steps 19 to 21 that no test checks: reuse 0
   makes being outnumbered worse, and losing a hand costs the weapon

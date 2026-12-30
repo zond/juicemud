@@ -94,9 +94,6 @@ func (f *fighter) footing(ctx *simContext, opponent *fighter, distance float64) 
 		// attack's best distance, and then backs away.
 		moves = attack.MovePenalty <= 0 || !attack.Reaches(ctx, distance) || f.Kites && distance < structs.Within(attack.Distance, distance)
 	}
-	// In the wish, so that one who can no longer move is stopped at once
-	// and not when their time for it comes.
-	moves = moves && f.object.Mobile(ctx)
 	footing.Effort = f.defences.Effort
 	return footing, moves
 }
@@ -236,8 +233,11 @@ type blow struct {
 // wish is what decides how a fighter moves: whom they move for, and how.
 type wish struct {
 	partner *fighter
-	// moves is whether the fighter moves for the partner.
-	fleeing, moves, turned bool
+	// moves is whether the fighter moves for the partner. mobile is
+	// whether they can: it is in the wish so that one who can no longer
+	// move is stopped at once, by Line.Move, and not when their time for
+	// it comes.
+	fleeing, moves, mobile, turned bool
 	// distance is the best distance of the main attack of one who does
 	// not flee, and reach how far the partner's weapon reaches. One who
 	// flees wants something new wherever they are, and is always moving.
@@ -748,7 +748,7 @@ func (b *battle) steer() {
 	all := slices.Concat(b.teams[0], b.teams[1])
 	wishes, footings, due := map[*fighter]wish{}, map[*fighter]structs.Footing{}, map[*fighter]bool{}
 	for _, f := range all {
-		w := wish{partner: b.partner(f), fleeing: f.fleeing}
+		w := wish{partner: b.partner(f), fleeing: f.fleeing, mobile: f.object.Mobile(b.ctx)}
 		if w.partner != nil {
 			footing, moves := f.footing(b.ctx, w.partner, b.distance(f, w.partner))
 			// Not the reach of the footing: that is the distance itself

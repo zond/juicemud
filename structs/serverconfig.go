@@ -22,6 +22,7 @@ type ServerConfig struct {
 	effects            map[string]EffectConfig     // Effect types for temporary effects
 	combatRules        *CombatRules                // nil means DefaultCombatRules
 	speed              *Speed                      // nil means DefaultSpeed
+	lameness           *Lameness                   // nil means DefaultLameness
 }
 
 // NewServerConfig creates a new ServerConfig with initialized maps.
@@ -239,6 +240,24 @@ func (c *ServerConfig) GetSpeed() Speed {
 	return *c.speed
 }
 
+// GetLameness returns what a body loses with the parts that carry it,
+// the built-in loss if none is set.
+func (c *ServerConfig) GetLameness() Lameness {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	if c.lameness == nil {
+		return DefaultLameness()
+	}
+	return *c.lameness
+}
+
+// SetLameness replaces what a body loses with the parts that carry it.
+func (c *ServerConfig) SetLameness(lameness Lameness) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.lameness = &lameness
+}
+
 // SetSpeed replaces how fast bodies move.
 func (c *ServerConfig) SetSpeed(speed Speed) {
 	c.mu.Lock()
@@ -269,6 +288,7 @@ type serverConfigJSON struct {
 	Effects            map[string]EffectConfig
 	CombatRules        *CombatRules `json:",omitempty"`
 	Speed              *Speed       `json:",omitempty"`
+	Lameness           *Lameness    `json:",omitempty"`
 }
 
 // MarshalJSON implements json.Marshaler for ServerConfig.
@@ -286,6 +306,7 @@ func (c *ServerConfig) MarshalJSON() ([]byte, error) {
 		Effects:            maps.Clone(c.effects),
 		CombatRules:        c.combatRules,
 		Speed:              c.speed,
+		Lameness:           c.lameness,
 	}
 	j.Spawn.Container = c.spawn
 
@@ -305,6 +326,7 @@ func (c *ServerConfig) UnmarshalJSON(data []byte) error {
 	c.spawn = j.Spawn.Container
 	c.combatRules = j.CombatRules
 	c.speed = j.Speed
+	c.lameness = j.Lameness
 	if j.SkillConfigs == nil {
 		c.skillConfigs = make(map[string]SkillConfig)
 	} else {

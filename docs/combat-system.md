@@ -347,7 +347,7 @@ one who is unconscious, or a body type with no such part: a crate, a
 plant. One who cannot move stands where they are, rolls no footwork and
 cannot flee. Whoever fights them picks the distance. Until the last
 foot is lost, each lost foot only costs levels, see
-[skill modifiers](skill-system.md#skill-modifiers).
+[hurt legs](#hurt-legs).
 
 A fighter's movement is worked out again when its time is up, when what
 they want changes, when they can no longer move or can again, and when
@@ -407,11 +407,8 @@ can set them, and a server that sets none gets these values.
 A fighter contests the distance with one opponent only, their target.
 Anyone else attacking them gets their own best distance.
 
-Hurt legs count through [skill modifiers](skill-system.md#skill-modifiers):
-a person loses up to 3 levels of footwork and of running for each foot, by
-[how hurt](#holding) the foot or the leg above it is. Three levels halve a
-roll, so one useless foot is half the footwork. With no foot left the
-fighter [cannot move](#distance).
+[Hurt legs](#hurt-legs) lower footwork and running. With no foot left
+the fighter [cannot move](#distance).
 
 A fighter with several attacks wants one distance, that of their main
 attack, and contests it with the target of that attack. A swordsman does
@@ -419,7 +416,8 @@ not step in to punch: the fist waits until the fight is within its reach.
 While it waits it rolls nothing.
 The main attack is the one the fighter can expect the most damage from:
 its written damage, critical damage included, at the level they have
-learnt its skills to, less what a bad grip costs. A dagger master leads
+learnt its skills to, less what a bad grip and [hurt legs](#hurt-legs)
+cost the weapon. A dagger master leads
 with the dagger though a sword hits harder. Of equals it is the one whose
 part comes first in sorted order. Nothing is rolled for the choice, and
 tiredness and a worn weapon do not change it, so the lead does not
@@ -701,6 +699,40 @@ The engine has two built-in body types: `humanoid`, and `object`, which has
 one part and does not bleed, heal or dodge. See
 [Configs](#configs) for how built-in types work.
 
+### Hurt legs
+
+A body moves on the parts that [carry](#distance) it, and loses by how
+much of their use is gone. The *share lost* is the mean over those
+parts of the use each has lost, where [use](#holding) is counted as for
+a hand: a person with one useless foot of two has lost half, and one
+with a foot at half its health a quarter. A leg cut off takes its foot
+with it.
+
+Two things are lowered by that share:
+
+- **Movement skills.** One server setting lists the skills that need
+  moving about, each with the levels it loses when all is lost. The
+  built-in list is footwork 6, dodge 6 and running 30. Three levels
+  halve a roll, so one useless foot halves a person's footwork and
+  dodge. Speed is [stretched](#distance) over more levels, and the
+  same foot leaves 71% of it. The lowering is a
+  [skill modifier](skill-system.md#skill-modifiers), so it holds
+  outside fights too: a wizard adds sneaking or climbing to the list
+  and a lame character is worse at them wherever they are rolled.
+- **Weapons.** A weapon type has a penalty for hurt legs, in levels
+  when all is lost. Every roll with the weapon loses it, like the
+  penalty for a [missing hand](#holding). A dagger, which is all
+  stepping in and out, has more of it than a bow. The built-in fist
+  has 2.25. An attack that also names a movement skill loses by both.
+
+The list is one setting for all bodies, so that a wizard does not
+write it on each part that carries one. A skill bound to one part, as
+flying is to a wing, goes on that part's own list instead, see
+[body types](#body-types). A body type with no carrying part loses
+nothing here.
+
+When the last carrying part is useless the body cannot move at all.
+
 ### What an object stores
 
 An object stores its body type, its current and full body health, and only
@@ -846,7 +878,7 @@ blow's force is measured against it to see whether the weapon is
 [spared](#condition). The attack also has the cost of aiming.
 
 The weapon type as a whole has how many holding parts it wants, a penalty per
-missing hand, how it parries and blocks, a condition penalty, its
+missing hand, a penalty for [hurt legs](#hurt-legs), how it parries and blocks, a condition penalty, its
 [load](#effort) and its [pace](#timing).
 
 A body part's natural attack is a weapon type too. A hand names `fist`, a
@@ -1315,7 +1347,8 @@ line on what its simulation showed and what changed because of it, under
 | 47 | Footwork holds no longer once the winner has won their way out of reach | What does it do to fleeing? | accepted |
 | 48 | One who flees keeps the pursuer they run from until their movement is next due | Is footwork still rolled over and over against several? What does it do to fleeing from several? | accepted |
 | 49 | A natural weapon is held by the part it is on: a hurt hand punches worse, and a parried fist parries worse | Do fist fights change? Does a hurt hand show? | accepted |
-| 50 | A body moves on the parts that carry it: without one that works it stands, rolls no footwork and cannot flee | Does anything change for fighters with feet? Does a fighter with no feet left stand? | simulated |
+| 50 | A body moves on the parts that carry it: without one that works it stands, rolls no footwork and cannot flee | Does anything change for fighters with feet? Does a fighter with no feet left stand? | accepted |
+| 51 | Hurt legs: one list of movement skills for the server and a penalty on each weapon type, both by the share of the carrying parts that is lost | Does a fighter on hurt feet lose more? Do healthy fights stay as they were? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -3465,5 +3498,55 @@ each.
 - Of the other 232 fights none moved by more than 2 points in who
   wins. They change at all because one who loses both feet in a fight
   now stands, and fights back if they were fleeing.
-- A swordsman without feet still wins half against an equal. Whether
-  that should cost more is in the [issues](combat-issues.md).
+- A swordsman without feet still wins half against an equal. Step 51
+  changes that.
+
+### Step 51: hurt legs
+
+The feet of the built-in person no longer list skills. The server lists
+movement skills, footwork 6, dodge 6 and running 30, and each test
+weapon has a penalty for hurt legs: 1.5 for the swords, spears and the
+shield, 2.25 for the daggers and 0.75 for the bow. The built-in fist
+has 2.25. 2,000 fights each, A wins.
+
+| Fight | Before | Now |
+|---|---|---|
+| Sword against sword | 49.1% | 50.6% |
+| Spear against sword | 70.2% | 70.3% |
+| Dagger against sword | 15.4% | 16.7% |
+| Sword on one foot against sword | 49.4% | 26.3% |
+| Sword on no feet against sword | 48.8% | 12.4% |
+| Sword with no penalty for hurt legs, on no feet, against sword | | 38.3% |
+| Spear on one foot against sword | 14.4% | 9.9% |
+| Dagger against sword on one foot | 36.5% | 59.0% |
+| 5 better at sword only | 83.2% | 84.0% |
+| One, 5 better, against three | 66.5% | 58.5% |
+| Bow against sword, from 30 m | 59.9% | 68.8% |
+| Bow against sword, both in mail, from 30 m | 42.9% | 52.0% |
+| Bow against sword in plate, from 30 m | 4.2% | 4.7% |
+| Aims at the head, 5 better at aim, against a mail shirt | 40.0% | 40.1% |
+| Does not aim, against a mail shirt | 36.3% | 39.6% |
+
+- One useless foot costs a swordsman about half their wins against an
+  equal, and two leave one in eight.
+- The weapon's penalty is the larger part of that. A sword without it
+  still wins 38% on no feet, from the dodge alone. The penalty comes
+  off the attack, its speed, power and aim, and the parry, all at once.
+- Healthy, equal fights stay where they were, and so does getting away
+  from a sword (59%).
+- The bow gains about 9 points from 30 m against anyone not in plate
+  or behind a shield. An arrow in the foot makes the next ones harder
+  to dodge.
+- Blows that land anywhere are worth more, since some find a foot. One
+  against several loses more, and aiming at the head gains less: with 5
+  better aim it no longer beats not aiming against a mail shirt, and
+  with 10 better it wins 52%.
+- One who would flee and has no feet wins 11% where they won 49%, and
+  one dagger, 3 better, against two wins 58% where it won 69%.
+- A bow that backs away from a sword now reaches the 30 minute limit in
+  13% of fights, up from none: a swordsman with an arrow in the leg no
+  longer catches the archer. See the [issues](combat-issues.md).
+- 38 of the 236 fights that were there before moved by more than 3
+  points in who wins.
+- The test sword and body with footwork in the attack and the dodge are
+  gone, since every sword and dodge now loses with the legs.

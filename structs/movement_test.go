@@ -160,10 +160,25 @@ func TestRunningTakesEffortOfBoth(t *testing.T) {
 }
 
 func TestUselessFeetSlowAPersonsRunning(t *testing.T) {
-	body := DefaultBodyConfigs()["humanoid"]
-	for _, foot := range []string{"leftFoot", "rightFoot"} {
-		if got := body.Parts[foot].Impairs; got["running"] != -3 || got["footwork"] != -3 {
-			t.Errorf("a useless %v changes %v, want 3 levels off running and footwork", foot, got)
+	ctx := kitContext()
+	ctx.ServerConfig().SetSpeed(DefaultSpeed())
+	pace := DefaultSpeed().Pace
+	for _, c := range []struct {
+		name  string
+		parts map[string]BodyPartState
+		lost  float64
+	}{
+		{"whole", nil, 0},
+		{"with a foot at half health", map[string]BodyPartState{"leftFoot": {Damage: 5}}, 7.5},
+		{"with a useless foot", map[string]BodyPartState{"leftFoot": {Damage: 10}}, 15},
+		{"with a leg cut off", map[string]BodyPartState{"rightLeg": {Severed: true}}, 15},
+	} {
+		who := human()
+		who.Unsafe.Skills["running"] = Skill{Name: "running", Practical: 10, Theoretical: 10}
+		who.Unsafe.BodyParts = c.parts
+		want := pace * math.Pow(10, -c.lost/ctx.ServerConfig().GetCombatRules().Stretch)
+		if got := who.Speed(ctx, "d", Requirement{}, fixedRng(t, 0.5, 0.5)); !near(got, want) {
+			t.Errorf("%s a person runs at %v m/s, want %v: %v levels off running", c.name, got, want, c.lost)
 		}
 	}
 }

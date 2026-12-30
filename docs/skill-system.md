@@ -296,15 +296,17 @@ so every roll and every challenge sees it. It changes what the roll is made
 at, not the stored skill: training and forgetting go on as if it were not
 there.
 
-Modifiers come from two places, and they add up:
+Modifiers come from three places, and they add up:
 
 - **Hurt body parts.** A part in a body type can name skills and levels
   (`Impairs`). The levels apply in full while the part is disabled,
   severed, or attached below a part that is, and in part while it is
   wounded: see [holding](combat-system.md#holding) for how much use a hurt
   part gives. Nothing is stored for this; it follows from the state of the
-  body. On the root part it does nothing. The built-in person loses up to
-  3 levels of footwork and of running for each foot.
+  body. On the root part it does nothing.
+- **Hurt legs.** The server lists the skills that need moving about, and
+  each loses levels by how much use the parts that carry the body have
+  lost, see [hurt legs](combat-system.md#hurt-legs).
 - **Temporary effects.** An object stores effects in a map, keyed by an ID
   the caller picks. Each names an *effect type* from the server config and
   the game time it runs out; 0 is never. The effect type lists skills and

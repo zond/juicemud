@@ -331,7 +331,6 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 					HitWeight:      0.04,
 					Vital:          false,
 					BleedMult:      1,
-					Impairs:        map[string]float64{"footwork": -3, "running": -3},
 					Carries:        true,
 				},
 				"rightFoot": {
@@ -340,12 +339,32 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 					HitWeight:      0.04,
 					Vital:          false,
 					BleedMult:      1,
-					Impairs:        map[string]float64{"footwork": -3, "running": -3},
 					Carries:        true,
 				},
 			},
 		},
 	}
+}
+
+// Lameness is what a body loses with the parts that carry it. It is one
+// server setting and not a list on each such part, so that a wizard
+// names the skills that need moving about in one place, whatever the
+// bodies of the world stand on.
+type Lameness struct {
+	// Skills is how many levels each named skill loses when no part that
+	// carries the body works, see BodyPartConfig.Carries. The share lost
+	// before that is the mean of the use the carrying parts have lost,
+	// and the skills lose that share of their levels. A body type with
+	// no such part loses nothing.
+	Skills map[string]float64
+}
+
+// DefaultLameness returns the lameness of a server that has set none. A
+// useless foot of two halves a footwork or dodge roll. Speed is
+// stretched over more levels, see CombatRules.Stretch, so running needs
+// a larger number: the same foot leaves 71% of the speed.
+func DefaultLameness() Lameness {
+	return Lameness{Skills: map[string]float64{"footwork": 6, "dodge": 6, "running": 30}}
 }
 
 // DefaultDamageTypes returns the built-in damage type configurations.
@@ -397,6 +416,13 @@ type WeaponConfig struct {
 	Parry Defence
 	Block Defence
 
+	// LamePenalty is how many levels every roll with the weapon loses
+	// when no part that carries the body works, and in proportion before
+	// that, see Lameness. A weapon that is swung with the whole body has
+	// more of it than one that is shot standing. An attack that also
+	// names a movement skill loses by both.
+	LamePenalty float64
+
 	// ConditionPenalty is how many levels a roll with the weapon loses when
 	// its condition is all gone, and in proportion before that. A natural
 	// weapon has no condition.
@@ -424,6 +450,7 @@ func DefaultWeaponConfigs() map[string]WeaponConfig {
 			// take one.
 			Pace:        1.5,
 			HandPenalty: 3,
+			LamePenalty: 2.25,
 			Parry:       Defence{Skills: map[string]bool{"parry": true}, Bonus: -5},
 			Attacks: map[string]Attack{
 				"punch": {

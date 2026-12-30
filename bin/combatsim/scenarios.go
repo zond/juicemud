@@ -74,6 +74,12 @@ var loads = map[string]float64{
 	"leather": 0.2, "mail": 0.7, "platemail": 1,
 }
 
+// lamePenalty is how many levels a roll with the test sword loses when the
+// fighter has no foot left. A dagger, which is all stepping in and out,
+// loses half again as much, and a bow, which is shot standing, half. It
+// is a placeholder.
+var lamePenalty = 1.5
+
 // weaponTypes are the test weapon types. The greatsword does half again the sword's damage from further off,
 // more slowly, and wants two hands.
 func weaponTypes() map[string]structs.WeaponConfig {
@@ -87,9 +93,6 @@ func weaponTypes() map[string]structs.WeaponConfig {
 	short.Bonus = daggerParry
 	clumsy := parry
 	clumsy.Bonus = -5
-	// footed puts footwork into the attack, as a wizard might for a sword.
-	footed := sword()
-	footed.Skills = map[string]bool{"sword": true, "footwork": true}
 	// A shield knocks a blow aside less neatly than a sword, and better
 	// than a dagger. Its bash is a heavy punch, made with the block skill.
 	wide := parry
@@ -123,23 +126,23 @@ func weaponTypes() map[string]structs.WeaponConfig {
 	great.Distance, great.Inner = 1.6, 1.4
 	great.Pace = 4.5
 	return map[string]structs.WeaponConfig{
-		"sword":  {Load: loads["sword"], Pace: sword().Pace, Default: "attack", Attacks: worn(sword()), Parry: parry, ConditionPenalty: 10},
-		"dagger": {Load: loads["dagger"], Pace: dagger().Pace, Default: "attack", Attacks: worn(dagger()), Parry: short, ConditionPenalty: 10},
-		"spear":  {Load: loads["spear"], Pace: spear().Pace, Default: "attack", Attacks: worn(long), Parry: parry, ConditionPenalty: 10, Hands: 2, HandPenalty: 2},
+		"sword":  {LamePenalty: lamePenalty, Load: loads["sword"], Pace: sword().Pace, Default: "attack", Attacks: worn(sword()), Parry: parry, ConditionPenalty: 10},
+		"dagger": {LamePenalty: lamePenalty * 1.5, Load: loads["dagger"], Pace: dagger().Pace, Default: "attack", Attacks: worn(dagger()), Parry: short, ConditionPenalty: 10},
+		"spear":  {LamePenalty: lamePenalty, Load: loads["spear"], Pace: spear().Pace, Default: "attack", Attacks: worn(long), Parry: parry, ConditionPenalty: 10, Hands: 2, HandPenalty: 2},
 		// The short spear is the one for one hand, beside a shield.
-		"short spear": {Load: loads["short spear"], Pace: spear().Pace, Default: "attack", Attacks: worn(handy), Parry: parry, ConditionPenalty: 10},
-		"greatsword":  {Load: loads["greatsword"], Pace: great.Pace, Default: "attack", Attacks: worn(great), Parry: parry, ConditionPenalty: 10, Hands: 2, HandPenalty: 5},
+		"short spear": {LamePenalty: lamePenalty, Load: loads["short spear"], Pace: spear().Pace, Default: "attack", Attacks: worn(handy), Parry: parry, ConditionPenalty: 10},
+		"greatsword":  {LamePenalty: lamePenalty, Load: loads["greatsword"], Pace: great.Pace, Default: "attack", Attacks: worn(great), Parry: parry, ConditionPenalty: 10, Hands: 2, HandPenalty: 5},
 		// bastard is a sword that wants two hands but loses nothing on the
 		// roll in one, so that only the effort of a missing hand tells them
 		// apart.
-		"bastard": {Load: loads["bastard"], Pace: sword().Pace, Default: "attack", Attacks: worn(sword()), Parry: parry, ConditionPenalty: 10, Hands: 2},
+		"bastard": {LamePenalty: lamePenalty, Load: loads["bastard"], Pace: sword().Pace, Default: "attack", Attacks: worn(sword()), Parry: parry, ConditionPenalty: 10, Hands: 2},
 		// The next four differ from the sword or dagger in one thing each.
-		"sword without parry": {Load: loads["sword"], Pace: sword().Pace, Default: "attack", Attacks: worn(sword()), ConditionPenalty: 10},
-		"nimble sword":        {Load: loads["sword"], Pace: sword().Pace, Default: "attack", Attacks: worn(footed), Parry: parry, ConditionPenalty: 10},
-		"clumsy dagger":       {Load: loads["dagger"], Pace: dagger().Pace, Default: "attack", Attacks: worn(dagger()), Parry: clumsy, ConditionPenalty: 10},
-		"slow dagger":         {Load: loads["dagger"], Pace: sword().Pace, Default: "attack", Attacks: worn(dagger()), Parry: short, ConditionPenalty: 10},
-		"bow":                 {Load: loads["bow"], Pace: bow.Pace, Default: "attack", Attacks: worn(bow), ConditionPenalty: 10, Hands: 2, HandPenalty: 10},
-		"shield":              {Load: loads["shield"], Pace: 3, Default: "attack", Attacks: worn(bash), Parry: wide, Block: structs.Defence{Skills: map[string]bool{"block": true}}, ConditionPenalty: 10},
+		"sword without parry": {LamePenalty: lamePenalty, Load: loads["sword"], Pace: sword().Pace, Default: "attack", Attacks: worn(sword()), ConditionPenalty: 10},
+		"steady sword":        {Load: loads["sword"], Pace: sword().Pace, Default: "attack", Attacks: worn(sword()), Parry: parry, ConditionPenalty: 10},
+		"clumsy dagger":       {LamePenalty: lamePenalty * 1.5, Load: loads["dagger"], Pace: dagger().Pace, Default: "attack", Attacks: worn(dagger()), Parry: clumsy, ConditionPenalty: 10},
+		"slow dagger":         {LamePenalty: lamePenalty * 1.5, Load: loads["dagger"], Pace: sword().Pace, Default: "attack", Attacks: worn(dagger()), Parry: short, ConditionPenalty: 10},
+		"bow":                 {LamePenalty: lamePenalty / 2, Load: loads["bow"], Pace: bow.Pace, Default: "attack", Attacks: worn(bow), ConditionPenalty: 10, Hands: 2, HandPenalty: 10},
+		"shield":              {LamePenalty: lamePenalty, Load: loads["shield"], Pace: 3, Default: "attack", Attacks: worn(bash), Parry: wide, Block: structs.Defence{Skills: map[string]bool{"block": true}}, ConditionPenalty: 10},
 	}
 }
 
@@ -153,11 +156,6 @@ func bodies() map[string]func(structs.BodyConfig) structs.BodyConfig {
 				part.NaturalAttack = ""
 				body.Parts[partID] = part
 			}
-			return body
-		},
-		// nimble puts footwork into the dodge, as a wizard might.
-		"nimble": func(body structs.BodyConfig) structs.BodyConfig {
-			body.Dodge.Skills = map[string]bool{"dodge": true, "footwork": true}
 			return body
 		},
 	}
@@ -569,6 +567,7 @@ func scenarios() []scenario {
 		scenario{Name: "aim: none against a mail shirt", A: p("A", 10, swordsman), B: p("B", 10, swordsman, shirt(mail, 60))},
 		scenario{Name: "aim: head 5 against a mail shirt", A: p("A", 10, swordsman, aiming(5, "head")), B: p("B", 10, swordsman, shirt(mail, 60))},
 		scenario{Name: "aim: head 5 against a mail shirt, aim 5 better", A: p("A", 10, swordsman, aiming(5, "head"), skilled("aim", 5)), B: p("B", 10, swordsman, shirt(mail, 60))},
+		scenario{Name: "aim: head 5 against a mail shirt, aim 10 better", A: p("A", 10, swordsman, aiming(5, "head"), skilled("aim", 10)), B: p("B", 10, swordsman, shirt(mail, 60))},
 		scenario{Name: "aim: torso 5 against a mail shirt", A: p("A", 10, swordsman, aiming(5, "torso")), B: p("B", 10, swordsman, shirt(mail, 60))},
 		scenario{Name: "aim: head and legs 5 against a mail shirt", A: p("A", 10, swordsman, aiming(5, append(legs, "head")...)), B: p("B", 10, swordsman, shirt(mail, 60))},
 		scenario{Name: "aim: head and legs 5 against a mail shirt, aim 5 better", A: p("A", 10, swordsman, aiming(5, append(legs, "head")...), skilled("aim", 5)), B: p("B", 10, swordsman, shirt(mail, 60))},
@@ -620,15 +619,7 @@ func scenarios() []scenario {
 		}
 	}
 	dagger := holding("", "dagger")
-	// nimble puts footwork into the attack and the dodge, as a wizard might
-	// for a sword.
-	nimble := func(s *side) {
-		s.Holds, s.Body = map[string]string{"rightHand": "nimble sword"}, "nimble"
-	}
 	all = append(all,
-		scenario{Name: "legs: nimble sword against nimble sword", A: p("A", 10, nimble), B: p("B", 10, nimble)},
-		scenario{Name: "legs: nimble sword on one foot against nimble sword", A: p("A", 10, nimble, hurt("leftFoot")), B: p("B", 10, nimble)},
-		scenario{Name: "legs: nimble sword on no feet against nimble sword", A: p("A", 10, nimble, hurt("leftFoot", "rightFoot")), B: p("B", 10, nimble)},
 		winded(scenario{Name: "greatsword against sword", A: p("A", 10, holding("greatsword", "greatsword")), B: p("B", 10, swordsman)}),
 		winded(scenario{Name: "greatsword in one hand against sword", A: p("A", 10, holding("", "greatsword")), B: p("B", 10, swordsman)}),
 		winded(scenario{Name: "greatsword in one hand against greatsword in one hand", A: p("A", 10, holding("", "greatsword")), B: p("B", 10, holding("", "greatsword"))}),
@@ -639,6 +630,7 @@ func scenarios() []scenario {
 		winded(scenario{Name: "greatsword against two swords", A: p("A", 10, holding("greatsword", "greatsword")), B: p("B", 10, swordsman), Abreast: 2}),
 		scenario{Name: "legs: sword on one foot against sword", A: p("A", 10, hurt("leftFoot")), B: p("B", 10)},
 		scenario{Name: "legs: sword on no feet against sword", A: p("A", 10, hurt("leftFoot", "rightFoot")), B: p("B", 10)},
+		scenario{Name: "legs: steady sword on no feet against sword", A: p("A", 10, holding("", "steady sword"), hurt("leftFoot", "rightFoot")), B: p("B", 10)},
 		scenario{Name: "legs: spear on one foot against sword", A: p("A", 10, spearman, hurt("leftFoot")), B: p("B", 10)},
 		scenario{Name: "legs: spear on no feet against sword", A: p("A", 10, spearman, hurt("leftFoot", "rightFoot")), B: p("B", 10)},
 		scenario{Name: "legs: spear against sword on one foot", A: p("A", 10, spearman), B: p("B", 10, hurt("leftFoot"))},

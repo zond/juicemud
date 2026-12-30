@@ -171,7 +171,9 @@ func crossing(look, now time.Time, distance, rate, limit float64) time.Time {
 //
 // other is the other's footing if each is the one the other moves for.
 // Then both are set moving here, and the time returned holds for both.
-// Otherwise it is nil, and the other keeps moving as they were.
+// Otherwise it is nil, and the other keeps moving as they were: the
+// fighter follows them at their own speed, footwork is not rolled, and
+// Footing.Reach does not count.
 //
 // One who cannot move, see Object.Mobile, stands and rolls nothing, and
 // the other of a pair then moves as if alone.

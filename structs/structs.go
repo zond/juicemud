@@ -605,6 +605,11 @@ func (o *Object) effectiveSkills(ctx Context, skills map[string]bool, recovery S
 func (o *Object) skillModifiers(ctx Context) map[string]float64 {
 	modifiers := map[string]float64{}
 	if cfg, ok := o.bodyConfig(ctx); ok {
+		if lame := o.lame(cfg); lame > 0 {
+			for skill, levels := range ctx.ServerConfig().GetLameness().Skills {
+				modifiers[skill] -= levels * lame
+			}
+		}
 		for partID, part := range cfg.Parts {
 			if len(part.Impairs) == 0 {
 				continue

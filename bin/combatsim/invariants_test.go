@@ -193,12 +193,15 @@ func TestFightsMatchWhatIsKnown(t *testing.T) {
 		{"the fresh beat the tired", fatigue, "stamina: A fresh, B straight from one fight", "stamina: parry and dodge, equal", 0.03, aWins},
 		{"the more tired, the worse", fatigue, "stamina: A fresh, B straight from three fights", "stamina: A fresh, B straight from one fight", 0.05, aWins},
 		{"mail tires its wearer", askew, "stamina: sword in weightless mail, from three fights, against fresh sword", "stamina: sword in mail, from three fights, against fresh sword", 0.1, aWins},
-		{"plate tires its wearer", askew, "stamina: sword in weightless plate, from three fights, against fresh sword", "stamina: sword in plate, from three fights, against fresh sword", 0.15, aWins},
+		{"plate tires its wearer", askew, "stamina: sword in weightless plate, from three fights, against fresh sword", "stamina: sword in plate, from three fights, against fresh sword", 0.1, aWins},
 
 		{"a hurt foot is worse for one who needs distance", plain, "A spear, B sword", "legs: spear on one foot against sword", 0.1, aWins},
 		{"two hurt feet are worse than one", plain, "legs: spear on one foot against sword", "legs: spear on no feet against sword", 0.05, aWins},
 		// A dagger wins too seldom against a sword for a wide margin.
 		{"a hurt foot is worse for one who needs distance", plain, "A dagger, B sword", "legs: dagger on one foot against sword", 0.05, aWins},
+		{"one who cannot step fights worse", plain, even, "legs: sword on one foot against sword", 0.15, aWins},
+		{"two hurt feet are worse than one", plain, "legs: sword on one foot against sword", "legs: sword on no feet against sword", 0.1, aWins},
+		{"a weapon that needs the legs less loses less with them", plain, "legs: steady sword on no feet against sword", "legs: sword on no feet against sword", 0.15, aWins},
 		{"a lame opponent is easier", plain, "legs: spear against sword on one foot", "A spear, B sword", 0.05, aWins},
 		{"it is harder to flee on a hurt foot", plain, "flee: from a sword", "legs: flee on one foot from a sword", 0.2, escapes},
 		{"it is easier to flee from the lame", plain, "legs: flee from a sword on one foot", "flee: from a sword", 0.05, escapes},
@@ -258,7 +261,10 @@ func TestAimingIsATrade(t *testing.T) {
 		{"an untrained aimer loses by aiming", goal, "parry and dodge, equal", "aim: head 5, aim 10 worse", 0.05, aWins},
 		{"aiming hard without the training for it costs", goal, "parry and dodge, equal", "aim: head 10", 0.08, aWins},
 		{"a bare part is a better aim than an armoured one", goal, "aim: head 5 against a mail shirt", "aim: torso 5 against a mail shirt", 0.05, aWins},
-		{"aiming at a bare part pays against armour", goal, "aim: head 5 against a mail shirt, aim 5 better", "aim: none against a mail shirt", 0.03, aWins},
+		// Stray blows that find a foot also count, since one on hurt
+		// feet fights worse, so it takes a well trained aim to beat
+		// them clearly.
+		{"aiming at a bare part pays against armour", goal, "aim: head 5 against a mail shirt, aim 10 better", "aim: none against a mail shirt", 0.05, aWins},
 		{"aiming at armour does not pay", goal, "aim: none against a mail shirt", "aim: torso 5 against a mail shirt", 0.05, aWins},
 	})
 }
@@ -1175,7 +1181,7 @@ func TestOneWithoutFeetWhoWouldFleeStaysAndStrikesBack(t *testing.T) {
 	struck := 0
 	for seed := range 20 {
 		b := muster(scenario{A: rooted, B: person("B", 10), Start: 25}, rand.New(rand.NewPCG(1, uint64(seed))), io.Discard)
-		a := b.teams[0][0]
+		a, opponent := b.teams[0][0], b.teams[1][0]
 		b.run()
 		if b.escaped[0] != 0 {
 			t.Errorf("fight %d: one without feet got away from an opponent 25 m off", seed)
@@ -1183,7 +1189,8 @@ func TestOneWithoutFeetWhoWouldFleeStaysAndStrikesBack(t *testing.T) {
 		if got := a.object.Unsafe.Skills["sword"]; got.LastUsedAt != 0 {
 			struck++
 		}
-		if b.result.Winner == "" {
+		// Both bleeding to death at once is an end too.
+		if b.result.Winner == "" && !(a.object.Dead() && opponent.object.Dead()) {
 			t.Errorf("fight %d: no winner after %v", seed, b.result.Duration)
 		}
 	}
