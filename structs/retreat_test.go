@@ -104,15 +104,15 @@ func TestRetreatMovesTheDistanceByTheContest(t *testing.T) {
 	runner, chaser := human(), human()
 	chaser.Unsafe.ID = "chaser"
 	step := func(from float64, contested bool, rolls ...float64) float64 {
-		line := Line{"h": {At: from, Far: true}, "chaser": {}}
+		plane := Plane{"h": {At: Point{X: from}}, "chaser": {}}
 		away := runner.Retreating(ctx, from, inReach, 20)
 		var after *Footing
 		if contested {
 			footing := chaser.Footing(ctx, 1)
 			after = &footing
 		}
-		line.Move(Act(ctx), runner, chaser, away, after, fixedRng(t, rolls...))
-		return line.Distance(newTestContext(ctx.ServerConfig(), ctx.Now().Add(time.Minute)), "h", "chaser")
+		plane.Move(Act(ctx), runner, chaser, away, after, fixedRng(t, rolls...))
+		return plane.Distance(newTestContext(ctx.ServerConfig(), ctx.Now().Add(time.Minute)), "h", "chaser")
 	}
 
 	// Rolls of 0.75 against 0.25 are a margin of a half: half a stride.
@@ -132,28 +132,30 @@ func TestRetreatMovesTheDistanceByTheContest(t *testing.T) {
 
 // flight is a runner 3 m from a chaser whose weapon reaches 1.5 m, with a
 // speed that rolls nothing.
-func flight(t *testing.T) (Context, *Object, *Object, Line) {
+func flight(t *testing.T) (Context, *Object, *Object, Plane) {
 	t.Helper()
 	ctx := kitContext()
 	ctx.ServerConfig().SetSpeed(Speed{Pace: 8})
 	runner, chaser := human(), human()
 	chaser.Unsafe.ID = "chaser"
-	return ctx, runner, chaser, Line{"h": {At: 3, Far: true}, "chaser": {}}
+	return ctx, runner, chaser, Plane{"h": {At: Point{X: 3}}, "chaser": {}}
 }
 
-// sound fails the test if anything on the line is not a number, and
+// sound fails the test if anything on the plane is not a number, and
 // returns the distance between the two after a time.
-func sound(t *testing.T, ctx Context, line Line, look time.Time, after time.Duration) float64 {
+func sound(t *testing.T, ctx Context, plane Plane, look time.Time, after time.Duration) float64 {
 	t.Helper()
-	for id, place := range line {
-		if math.IsNaN(place.At) || math.IsInf(place.At, 0) || math.IsNaN(place.Speed) || math.IsInf(place.Speed, 0) {
-			t.Fatalf("%s is at %v going %v m/s, want numbers", id, place.At, place.Speed)
+	for id, place := range plane {
+		for _, number := range []float64{place.At.X, place.At.Y, place.Velocity.X, place.Velocity.Y} {
+			if math.IsNaN(number) || math.IsInf(number, 0) {
+				t.Fatalf("%s is at %v going %v m/s, want numbers", id, place.At, place.Velocity)
+			}
 		}
 	}
 	if step := ctx.ServerConfig().GetCombatRules().Step.Duration(); !look.IsZero() && (!look.After(ctx.Now()) || look.After(ctx.Now().Add(step))) {
 		t.Fatalf("the two are looked at again after %v, want within the step of %v", look.Sub(ctx.Now()), step)
 	}
-	got := line.Distance(newTestContext(ctx.ServerConfig(), ctx.Now().Add(after)), "h", "chaser")
+	got := plane.Distance(newTestContext(ctx.ServerConfig(), ctx.Now().Add(after)), "h", "chaser")
 	if math.IsNaN(got) || math.IsInf(got, 0) {
 		t.Fatalf("after %v the two are %v m apart, want a number", after, got)
 	}
@@ -164,20 +166,20 @@ func TestOneWhoFleesOutOfReachRunsUntilTheyAreClear(t *testing.T) {
 	const reach, margin = 1.5, 20.0
 	// Nobody follows: at the full pace of one who has turned, and no
 	// further than the margin beyond the reach.
-	ctx, runner, chaser, line := flight(t)
+	ctx, runner, chaser, plane := flight(t)
 	start := ctx.Now()
 	for looks := 0; ; looks++ {
-		distance := line.Distance(ctx, "h", "chaser")
+		distance := plane.Distance(ctx, "h", "chaser")
 		away := runner.Retreating(ctx, distance, reach, margin)
-		look := line.Move(Act(ctx), runner, chaser, away, nil, fixedRng(t))
-		sound(t, ctx, line, look, 0)
+		look := plane.Move(Act(ctx), runner, chaser, away, nil, fixedRng(t))
+		sound(t, ctx, plane, look, 0)
 		if Clear(distance, reach, margin) {
-			if !look.IsZero() || line["h"].Speed != 0 || !near(distance, reach+margin) {
-				t.Errorf("one who is clear at %v m goes at %v m/s and is looked at again: %v; want to stand at %v m", distance, line["h"].Speed, !look.IsZero(), reach+margin)
+			if !look.IsZero() || along(t, plane["h"].Velocity) != 0 || !near(distance, reach+margin) {
+				t.Errorf("one who is clear at %v m goes at %v m/s and is looked at again: %v; want to stand at %v m", distance, along(t, plane["h"].Velocity), !look.IsZero(), reach+margin)
 			}
 			break
 		}
-		if got := line["h"].Speed; got != 8 {
+		if got := along(t, plane["h"].Velocity); got != 8 {
 			t.Fatalf("%v m off, one who flees out of reach goes at %v m/s, want 8", distance, got)
 		}
 		if look.IsZero() || looks > 100 {
@@ -190,13 +192,13 @@ func TestOneWhoFleesOutOfReachRunsUntilTheyAreClear(t *testing.T) {
 	}
 
 	// One follows as fast: the two keep their distance and both go on.
-	ctx, runner, chaser, line = flight(t)
+	ctx, runner, chaser, plane = flight(t)
 	after := chaser.Footing(ctx, 1)
-	look := line.Move(Act(ctx), runner, chaser, runner.Retreating(ctx, 3, reach, margin), &after, fixedRng(t))
-	if look.IsZero() || line["h"].Speed != 8 || line["chaser"].Speed != 8 {
-		t.Errorf("runner and chaser go at %v and %v m/s, looked at again: %v; want 8 and 8", line["h"].Speed, line["chaser"].Speed, !look.IsZero())
+	look := plane.Move(Act(ctx), runner, chaser, runner.Retreating(ctx, 3, reach, margin), &after, fixedRng(t))
+	if look.IsZero() || along(t, plane["h"].Velocity) != 8 || along(t, plane["chaser"].Velocity) != 8 {
+		t.Errorf("runner and chaser go at %v and %v m/s, looked at again: %v; want 8 and 8", along(t, plane["h"].Velocity), along(t, plane["chaser"].Velocity), !look.IsZero())
 	}
-	if got := sound(t, ctx, line, look, time.Minute); !near(got, 3) {
+	if got := sound(t, ctx, plane, look, time.Minute); !near(got, 3) {
 		t.Errorf("a chaser as fast is %v m behind after a minute, want 3", got)
 	}
 
@@ -204,14 +206,14 @@ func TestOneWhoFleesOutOfReachRunsUntilTheyAreClear(t *testing.T) {
 	// is not rolled even if the runner's weapon reaches them: one who
 	// flees keeps nobody off.
 	for _, own := range []float64{0, 5} {
-		ctx, runner, chaser, line = flight(t)
+		ctx, runner, chaser, plane = flight(t)
 		after = chaser.Footing(ctx, 3)
 		after.Reach = own
-		look = line.Move(Act(ctx), runner, chaser, runner.Retreating(ctx, 3, reach, margin), &after, fixedRng(t))
-		if line["h"].Speed != 8 || line["chaser"].Speed != 8 {
-			t.Errorf("reach %v: runner and one who wants them at 3 m go at %v and %v m/s, want 8 and 8", own, line["h"].Speed, line["chaser"].Speed)
+		look = plane.Move(Act(ctx), runner, chaser, runner.Retreating(ctx, 3, reach, margin), &after, fixedRng(t))
+		if along(t, plane["h"].Velocity) != 8 || along(t, plane["chaser"].Velocity) != 8 {
+			t.Errorf("reach %v: runner and one who wants them at 3 m go at %v and %v m/s, want 8 and 8", own, along(t, plane["h"].Velocity), along(t, plane["chaser"].Velocity))
 		}
-		if got := sound(t, ctx, line, look, time.Minute); !near(got, 3) {
+		if got := sound(t, ctx, plane, look, time.Minute); !near(got, 3) {
 			t.Errorf("reach %v: after a minute they are %v m apart, want 3", own, got)
 		}
 	}
@@ -219,29 +221,29 @@ func TestOneWhoFleesOutOfReachRunsUntilTheyAreClear(t *testing.T) {
 	// Nor does one who wants the runner nearer have to win their way in,
 	// whichever of the two the movement is worked out for.
 	for _, runnerFirst := range []bool{true, false} {
-		ctx, runner, chaser, line = flight(t)
+		ctx, runner, chaser, plane = flight(t)
 		after = chaser.Footing(ctx, 1)
 		after.Reach = 5
 		away := runner.Retreating(ctx, 3, reach, margin)
 		if runnerFirst {
-			line.Move(Act(ctx), runner, chaser, away, &after, fixedRng(t))
+			plane.Move(Act(ctx), runner, chaser, away, &after, fixedRng(t))
 		} else {
-			line.Move(Act(ctx), chaser, runner, after, &away, fixedRng(t))
+			plane.Move(Act(ctx), chaser, runner, after, &away, fixedRng(t))
 		}
-		if line["h"].Speed != 8 || line["chaser"].Speed != 8 {
-			t.Errorf("runner first %v: runner and one who wants them at 1 m go at %v and %v m/s, want 8 and 8", runnerFirst, line["h"].Speed, line["chaser"].Speed)
+		if along(t, plane["h"].Velocity) != 8 || along(t, plane["chaser"].Velocity) != 8 {
+			t.Errorf("runner first %v: runner and one who wants them at 1 m go at %v and %v m/s, want 8 and 8", runnerFirst, along(t, plane["h"].Velocity), along(t, plane["chaser"].Velocity))
 		}
 	}
 
 	// The pursuer's own weapon still counts: a quicker one is looked at
 	// again when the runner comes into its reach.
-	ctx, runner, chaser, line = flight(t)
+	ctx, runner, chaser, plane = flight(t)
 	ctx.ServerConfig().SetSpeed(Speed{Challenge: Challenge{Skills: map[string]bool{"running": true}, Level: 10}, Pace: 8})
 	chaser.Unsafe.Skills["running"] = Skill{Name: "running", Practical: 40, Theoretical: 40}
 	after = chaser.Footing(ctx, 1)
 	after.Reach = 5
-	look = line.Move(Act(ctx), runner, chaser, runner.Retreating(ctx, 3, reach, margin), &after, fixedRng(t, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5))
-	if got := line.Distance(newTestContext(ctx.ServerConfig(), look), "h", "chaser"); !near(got, reach) {
+	look = plane.Move(Act(ctx), runner, chaser, runner.Retreating(ctx, 3, reach, margin), &after, fixedRng(t, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5))
+	if got := plane.Distance(newTestContext(ctx.ServerConfig(), look), "h", "chaser"); !near(got, reach) {
 		t.Errorf("a quicker pursuer is looked at again %v m behind the runner, want at the %v m their weapon reaches", got, reach)
 	}
 }
@@ -258,24 +260,24 @@ func TestOneWhoBacksOffInReachKeepsNobodyOff(t *testing.T) {
 		// half a stride of 2 m takes them out of the pursuer's reach, and the
 		// two are looked at again there, though the runner's weapon
 		// still reaches: it holds nobody.
-		ctx, runner, chaser, line := flight(t)
-		line["h"] = Place{At: 1, Far: true}
+		ctx, runner, chaser, plane := flight(t)
+		plane["h"] = Place{At: Point{X: 1}}
 		after := chaser.Footing(ctx, 1)
 		after.Reach = 5
 		away := runner.Retreating(ctx, 1, reach, margin)
 		var look time.Time
 		if runnerFirst {
-			look = line.Move(Act(ctx), runner, chaser, away, &after, fixedRng(t, 0.75, 0.25))
+			look = plane.Move(Act(ctx), runner, chaser, away, &after, fixedRng(t, 0.75, 0.25))
 		} else {
-			look = line.Move(Act(ctx), chaser, runner, after, &away, fixedRng(t, 0.25, 0.75))
+			look = plane.Move(Act(ctx), chaser, runner, after, &away, fixedRng(t, 0.25, 0.75))
 		}
-		if got := line["h"].Speed; !near(got, backing) {
+		if got := along(t, plane["h"].Velocity); !near(got, backing) {
 			t.Errorf("runner first %v: one who backs off in reach goes at %v m/s, want the backing pace of %v", runnerFirst, got, backing)
 		}
 		if step := ctx.ServerConfig().GetCombatRules().Step.Duration(); !look.Before(ctx.Now().Add(step)) {
 			t.Errorf("runner first %v: one who won their way out of the pursuer's reach is looked at after %v, want before the step of %v is over", runnerFirst, look.Sub(ctx.Now()), step)
 		}
-		if got := sound(t, ctx, line, look, look.Sub(ctx.Now())); !near(got, 2) {
+		if got := sound(t, ctx, plane, look, look.Sub(ctx.Now())); !near(got, 2) {
 			t.Errorf("runner first %v: the two are looked at again %v m apart, want the 2 m the stride won", runnerFirst, got)
 		}
 	}
@@ -290,18 +292,18 @@ func TestOneWhoIsClearDoesNotFollow(t *testing.T) {
 		"an opponent who backs off": {42, 0, -8 * 0.7},
 		"an opponent who comes":     {1, 8, 8},
 	} {
-		ctx, runner, chaser, line := flight(t)
-		line["h"] = Place{At: 30, Far: true}
+		ctx, runner, chaser, plane := flight(t)
+		plane["h"] = Place{At: Point{X: 30}}
 		after := chaser.Footing(ctx, c.wanted)
 		away := runner.Retreating(ctx, 30, 1.5, 20)
 		if !Clear(30, 1.5, 20) || away.Distance != 30 {
 			t.Fatalf("one 30 m from a weapon that reaches 1.5 m, with a margin of 20, wants %v m", away.Distance)
 		}
-		line.Move(Act(ctx), runner, chaser, away, &after, fixedRng(t))
-		if got := line["h"].Speed; !near(got, c.runner) {
+		plane.Move(Act(ctx), runner, chaser, away, &after, fixedRng(t))
+		if got := along(t, plane["h"].Velocity); !near(got, c.runner) {
 			t.Errorf("%s: one who is clear of them goes at %v m/s, want %v", name, got, c.runner)
 		}
-		if got := line["chaser"].Speed; !near(got, c.chaser) {
+		if got := along(t, plane["chaser"].Velocity); !near(got, c.chaser) {
 			t.Errorf("%s: they go at %v m/s, want %v", name, got, c.chaser)
 		}
 	}

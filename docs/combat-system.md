@@ -254,53 +254,57 @@ much as the weapon skill at all times.
 Each attack has a *best distance* in metres: about 0.6 for a dagger, 1.2 for
 a sword, 2.5 for a long spear.
 
-A room has no shape, so the fighters in it stand on a *line*: each has
-one number, their place in metres along it, and the distance between
-two is the difference. One step back from a swordsman is then a step
-away from the one beside him too. What a line cannot show is left out:
-there is no way round anybody, nobody is in an ally's way, and the room
-is as long as the fight needs. A distance measured on the line is never quite exact, so the rules take
-two distances within a thousandth of a millimetre of each other for the
-same: nobody steps that far. That holds wherever a measured distance
-meets a limit: what a fighter wants, a reach and the range of an
-attack. It holds between the
-limits too: a reach and a wanted distance that close are the same
-place, wherever the two fighters start from.
+A room has no shape, so a fight gets a flat floor of its own, the
+*plane*: each fighter has a place on it, two numbers in metres, and the
+distance between two is the straight way between their places. So the
+distances between many fighters agree with each other, a step back
+from a swordsman is a step away from the one beside him too, and one
+can be [surrounded](#surrounding). What the plane does not show is
+left out: it has no walls and is as large as the fight needs, nobody
+is in anybody's way, and two can walk through each other.
 
-A fighter comes onto the line when they pick a target, or are picked as
-one, 3 metres from that other fighter unless whoever starts the fight
-says otherwise: people who meet are a few steps apart whatever they
-hold. They come in from the side the other did not come in from.
-Opponents face each other, so those who fight the same fighter stand
-together and two sides form. If neither of the two is on the line, they
-are a fight of their own and stand 3 metres beyond its far end. Whoever
-runs the fight can put a fighter anywhere else, behind someone for one.
-A script function for that is planned with the
+A distance measured on the plane is never quite exact, so the rules
+take two distances within a thousandth of a millimetre of each other
+for the same: nobody steps that far. That holds wherever a measured
+distance meets a limit: what a fighter wants, a reach and the range of
+an attack. It holds between the limits too: a reach and a wanted
+distance that close are the same place, wherever the two fighters
+start from.
+
+Whoever runs the fight puts each fighter on the plane. The plane knows
+no sides, so where a newcomer stands is for them to say. People who
+meet are a few steps apart whatever they hold: the combat rules have a
+start distance of 3 metres for that. In the simulation a team comes in
+side by side, a metre apart, that far from the enemy. A script
+function for placing fighters is planned with the
 [server wiring](#build-list).
 
-Where a fighter is on the line is worked out, not stored again and
-again. Each has a place, a speed and a time until which they move at
-it, so where they are at any moment takes no event. When two who are
-moving will be at a given distance is a division, so the moment a
-target comes into reach can be put in the [queue](#attacks-in-the-queue)
-ahead of time.
+Where a fighter is on the plane is worked out, not stored again and
+again. Each has a place, a velocity and a time until which they move
+so, and where they are at any moment takes no event. When two who are
+moving will be at a given distance is worked out directly, so the
+moment a target comes into reach can be put in the
+[queue](#attacks-in-the-queue) ahead of time.
 
 A fighter moves for one opponent: the target of their main attack, or
 if they [flee](#fleeing) the nearest pursuer they are not
 [clear](#fleeing) of. Whoever runs the fight picks that opponent. One
-who flees should keep the pursuer they run from until their movement
-was to be worked out next, while they are not clear of that one: who is nearest can change many times in a step, and
-footwork would be rolled each time. The simulation does so. They want
+who flees should keep the pursuer they run from for a step, while
+they are not clear of that one: between two pursuers who is nearest
+changes with every step back from either, and their movement would be
+worked out over and over in one instant. The simulation does so. They want
 that opponent at the best distance of their main attack. Their other
 attacks are made from wherever that leaves them. Two *contest* a
 distance when each is the one the other moves for. Their movement is
-then worked out together.
+then worked out together. The distance between two is settled along
+the straight way between them, as if nobody else were there.
 
 Working out a fighter's movement rolls how they move from now on:
 
-- If both have the distance they want, nothing is rolled and nobody
+- If both are where they want to be, nothing is rolled and nobody
   moves. Two swordsmen spend effort on distance only to get to each
-  other.
+  other. Where one wants to be is a distance and, with several on one
+  opponent, a side of them: see [surrounding](#surrounding).
 - A fighter is *pressed* while inside the reach of a weapon the
   opponent holds, which is its best distance and its outer band
   together, unless it is a [missile](#missiles) or the
@@ -311,7 +315,7 @@ Working out a fighter's movement rolls how they move from now on:
   on a much better one. The loser gives ground against that, less the
   more clearly they lost: as far as the distance changes if they nearly
   held, and not at all if they lost outright. The winner goes that far
-  more. So both move, and the two end up further along the line the way
+  more. So both move, and the two end up further along the way
   the winner went: one who closes follows the loser back, one who backs
   off is followed. That holds for a *step*, 1.5 seconds, one number in
   the combat rules, and then it is rolled again. If the step is over
@@ -419,6 +423,31 @@ part comes first in sorted order. Nothing is rolled for the choice, and
 tiredness and a worn weapon do not change it, so the lead does not
 move from blow to blow. Letting a fighter choose is not designed. A spear and a
 dagger against one fighter always have one of the two at the right distance.
+
+### Surrounding
+
+Several who fight the same opponent spread out evenly around them.
+One place is straight in front of the opponent, where the one the
+opponent moves for is, and the rest are even round from it: opposite
+for two, a third of the way round on either side for three. The
+attackers take the places in the order they already stand in, so each
+works out the same places and nobody has to plan it.
+
+A fighter who is not held up by a footwork struggle goes straight for
+their place: the spot at their distance from the opponent and that far
+round. Nobody gets round in a struggle, which is why the place in
+front goes to the one the opponent has to do with. One who has their
+place beside an opponent who moves for somebody else goes with that
+opponent as far as they are quick enough.
+
+Nobody tries to get round an opponent who has turned to
+[run](#fleeing): the pursuers go after them. Whoever runs the fight
+says which way each fighter wants to get round; the simulation does it
+as told here.
+
+Being surrounded costs nothing yet. A penalty on the defences against
+those one does not face is the next step of the
+[build list](#build-list).
 
 ### Missiles
 
@@ -1035,8 +1064,15 @@ nothing of a flight under arrows. One who [cannot move](#distance) does not get 
 the simulation they fight on where they are.
 
 One who flees [moves](#distance) like anybody else, for the nearest
-pursuer they are not clear of: that is the one they run from. On a [line](#distance) a step
-away from one pursuer is a step towards any on the other side.
+pursuer they are not clear of: that is the one they back away from in
+reach. Once they have turned to run they take the way that keeps
+them furthest from all they are not clear of. From one pursuer that is
+straight away, and from several on one side it is away from the lot.
+Between two on opposite sides it is out sideways. With pursuers all
+round it leads through the gap where the nearest one passed is
+furthest off, so one far away counts for less than one at arm's
+length. It never leads towards the pursuer they just backed away
+from.
 
 - Inside the reach of the pursuer's weapon, the one fleeing backs away.
   They want to be one *stride* further off, 2 metres for a person. If
@@ -1090,7 +1126,7 @@ is one more function of the same kind.
 ### Restarts
 
 Targets and blows under way are saved on the fighters, where each is
-on the [line](#distance) is saved with the fight, the queue is saved,
+on the [plane](#distance) is saved with the fight, the queue is saved,
 and the game clock resumes where it stopped. None of that storing is
 built: it comes with the [server wiring](#build-list). A fight then
 carries on after a restart with no special code, and nobody heals or bleeds while the server is off.
@@ -1366,6 +1402,7 @@ line on what its simulation showed and what changed because of it, under
 | 51 | Hurt legs: one list of movement skills for the server and a penalty on each weapon type, both by the share of the carrying parts that is lost | Does a fighter on hurt feet lose more? Do healthy fights stay as they were? | accepted |
 | 52 | No distance at which a body has got away: one who flees out of reach runs on, and scripts say when they are gone | Does anything change in the simulation, which keeps 20 m of its own? | accepted |
 | 53 | Disengaging: one who flees is free to go a margin beyond the reach of every hand weapon aimed at them | Does anything change in the simulation? | accepted |
+| 54 | Fighters stand on a plane: several who fight one spread out around them, and one who flees takes the way that keeps them furthest from all who hold them | Does a duel stay exactly as it was? What changes for one against several? | built |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -1391,10 +1428,11 @@ line on what its simulation showed and what changed because of it, under
   handicaps for multi wielding and multi targeting. An object can store its
   weapon type and what each part holds, but nothing in the server sets them
   yet, and targets and blows under way per part are not stored.
-- `structs/line.go` has the line the fighters are on and how they move
-  along it. The caller keeps one for each fight, brings fighters onto
-  it and takes them off, decides who contests a distance, and has each
-  fighter's movement worked out when it is time.
+- `structs/plane.go` has the plane the fighters are on and how they
+  move on it. The caller keeps one for each fight, puts fighters on it
+  and takes them off, decides who contests a distance, says which way
+  each wants to get round an opponent or run from several, and has
+  each fighter's movement worked out when it is time.
 - Body types name the skills for footwork and for backing out of a fight,
   with the stride. The engine says when one who flees is clear of an
   opponent, and the caller asks it of everyone who aims at them.
@@ -3640,3 +3678,33 @@ any distance, where it took the margin from them: between two archers
 30 m apart nobody of 200 had got away, turning round at the midpoint
 each time. No simulated fight has one who flees from a bow, and no row
 moved.
+
+### Step 54: fighters on a plane
+
+Each fighter has a place on a flat floor instead of on a line. Several
+who fight one opponent spread out evenly around them, and one who
+flees takes the way that keeps them furthest from all who hold them.
+Being surrounded costs nothing yet. 2,000 fights each.
+
+- Every fight of one against one in which nobody flees prints the same
+  figures to the last digit. Of 239 rows, 187 do.
+- One against one, one who flees is less than 1.5 points from before:
+  they now keep the pursuer they run from for a whole step.
+- With several on a side no row moved by more than 2 points: getting
+  round an opponent changes little by itself. One 5 better against two
+  wins 90.5% (91.7%), against three 59.5% (58.6%).
+- Fleeing from several got easier, though the pursuers surround:
+
+  | Fleeing from | Got away before | Now |
+  |---|---|---|
+  | two swords | 6.3% | 13.8% |
+  | three swords | 1.7% | 8.2% |
+  | three swords, with 5 better footwork | 7.7% | 38.0% |
+
+  On the line every step back from one pursuer was a step away from
+  all, and they all stood on one side. Now one who gets out of reach
+  runs where nobody is, and the pursuers behind are no nearer than the
+  first. The numbers are to be judged again with the penalty for being
+  surrounded, the next step.
+- The fights of several cost about a tenth more time to simulate, and
+  fleeing from several twice as much, since those fights last longer.

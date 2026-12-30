@@ -198,7 +198,7 @@ type CombatRules struct {
 	PowerStretch float64
 
 	// Step is the longest that one working out of a fighter's movement
-	// holds, see Line.Move: a pace is rolled for no longer than this, and
+	// holds, see Plane.Move: a pace is rolled for no longer than this, and
 	// footwork between the same two no more often, while they stay in
 	// reach of each other.
 	Step SkillDuration

@@ -119,8 +119,8 @@ func TestArrivingLeavesNoDistanceToWalkOff(t *testing.T) {
 			// More looks than the walk needs: the last ones must find
 			// nothing to do.
 			after := f.run(5, wanting(to), Footing{})
-			if look := f.move(after, wanting(to), Footing{}); !look.IsZero() || f.line["a"].Speed != 0 {
-				t.Errorf("one who walked from %v to %v m sets out again: %+v", from, to, f.line["a"])
+			if look := f.move(after, wanting(to), Footing{}); !look.IsZero() || along(t, f.plane["a"].Velocity) != 0 {
+				t.Errorf("one who walked from %v to %v m sets out again: %+v", from, to, f.plane["a"])
 			}
 			if got := f.distance(after + time.Minute); !near(got, to) {
 				t.Errorf("walking from %v to %v m ended at %v", from, to, got)

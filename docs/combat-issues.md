@@ -113,47 +113,69 @@ keeping the other out, and only cannot move themselves.
 
 ## 2. One fighter, several opponents
 
-Since step 42 fighters stand on a line and move once, but reach and who
-contests a distance still go by one opponent. The duties this leaves to
-the caller are in A32.
+Since step 54 fighters stand on a plane, but reach and who contests a
+distance still go by one opponent. The duties this leaves to the
+caller are in A32.
 
-**Surrounding is not modelled (idea).** Everyone who attacks the same
-fighter joins the line from the same side, so nobody starts behind
-anybody; what the line does with opponents on both sides is in A58.
-Sketch: "surrounded" is having enemies on both sides of the
-line, where a step away from one is already a step towards the other.
-A won footwork struggle could be spent on passing to the far side, and
-one with enemies on both sides defends worse. A wall or allies beside
-one would stop the passing. One roll for a whole side is not proposed:
-pairwise struggles keep who is good at what. Whether one line is
-enough for many against many is open. To do after disengaging.
-
-**One who flees between hand weapons on both sides never gets clear
-(review, step 53).** They run from the nearest pursuer they are not
-clear of. Past the midpoint the other is nearest, and they turn round:
-between two swordsmen without feet 30 to 43 m apart one runs to and
-fro to the 30 minute limit, though neither sword reaches them. No
-simulated fight has it, since all who attack one fighter join from one
-side, but a server can place fighters behind somebody. The margin
-stands for the way to an exit, which is a place in the room and not a
-distance from an opponent. To settle with surrounding and rooms.
+**A58. Nobody is in anybody's way (step 54).** The plane has places
+and no bodies. A fighter walks through another to get round a third,
+an ally does not shield an ally, and nothing limits how many can reach
+one fighter, so "more attackers help less after three or four", which
+has evidence behind it, cannot be tested. It has no walls either:
+nobody can hold a doorway or be backed into a corner.
 
 **Cover is not modelled (idea).** A missile holds nobody in place, so
 one under arrows just leaves. Something to stay behind would give a
 reason not to, and would let an archer pin somebody.
 
-**A58. A line has no way round (step 42).** Nobody is in an ally's
-way. One who backs away from two opponents on the same side gets away
-from both at once, and three pursuers catch no better than their best
-runner and the extra blows on the way. One with opponents on both sides
-can only run at one of them, and nothing stops a fighter from passing
-another: a step back is away from the nearest and may go through one
-further off. The sides are those the fighters came in from, and are not
-kept up as they move. Two fights that start apart in one room stand end
-to end, so that one pair is 3 m from the other and the far ones 9 m.
-Nothing limits how many can reach one fighter, so "more attackers help
-less after three or four", which has evidence behind it, cannot be
-tested.
+**Getting round is rough at the edges (step 54).**
+
+- One goes for their place along the straight way, which cuts nearer
+  to the opponent than the round way and can lead through them. That
+  can take them over the edge of a reach, and so to a look.
+- Those at the same bearing from the opponent get the same place: the
+  order they stand in does not tell them apart. Whoever places
+  fighters has to avoid it.
+- One who has their place goes with an opponent who moves for somebody
+  else, but only along the way between them with one who moves for
+  them. Otherwise two who went with each other would never get round
+  one another.
+- The way to run from several is picked anew each time movement is
+  worked out. Evenly surrounded, a runner can pick another gap each
+  time.
+- The simulation puts team mates a metre apart round the enemy by how
+  many are there, which at a start of 2 m is a wide angle, and does
+  not look at where those already there have walked to.
+
+**A ring of fighters who each move for the next is worked out over and
+over (review, step 54).** A chases B3, who backs away from A3, who
+chases B, who backs away from A: none is the one the other moves for,
+so each only follows, and each is looked at again whenever the one
+before them is set moving anew. Paces are rolled each time, so they
+never settle, and the looks come microseconds apart for a while. It is
+rare and heavy: in "three against three" and "three against two" a
+few fights in a thousand hold nearly all of it, about one event in a
+hundred overall. It is older than the plane, and was several times
+worse on the line. The simulation also works out the first of such a
+ring before the one they move for and does not go back, against what
+`Plane.Move` asks of its caller. Fights come out the same; it costs
+time. To settle with A33: who contests a distance with whom when it
+is not mutual.
+
+**One who flees from several has two rules for the way to go (review,
+step 54).** In reach they back straight away from the one they
+struggle with, also when that leads into the others: of the steps back
+from two swords, four in ten head for another pursuer within 2.5 m.
+Out of reach they take the way that keeps them furthest from all. At
+the edge of a reach the two can disagree, and a surrounded runner is
+then looked at again and again within microseconds: about one event
+in a thousand when fleeing from three. One rule for the way, held for
+a step like the pursuer they run from, would settle both; it needs a
+footwork struggle that is not along the way between the two.
+
+**One who flees may still want to strike (idea).** Today one who flees
+does not attack, and their weapon keeps nobody off. Asked for: they
+strike when they can, but plan their movement for getting away only.
 
 **A33. Reach counts against one opponent only (review).** When the
 defender's target is someone else, the attacker walks to their distance
@@ -163,7 +185,7 @@ and the defender's spear does not slow them.
 is per metre since the last attack. An archer who ran 10 m and then
 stood for 4 s pays for all 10 m. The metres are also cleared by the
 other hand's attack. They are summed by the caller from the places on
-the line: a caller who forgets has no move penalty.
+the plane: a caller who forgets has no move penalty.
 
 **Mixed teams are not simulated**: a spear and a dagger against one
 fighter.

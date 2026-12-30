@@ -540,7 +540,7 @@ func (a *Attack) Begin(act *Action, attacker *Object, targetID string, rng *rand
 }
 
 // Retreat is how a body backs away from a pursuer whose weapon reaches
-// it, see Line.Move and Object.Retreating.
+// it, see Plane.Move and Object.Retreating.
 type Retreat struct {
 	// Skills are rolled together against a pursuer's footwork when it
 	// comes to a struggle, inside the reach of their weapon. If empty
@@ -565,12 +565,13 @@ func (o *Object) Footing(ctx Context, distance float64) Footing {
 // reach, see Attack.Reach. Inside the reach it backs away, and wants the
 // opponent one stride further off than they are. Out of reach it turns
 // and runs until it is margin metres beyond the reach. Clear of the
-// opponent, see Clear, it wants them no nearer than they are. The margin is how
-// much room whoever runs the fight wants between the two before the
-// object is free to go. The reach is 0 for an opponent who aims no
-// weapon in the hand at the object, or flees too: they hold nobody. It
-// does not say whether the object can move, see Object.Mobile: one that
-// cannot does not get away.
+// opponent, see Clear, it wants them no nearer than they are. The margin
+// is how much room whoever runs the fight wants between the two before
+// the object is free to go. The reach is 0 for an opponent who aims no
+// weapon in the hand at the object, or flees too: they hold nobody.
+// Which way it runs from several is for whoever runs the fight to say,
+// see Escape. It does not say whether the object can move, see
+// Object.Mobile: one that cannot does not get away.
 func (o *Object) Retreating(ctx Context, distance, reach, margin float64) Footing {
 	cfg, _ := o.bodyConfig(ctx)
 	footing := Footing{Skills: cfg.Retreat.Skills, Reach: reach, Flees: true}
@@ -599,11 +600,18 @@ type Footing struct {
 	Effort Requirement
 	// Reach is how far the opponent's weapon reaches, see Attack.Reach,
 	// and 0 if they have none to hand. Inside it the fighter is pressed,
-	// see Line.Move. Whoever runs the fight sets it.
+	// see Plane.Move. Whoever runs the fight sets it.
 	Reach float64
 	// Flees says the fighter is getting out of the fight. One who flees
 	// does not attack, so their own weapon is in nobody's way.
 	Flees bool
+	// Turn is how far round the opponent the fighter wants to get, in
+	// radians anticlockwise from where they are, and 0 if the opponent
+	// is all they move for. One who has turned to run, see Turned, runs
+	// that far round from straight away from the opponent. Any other
+	// walks round the opponent to there, see Plane.Move. Whoever runs
+	// the fight sets it, see Flank and Escape.
+	Turn float64
 }
 
 // pressed says the fighter is inside the reach of the opponent's weapon
@@ -671,7 +679,7 @@ const hair = 1e-6
 // Within is limit, or distance if the two are within a hair of each
 // other. The rules ask whether a fighter is exactly where they want to
 // be, or just inside a reach, and a distance that was measured is never
-// exact: the difference of two places on a Line is a rounding error off.
+// exact: what lies between two places on a Plane is a rounding error off.
 // Nobody steps a hair's breadth, so whatever compares a measured distance
 // with a limit reads the limit through this first, and can then compare
 // exactly.
@@ -878,7 +886,7 @@ func (a *Attack) severity(share float64) float64 {
 // blow is the blow that lands now, as Attack.Begin started it. The
 // attacker paid for it there. Warding it off is as much work for the
 // defender, said from now on like all work, see Attack.Begin.
-// distance is how far apart the two are now, see Line.Distance. Away
+// distance is how far apart the two are now, see Plane.Distance. Away
 // from the attack's best distance the attack is weaker. If the defender
 // has got beyond its reach since the blow began, it falls short: the
 // attacker has swung all the same, so their attack skills are rolled,

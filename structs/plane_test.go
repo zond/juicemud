@@ -10,27 +10,37 @@ import (
 // then is when the movement in these tests begins.
 var then = time.Unix(1000, 0)
 
-// facing is two fighters with footwork of 10 on a line: a that many
-// metres above d, who is at 0. With the test speed of 8 m/s, which rolls
-// nothing, closing is at 8 and backing at 5.6.
+// along is how far up the X axis a place or a velocity is, for a fight
+// that is all along it: off the axis it fails the test.
+func along(t *testing.T, p Point) float64 {
+	t.Helper()
+	if p.Y != 0 {
+		t.Errorf("%+v is off the X axis, in a fight along it", p)
+	}
+	return p.X
+}
+
+// facing is two fighters with footwork of 10 on the X axis of a plane: a
+// that many metres up it from d, who is at the origin. With the test
+// speed of 8 m/s, which rolls nothing, closing is at 8 and backing at 5.6.
 type facing struct {
 	t      *testing.T
 	config *ServerConfig
-	line   Line
+	plane  Plane
 	a, d   *Object
 }
 
-// apart is a line with a that many metres above d.
-func apart(distance float64) Line {
-	return Line{"a": {At: distance, Far: true}, "d": {}}
+// apart is a plane with a that many metres up the X axis from d.
+func apart(distance float64) Plane {
+	return Plane{"a": {At: Point{X: distance}}, "d": {}}
 }
 
 func face(t *testing.T, distance float64) *facing {
 	skills := map[string]float32{"footwork": 10}
 	return &facing{
 		t: t, config: testConfig(),
-		line: apart(distance),
-		a:    fighter("a", 100, skills), d: fighter("d", 100, skills),
+		plane: apart(distance),
+		a:     fighter("a", 100, skills), d: fighter("d", 100, skills),
 	}
 }
 
@@ -45,7 +55,7 @@ func (f *facing) ctx(after time.Duration) *testContext {
 func (f *facing) move(after time.Duration, mine, theirs Footing, rolls ...float64) time.Time {
 	f.t.Helper()
 	if len(theirs.Skills) == 0 {
-		return f.line.Move(Act(f.ctx(after)), f.a, f.d, mine, nil, fixedRng(f.t, rolls...))
+		return f.plane.Move(Act(f.ctx(after)), f.a, f.d, mine, nil, fixedRng(f.t, rolls...))
 	}
 	return f.pair(after, mine, theirs, rolls...)
 }
@@ -54,12 +64,12 @@ func (f *facing) move(after time.Duration, mine, theirs Footing, rolls ...float6
 // long after then, with the rolls given and no more.
 func (f *facing) pair(after time.Duration, mine, theirs Footing, rolls ...float64) time.Time {
 	f.t.Helper()
-	return f.line.Move(Act(f.ctx(after)), f.a, f.d, mine, &theirs, fixedRng(f.t, rolls...))
+	return f.plane.Move(Act(f.ctx(after)), f.a, f.d, mine, &theirs, fixedRng(f.t, rolls...))
 }
 
 // distance is how far apart the two are that long after then.
 func (f *facing) distance(after time.Duration) float64 {
-	return f.line.Distance(f.ctx(after), "a", "d")
+	return f.plane.Distance(f.ctx(after), "a", "d")
 }
 
 // wanting is the footing of one who wants the opponent at distance, with
@@ -76,89 +86,80 @@ func pressedWanting(distance float64) Footing {
 const ms = time.Millisecond
 
 func TestAPlaceMovesAtItsSpeedUntilItsTimeIsUpAndThenStands(t *testing.T) {
-	line := Line{"a": {At: 1, Speed: 2, Since: then, Until: then.Add(3 * time.Second)}, "b": {At: 10}}
+	plane := Plane{"a": {At: Point{X: 1}, Velocity: Point{X: 2}, Since: then, Until: then.Add(3 * time.Second)}, "b": {At: Point{X: 10}}}
 	for after, want := range map[time.Duration]float64{-time.Second: 1, 0: 1, time.Second: 3, 3 * time.Second: 7, time.Minute: 7} {
 		ctx := newTestContext(testConfig(), then.Add(after))
-		if got := line.At(ctx, "a"); !near(got, want) {
+		if got := along(t, plane.At(ctx, "a")); !near(got, want) {
 			t.Errorf("%v after it set out the fighter is at %v, want %v", after, got, want)
 		}
-		if got := line.Distance(ctx, "a", "b"); !near(got, 10-want) {
+		if got := plane.Distance(ctx, "a", "b"); !near(got, 10-want) {
 			t.Errorf("%v after one set out the two are %v m apart, want %v", after, got, 10-want)
 		}
 	}
 }
 
-func TestStandStopsAFighterWhereTheyAreNow(t *testing.T) {
-	line := Line{"a": {At: 1, Speed: 2, Since: then, Until: then.Add(3 * time.Second)}}
-	line.Stand(newTestContext(testConfig(), then.Add(time.Second)), "a")
-	if got := line.At(newTestContext(testConfig(), then.Add(time.Minute)), "a"); !near(got, 3) {
-		t.Errorf("one stopped after a second at 2 m/s from 1 is at %v a minute later, want 3", got)
+// same is whether two points are the same but for rounding.
+func same(a, b Point) bool {
+	return near(a.X, b.X) && near(a.Y, b.Y)
+}
+
+func TestAPlaceMovesBothWaysAcrossThePlane(t *testing.T) {
+	plane := Plane{
+		"a": {At: Point{1, -2}, Velocity: Point{3, 4}, Since: then, Until: then.Add(2 * time.Second)},
+		"b": {At: Point{1, 10}},
+	}
+	for after, want := range map[time.Duration]Point{-time.Second: {1, -2}, 0: {1, -2}, time.Second: {4, 2}, 2 * time.Second: {7, 6}, time.Minute: {7, 6}} {
+		ctx := newTestContext(testConfig(), then.Add(after))
+		if got := plane.At(ctx, "a"); !same(got, want) {
+			t.Errorf("%v after it set out the fighter is at %+v, want %+v", after, got, want)
+		}
+		far := math.Hypot(want.X-1, want.Y-10)
+		if got, back := plane.Distance(ctx, "a", "b"), plane.Distance(ctx, "b", "a"); !near(got, far) || got != back {
+			t.Errorf("%v after one set out the two are %v m apart, and %v the other way; want %v", after, got, back, far)
+		}
 	}
 }
 
-func TestJoinPutsTheFirstTwoADistanceApart(t *testing.T) {
-	ctx := newTestContext(testConfig(), then)
-	line := Line{}
-	line.Join(ctx, "a", "b", 3)
-	if got := line.Distance(ctx, "a", "b"); got != 3 {
-		t.Errorf("the first two stand %v m apart, want 3", got)
-	}
-}
-
-func TestJoinLeavesOneOnTheLineWhereTheyAre(t *testing.T) {
-	ctx := newTestContext(testConfig(), then)
-	was := Place{At: 7, Speed: 1, Since: then, Until: then.Add(time.Second)}
-	line := Line{"a": was, "b": {At: 1}}
-	line.Join(ctx, "a", "b", 3)
-	if got := line["a"]; got != was {
-		t.Errorf("joining again changed a from %+v to %+v", was, got)
-	}
-}
-
-func TestThoseWhoFightTheSameFighterStandTogether(t *testing.T) {
-	ctx := newTestContext(testConfig(), then)
-	line := Line{}
-	line.Join(ctx, "b1", "one", 3)
-	// The fight has moved about, and the one has allies close behind.
-	line["one"], line["b1"] = Place{At: 10}, Place{At: 11, Far: true}
-	line["a2"], line["a3"] = Place{At: 9.8}, Place{At: 9.7}
-
-	line.Join(ctx, "b2", "one", 3)
-	if got := line["b2"].At; got != 13 {
-		t.Errorf("a second attacker of the one at 10 came in at %v, want 13: from the side the first did", got)
-	}
-	line.Join(ctx, "a4", "b1", 3)
-	if got := line["a4"].At; got != 8 {
-		t.Errorf("one who attacks the fighter at 11 came in at %v, want 8: from the side their opponent did not", got)
-	}
-	line.Join(ctx, "b3", "a4", 3)
-	if got := line["b3"].At; got != 11 {
-		t.Errorf("one who attacks the fighter at 8 came in at %v, want 11", got)
-	}
-}
-
-func TestJoinPutsAFightOfItsOwnBeyondTheLine(t *testing.T) {
-	ctx := newTestContext(testConfig(), then)
-	line := Line{"a": {At: -4}, "b": {At: 2}}
-	line.Join(ctx, "c", "d", 3)
-	if line["d"].At != 5 || line["c"].At != 8 {
-		t.Errorf("two new to the line stand at %v and %v, want 5 and 8", line["d"].At, line["c"].At)
-	}
-}
-
-func TestJoinIsFromWhereTheOthersAreNow(t *testing.T) {
+func TestWayIsTheStraightWayFromOneToAnotherNow(t *testing.T) {
 	ctx := newTestContext(testConfig(), then.Add(time.Second))
-	running := Place{At: 0, Speed: 2, Since: then, Until: then.Add(time.Minute)}
-	line := Line{"a": running}
-	line.Join(ctx, "b", "a", 3)
-	if got := line.Distance(ctx, "a", "b"); !near(got, 3) {
-		t.Errorf("one who came 3 m from a runner is %v m from them", got)
+	for name, c := range map[string]struct {
+		to      Place
+		want    Point
+		bearing float64
+	}{
+		"up the X axis":       {Place{At: Point{5, 1}}, Point{X: 4}, 0},
+		"up the Y axis":       {Place{At: Point{1, 5}}, Point{Y: 4}, math.Pi / 2},
+		"down the Y axis":     {Place{At: Point{1, -5}}, Point{Y: -6}, -math.Pi / 2},
+		"between the axes":    {Place{At: Point{3, 3}}, Point{2, 2}, math.Pi / 4},
+		"behind and above":    {Place{At: Point{0, 2}}, Point{-1, 1}, 3 * math.Pi / 4},
+		"behind and below":    {Place{At: Point{0, 0}}, Point{-1, -1}, -3 * math.Pi / 4},
+		"where one has moved": {Place{At: Point{1, 5}, Velocity: Point{X: 4}, Since: then, Until: then.Add(time.Minute)}, Point{4, 4}, math.Pi / 4},
+	} {
+		plane := Plane{"a": {At: Point{1, 1}}, "b": c.to}
+		got := plane.Way(ctx, "a", "b")
+		if !same(got, c.want) || !near(got.bearing(), c.bearing) || !near(got.length(), plane.Distance(ctx, "a", "b")) {
+			t.Errorf("%s: the way is %+v, %v round, want %+v, %v round", name, got, got.bearing(), c.want, c.bearing)
+		}
+		if back := plane.Way(ctx, "b", "a"); !same(back, c.want.times(-1)) {
+			t.Errorf("%s: the way back is %+v, want the way there the other way round", name, back)
+		}
 	}
-	// A fight of its own stands beyond where the furthest is by now.
-	line = Line{"a": running}
-	line.Join(ctx, "c", "d", 3)
-	if got := line.At(ctx, "d"); !near(got, 5) {
-		t.Errorf("a new fight began at %v, want 3 m beyond the runner at 2", got)
+}
+
+func TestStandStopsAFighterWhereTheyAreNow(t *testing.T) {
+	plane := Plane{"a": {At: Point{1, 5}, Velocity: Point{2, -1}, Since: then, Until: then.Add(3 * time.Second)}}
+	plane.Stand(newTestContext(testConfig(), then.Add(time.Second)), "a")
+	if got := plane.At(newTestContext(testConfig(), then.Add(time.Minute)), "a"); !same(got, Point{3, 4}) {
+		t.Errorf("one stopped after a second at 2 m/s up and 1 m/s down from 1, 5 is at %+v a minute later, want 3, 4", got)
+	}
+	if got := plane["a"].Velocity; got != (Point{}) {
+		t.Errorf("one who was stopped still moves, at %+v", got)
+	}
+	// One who had stopped already stands where they stopped.
+	plane = Plane{"a": {At: Point{1, 5}, Velocity: Point{2, -1}, Since: then, Until: then.Add(time.Second)}}
+	plane.Stand(newTestContext(testConfig(), then.Add(time.Minute)), "a")
+	if got := plane.At(newTestContext(testConfig(), then.Add(time.Hour)), "a"); !same(got, Point{3, 4}) {
+		t.Errorf("one stopped after their movement was over is at %+v, want 3, 4", got)
 	}
 }
 
@@ -168,8 +169,8 @@ func TestTwoWhoHaveTheDistanceTheyWantStand(t *testing.T) {
 	if look := f.move(0, pressedWanting(1.2), pressedWanting(1.2)); !look.IsZero() {
 		t.Errorf("two who are content must be looked at again at %v, want never", look)
 	}
-	if f.line["a"].Speed != 0 || f.line["d"].Speed != 0 || f.distance(time.Minute) != 1.2 {
-		t.Errorf("two who are content move: %+v", f.line)
+	if along(t, f.plane["a"].Velocity) != 0 || along(t, f.plane["d"].Velocity) != 0 || f.distance(time.Minute) != 1.2 {
+		t.Errorf("two who are content move: %+v", f.plane)
 	}
 }
 
@@ -182,7 +183,7 @@ func TestTwoWhoWantToBeNearerRunUntilTheFirstHasTheirDistance(t *testing.T) {
 		t.Errorf("they must be looked at again at %v, want after half a second", look.Sub(then))
 	}
 	ctx := f.ctx(500 * ms)
-	if a, d := f.line.At(ctx, "a"), f.line.At(ctx, "d"); !near(a, 6) || !near(d, 4) {
+	if a, d := along(t, f.plane.At(ctx, "a")), along(t, f.plane.At(ctx, "d")); !near(a, 6) || !near(d, 4) {
 		t.Errorf("after half a second the two are at %v and %v, want 6 and 4", a, d)
 	}
 	// One who is not looked at in time stands, and does not run on.
@@ -237,8 +238,8 @@ func TestOneWhoHasTheirDistanceKeepsItAsFarAsTheyAreQuickEnough(t *testing.T) {
 	if got := f.distance(time.Second); !near(got, 10) {
 		t.Errorf("one who runs as fast as the closer is %v m away after a second, want 10", got)
 	}
-	if f.line["d"].Speed >= 0 {
-		t.Errorf("the one who keeps their distance moves at %v m/s, want away from the closer above them", f.line["d"].Speed)
+	if along(t, f.plane["d"].Velocity) >= 0 {
+		t.Errorf("the one who keeps their distance moves at %v m/s, want away from the closer up the axis from them", along(t, f.plane["d"].Velocity))
 	}
 }
 
@@ -289,10 +290,10 @@ func TestFootworkDecidesWhenTheyWantDifferentWaysAndOneIsPressed(t *testing.T) {
 	}
 	// Two who were running when it came to a struggle stop for it.
 	f = face(t, 1.5)
-	f.line["a"] = Place{At: 1.5, Far: true, Speed: 3, Since: then, Until: then.Add(time.Minute)}
-	f.line["d"] = Place{Speed: 3, Since: then, Until: then.Add(time.Minute)}
+	f.plane["a"] = Place{At: Point{X: 1.5}, Velocity: Point{X: 3}, Since: then, Until: then.Add(time.Minute)}
+	f.plane["d"] = Place{Velocity: Point{X: 3}, Since: then, Until: then.Add(time.Minute)}
 	f.move(0, pressedWanting(0.5), pressedWanting(2.5), 0.4, 0.4)
-	if a, d := f.line.At(f.ctx(time.Second), "a"), f.line.At(f.ctx(time.Second), "d"); a != 1.5 || d != 0 {
+	if a, d := along(t, f.plane.At(f.ctx(time.Second), "a")), along(t, f.plane.At(f.ctx(time.Second), "d")); a != 1.5 || d != 0 {
 		t.Errorf("after even rolls two who were running are at %v and %v a second later, want still at 1.5 and 0", a, d)
 	}
 }
@@ -319,10 +320,11 @@ func TestFootworkDecidesWhicheverOfTheTwoIsPressed(t *testing.T) {
 
 // Both move in a struggle. The winner goes the way they want and the
 // loser gives ground before them, so the two go the same way along the
-// line, and the distance ends where the winner won it to.
+// axis, and the distance ends where the winner won it to.
 func TestAStruggleMovesBothTheWayTheWinnerGoes(t *testing.T) {
 	closing, backing := DefaultCombatRules().ClosingPace, DefaultCombatRules().BackingPace
-	// The first stands above the other or below, and each wins once.
+	// The first stands up the axis from the other or down it, and each
+	// wins once.
 	// The winner of 0.6 against 0.2 has a margin of a half, so the loser
 	// goes half as far as the distance changes: at a third of the
 	// winner's speed.
@@ -330,7 +332,7 @@ func TestAStruggleMovesBothTheWayTheWinnerGoes(t *testing.T) {
 		up := math.Copysign(1, at-3.5)
 		for _, rolls := range [][]float64{{0.6, 0.2}, {0.2, 0.6}} {
 			f := face(t, 0)
-			f.line["a"], f.line["d"] = Place{At: at, Far: at > 3.5}, Place{At: 3.5, Far: at < 3.5}
+			f.plane["a"], f.plane["d"] = Place{At: Point{X: at}}, Place{At: Point{X: 3.5}}
 			f.move(0, pressedWanting(0.5), pressedWanting(2.5), rolls...)
 			ctx := f.ctx(time.Minute)
 			// The closer wins 0.4 m at 8 m/s against the loser's backing.
@@ -345,10 +347,10 @@ func TestAStruggleMovesBothTheWayTheWinnerGoes(t *testing.T) {
 			if got := f.distance(time.Minute); !near(got, want) {
 				t.Errorf("from %v with rolls %v: they ended %v m apart, want %v", at, rolls, got, want)
 			}
-			if gotA, gotD := f.line.At(ctx, "a"), f.line.At(ctx, "d"); !near(gotA, at+a*took) || !near(gotD, 3.5+d*took) {
+			if gotA, gotD := along(t, f.plane.At(ctx, "a")), along(t, f.plane.At(ctx, "d")); !near(gotA, at+a*took) || !near(gotD, 3.5+d*took) {
 				t.Errorf("from %v with rolls %v: they ended at %v and %v, want %v and %v", at, rolls, gotA, gotD, at+a*took, 3.5+d*took)
 			}
-			if pa, pd := f.line["a"], f.line["d"]; !pa.Until.Equal(pd.Until) || !pa.Until.Before(then.Add(time.Second)) {
+			if pa, pd := f.plane["a"], f.plane["d"]; !pa.Until.Equal(pd.Until) || !pa.Until.Before(then.Add(time.Second)) {
 				t.Errorf("from %v with rolls %v: they stop after %v and %v, want at the same moment within the step", at, rolls, pa.Until.Sub(then), pd.Until.Sub(then))
 			}
 			// The loser has gone half as far as the distance changed.
@@ -367,7 +369,7 @@ func TestTheLoserOfAStruggleGivesGroundSlowerTheMoreClearlyTheyLost(t *testing.T
 	speeds := func(mine, theirs Footing, rolls ...float64) (a, d float64) {
 		f := face(t, 1.5)
 		f.move(0, mine, theirs, rolls...)
-		return f.line["a"].Speed, f.line["d"].Speed
+		return along(t, f.plane["a"].Velocity), along(t, f.plane["d"].Velocity)
 	}
 	closer, backer := pressedWanting(0.5), pressedWanting(2.5)
 	for _, c := range []struct {
@@ -375,7 +377,7 @@ func TestTheLoserOfAStruggleGivesGroundSlowerTheMoreClearlyTheyLost(t *testing.T
 		margin float64
 	}{{[]float64{0.6, 0.4}, 0.2}, {[]float64{0.6, 0.2}, 0.5}, {[]float64{0.999, 0.001}, 0.998}} {
 		share := (1 - c.margin) / (2 - c.margin)
-		// The closer wins and comes down the line. The loser backs off
+		// The closer wins and comes down the axis. The loser backs off
 		// before them, the same way.
 		a, d := speeds(closer, backer, c.rolls...)
 		if want := -share * 8; a != -8 || !near(d, want) {
@@ -399,7 +401,7 @@ func TestAStruggleNearlyEvenMovesBothNearlyNothing(t *testing.T) {
 		f := face(t, 1.5)
 		f.move(0, pressedWanting(0.5), pressedWanting(2.5), rolls...)
 		ctx := f.ctx(time.Minute)
-		a, d := math.Abs(f.line.At(ctx, "a")-1.5), math.Abs(f.line.At(ctx, "d"))
+		a, d := math.Abs(along(t, f.plane.At(ctx, "a"))-1.5), math.Abs(along(t, f.plane.At(ctx, "d")))
 		if a == 0 || d == 0 || a > 0.003 || d > 0.003 {
 			t.Errorf("%s won by a thousandth: they moved %v and %v m, want both a millimetre or two", name, a, d)
 		}
@@ -424,7 +426,7 @@ func TestTheLoserOfAStruggleGoesNoFasterThanTheyCan(t *testing.T) {
 				t.Errorf("%v did not roll their speed in a struggle that moved them", o.Unsafe.ID)
 			}
 		}
-		return math.Abs(f.line["a"].Speed), math.Abs(f.line["d"].Speed)
+		return math.Abs(along(t, f.plane["a"].Velocity)), math.Abs(along(t, f.plane["d"].Velocity))
 	}
 	// Won by 0.2, the loser's share of the winner's speed is 0.8/1.8.
 	const share = 0.8 / 1.8
@@ -459,7 +461,7 @@ func TestAStruggleChangesTheDistanceNoFurtherThanTheStepAllows(t *testing.T) {
 	if got, want := f.distance(time.Minute), 1.5+gain*step.Seconds(); !near(got, want) || got >= 1.5+28.5/2 {
 		t.Errorf("a struggle won for 14 m ended %v m apart, want the %v that the step allows", got, want)
 	}
-	if pa, pd := f.line["a"], f.line["d"]; !pa.Until.Equal(then.Add(step)) || !pd.Until.Equal(then.Add(step)) {
+	if pa, pd := f.plane["a"], f.plane["d"]; !pa.Until.Equal(then.Add(step)) || !pd.Until.Equal(then.Add(step)) {
 		t.Errorf("they move for %v and %v, want both for the step", pa.Until.Sub(then), pd.Until.Sub(then))
 	}
 }
@@ -468,12 +470,12 @@ func TestOneWhoDoesNotContestKeepsMovingAsTheyWere(t *testing.T) {
 	// The other runs off at 2 m/s for half a second more. The mover's
 	// own movement is worked out no further than that.
 	f := face(t, 10)
-	running := Place{Speed: -2, Since: then, Until: then.Add(500 * ms)}
-	f.line["d"] = running
+	running := Place{Velocity: Point{X: -2}, Since: then, Until: then.Add(500 * ms)}
+	f.plane["d"] = running
 	if look := f.move(0, wanting(1), Footing{}); !look.Equal(running.Until) {
 		t.Errorf("one who moves for a runner must be looked at again after %v, want when the runner stops", look.Sub(then))
 	}
-	if got := f.line["d"]; got != running {
+	if got := f.plane["d"]; got != running {
 		t.Errorf("one who is not moved for was changed from %+v to %+v", running, got)
 	}
 	if got := f.distance(time.Minute); !near(got, 10-4+1) {
@@ -483,19 +485,19 @@ func TestOneWhoDoesNotContestKeepsMovingAsTheyWere(t *testing.T) {
 	// still left as they were.
 	f = face(t, 10)
 	running.Until = then.Add(time.Minute)
-	f.line["d"] = running
-	if look := f.move(0, wanting(1), Footing{}); !look.Equal(then.Add(DefaultCombatRules().Step.Duration())) || f.line["d"] != running {
-		t.Errorf("one who moves for a long runner is looked at after %v and the runner is now %+v", look.Sub(then), f.line["d"])
+	f.plane["d"] = running
+	if look := f.move(0, wanting(1), Footing{}); !look.Equal(then.Add(DefaultCombatRules().Step.Duration())) || f.plane["d"] != running {
+		t.Errorf("one who moves for a long runner is looked at after %v and the runner is now %+v", look.Sub(then), f.plane["d"])
 	}
 	// Up to one who stands it is a walk, with nothing in the way.
 	f = face(t, 10)
-	if look := f.move(0, wanting(1), Footing{}); !look.Equal(then.Add(1125*ms)) || !near(f.distance(time.Minute), 1) || f.line["d"].At != 0 {
-		t.Errorf("walking up to one who stands: looked at after %v, at %v m, the other at %v", look.Sub(then), f.distance(time.Minute), f.line["d"].At)
+	if look := f.move(0, wanting(1), Footing{}); !look.Equal(then.Add(1125*ms)) || !near(f.distance(time.Minute), 1) || f.plane["d"].At != (Point{}) {
+		t.Errorf("walking up to one who stands: looked at after %v, at %v m, the other at %v", look.Sub(then), f.distance(time.Minute), f.plane["d"].At)
 	}
 	// One who has what they want from one who stands does nothing.
 	f = face(t, 10)
-	if look := f.move(0, wanting(10), Footing{}); !look.IsZero() || f.line["a"].Speed != 0 {
-		t.Errorf("one who is content with one who stands moves at %v and is looked at again at %v", f.line["a"].Speed, look)
+	if look := f.move(0, wanting(10), Footing{}); !look.IsZero() || along(t, f.plane["a"].Velocity) != 0 {
+		t.Errorf("one who is content with one who stands moves at %v and is looked at again at %v", along(t, f.plane["a"].Velocity), look)
 	}
 }
 
@@ -505,7 +507,7 @@ func TestOneWhoIsContentKeepsUpWithOneWhoDoesNotContest(t *testing.T) {
 	// mover can back off.
 	for speed, want := range map[float64]float64{2: 10, 7: 10 - 0.4*(7-backing)} {
 		f := face(t, 10)
-		f.line["d"] = Place{Speed: speed, Since: then, Until: then.Add(400 * ms)}
+		f.plane["d"] = Place{Velocity: Point{X: speed}, Since: then, Until: then.Add(400 * ms)}
 		if look := f.move(0, wanting(10), Footing{}); !look.Equal(then.Add(400 * ms)) {
 			t.Errorf("one who keeps up must be looked at again after %v, want when the other stops", look.Sub(then))
 		}
@@ -515,23 +517,26 @@ func TestOneWhoIsContentKeepsUpWithOneWhoDoesNotContest(t *testing.T) {
 	}
 }
 
-func TestOneStepOnTheLineChangesTheDistanceToEverybody(t *testing.T) {
+func TestOneStepOnThePlaneChangesTheDistanceToEverybody(t *testing.T) {
 	config := testConfig()
-	line := Line{"a": {}, "b": {At: 3}, "c": {At: 4}}
+	plane := Plane{"a": {}, "b": {At: Point{X: 3}}, "c": {At: Point{X: 4}}, "side": {At: Point{-8, 5}}}
 	a, b := fighter("a", 100, nil), fighter("b", 100, nil)
 	away := Footing{Skills: testFootwork, Distance: 20, Flees: true}
-	line.Move(Act(newTestContext(config, then)), a, b, away, nil, fixedRng(t))
+	plane.Move(Act(newTestContext(config, then)), a, b, away, nil, fixedRng(t))
 
 	// A second at 8 m/s.
 	ctx := newTestContext(config, then.Add(time.Second))
-	if got := line.Distance(ctx, "a", "b"); !near(got, 11) {
+	if got := plane.Distance(ctx, "a", "b"); !near(got, 11) {
 		t.Fatalf("a ran to %v m from b, want 11", got)
 	}
-	if got := line.Distance(ctx, "a", "c"); !near(got, 12) {
+	if got := plane.Distance(ctx, "a", "c"); !near(got, 12) {
 		t.Errorf("the run from b left a %v m from c, want 12", got)
 	}
-	if line["b"].At != 3 || line["b"].Speed != 0 {
-		t.Errorf("b did not contest and is now at %+v", line["b"])
+	if got := plane.Distance(ctx, "a", "side"); !near(got, 5) {
+		t.Errorf("the run from b left a %v m from one 5 m to the side of where they got to, want 5", got)
+	}
+	if plane["b"].At != (Point{X: 3}) || plane["b"].Velocity != (Point{}) {
+		t.Errorf("b did not contest and is now at %+v", plane["b"])
 	}
 }
 
@@ -542,11 +547,11 @@ func TestTwoWhoArrivedDoNotSetOutAgainForARoundingError(t *testing.T) {
 	// point, and neither is a place 1.2 m from one. Nor are a third of
 	// 4 m and of 5 m.
 	for _, at := range []float64{0.1 + 0.2, 1e3 / 3, -7.7} {
-		line := Line{"a": {At: at + 5, Far: true}, "d": {At: at}}
+		plane := Plane{"a": {At: Point{X: at + 5}}, "d": {At: Point{X: at}}}
 		now := then
 		// walk takes a to that distance from d, who stands.
 		walk := func(distance float64) *Action {
-			if look := line.Move(Act(newTestContext(config, now)), a, d, Footing{Distance: distance}, nil, fixedRng(t)); !look.IsZero() {
+			if look := plane.Move(Act(newTestContext(config, now)), a, d, Footing{Distance: distance}, nil, fixedRng(t)); !look.IsZero() {
 				now = look
 			}
 			return Act(newTestContext(config, now))
@@ -554,25 +559,25 @@ func TestTwoWhoArrivedDoNotSetOutAgainForARoundingError(t *testing.T) {
 		for _, want := range []float64{1.2, 4.0 / 3} {
 			act := walk(want)
 			same := pressedWanting(want)
-			if look := line.Move(act, a, d, same, &same, fixedRng(t)); !look.IsZero() || line["a"].Speed != 0 || line["d"].Speed != 0 {
-				t.Errorf("from %v: two at the %v m both want move: %+v", at, want, line)
+			if look := plane.Move(act, a, d, same, &same, fixedRng(t)); !look.IsZero() || along(t, plane["a"].Velocity) != 0 || along(t, plane["d"].Velocity) != 0 {
+				t.Errorf("from %v: two at the %v m both want move: %+v", at, want, plane)
 			}
 			// Nor does one of them alone.
-			if look := line.Move(act, d, a, same, nil, fixedRng(t)); !look.IsZero() || line["d"].Speed != 0 {
-				t.Errorf("from %v: one at the %v m they want from one who stands moves: %+v", at, want, line)
+			if look := plane.Move(act, d, a, same, nil, fixedRng(t)); !look.IsZero() || along(t, plane["d"].Velocity) != 0 {
+				t.Errorf("from %v: one at the %v m they want from one who stands moves: %+v", at, want, plane)
 			}
 		}
 		// One who is at the edge of a reach of 5/3 m is inside it,
-		// though the line may measure a hair more: footwork decides, and
+		// though the plane may measure a hair more: footwork decides, and
 		// with even rolls nobody moves. Outside it both would run.
 		reach := 5.0 / 3
 		act := walk(reach)
 		in, out := wanting(1), wanting(20)
 		for _, reaches := range [][2]float64{{reach, 0}, {0, reach}} {
 			in.Reach, out.Reach = reaches[0], reaches[1]
-			line.Move(act, a, d, in, &out, fixedRng(t, 0.4, 0.4))
-			if line["a"].Speed != 0 || line["d"].Speed != 0 {
-				t.Errorf("from %v, reaches %v: one at the edge of a reach of 5/3 m was not pressed: %+v", at, reaches, line)
+			plane.Move(act, a, d, in, &out, fixedRng(t, 0.4, 0.4))
+			if along(t, plane["a"].Velocity) != 0 || along(t, plane["d"].Velocity) != 0 {
+				t.Errorf("from %v, reaches %v: one at the edge of a reach of 5/3 m was not pressed: %+v", at, reaches, plane)
 			}
 		}
 	}
@@ -646,20 +651,20 @@ func TestWhenIsTheNextTimeTwoAreThatFarApart(t *testing.T) {
 		want  time.Duration
 		never bool
 	}{
-		"two who close":              {a: Place{At: 10, Speed: -2, Since: then, Until: long}, b: Place{Speed: 3, Since: then, Until: long}, want: time.Second},
-		"one who closes":             {a: Place{At: 10, Speed: -2, Since: then, Until: long}, want: 2500 * ms},
-		"the other comes from above": {a: Place{At: -10}, b: Place{Speed: -5, Since: then, Until: long}, want: time.Second},
-		"two who stand":              {a: Place{At: 10}, never: true},
-		"two who move apart":         {a: Place{At: 10, Speed: 1, Since: then, Until: long}, never: true},
-		"one who stops short":        {a: Place{At: 10, Speed: -2, Since: then, Until: then.Add(time.Second)}, never: true},
+		"two who close":              {a: Place{At: Point{X: 10}, Velocity: Point{X: -2}, Since: then, Until: long}, b: Place{Velocity: Point{X: 3}, Since: then, Until: long}, want: time.Second},
+		"one who closes":             {a: Place{At: Point{X: 10}, Velocity: Point{X: -2}, Since: then, Until: long}, want: 2500 * ms},
+		"the other comes from above": {a: Place{At: Point{X: -10}}, b: Place{Velocity: Point{X: -5}, Since: then, Until: long}, want: time.Second},
+		"two who stand":              {a: Place{At: Point{X: 10}}, never: true},
+		"two who move apart":         {a: Place{At: Point{X: 10}, Velocity: Point{X: 1}, Since: then, Until: long}, never: true},
+		"one who stops short":        {a: Place{At: Point{X: 10}, Velocity: Point{X: -2}, Since: then, Until: then.Add(time.Second)}, never: true},
 		"one stops and the other comes on": {
-			a: Place{At: 10, Speed: -2, Since: then, Until: then.Add(time.Second)},
-			b: Place{Speed: 1, Since: then, Until: long}, want: 3 * time.Second,
+			a: Place{At: Point{X: 10}, Velocity: Point{X: -2}, Since: then, Until: then.Add(time.Second)},
+			b: Place{Velocity: Point{X: 1}, Since: then, Until: long}, want: 3 * time.Second,
 		},
-		"two who are there and stay": {a: Place{At: 5, Speed: 1, Since: then, Until: long}, b: Place{Speed: 1, Since: then, Until: long}, never: true},
-		"coming from nearer":         {a: Place{At: 1, Speed: 2, Since: then, Until: long}, want: 2 * time.Second},
+		"two who are there and stay": {a: Place{At: Point{X: 5}, Velocity: Point{X: 1}, Since: then, Until: long}, b: Place{Velocity: Point{X: 1}, Since: then, Until: long}, never: true},
+		"coming from nearer":         {a: Place{At: Point{X: 1}, Velocity: Point{X: 2}, Since: then, Until: long}, want: 2 * time.Second},
 	} {
-		at, found := Line{"a": c.a, "b": c.b}.When(ctx, "a", "b", 5)
+		at, found := Plane{"a": c.a, "b": c.b}.When(ctx, "a", "b", 5)
 		if found == c.never || found && !at.Equal(then.Add(c.want)) {
 			t.Errorf("%s: 5 m apart after %v, found %v; want after %v, never %v", name, at.Sub(then), found, c.want, c.never)
 		}
@@ -687,7 +692,7 @@ func TestTwoWhoBothWantNoDistanceMeetAndStop(t *testing.T) {
 // given the limit is reached, not nearly reached.
 func TestACrossingIsReachedAtItsTime(t *testing.T) {
 	look := then.Add(time.Minute)
-	at := crossing(look, then, 10, -3, 5)
+	at := crossing(look, then, Point{X: 10}, Point{X: -3}, 5)
 	if after := at.Sub(then); 10-3*after.Seconds() > 5 || after > 1666666667 {
 		t.Errorf("a distance of 10 m closing at 3 m/s is said to be 5 m after %v, when it is %v m", after, 10-3*after.Seconds())
 	}
@@ -698,8 +703,8 @@ func TestACrossingIsReachedAtItsTime(t *testing.T) {
 func TestACrossingBeyondAllTimeIsNotInThePast(t *testing.T) {
 	look := then.Add(time.Minute)
 	for name, at := range map[string]time.Time{
-		"a rate of next to nothing": crossing(look, then, 0, 1e-11, 1),
-		"a limit far beyond":        crossing(look, then, 0, 1, 1e12),
+		"a rate of next to nothing": crossing(look, then, Point{}, Point{X: 1e-11}, 1),
+		"a limit far beyond":        crossing(look, then, Point{}, Point{X: 1}, 1e12),
 	} {
 		if !at.Equal(look) {
 			t.Errorf("%s: the crossing is %v from now, want the look %v from now", name, at.Sub(then), look.Sub(then))
@@ -711,8 +716,8 @@ func TestACrossingBeyondAllTimeIsNotInThePast(t *testing.T) {
 // to it in the next instant.
 func TestWhenTakesAHairsBreadthForNoDistance(t *testing.T) {
 	ctx := newTestContext(testConfig(), then)
-	line := Line{"a": {At: 5 + hair/2, Speed: -2, Since: then, Until: then.Add(time.Second)}, "b": {}}
-	if at, found := line.When(ctx, "a", "b", 5); found {
+	plane := Plane{"a": {At: Point{X: 5 + hair/2}, Velocity: Point{X: -2}, Since: then, Until: then.Add(time.Second)}, "b": {}}
+	if at, found := plane.When(ctx, "a", "b", 5); found {
 		t.Errorf("two half a hair off 5 m, closing for a second, are said to be 5 m apart after %v", at.Sub(then))
 	}
 }
@@ -722,27 +727,31 @@ func TestWhenTakesAHairsBreadthForNoDistance(t *testing.T) {
 func TestAStruggleWonByAHairMovesNobody(t *testing.T) {
 	f := face(t, 1.5)
 	f.move(0, pressedWanting(0.5), pressedWanting(2.5), 0.4, 0.4000001)
-	if a, d := f.line["a"], f.line["d"]; a.Speed != 0 || d.Speed != 0 || f.distance(time.Minute) != 1.5 {
-		t.Errorf("after a struggle won by a hair they move at %v and %v and end %v m apart, want nobody to move", a.Speed, d.Speed, f.distance(time.Minute))
+	if a, d := f.plane["a"], f.plane["d"]; a.Velocity != (Point{}) || d.Velocity != (Point{}) || f.distance(time.Minute) != 1.5 {
+		t.Errorf("after a struggle won by a hair they move at %v and %v and end %v m apart, want nobody to move", a.Velocity, d.Velocity, f.distance(time.Minute))
 	}
 }
 
-// Two at one place have no way from one to the other, so the side each
-// came in from decides: the far side is up the line.
-func TestTwoAtOnePlacePartTowardsTheSidesTheyCameFrom(t *testing.T) {
-	for name, c := range map[string]struct {
-		line Line
-		up   bool
-	}{
-		"the mover came from the far side": {Line{"a": {Far: true}, "d": {}}, true},
-		"the other came from the far side": {Line{"a": {}, "d": {Far: true}}, false},
-	} {
-		f := face(t, 0)
-		f.line = c.line
-		f.move(0, wanting(2), wanting(2))
-		ctx := f.ctx(time.Minute)
-		if a, d := f.line.At(ctx, "a"), f.line.At(ctx, "d"); !near(math.Abs(a-d), 2) || (a > d) != c.up {
-			t.Errorf("%s: the two ended at %v and %v, want 2 m apart with the mover up the line: %v", name, a, d, c.up)
+// Two at one place have no way from one to the other, and any will do:
+// they part along the X axis, the one the movement is worked out for up
+// it, wherever on the plane they are.
+func TestTwoAtOnePlacePartAlongTheXAxis(t *testing.T) {
+	for _, at := range []Point{{}, {3, -4}} {
+		for name, mover := range map[string]string{"a moves": "a", "d moves": "d"} {
+			f := face(t, 0)
+			f.plane["a"], f.plane["d"] = Place{At: at}, Place{At: at}
+			if mover == "a" {
+				f.move(0, wanting(2), wanting(2))
+			} else {
+				theirs := wanting(2)
+				f.plane.Move(Act(f.ctx(0)), f.d, f.a, wanting(2), &theirs, fixedRng(t))
+			}
+			ctx := f.ctx(time.Minute)
+			a, d := f.plane.At(ctx, "a"), f.plane.At(ctx, "d")
+			up := a.X > d.X
+			if !near(f.distance(time.Minute), 2) || a.Y != at.Y || d.Y != at.Y || up != (mover == "a") {
+				t.Errorf("from %+v, %s: the two ended at %+v and %+v, want 2 m apart along the X axis with the mover up it", at, name, a, d)
+			}
 		}
 	}
 }
@@ -797,14 +806,14 @@ func TestAStruggleEndsWhereTheWinnerGotToOutOfReach(t *testing.T) {
 		if got := f.distance(after); Within(goal, got) != got || got <= max(c.mine, c.theirs)+hair {
 			t.Errorf("%s: they are %v m apart then, want %v", name, got, goal)
 		}
-		if a, d := f.line["a"].Until, f.line["d"].Until; !a.Equal(look) || !d.Equal(look) {
+		if a, d := f.plane["a"].Until, f.plane["d"].Until; !a.Equal(look) || !d.Equal(look) {
 			t.Errorf("%s: they move until %v and %v, want both until they are looked at again, %v", name, a.Sub(then), d.Sub(then), after)
 		}
 		// Nobody is pressed, so nothing is rolled: it is a run. The one
 		// who backs goes on at their backing pace, and the other after
 		// them at their own.
 		f.move(after, mine, theirs)
-		if a, d := f.line["a"].Speed, f.line["d"].Speed; a != 8*backing || d != 8 {
+		if a, d := along(t, f.plane["a"].Velocity), along(t, f.plane["d"].Velocity); a != 8*backing || d != 8 {
 			t.Errorf("%s: out of reach they go at %v and %v, want a run at %v and 8", name, a, d, 8*backing)
 		}
 	}
@@ -829,12 +838,12 @@ func TestFootworkIsNotRolledOverAndOverAtTheEdgeOfAReach(t *testing.T) {
 	const reach, fight = 1.5, 30 * time.Second
 	step := DefaultCombatRules().Step.Duration()
 	rng := rand.New(rand.NewPCG(1, 1))
-	line := Line{"h": {At: 1, Far: true}, "chaser": {}}
+	plane := Plane{"h": {At: Point{X: 1}}, "chaser": {}}
 	struggles, soon := 0, 0
 	var last time.Time
 	for now := then; now.Before(then.Add(fight)); {
 		ctx := newTestContext(config, now)
-		distance := line.Distance(ctx, "h", "chaser")
+		distance := plane.Distance(ctx, "h", "chaser")
 		away := runner.Retreating(ctx, distance, reach, 20)
 		if distance <= reach {
 			struggles++
@@ -844,7 +853,7 @@ func TestFootworkIsNotRolledOverAndOverAtTheEdgeOfAReach(t *testing.T) {
 			last = now
 		}
 		after := chaser.Footing(ctx, 1)
-		look := line.Move(Act(ctx), runner, chaser, away, &after, rng)
+		look := plane.Move(Act(ctx), runner, chaser, away, &after, rng)
 		if look.IsZero() {
 			look = now.Add(step)
 		}
@@ -868,27 +877,27 @@ func TestOneWhoFleesTurnsToRunWhenAStrideHasTakenThemOutOfReach(t *testing.T) {
 	ctx.ServerConfig().SetSpeed(Speed{Pace: 8})
 	runner, chaser := human(), human()
 	chaser.Unsafe.ID = "chaser"
-	line := Line{"h": {At: 1, Far: true}, "chaser": {}}
+	plane := Plane{"h": {At: Point{X: 1}}, "chaser": {}}
 	const reach = 1.5
 	away := runner.Retreating(ctx, 1, reach, 20)
 	after := chaser.Footing(ctx, 1)
-	look := line.Move(Act(ctx), runner, chaser, away, &after, fixedRng(t, 0.75, 0.25))
+	look := plane.Move(Act(ctx), runner, chaser, away, &after, fixedRng(t, 0.75, 0.25))
 	if step := ctx.ServerConfig().GetCombatRules().Step.Duration(); !look.Before(ctx.Now().Add(step)) {
 		t.Fatalf("one who won their way out of reach is looked at again after %v, want before the step of %v is over", look.Sub(ctx.Now()), step)
 	}
 	later := newTestContext(ctx.ServerConfig(), look)
-	away = runner.Retreating(later, line.Distance(later, "h", "chaser"), reach, 20)
+	away = runner.Retreating(later, plane.Distance(later, "h", "chaser"), reach, 20)
 	// A stride of 2 m won by a half is 1 m, from 1 m.
-	if got := line.Distance(later, "h", "chaser"); !near(got, 2) {
+	if got := plane.Distance(later, "h", "chaser"); !near(got, 2) {
 		t.Fatalf("the one fleeing is looked at again %v m from the pursuer, want where the won stride took them, 2 m", got)
 	}
-	if !away.Turned(line.Distance(later, "h", "chaser")) {
-		t.Fatalf("%v m from a weapon that reaches %v, the one fleeing has not turned to run", line.Distance(later, "h", "chaser"), reach)
+	if !away.Turned(plane.Distance(later, "h", "chaser")) {
+		t.Fatalf("%v m from a weapon that reaches %v, the one fleeing has not turned to run", plane.Distance(later, "h", "chaser"), reach)
 	}
 	// Nothing is rolled: it is a race, at the full pace of one who has turned.
 	after = chaser.Footing(later, 1)
-	line.Move(Act(later), runner, chaser, away, &after, fixedRng(t))
-	if got := line["h"].Speed; got != 8 {
+	plane.Move(Act(later), runner, chaser, away, &after, fixedRng(t))
+	if got := along(t, plane["h"].Velocity); got != 8 {
 		t.Errorf("out of reach the one fleeing goes at %v m/s, want 8", got)
 	}
 }
@@ -924,14 +933,14 @@ func TestFootworkTrainsAgainstTheOpponentsFootwork(t *testing.T) {
 func TestOneWithoutFootworkStrugglesAtLevelZero(t *testing.T) {
 	// Alone nothing is rolled, and the other is not touched.
 	f := face(t, 1)
-	before := f.line["d"]
-	if look := f.line.Move(Act(f.ctx(0)), f.a, f.d, Footing{Distance: 3, Reach: inReach}, nil, fixedRng(t)); look.IsZero() {
+	before := f.plane["d"]
+	if look := f.plane.Move(Act(f.ctx(0)), f.a, f.d, Footing{Distance: 3, Reach: inReach}, nil, fixedRng(t)); look.IsZero() {
 		t.Fatalf("one without footwork who wants to be further off does not move")
 	}
-	if got, want := f.line["a"].Speed, 8*DefaultCombatRules().BackingPace; !near(got, want) {
+	if got, want := along(t, f.plane["a"].Velocity), 8*DefaultCombatRules().BackingPace; !near(got, want) {
 		t.Errorf("one without footwork backs away at %v m/s, want their speed, %v", got, want)
 	}
-	if got := f.line["d"]; got.At != before.At || got.Speed != 0 {
+	if got := f.plane["d"]; got.At != before.At || got.Velocity != (Point{}) {
 		t.Errorf("the other was changed from %+v to %+v", before, got)
 	}
 	// As a pair the two struggle, on two rolls, like any other pair. On
@@ -1019,14 +1028,14 @@ func TestOneWhoCannotMoveStandsAndTheOtherMovesAsIfAlone(t *testing.T) {
 	// Alone: they stand, with no time to look again and nothing rolled.
 	f := face(t, 1)
 	f.rooted(f.a)
-	before := f.line["d"]
-	if look := f.line.Move(Act(f.ctx(0)), f.a, f.d, pressedWanting(3), nil, fixedRng(t)); !look.IsZero() {
+	before := f.plane["d"]
+	if look := f.plane.Move(Act(f.ctx(0)), f.a, f.d, pressedWanting(3), nil, fixedRng(t)); !look.IsZero() {
 		t.Errorf("one who cannot move is to be looked at again at %v", look)
 	}
-	if got := f.line["a"]; got.Speed != 0 || got.At != 1 {
+	if got := f.plane["a"]; got.Velocity != (Point{}) || got.At != (Point{X: 1}) {
 		t.Errorf("one who cannot move is at %+v, want standing at 1", got)
 	}
-	if got := f.line["d"]; got != before {
+	if got := f.plane["d"]; got != before {
 		t.Errorf("the other was changed from %+v to %+v", before, got)
 	}
 	unused(f)
@@ -1039,14 +1048,14 @@ func TestOneWhoCannotMoveStandsAndTheOtherMovesAsIfAlone(t *testing.T) {
 	f = face(t, 1)
 	f.rooted(f.a)
 	look := f.pair(0, pressedWanting(3), pressedWanting(0.5))
-	if got := f.line["a"]; got.Speed != 0 || got.At != 1 {
+	if got := f.plane["a"]; got.Velocity != (Point{}) || got.At != (Point{X: 1}) {
 		t.Errorf("one who cannot move, in a pair, is at %+v, want standing at 1", got)
 	}
-	if got := f.line["d"].Speed; !near(got, 8) {
+	if got := along(t, f.plane["d"].Velocity); !near(got, 8) {
 		t.Errorf("the other of one who cannot move closes at %v m/s, want their speed, 8", got)
 	}
-	if look.Sub(arrives).Abs() > time.Microsecond || !f.line["d"].Until.Equal(look) {
-		t.Errorf("the pair is to be looked at again at %v and the other moves until %v, want both when they arrive, %v", look, f.line["d"].Until, arrives)
+	if look.Sub(arrives).Abs() > time.Microsecond || !f.plane["d"].Until.Equal(look) {
+		t.Errorf("the pair is to be looked at again at %v and the other moves until %v, want both when they arrive, %v", look, f.plane["d"].Until, arrives)
 	}
 	if got := f.distance(time.Minute); !near(got, 0.5) {
 		t.Errorf("the other of one who cannot move ends %v m off, want their 0.5", got)
@@ -1057,10 +1066,10 @@ func TestOneWhoCannotMoveStandsAndTheOtherMovesAsIfAlone(t *testing.T) {
 	f = face(t, 1)
 	f.rooted(f.d)
 	look = f.pair(0, pressedWanting(0.5), pressedWanting(3))
-	if got := f.line["d"]; got.Speed != 0 || got.At != 0 {
+	if got := f.plane["d"]; got.Velocity != (Point{}) || got.At != (Point{}) {
 		t.Errorf("the other, who cannot move, is at %+v, want standing at 0", got)
 	}
-	if got := f.line["a"].Speed; !near(got, -8) {
+	if got := along(t, f.plane["a"].Velocity); !near(got, -8) {
 		t.Errorf("one whose opponent cannot move closes at %v m/s, want -8", got)
 	}
 	if look.Sub(arrives).Abs() > time.Microsecond {
@@ -1077,7 +1086,7 @@ func TestOneWhoCannotMoveStandsAndTheOtherMovesAsIfAlone(t *testing.T) {
 	if look := f.pair(0, pressedWanting(3), pressedWanting(0.5)); !look.IsZero() {
 		t.Errorf("two who cannot move are to be looked at again at %v", look)
 	}
-	if a, d := f.line["a"], f.line["d"]; a.Speed != 0 || d.Speed != 0 || f.distance(time.Minute) != 1 {
+	if a, d := f.plane["a"], f.plane["d"]; a.Velocity != (Point{}) || d.Velocity != (Point{}) || f.distance(time.Minute) != 1 {
 		t.Errorf("two who cannot move are at %+v and %+v", a, d)
 	}
 	unused(f)
@@ -1086,19 +1095,19 @@ func TestOneWhoCannotMoveStandsAndTheOtherMovesAsIfAlone(t *testing.T) {
 func TestOneWhoCanNoLongerMoveIsStoppedWhereTheyAre(t *testing.T) {
 	for name, paired := range map[string]bool{"alone": false, "in a pair": true} {
 		f := face(t, 10)
-		f.line["a"] = Place{At: 10, Far: true, Speed: -2, Since: then, Until: then.Add(time.Minute)}
-		f.line["d"] = Place{Speed: 1, Since: then, Until: then.Add(time.Minute)}
+		f.plane["a"] = Place{At: Point{X: 10}, Velocity: Point{X: -2}, Since: then, Until: then.Add(time.Minute)}
+		f.plane["d"] = Place{Velocity: Point{X: 1}, Since: then, Until: then.Add(time.Minute)}
 		f.rooted(f.a, f.d)
 		if paired {
 			f.pair(time.Second, wanting(1), wanting(1))
 		} else {
-			f.line.Move(Act(f.ctx(time.Second)), f.a, f.d, wanting(1), nil, fixedRng(t))
+			f.plane.Move(Act(f.ctx(time.Second)), f.a, f.d, wanting(1), nil, fixedRng(t))
 		}
-		if got := f.line.At(f.ctx(time.Minute), "a"); !near(got, 8) {
+		if got := along(t, f.plane.At(f.ctx(time.Minute), "a")); !near(got, 8) {
 			t.Errorf("%s: one who was moving and can no longer is at %v a minute on, want where they were stopped, 8", name, got)
 		}
 		// One who is not moved by the call keeps moving as they were.
-		if got, want := f.line.At(f.ctx(time.Minute), "d"), map[bool]float64{true: 1, false: 60}[paired]; !near(got, want) {
+		if got, want := along(t, f.plane.At(f.ctx(time.Minute), "d")), map[bool]float64{true: 1, false: 60}[paired]; !near(got, want) {
 			t.Errorf("%s: the other is at %v a minute on, want %v", name, got, want)
 		}
 	}

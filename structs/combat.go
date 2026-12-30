@@ -70,7 +70,7 @@ func (o *Object) Dead() bool {
 // Mobile reports whether the object can move under its own power: it is
 // alive and awake, and a part that carries its body works, see
 // BodyPartConfig.Carries. An object without a body has no such part.
-// One that is not mobile stays where it is in a fight, see Line.Move,
+// One that is not mobile stays where it is in a fight, see Plane.Move,
 // and cannot leave it.
 func (o *Object) Mobile(ctx Context) bool {
 	cfg, ok := o.bodyConfig(ctx)
