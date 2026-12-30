@@ -256,7 +256,7 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 		"humanoid": {
 			Dodge:         Defence{Skills: map[string]bool{"dodge": true}},
 			Footwork:      map[string]bool{"footwork": true},
-			Retreat:       Retreat{Skills: map[string]bool{"footwork": true}, Stride: 2, Distance: 20},
+			Retreat:       Retreat{Skills: map[string]bool{"footwork": true}, Stride: 2},
 			MultiWield:    Requirement{Challenge: Challenge{Skills: map[string]bool{"multi wielding": true}, Level: 15}, Penalty: 8},
 			MultiTarget:   Requirement{Challenge: Challenge{Skills: map[string]bool{"multi targeting": true}, Level: 15}, Penalty: 8},
 			Protect:       Focus{Challenge: Challenge{Skills: map[string]bool{"protect": true}, Level: 10}, Cost: 0.03},

@@ -134,10 +134,10 @@ func (f *fighter) ready(ctx *simContext, enemies []*fighter) {
 	})
 }
 
-func (f *fighter) retreat(ctx *simContext) structs.Retreat {
-	cfg, _ := ctx.config.GetBodyConfig(f.Body)
-	return cfg.Retreat
-}
+// exit is how far away, in metres, everyone after a fighter must be
+// before the simulator lets them go. It stands in for the way out of a
+// room, which the engine leaves to scripts.
+const exit = 20.0
 
 // worthAttacking is the enemies still on their feet, or all of them when
 // none is.
@@ -708,9 +708,9 @@ func (b *battle) array() bool {
 		if !f.fleeing {
 			continue
 		}
-		retreat, clear := f.retreat(b.ctx), true
+		clear := true
 		for _, enemy := range b.pursuers(f) {
-			clear = clear && retreat.Clear(b.distance(f, enemy))
+			clear = clear && b.distance(f, enemy) >= exit
 		}
 		if clear {
 			fmt.Fprintf(b.out, "%7.1fs  %s gets away with %.1f health left.\n", b.result.Duration.Seconds(), f.Name, f.object.Unsafe.Health)
@@ -885,7 +885,7 @@ func (b *battle) horizon() time.Time {
 		}
 		if f.fleeing {
 			for _, enemy := range b.pursuers(f) {
-				when(f, enemy, f.retreat(b.ctx).Distance)
+				when(f, enemy, exit)
 			}
 		}
 	}

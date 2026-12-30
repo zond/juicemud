@@ -262,8 +262,8 @@ there is no way round anybody, nobody is in an ally's way, and the room
 is as long as the fight needs. A distance measured on the line is never quite exact, so the rules take
 two distances within a thousandth of a millimetre of each other for the
 same: nobody steps that far. That holds wherever a measured distance
-meets a limit: what a fighter wants, a reach, the range of an attack,
-and the distance at which one who flees is away. It holds between the
+meets a limit: what a fighter wants, a reach and the range of an
+attack. It holds between the
 limits too: a reach and a wanted distance that close are the same
 place, wherever the two fighters start from.
 
@@ -302,7 +302,8 @@ Working out a fighter's movement rolls how they move from now on:
   moves. Two swordsmen spend effort on distance only to get to each
   other.
 - A fighter is *pressed* while inside the [reach](#distance) of a weapon
-  the opponent holds, unless it is a [missile](#missiles). If the two
+  the opponent holds, unless it is a [missile](#missiles) or the
+  opponent [flees](#fleeing). If the two
   do not want to go the same way and either is pressed, footwork
   decides. Both roll their footwork skills. The winner goes towards the
   distance they want: not at all on an even result, nearly all the way
@@ -1022,11 +1023,14 @@ decide.
 
 ### Fleeing
 
-A fighter leaves a fight by getting far enough away from everyone awake
-who aims at them. How far is set on the body type: 20 metres for a person.
-With nobody aiming at them, leaving costs nothing. One who
-[cannot move](#distance) cannot leave: in the simulation they fight on
-where they are.
+The engine does not say when a fight is over. A blow is begun only at
+a target in reach, so out of reach nobody is struck. One who flees
+moves away, and the engine tells how far apart any two are. When that
+is far enough to be gone, through an exit or by some other rule, is for
+scripts to say. The simulation has no rooms and lets one go who has
+everyone awake who aims at them 20 metres off. One who
+[cannot move](#distance) does not get away: in the simulation they
+fight on where they are.
 
 One who flees [moves](#distance) like anybody else, for the nearest
 pursuer: that is the one they run from. On a [line](#distance) a step
@@ -1038,12 +1042,12 @@ away from one pursuer is a step towards any on the other side.
   against the pursuer's footwork, at level 0 if it names none.
 - Out of reach they turn and run. It is then a race: both roll their
   speed, and the one fleeing is not slowed as one who backs away is.
-  They never run towards a pursuer who is already further off than they
-  need.
+  They run for no distance in particular, and keep running.
 
 A pursuer takes part only if the one fleeing is their target.
 
-A fighter who flees does not attack. They still parry, dodge and block,
+A fighter who flees does not attack, and their weapon is in nobody's
+way: a pursuer needs no footwork to come in on them. They still parry, dodge and block,
 and a [stance](#stances) that pays for defence with attack costs them
 nothing: guarding yourself is what one who runs does. Pursuers move and
 attack as usual. A pursuer who catches up begins a blow, and it falls
@@ -1354,6 +1358,7 @@ line on what its simulation showed and what changed because of it, under
 | 49 | A natural weapon is held by the part it is on: a hurt hand punches worse, and a parried fist parries worse | Do fist fights change? Does a hurt hand show? | accepted |
 | 50 | A body moves on the parts that carry it: without one that works it stands, rolls no footwork and cannot flee | Does anything change for fighters with feet? Does a fighter with no feet left stand? | accepted |
 | 51 | Hurt legs: one list of movement skills for the server and a penalty on each weapon type, both by the share of the carrying parts that is lost | Does a fighter on hurt feet lose more? Do healthy fights stay as they were? | accepted |
+| 52 | No distance at which a body has got away: one who flees out of reach runs on, and scripts say when they are gone | Does anything change in the simulation, which keeps 20 m of its own? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -1384,9 +1389,9 @@ line on what its simulation showed and what changed because of it, under
   it and takes them off, decides who contests a distance, and has each
   fighter's movement worked out when it is time.
 - Body types name the skills for footwork and for backing out of a fight,
-  with the stride and the distance that is far enough. The caller
-  decides when a fighter has got away. The caller also tells each
-  working out of movement how far the other's weapon reaches, keeps
+  with the stride. The caller decides when a fighter has got away.
+  The caller also tells each working out of movement how far the
+  other's weapon reaches, keeps
   each blow from when it begins until it lands, and tells each blow how
   far the attacker has moved.
 - Skill modifiers are in `structs/structs.go`. An object can store
@@ -3560,3 +3565,21 @@ has 2.25. 2,000 fights each, A wins.
   fights that reach the limit from 13% to 18%.
 - The test sword and body with footwork in the attack and the dodge are
   gone, since every sword and dodge now loses with the legs.
+
+### Step 52: no distance at which a body has got away
+
+The body type's retreat distance and the engine's check for "far enough
+away" are gone. One who flees out of reach runs with no distance in
+mind, and the simulator lets them go at 20 m of its own. 2,000 fights
+each.
+
+- Of 238 rows, 236 print the same figures to the last digit.
+- "Flee: from two swords" and "flee: from three swords, 5 better
+  footwork" moved by 0.1 points. Up to 19 of their 2,000 fights go
+  differently, and two end differently. One who flees used to keep a
+  pursuer who was already 20 m off at that distance, going no faster
+  than them, and now runs from them at full speed.
+- The weapon of one who flees presses nobody. The simulator already
+  gave one who flees no reach, so nothing moved. The engine now also
+  leaves the weapon of one who has turned to run out of it, whatever
+  its caller says.

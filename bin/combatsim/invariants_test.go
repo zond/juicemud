@@ -573,7 +573,7 @@ func TestTheFightIsLookedAtWhenATargetComesToADistanceThatMatters(t *testing.T) 
 		// The pursuer is 10 m short of far enough, and falls behind at 5 m/s.
 		"one who flees, when the pursuer is far enough behind": {
 			a:     with(person("A", 10), func(s *side) { s.FleeAt = 1 }),
-			set:   func(b *battle, a, _ *fighter) float64 { return a.retreat(b.ctx).Distance - 10 },
+			set:   func(b *battle, a, _ *fighter) float64 { return exit - 10 },
 			speed: 5,
 		},
 	} {

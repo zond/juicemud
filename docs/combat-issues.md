@@ -73,8 +73,9 @@ these fights are the "no result" column less the "escaped" column.
 step 51).** In "A bow that backs away, B sword, from 30 m" 18% of
 fights reach the 30 minute limit, where none did. Two arrows in a leg
 and the swordsman no longer gets in reach, while the archer's shots on
-the move do nothing. Neither gives up or changes tactics; see also B24
-and B37.
+the move do nothing. Neither gives up. Giving up is a choice for a
+script in a game, so the simulation is left as it is; see also B24 and
+B37.
 
 **B26. One who has turned to run still parries, dodges and blocks at
 full strength.**
@@ -349,9 +350,9 @@ that hang must be done before the server is wired.
 - A reuse below 0 is not refused when a skill is configured, and with
   work that is not a whole number of seconds it stores a skill that is
   not a number.
-- A body type with an empty retreat setting leaves a fight at once:
-  with a distance of 0 everybody is far enough away, and with a stride
-  of 0 one who backs away wants the distance they have.
+- A body type with an empty retreat setting has a stride of 0, so one
+  who backs away wants the distance they have and gets out of reach
+  only if the pursuer lets them.
 - A body with a healing challenge and no heal time never heals, and
   with no wound duration no wound opens (read from the code).
 
@@ -485,8 +486,15 @@ or getting away, and the config list no speed setting. The speed roll
 that scripts are planned to get for travel has no function named.
 Nothing tells a script or the fight text how much power a blow had.
 The setting for the movement skills has no function. An effect cannot
-stop a body from moving or free it, as a net or a spell would: whether a body can move goes by body type, wounds and
-consciousness only.
+stop a body from moving or free it, as a net or a spell would: whether
+a body can move goes by body type, wounds and consciousness only.
+
+**When one who flees is gone is for scripts (step 52).** The engine
+tells the distances and no more. To decide at wiring: what the example
+scripts ask before an exit can be taken (out of reach of every hand
+weapon, some distance, or both), whether a room has a size that stops
+fighters getting further apart, and what a pursuer's script does when
+it cannot catch or reach its target.
 
 **Whether one who cannot move can use an exit is not decided (review,
 step 50).** The design says the unconscious cannot. If the wiring asks

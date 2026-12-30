@@ -182,7 +182,8 @@ func crossing(look, now time.Time, distance, rate, limit float64) time.Time {
 // moves.
 //
 // If the two do not want to go the same way and either is pressed, see
-// Footing.Reach, footwork decides. Both roll, and the winner goes towards
+// Footing.Reach, footwork decides. The weapon of one who has turned to
+// run, see Footing.Turned, presses nobody. Both roll, and the winner goes towards
 // the distance they want: not at all on an even result, all the way on a
 // far better one. Moving closer inside the reach of a weapon gets less
 // far, by CombatRules.ClosingPace. The loser gives ground against the
@@ -231,6 +232,16 @@ func (l Line) Move(act *Action, a, b *Object, mine Footing, other *Footing, rng 
 		theirs = *other
 	}
 	alike(distance, &mine, &theirs)
+	// A weapon is in the way of those its holder keeps off, and one who
+	// has turned their back keeps nobody off. So one who runs with no
+	// end to the distance they want is never in a struggle, where a
+	// share of the way there is won.
+	if mine.Turned {
+		theirs.Reach = 0
+	}
+	if theirs.Turned {
+		mine.Reach = 0
+	}
 	// Two at one place have no way from one to the other, and any will do.
 	away := 1.0
 	if pa.At < pb.At || pa.At == pb.At && !pa.Far {

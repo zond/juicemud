@@ -625,11 +625,6 @@ func TestAHairsBreadthIsNoDistance(t *testing.T) {
 	if furthest := blade.Range(ctx); !reach(furthest+hair/10) || reach(furthest+hair*10) {
 		t.Errorf("a blow from a tenth of a hair beyond its range reached: %v, and from ten hairs beyond: %v", reach(furthest+hair/10), reach(furthest+hair*10))
 	}
-
-	retreat := Retreat{Distance: 20.0 / 3}
-	if !retreat.Clear(20.0/3-hair/10) || retreat.Clear(20.0/3-hair*10) {
-		t.Errorf("a tenth of a hair short of far enough is clear: %v, and ten hairs short: %v", retreat.Clear(20.0/3-hair/10), retreat.Clear(20.0/3-hair*10))
-	}
 }
 
 func TestOneWhoFleesIsPressedAHairOutsideAReach(t *testing.T) {
