@@ -859,3 +859,74 @@ func TestAParryMarksTheWeaponThatStruck(t *testing.T) {
 		t.Errorf("gear that is nothing loses %v levels on an open fighter, want 0", got)
 	}
 }
+
+// threeHanded is a person with a third arm and hand, and their context.
+func threeHanded() (Context, *Object) {
+	ctx := kitContext()
+	body, _ := ctx.ServerConfig().GetBodyConfig("humanoid")
+	body.Parts = maps.Clone(body.Parts)
+	body.Parts["thirdArm"] = body.Parts["leftArm"]
+	hand := body.Parts["leftHand"]
+	hand.Parent = "thirdArm"
+	body.Parts["thirdHand"] = hand
+	ctx.ServerConfig().SetBodyConfig("threeHanded", body)
+	who := human()
+	who.Unsafe.BodyConfigID = "threeHanded"
+	return ctx, who
+}
+
+// Only a part that attacks has a target. A second target aimed at with a
+// part that is gone, disabled or busy is no second target, and the parts
+// that still attack do not pay for it.
+func TestATargetOfAPartThatCannotAttackIsNoTarget(t *testing.T) {
+	aims := map[string]string{"leftHand": "one", "rightHand": "one", "thirdHand": "other"}
+	ctx, whole := threeHanded()
+	attacks, _ := whole.Kit(ctx, nil, nil, aims)
+	if got := attacks["rightHand"].Handicaps; len(attacks) != 3 || len(got) != 2 || !got[1].Challenge.Skills["multi targeting"] {
+		t.Fatalf("three fists at two targets: %d attacks, the second fist handicapped by %+v, want multi wielding and multi targeting", len(attacks), got)
+	}
+	for name, c := range map[string]struct {
+		parts map[string]BodyPartState
+		held  map[string]*Object
+	}{
+		"severed":  {parts: map[string]BodyPartState{"thirdArm": {Severed: true}}},
+		"disabled": {parts: map[string]BodyPartState{"thirdHand": {Damage: 10}}},
+		"busy":     {held: map[string]*Object{"thirdHand": item(10)}},
+	} {
+		ctx, who := threeHanded()
+		who.Unsafe.BodyParts = c.parts
+		attacks, _ := who.Kit(ctx, c.held, nil, aims)
+		got := attacks["rightHand"].Handicaps
+		if len(attacks) != 2 || len(got) != 1 || !got[0].Challenge.Skills["multi wielding"] {
+			t.Errorf("%s third hand: %d attacks, the second fist handicapped by %+v, want multi wielding alone", name, len(attacks), got)
+		}
+	}
+}
+
+// An attack has one target, however many hands hold the weapon: that of
+// the first of them that is aimed. One blow cannot be at two.
+func TestATwoHandedWeaponHasOneTarget(t *testing.T) {
+	for name, c := range map[string]struct {
+		aims      map[string]string
+		targeting bool
+	}{
+		"two hands at two, the fist at the first hand's": {aims: map[string]string{"leftHand": "one", "rightHand": "other", "thirdHand": "one"}},
+		"two hands at two, the fist at a third":          {aims: map[string]string{"leftHand": "one", "rightHand": "other", "thirdHand": "third"}, targeting: true},
+		"the second hand alone, the fist at its target":  {aims: map[string]string{"rightHand": "other", "thirdHand": "other"}},
+		"the second hand alone, the fist at another":     {aims: map[string]string{"rightHand": "other", "thirdHand": "one"}, targeting: true},
+	} {
+		ctx, who := threeHanded()
+		great := weapon("greatsword", 10)
+		held := map[string]*Object{"leftHand": great, "rightHand": great}
+		attacks, _ := who.Kit(ctx, held, nil, c.aims)
+		if attacks["leftHand"].Weapon.Item != great || len(attacks) != 2 {
+			t.Errorf("%s: %d attacks, the greatsword's made with %+v", name, len(attacks), attacks["leftHand"].Weapon)
+			continue
+		}
+		got := attacks["thirdHand"].Handicaps
+		targeting := len(got) == 2 && got[1].Challenge.Skills["multi targeting"]
+		if len(got) == 0 || !got[0].Challenge.Skills["multi wielding"] || targeting != c.targeting || len(got) > 2 {
+			t.Errorf("%s: the fist is handicapped by %+v, want multi targeting: %v", name, got, c.targeting)
+		}
+	}
+}

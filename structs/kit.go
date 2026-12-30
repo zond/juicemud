@@ -8,8 +8,9 @@ import (
 
 // weaponSource is one thing a fighter can fight with right now.
 type weaponSource struct {
-	// part is the first part using it, in sorted order.
-	part   string
+	// parts are the working parts using it, in sorted order. Its attack
+	// goes by the first.
+	parts  []string
 	weapon WeaponConfig
 	gear   Gear
 	// penalty is in levels, for holding parts the weapon wants and lacks.
@@ -69,7 +70,7 @@ func (o *Object) weaponSources(ctx Context, cfg BodyConfig, held map[string]*Obj
 		return aims == nil || aimed
 	}
 	holders, attacks := map[*Object]float64{}, map[*Object]bool{}
-	first := map[*Object]string{}
+	using := map[*Object][]string{}
 	var items []*Object
 	for _, partID := range slices.Sorted(maps.Keys(cfg.Parts)) {
 		if !o.usable(cfg, partID) {
@@ -80,17 +81,17 @@ func (o *Object) weaponSources(ctx Context, cfg BodyConfig, held map[string]*Obj
 		switch {
 		case item != nil && part.CanHold:
 			attacks[item] = attacks[item] || on(partID)
-			if _, known := first[item]; !known {
-				first[item] = partID
+			if len(using[item]) == 0 {
 				items = append(items, item)
 			}
+			using[item] = append(using[item], partID)
 			holders[item] += o.working(cfg, partID)
 		case item == nil && part.NaturalAttack != "":
 			if weapon, found := ctx.ServerConfig().GetWeaponConfig(part.NaturalAttack); found {
 				// A natural weapon is held by the one part it is on.
 				missing := 1 - o.working(cfg, partID)
 				sources = append(sources, weaponSource{
-					part: partID, weapon: weapon, gear: Gear{Part: partID},
+					parts: []string{partID}, weapon: weapon, gear: Gear{Part: partID},
 					penalty: weapon.HandPenalty * missing, missing: missing,
 					attacks: on(partID),
 				})
@@ -105,7 +106,7 @@ func (o *Object) weaponSources(ctx Context, cfg BodyConfig, held map[string]*Obj
 		}
 		missing := max(0, float64(max(1, weapon.Hands))-holders[item])
 		sources = append(sources, weaponSource{
-			part: first[item], weapon: weapon, gear: gear,
+			parts: using[item], weapon: weapon, gear: gear,
 			penalty: weapon.HandPenalty * missing, missing: missing,
 			attacks: attacks[item],
 		})
@@ -123,9 +124,10 @@ func (o *Object) weaponSources(ctx Context, cfg BodyConfig, held map[string]*Obj
 // attacks has the default attack of each weapon in use, keyed by the first
 // part that holds it. A fighter with more than one attack gets the
 // body type's multi-wield handicap on every attack but the main one, with
-// its penalty counted once per extra attack, and one aiming at more than one
+// its penalty counted once per extra attack, and one attacking more than one
 // target its multi-target handicap in the same way, counted once per extra
-// target. Every attack and the defences carry the fighter's stance, every
+// target. An attack has one target: that of the first of its parts that is
+// aimed. Every attack and the defences carry the fighter's stance, every
 // attack the parts they aim at and the defences the parts they protect.
 //
 // defences has the best parry and the best block among everything held,
@@ -159,11 +161,20 @@ func (o *Object) Kit(ctx Context, held map[string]*Object, worn map[string][]Arm
 		return len(candidate.Skills) > 0 &&
 			(len(best.Skills) == 0 || candidate.Bonus-candidate.penalty(ctx, o) > best.Bonus-best.penalty(ctx, o))
 	}
+	// What is aimed with a part that is gone, disabled or busy is aimed
+	// at nobody.
+	targets := map[string]bool{}
 	for _, source := range o.weaponSources(ctx, cfg, held, aims) {
 		if attack, found := source.weapon.Attacks[source.weapon.Default]; found && source.attacks {
 			attack.Weapon, attack.Penalty, attack.Pace = source.gear, source.penalty, source.weapon.Pace
 			attack.Overwork = source.missing
-			attacks[source.part] = attack
+			attacks[source.parts[0]] = attack
+			for _, part := range source.parts {
+				if target, aimed := aims[part]; aimed {
+					targets[target] = true
+					break
+				}
+			}
 		}
 		parry, block := source.weapon.Parry, source.weapon.Block
 		parry.Gear, block.Gear = source.gear, source.gear
@@ -178,10 +189,6 @@ func (o *Object) Kit(ctx Context, held map[string]*Object, worn map[string][]Arm
 		if better(block, defences.Block) {
 			defences.Block = block
 		}
-	}
-	targets := map[string]bool{}
-	for _, target := range aims {
-		targets[target] = true
 	}
 	defences.Protect = cfg.Protect
 	defences.Protect.Parts, defences.Protect.Strength = o.Unsafe.ProtectedParts, float64(o.Unsafe.ProtectStrength)

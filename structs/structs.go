@@ -441,6 +441,15 @@ func (c *Challenge) CheckWithDetails(ctx Context, challenger *Object, targetID s
 	return score, ""
 }
 
+// quality rolls the challenge and returns how well it went, from 0 to 1,
+// see Quality. A challenge without skills counts as an even roll.
+func (c *Challenge) quality(ctx Context, challenger *Object, targetID string, rng *rand.Rand) float64 {
+	if !c.HasChallenge() {
+		return 0.5
+	}
+	return Quality(c.Check(ctx, challenger, targetID, rng))
+}
+
 // HasChallenge returns true if the challenge has any skills defined.
 func (c *Challenge) HasChallenge() bool {
 	return len(c.Skills) > 0

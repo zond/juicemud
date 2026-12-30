@@ -169,10 +169,9 @@ func crossing(look, now time.Time, distance, rate, limit float64) time.Time {
 // time their movement must be worked out again, or no time if nobody
 // moves.
 //
-// theirs is the other's footing if the other contests the distance with
-// this fighter: if each is the one the other moves for. Then both are set
-// moving here, and the time returned holds for both. Otherwise it is
-// empty, and the other keeps moving as they were.
+// other is the other's footing if each is the one the other moves for.
+// Then both are set moving here, and the time returned holds for both.
+// Otherwise it is nil, and the other keeps moving as they were.
 //
 // When both have the distance they want, nothing is rolled and nobody
 // moves.
@@ -205,10 +204,15 @@ func crossing(look, now time.Time, distance, rate, limit float64) time.Time {
 // without need: each call can roll footwork.
 // Both must be on the line. Caller must hold write access to both
 // objects. rng must not be nil.
-func (l Line) Move(act *Action, a, b *Object, mine, theirs Footing, rng *rand.Rand) time.Time {
+func (l Line) Move(act *Action, a, b *Object, mine Footing, other *Footing, rng *rand.Rand) time.Time {
 	now := act.Now()
 	pa, pb := l.settle(now, a.Unsafe.ID), l.settle(now, b.Unsafe.ID)
 	distance := math.Abs(pa.At - pb.At)
+	paired := other != nil
+	var theirs Footing
+	if paired {
+		theirs = *other
+	}
 	alike(distance, &mine, &theirs)
 	// Two at one place have no way from one to the other, and any will do.
 	away := 1.0
@@ -219,10 +223,9 @@ func (l Line) Move(act *Action, a, b *Object, mine, theirs Footing, rng *rand.Ra
 	mb := mover{who: b, other: a, Footing: theirs, away: -away}
 	step := act.ServerConfig().GetCombatRules().Step.Duration()
 	look := now.Add(step)
-	contested := len(theirs.Skills) > 0
 
 	switch {
-	case !contested:
+	case !paired:
 		if pb.Speed != 0 && pb.Until.Before(look) {
 			look = pb.Until
 		}
@@ -258,7 +261,7 @@ func (l Line) Move(act *Action, a, b *Object, mine, theirs Footing, rng *rand.Ra
 	if pa.Speed != 0 {
 		act.work(a, mine.Effort.Challenge.Skills, look.Sub(now), 0)
 	}
-	if contested {
+	if paired {
 		pb.Until = look
 		if pb.Speed != 0 {
 			act.work(b, theirs.Effort.Challenge.Skills, look.Sub(now), 0)

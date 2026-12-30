@@ -62,7 +62,7 @@ type BodyConfig struct {
 	Dodge Defence
 
 	// Footwork is the skills rolled together to get to, or keep, a
-	// distance in a fight. If empty the body does not contest distance.
+	// distance in a fight. If empty the body rolls at level 0.
 	Footwork map[string]bool
 
 	// Retreat is how the body backs out of a fight.

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"io"
 	"math"
 	"math/rand/v2"
@@ -194,11 +195,11 @@ func TestFightsMatchWhatIsKnown(t *testing.T) {
 		{"mail tires its wearer", askew, "stamina: sword in weightless mail, from three fights, against fresh sword", "stamina: sword in mail, from three fights, against fresh sword", 0.1, aWins},
 		{"plate tires its wearer", askew, "stamina: sword in weightless plate, from three fights, against fresh sword", "stamina: sword in plate, from three fights, against fresh sword", 0.15, aWins},
 
-		{"a hurt foot is worse for one who needs distance", plain, "legs: spear against sword", "legs: spear on one foot against sword", 0.1, aWins},
+		{"a hurt foot is worse for one who needs distance", plain, "A spear, B sword", "legs: spear on one foot against sword", 0.1, aWins},
 		{"two hurt feet are worse than one", plain, "legs: spear on one foot against sword", "legs: spear on no feet against sword", 0.05, aWins},
 		// A dagger wins too seldom against a sword for a wide margin.
-		{"a hurt foot is worse for one who needs distance", plain, "legs: dagger against sword", "legs: dagger on one foot against sword", 0.05, aWins},
-		{"a lame opponent is easier", plain, "legs: spear against sword on one foot", "legs: spear against sword", 0.05, aWins},
+		{"a hurt foot is worse for one who needs distance", plain, "A dagger, B sword", "legs: dagger on one foot against sword", 0.05, aWins},
+		{"a lame opponent is easier", plain, "legs: spear against sword on one foot", "A spear, B sword", 0.05, aWins},
 		{"it is harder to flee on a hurt foot", plain, "flee: from a sword", "legs: flee on one foot from a sword", 0.2, escapes},
 		{"it is easier to flee from the lame", plain, "legs: flee from a sword on one foot", "flee: from a sword", 0.05, escapes},
 		{"a weapon in too few hands is worse", plain, "hands: greatsword against sword", "hands: greatsword in one hand against sword", 0.2, aWins},
@@ -233,8 +234,8 @@ func TestOurOwnRules(t *testing.T) {
 		{"a trained aim beats an untrained", goal, "aim: head 5, aim 10 better", "aim: head 5, aim 10 worse", 0.1, aWins},
 		{"skill at everything beats skill at one thing", goal, "A 2 better at everything", "A 2 better at sword only", 0.05, aWins},
 		// A margin below zero says "not worse by more than this".
-		{"a second weapon does not make the first worse", goal, "hands: sword and fist against sword", "hands: sword against sword", -0.08, aWins},
-		{"a fist that cannot reach adds nothing", goal, "hands: sword against sword", "hands: sword and fist against sword", -0.08, aWins},
+		{"a second weapon does not make the first worse", goal, "hands: sword and fist against sword", "parry and dodge, equal", -0.08, aWins},
+		{"a fist that cannot reach adds nothing", goal, "parry and dodge, equal", "hands: sword and fist against sword", -0.08, aWins},
 		{"a quicker weapon holds off two better", goal, "many: one dagger, 3 better, against two daggers", "many: one slow dagger, 3 better, against two daggers", 0.08, aWins},
 		{"a second weapon that reaches helps", goal, "hands: two daggers against sword", "hands: one of two daggers against sword", 0.1, aWins},
 		{"training with two weapons pays", goal, "hands: two daggers, 10 better at it, against sword", "hands: two daggers against sword", 0.03, aWins},
@@ -253,9 +254,9 @@ func TestAimingIsATrade(t *testing.T) {
 	r := newResults(t)
 	r.fights = 3000
 	r.check([]ordering{
-		{"a trained aimer gains by aiming", goal, "aim: head 5, aim 10 better", "aim: none against none", 0.03, aWins},
-		{"an untrained aimer loses by aiming", goal, "aim: none against none", "aim: head 5, aim 10 worse", 0.05, aWins},
-		{"aiming hard without the training for it costs", goal, "aim: none against none", "aim: head 10", 0.08, aWins},
+		{"a trained aimer gains by aiming", goal, "aim: head 5, aim 10 better", "parry and dodge, equal", 0.03, aWins},
+		{"an untrained aimer loses by aiming", goal, "parry and dodge, equal", "aim: head 5, aim 10 worse", 0.05, aWins},
+		{"aiming hard without the training for it costs", goal, "parry and dodge, equal", "aim: head 10", 0.08, aWins},
 		{"a bare part is a better aim than an armoured one", goal, "aim: head 5 against a mail shirt", "aim: torso 5 against a mail shirt", 0.05, aWins},
 		{"aiming at a bare part pays against armour", goal, "aim: head 5 against a mail shirt, aim 5 better", "aim: none against a mail shirt", 0.03, aWins},
 		{"aiming at armour does not pay", goal, "aim: none against a mail shirt", "aim: torso 5 against a mail shirt", 0.05, aWins},
@@ -399,10 +400,10 @@ func TestAnArcherWhoKitesStandsAtTheirBestDistance(t *testing.T) {
 	a, target := b.teams[0][0], b.teams[1][0]
 	best := a.attacks[a.main].Distance
 	// A distance on the line is a rounding error off: here a little under.
-	if got := a.footing(b.ctx, target, best-1e-9); got.Skills != nil {
+	if got, moves := a.footing(b.ctx, target, best-1e-9); moves {
 		t.Errorf("an archer a rounding error inside their best distance backs away: %+v", got)
 	}
-	if got := a.footing(b.ctx, target, best-1); got.Skills == nil {
+	if _, moves := a.footing(b.ctx, target, best-1); !moves {
 		t.Errorf("an archer who kites stands with the target a metre inside their best distance")
 	}
 }
@@ -1020,5 +1021,148 @@ func TestAStandingOpponentIsAttackedBeforeOneWhoHasPassedOut(t *testing.T) {
 	out(up)
 	if got := worthAttacking(b.ctx, b.teams[1]); len(got) != 2 {
 		t.Errorf("with both opponents out, %d are worth attacking, want both", len(got))
+	}
+}
+
+// reshaped is a fight not yet planned, with the body of a person changed.
+func reshaped(sc scenario, change func(*structs.BodyConfig)) *battle {
+	b := muster(sc, rand.New(rand.NewPCG(1, 1)), io.Discard)
+	body, _ := b.ctx.config.GetBodyConfig("humanoid")
+	change(&body)
+	b.ctx.config.SetBodyConfig("humanoid", body)
+	return b
+}
+
+// A body with no footwork is bad at struggling over a distance, but it walks.
+func TestThoseWithoutFootworkWalkUpAndFight(t *testing.T) {
+	b := reshaped(scenario{A: person("A", 10), B: person("B", 10)}, func(body *structs.BodyConfig) { body.Footwork = nil })
+	b.plan()
+	for _, f := range []*fighter{b.teams[0][0], b.teams[1][0]} {
+		if got := b.line[f.object.Unsafe.ID]; got.Speed == 0 {
+			t.Errorf("%s, without footwork and 3 m from their target, stands: %+v", f.Name, got)
+		}
+	}
+	b.run()
+	if b.result.Attacks == 0 || b.result.Winner == "" {
+		t.Errorf("two without footwork made %v attacks and the winner is %q", b.result.Attacks, b.result.Winner)
+	}
+}
+
+// A body that cannot back out of a fight stands when it would flee.
+func TestOneWhoCannotRetreatStands(t *testing.T) {
+	sc := scenario{A: with(person("A", 10), fleer), B: person("B", 10)}
+	b := reshaped(sc, func(body *structs.BodyConfig) { body.Retreat.Skills = nil })
+	b.plan()
+	a, pursuer := b.teams[0][0], b.teams[1][0]
+	if got := b.line[a.object.Unsafe.ID]; got.Speed != 0 || !a.look.IsZero() {
+		t.Errorf("one who cannot retreat moves: %+v, to be looked at %v", got, a.look)
+	}
+	if got := b.line[pursuer.object.Unsafe.ID]; got.Speed == 0 {
+		t.Errorf("the pursuer of one who stands does not come: %+v", got)
+	}
+}
+
+// The arrow on the string was drawn before the fight: loosing it is no
+// work. The next one is drawn in the fight.
+func TestAnArrowOnTheStringCostsNoEffort(t *testing.T) {
+	archer := with(person("A", 10), func(s *side) { holding("bow", "bow")(s); s.Drawn = true })
+	b := mustered(t, winded(scenario{A: archer, B: person("B", 10), Start: 30}))
+	a := b.teams[0][0]
+	if got := a.blows[a.main]; !got.lands.Equal(b.ctx.start) || got.Effort != 0 {
+		t.Fatalf("the first shot lands %v after the start and effort costs it %v", got.lands.Sub(b.ctx.start), got.Effort)
+	}
+	if got := a.object.Unsafe.Skills["stamina"]; got.LastUsedAt != 0 {
+		t.Errorf("the arrow on the string was work: stamina is %+v", got)
+	}
+	b.strike(a, a.main)
+	b.plan()
+	if got := a.object.Unsafe.Skills["stamina"]; got.LastUsedAt == 0 {
+		t.Errorf("drawing the second arrow was no work")
+	}
+}
+
+// footless gives the fight a body like a person's without footwork, for
+// the sides whose Body is "footless".
+func footless(b *battle) *battle {
+	body, _ := b.ctx.config.GetBodyConfig("humanoid")
+	body.Footwork = nil
+	b.ctx.config.SetBodyConfig("footless", body)
+	return b
+}
+
+// Two who move for each other are worked out together, whether they have
+// footwork or not: otherwise the first one worked out moves as if the
+// other stood, and the fight depends on the side.
+func TestTwoWithoutFootworkAreWorkedOutAsAPair(t *testing.T) {
+	bare := func(s *side) { s.Body = "footless" }
+	spear, dagger := with(with(person("A", 10), holding("spear", "spear")), bare), with(with(person("B", 10), holding("", "dagger")), bare)
+	b := footless(muster(scenario{A: spear, B: dagger}, rand.New(rand.NewPCG(1, 1)), io.Discard))
+	b.plan()
+	a, d := b.teams[0][0], b.teams[1][0]
+	if a.look.IsZero() || !a.look.Equal(d.look) {
+		t.Fatalf("the two are to be looked at %v and %v, want one time for the pair", a.look, d.look)
+	}
+	// The spear stops at its best distance, and does not rush past it.
+	then := *b.ctx
+	then.now = a.look
+	best := a.attacks[a.main].Distance
+	if got := b.line.Distance(&then, a.object.Unsafe.ID, d.object.Unsafe.ID); math.Abs(got-best) > 1e-3 {
+		t.Errorf("the two are looked at again %v m apart, want the spear's best distance, %v", got, best)
+	}
+}
+
+// One without footwork rolls it at level 0, so they are worse at keeping
+// and at getting a distance, on whichever side they are.
+func TestHavingNoFootworkIsAHandicap(t *testing.T) {
+	const fights = 300
+	bare := func(s *side) { s.Body = "footless" }
+	run := func(sc scenario) (aWins, bWins, escaped float64) {
+		for n := range fights {
+			b := footless(muster(sc, rand.New(rand.NewPCG(1, uint64(n))), io.Discard))
+			b.run()
+			switch b.result.Winner {
+			case sc.A.Name:
+				aWins++
+			case sc.B.Name:
+				bWins++
+			}
+			escaped += float64(b.escaped[0])
+		}
+		return aWins / fights, bWins / fights, escaped / fights
+	}
+	spear, dagger := with(person("spear", 10), holding("spear", "spear")), with(person("dagger", 10), holding("", "dagger"))
+	both, _, _ := run(scenario{A: spear, B: dagger})
+	first, _, _ := run(scenario{A: spear, B: with(dagger, bare)})
+	_, second, _ := run(scenario{A: with(dagger, bare), B: spear})
+	t.Logf("the spear wins %.1f%% against a dagger with footwork, and %.1f%% as A and %.1f%% as B against one without", 100*both, 100*first, 100*second)
+	if first < both+0.1 || second < both+0.1 {
+		t.Errorf("the spear wins %.1f%% against a dagger with footwork, and %.1f%% as A and %.1f%% as B against one without, want clearly more", 100*both, 100*first, 100*second)
+	}
+	if math.Abs(first-second) > 0.1 {
+		t.Errorf("against a dagger without footwork the spear wins %.1f%% as A and %.1f%% as B, want the same", 100*first, 100*second)
+	}
+	runner, sword := with(person("runner", 10), fleer), person("sword", 10)
+	_, _, away := run(scenario{A: runner, B: sword})
+	_, _, easily := run(scenario{A: runner, B: with(sword, bare)})
+	t.Logf("%.1f%% get away from a sword with footwork and %.1f%% from one without", 100*away, 100*easily)
+	if easily < away+0.1 {
+		t.Errorf("%.1f%% get away from a sword with footwork and %.1f%% from one without, want clearly more", 100*away, 100*easily)
+	}
+}
+
+// A fight under two names is run twice for one result.
+func TestNoTwoScenariosAreTheSameFight(t *testing.T) {
+	seen := map[string]string{}
+	for _, sc := range scenarios() {
+		name := sc.Name
+		sc.Name = ""
+		fight, err := json.Marshal(sc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if first, found := seen[string(fight)]; found {
+			t.Errorf("%q is the same fight as %q", name, first)
+		}
+		seen[string(fight)] = name
 	}
 }

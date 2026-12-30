@@ -299,13 +299,10 @@ func (o *Object) unhurt() bool {
 func (o *Object) openWound(ctx Context, cfg BodyConfig, partID string, damage map[string]float64, cut bool, rng *rand.Rand) float64 {
 	now := Stamp(ctx.Now()).Uint64()
 	o.Unsafe.SettledAt = now
-	quality := 0.5
+	quality := cfg.Healing.quality(ctx, o, o.Unsafe.ID, rng)
 	o.Unsafe.HealRate = 0
-	if cfg.Healing.HasChallenge() {
-		quality = Quality(cfg.Healing.Check(ctx, o, o.Unsafe.ID, rng))
-		if cfg.HealTime > 0 {
-			o.Unsafe.HealRate = float32(float64(o.Unsafe.MaxHealth) / float64(cfg.HealTime) * 2 * quality)
-		}
+	if cfg.Healing.HasChallenge() && cfg.HealTime > 0 {
+		o.Unsafe.HealRate = float32(float64(o.Unsafe.MaxHealth) / float64(cfg.HealTime) * 2 * quality)
 	}
 
 	amount := 0.0

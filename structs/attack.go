@@ -147,10 +147,7 @@ type Requirement struct {
 
 // cost rolls the requirement and returns the levels it costs this time.
 func (r Requirement) cost(ctx Context, who *Object, targetID string, rng *rand.Rand) float64 {
-	if !r.Challenge.HasChallenge() {
-		return 0
-	}
-	return r.at(Quality(r.Challenge.Check(ctx, who, targetID, rng)))
+	return r.at(r.Challenge.quality(ctx, who, targetID, rng))
 }
 
 // at is what a roll of the given quality costs.
@@ -180,10 +177,7 @@ type Stance struct {
 
 // hold rolls how well the fighter holds the stance this time.
 func (s Stance) hold(ctx Context, who *Object, targetID string, rng *rand.Rand) float64 {
-	if !s.Challenge.HasChallenge() {
-		return 0.5
-	}
-	return Quality(s.Challenge.Check(ctx, who, targetID, rng))
+	return s.Challenge.quality(ctx, who, targetID, rng)
 }
 
 // attack is the levels the stance changes an attack by this time. A stance
@@ -242,12 +236,9 @@ func (f Focus) roll(ctx Context, who *Object, targetID string, harder float64, r
 	if f.Strength <= 0 || len(f.Parts) == 0 || f.Cost <= 0 {
 		return 0, 0
 	}
-	quality := 0.5
-	if f.Challenge.HasChallenge() {
-		challenge := f.Challenge
-		challenge.Level += float32(f.Strength + harder)
-		quality = Quality(challenge.Check(ctx, who, targetID, rng))
-	}
+	challenge := f.Challenge
+	challenge.Level += float32(f.Strength + harder)
+	quality := challenge.quality(ctx, who, targetID, rng)
 	return modifier(f.Strength, quality), -modifier(-f.Strength*f.Cost, quality)
 }
 
@@ -566,7 +557,7 @@ type Retreat struct {
 
 // Footing is how the object contests distance when it wants an opponent at
 // distance, with the footwork skills of its body type. An object without a
-// body, or whose body has no footwork, does not contest.
+// body, or whose body has no footwork, has no skills to roll.
 func (o *Object) Footing(ctx Context, distance float64) Footing {
 	cfg, _ := o.bodyConfig(ctx)
 	return Footing{Skills: cfg.Footwork, Distance: distance}
@@ -599,7 +590,7 @@ func (o *Object) Retreating(ctx Context, distance, reach float64) (Footing, bool
 // Footing is how a fighter contests the distance to an opponent.
 type Footing struct {
 	// Skills are rolled together when footwork decides. A fighter
-	// without any does not contest a distance, see Line.Move.
+	// without any rolls at level 0, as for any skill they lack.
 	Skills map[string]bool
 	// Distance is how far away, in metres, the fighter wants the opponent.
 	Distance float64
@@ -787,10 +778,8 @@ func (a *Attack) land(ctx Context, attacker, defender *Object, cfg BodyConfig, l
 		// Using armour well is turning to meet the blow with it, which
 		// nobody does unconscious.
 		quality := 0.0
-		if !layer.Use.Challenge.HasChallenge() {
-			quality = 0.5
-		} else if awake {
-			quality = Quality(layer.Use.Challenge.Check(ctx, defender, attacker.Unsafe.ID, rng))
+		if awake || !layer.Use.Challenge.HasChallenge() {
+			quality = layer.Use.Challenge.quality(ctx, defender, attacker.Unsafe.ID, rng)
 		}
 		stopped := make(map[string]float64, len(forces))
 		for damageType, force := range forces {

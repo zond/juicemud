@@ -40,10 +40,21 @@ func (f *facing) ctx(after time.Duration) *testContext {
 }
 
 // move works out a's movement that long after then, with the rolls given
-// and no more.
+// and no more. The two are a pair if theirs has footwork skills:
+// otherwise d is not moved.
 func (f *facing) move(after time.Duration, mine, theirs Footing, rolls ...float64) time.Time {
 	f.t.Helper()
-	return f.line.Move(Act(f.ctx(after)), f.a, f.d, mine, theirs, fixedRng(f.t, rolls...))
+	if len(theirs.Skills) == 0 {
+		return f.line.Move(Act(f.ctx(after)), f.a, f.d, mine, nil, fixedRng(f.t, rolls...))
+	}
+	return f.pair(after, mine, theirs, rolls...)
+}
+
+// pair works out the movement of both, who move for each other, that
+// long after then, with the rolls given and no more.
+func (f *facing) pair(after time.Duration, mine, theirs Footing, rolls ...float64) time.Time {
+	f.t.Helper()
+	return f.line.Move(Act(f.ctx(after)), f.a, f.d, mine, &theirs, fixedRng(f.t, rolls...))
 }
 
 // distance is how far apart the two are that long after then.
@@ -463,7 +474,7 @@ func TestOneWhoDoesNotContestKeepsMovingAsTheyWere(t *testing.T) {
 		t.Errorf("one who moves for a runner must be looked at again after %v, want when the runner stops", look.Sub(then))
 	}
 	if got := f.line["d"]; got != running {
-		t.Errorf("one who does not contest was changed from %+v to %+v", running, got)
+		t.Errorf("one who is not moved for was changed from %+v to %+v", running, got)
 	}
 	if got := f.distance(time.Minute); !near(got, 10-4+1) {
 		t.Errorf("after the runner's half second they are %v m apart, want 7", got)
@@ -509,7 +520,7 @@ func TestOneStepOnTheLineChangesTheDistanceToEverybody(t *testing.T) {
 	line := Line{"a": {}, "b": {At: 3}, "c": {At: 4}}
 	a, b := fighter("a", 100, nil), fighter("b", 100, nil)
 	away := Footing{Skills: testFootwork, Distance: 20, Turned: true}
-	line.Move(Act(newTestContext(config, then)), a, b, away, Footing{}, fixedRng(t))
+	line.Move(Act(newTestContext(config, then)), a, b, away, nil, fixedRng(t))
 
 	// A second at 8 m/s.
 	ctx := newTestContext(config, then.Add(time.Second))
@@ -535,7 +546,7 @@ func TestTwoWhoArrivedDoNotSetOutAgainForARoundingError(t *testing.T) {
 		now := then
 		// walk takes a to that distance from d, who stands.
 		walk := func(distance float64) *Action {
-			if look := line.Move(Act(newTestContext(config, now)), a, d, Footing{Distance: distance}, Footing{}, fixedRng(t)); !look.IsZero() {
+			if look := line.Move(Act(newTestContext(config, now)), a, d, Footing{Distance: distance}, nil, fixedRng(t)); !look.IsZero() {
 				now = look
 			}
 			return Act(newTestContext(config, now))
@@ -543,11 +554,11 @@ func TestTwoWhoArrivedDoNotSetOutAgainForARoundingError(t *testing.T) {
 		for _, want := range []float64{1.2, 4.0 / 3} {
 			act := walk(want)
 			same := pressedWanting(want)
-			if look := line.Move(act, a, d, same, same, fixedRng(t)); !look.IsZero() || line["a"].Speed != 0 || line["d"].Speed != 0 {
+			if look := line.Move(act, a, d, same, &same, fixedRng(t)); !look.IsZero() || line["a"].Speed != 0 || line["d"].Speed != 0 {
 				t.Errorf("from %v: two at the %v m both want move: %+v", at, want, line)
 			}
 			// Nor does one of them alone.
-			if look := line.Move(act, d, a, same, Footing{}, fixedRng(t)); !look.IsZero() || line["d"].Speed != 0 {
+			if look := line.Move(act, d, a, same, nil, fixedRng(t)); !look.IsZero() || line["d"].Speed != 0 {
 				t.Errorf("from %v: one at the %v m they want from one who stands moves: %+v", at, want, line)
 			}
 		}
@@ -559,7 +570,7 @@ func TestTwoWhoArrivedDoNotSetOutAgainForARoundingError(t *testing.T) {
 		in, out := wanting(1), wanting(20)
 		for _, reaches := range [][2]float64{{reach, 0}, {0, reach}} {
 			in.Reach, out.Reach = reaches[0], reaches[1]
-			line.Move(act, a, d, in, out, fixedRng(t, 0.4, 0.4))
+			line.Move(act, a, d, in, &out, fixedRng(t, 0.4, 0.4))
 			if line["a"].Speed != 0 || line["d"].Speed != 0 {
 				t.Errorf("from %v, reaches %v: one at the edge of a reach of 5/3 m was not pressed: %+v", at, reaches, line)
 			}
@@ -837,7 +848,8 @@ func TestFootworkIsNotRolledOverAndOverAtTheEdgeOfAReach(t *testing.T) {
 			}
 			last = now
 		}
-		look := line.Move(Act(ctx), runner, chaser, away, chaser.Footing(ctx, 1), rng)
+		after := chaser.Footing(ctx, 1)
+		look := line.Move(Act(ctx), runner, chaser, away, &after, rng)
 		if look.IsZero() {
 			look = now.Add(step)
 		}
@@ -864,7 +876,8 @@ func TestOneWhoFleesTurnsToRunWhenAStrideHasTakenThemOutOfReach(t *testing.T) {
 	line := Line{"h": {At: 1, Far: true}, "chaser": {}}
 	const reach = 1.5
 	away, _ := runner.Retreating(ctx, 1, reach)
-	look := line.Move(Act(ctx), runner, chaser, away, chaser.Footing(ctx, 1), fixedRng(t, 0.75, 0.25))
+	after := chaser.Footing(ctx, 1)
+	look := line.Move(Act(ctx), runner, chaser, away, &after, fixedRng(t, 0.75, 0.25))
 	if step := ctx.ServerConfig().GetCombatRules().Step.Duration(); !look.Before(ctx.Now().Add(step)) {
 		t.Fatalf("one who won their way out of reach is looked at again after %v, want before the step of %v is over", look.Sub(ctx.Now()), step)
 	}
@@ -878,7 +891,8 @@ func TestOneWhoFleesTurnsToRunWhenAStrideHasTakenThemOutOfReach(t *testing.T) {
 		t.Fatalf("%v m from a weapon that reaches %v, the one fleeing has not turned to run", line.Distance(later, "h", "chaser"), reach)
 	}
 	// Nothing is rolled: it is a race, at the full pace of one who has turned.
-	line.Move(Act(later), runner, chaser, away, chaser.Footing(later, 1), fixedRng(t))
+	after = chaser.Footing(later, 1)
+	line.Move(Act(later), runner, chaser, away, &after, fixedRng(t))
 	if got := line["h"].Speed; got != 8 {
 		t.Errorf("out of reach the one fleeing goes at %v m/s, want 8", got)
 	}
@@ -906,5 +920,47 @@ func TestFootworkTrainsAgainstTheOpponentsFootwork(t *testing.T) {
 		if better >= equal/2 {
 			t.Errorf("%v learned %v from footwork against one 30 levels better, and %v against an equal: want far less", learner, better, equal)
 		}
+	}
+}
+
+// One without footwork skills walks and struggles with nobody: where two
+// with footwork would struggle, nothing is rolled and each goes where
+// they want at their speed.
+func TestOneWithoutFootworkStrugglesAtLevelZero(t *testing.T) {
+	// Alone nothing is rolled, and the other is not touched.
+	f := face(t, 1)
+	before := f.line["d"]
+	if look := f.line.Move(Act(f.ctx(0)), f.a, f.d, Footing{Distance: 3, Reach: inReach}, nil, fixedRng(t)); look.IsZero() {
+		t.Fatalf("one without footwork who wants to be further off does not move")
+	}
+	if got, want := f.line["a"].Speed, 8*DefaultCombatRules().BackingPace; !near(got, want) {
+		t.Errorf("one without footwork backs away at %v m/s, want their speed, %v", got, want)
+	}
+	if got := f.line["d"]; got.At != before.At || got.Speed != 0 {
+		t.Errorf("the other was changed from %+v to %+v", before, got)
+	}
+	// As a pair the two struggle, on two rolls, like any other pair. On
+	// equal dice the one with ten levels of footwork wins and closes.
+	bare := Footing{Distance: 3, Reach: inReach}
+	f = face(t, 1)
+	f.pair(0, bare, pressedWanting(0.5), 0.5, 0.5)
+	if got := f.d.Unsafe.Skills["footwork"]; got.LastUsedAt == 0 {
+		t.Errorf("the footwork of one who struggles with one that has none was not used")
+	}
+	if got := f.distance(time.Minute); got >= 1 {
+		t.Errorf("one without footwork was not closed in on by one with 10 levels, on equal dice: %v m apart, from 1", got)
+	}
+	// It goes as for one who has the skill at level 0.
+	unlearnt := face(t, 1)
+	unlearnt.a = fighter("a", 100, map[string]float32{"footwork": 0})
+	unlearnt.pair(0, pressedWanting(3), pressedWanting(0.5), 0.5, 0.5)
+	if got, want := f.distance(time.Minute), unlearnt.distance(time.Minute); !near(got, want) {
+		t.Errorf("without footwork the two end %v m apart, and with footwork at level 0 %v", got, want)
+	}
+	// Two without any are even: the better roll wins.
+	f = face(t, 1)
+	f.pair(0, bare, Footing{Distance: 0.5, Reach: inReach}, 0.6, 0.2)
+	if got := f.distance(time.Minute); got <= 1 {
+		t.Errorf("of two without footwork the better roll did not win: %v m apart, from 1", got)
 	}
 }

@@ -140,7 +140,7 @@ Rolls are made at the moment of the action they affect:
 | Movement speed | Once each time a fighter's [movement](#distance) is worked out and they move, the loser of the footwork too |
 | Armour use | Once per layer, per hit that reaches it with a damage type the layer protects against |
 | Multi wielding | Once when a blow begins, except with the main attack, while attacking with more than one part |
-| Multi targeting | Once when a blow begins, except with the main attack, while aiming at more than one target |
+| Multi targeting | Once when a blow begins, except with the main attack, while attacking more than one target |
 | Healing | Once per hit taken |
 | Stance | Once per attack made if the stance changes attacks, once per attack received if it changes a defence the fighter has, and once when the stance is taken |
 | Aim | Once per attack made while aiming at parts |
@@ -338,6 +338,8 @@ Working out a fighter's movement rolls how they move from now on:
 - If the opponent does not contest the distance with this fighter, the
   fighter goes where they want, and the opponent keeps moving as they
   were.
+- A body with no footwork skills moves like any other, and rolls its
+  footwork at level 0.
 
 A fighter's movement is worked out again when its time is up, when what
 they want changes, and when the one they move for was set moving anew.
@@ -953,9 +955,11 @@ penalty on the body type:
   beyond the first. A sword and a free fist is two; a sword in two
   hands is one. A shield counts
   only if it has an attack of its own: blocking is not attacking.
-- **Multi targeting.** While their parts are aimed at more than one target,
+- **Multi targeting.** While their attacks are at more than one target,
   every attack but the main one rolls the multi-targeting requirement in
-  the same way, for each extra target.
+  the same way, for each extra target. An attack has one target: a
+  weapon in two hands goes for that of the first hand that is aimed. A
+  part that cannot attack has none.
 
 What these cost comes off the attack roll and off the
 [speed roll](#timing): a clumsy off hand strikes weaker and less often. The

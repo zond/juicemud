@@ -8,6 +8,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"hash/fnv"
 	"io"
 	"log"
 	"maps"
@@ -78,25 +79,23 @@ type side struct {
 	Spent map[string]float32
 }
 
-// footing is how the fighter contests distance with an opponent now at
-// distance: for the best distance of its main attack, or to get further
-// away if it flees.
-func (f *fighter) footing(ctx *simContext, opponent *fighter, distance float64) structs.Footing {
-	footing := structs.Footing{Reach: opponent.reach(ctx)}
+// footing is what the fighter wants of the distance to an opponent now
+// at distance: the best distance of its main attack, or to get further
+// away if it flees. moves is whether it moves for the opponent at all.
+func (f *fighter) footing(ctx *simContext, opponent *fighter, distance float64) (footing structs.Footing, moves bool) {
+	footing.Reach = opponent.reach(ctx)
 	if f.fleeing {
-		footing, _ = f.object.Retreating(ctx, distance, footing.Reach)
+		footing, moves = f.object.Retreating(ctx, distance, footing.Reach)
 	} else if attack, found := f.attacks[f.main]; found {
 		footing.Skills, footing.Distance = f.object.Footing(ctx, attack.Distance).Skills, attack.Distance
 		// One whose attack is spoilt by moving stands still while the
 		// target is in reach, and so lets the opponent pick the distance.
 		// One who kites stands only until the target is nearer than the
 		// attack's best distance, and then backs away.
-		if attack.MovePenalty > 0 && attack.Reaches(ctx, distance) && !(f.Kites && distance < structs.Within(attack.Distance, distance)) {
-			footing.Skills, footing.Distance = nil, distance
-		}
+		moves = attack.MovePenalty <= 0 || !attack.Reaches(ctx, distance) || f.Kites && distance < structs.Within(attack.Distance, distance)
 	}
 	footing.Effort = f.defences.Effort
-	return footing
+	return footing, moves
 }
 
 // reach is how far the fighter's main attack reaches, 0 without one.
@@ -232,8 +231,9 @@ type blow struct {
 
 // wish is what decides how a fighter moves: whom they move for, and how.
 type wish struct {
-	partner                   *fighter
-	fleeing, contests, turned bool
+	partner *fighter
+	// moves is whether the fighter moves for the partner.
+	fleeing, moves, turned bool
 	// distance is the best distance of the main attack of one who does
 	// not flee, and reach how far the partner's weapon reaches. One who
 	// flees wants something new wherever they are, and is always moving.
@@ -431,15 +431,8 @@ func muster(sc scenario, rng *rand.Rand, out io.Writer) *battle {
 		ctx.config.SetSkillConfig(name, cfg)
 	}
 	for name, body := range structs.DefaultBodyConfigs() {
-		body.Protect.Cost = protectCost
 		if name == "humanoid" {
 			body.Effort = sc.Effort
-		}
-		for partID, part := range body.Parts {
-			if _, found := part.Impairs["footwork"]; found {
-				part.Impairs = map[string]float64{"footwork": -footLevels, "running": -footLevels}
-				body.Parts[partID] = part
-			}
 		}
 		ctx.config.SetBodyConfig(name, body)
 	}
@@ -753,10 +746,10 @@ func (b *battle) steer() {
 	for _, f := range all {
 		w := wish{partner: b.partner(f), fleeing: f.fleeing}
 		if w.partner != nil {
-			footing := f.footing(b.ctx, w.partner, b.distance(f, w.partner))
+			footing, moves := f.footing(b.ctx, w.partner, b.distance(f, w.partner))
 			// Not the reach of the footing: that is the distance itself
 			// when the two are a hair from the edge, see structs.alike.
-			footings[f], w.contests, w.turned, w.reach = footing, len(footing.Skills) > 0, footing.Turned, w.partner.reach(b.ctx)
+			footings[f], w.moves, w.turned, w.reach = footing, moves, footing.Turned, w.partner.reach(b.ctx)
 			if !f.fleeing {
 				w.distance = f.attacks[f.main].Distance
 			}
@@ -774,7 +767,7 @@ func (b *battle) steer() {
 	}
 	mutual := func(f *fighter) bool {
 		partner := wishes[f].partner
-		return partner != nil && wishes[partner].partner == f && wishes[f].contests && wishes[partner].contests
+		return partner != nil && wishes[partner].partner == f && wishes[f].moves && wishes[partner].moves
 	}
 	// Pairs first, and then each after the one they move for, so that
 	// everybody finds their partner moving as they will. Those who move
@@ -787,7 +780,7 @@ func (b *battle) steer() {
 				if !due[f] || mutual(f) != paired {
 					continue
 				}
-				if !paired && !waited && wishes[f].contests && due[wishes[f].partner] {
+				if !paired && !waited && wishes[f].moves && due[wishes[f].partner] {
 					waiting = true
 					continue
 				}
@@ -807,12 +800,13 @@ func (b *battle) steer() {
 func (b *battle) move(f *fighter, wishes map[*fighter]wish, footings map[*fighter]structs.Footing, due map[*fighter]bool, paired bool) {
 	w := wishes[f]
 	moved := []*fighter{f}
-	var theirs structs.Footing
-	if paired && w.contests {
-		moved, theirs = append(moved, w.partner), footings[w.partner]
+	var theirs *structs.Footing
+	if paired {
+		footing := footings[w.partner]
+		moved, theirs = append(moved, w.partner), &footing
 	}
 	look := time.Time{}
-	if w.contests {
+	if w.moves {
 		look = b.line.Move(structs.Act(b.ctx), f.object, w.partner.object, footings[f], theirs, b.rng)
 	} else {
 		b.line.Stand(b.ctx, f.object.Unsafe.ID)
@@ -838,9 +832,11 @@ func (b *battle) begin() {
 			if act == nil {
 				act = structs.Act(b.ctx)
 			}
-			begun := attack.Begin(act, f.object, target.Name, b.rng)
-			if f.Drawn && b.ctx.now.Equal(b.ctx.start) && !f.drew[key] {
-				begun.Took = 0
+			// An arrow already on the string was drawn before the fight:
+			// its blow takes no time and no work.
+			var begun structs.Blow
+			if !f.Drawn || !b.ctx.now.Equal(b.ctx.start) || f.drew[key] {
+				begun = attack.Begin(act, f.object, target.Name, b.rng)
 			}
 			f.blows[key], f.drew[key] = blow{Blow: begun, lands: b.ctx.now.Add(begun.Took), with: attack.Weapon.Item}, true
 		}
@@ -1070,7 +1066,7 @@ func simulate(sc scenario, fights int, seed uint64, out io.Writer, logged int) *
 func run(scenarios []scenario, only string, fights int, seed uint64, logDir string, loggedFights int) error {
 	table := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(table, "scenario\tA wins\tB wins\tno result\tB beaten\tkilled helpless\tbeheaded\tlimbs lost\tcriticals\twounds\tbled out\twinner dies\tescaped\tmedian time\t10%-90% time\tattacks/fight\tparried\tdodged\tblocked\tarmour\tlanded\tweapon wear\tshield wear\tarmour wear")
-	for i, sc := range scenarios {
+	for _, sc := range scenarios {
 		if !strings.Contains(sc.Name, only) {
 			continue
 		}
@@ -1083,7 +1079,11 @@ func run(scenarios []scenario, only string, fights int, seed uint64, logDir stri
 			defer f.Close()
 			out = f
 		}
-		sum := simulate(sc, fights, seed+uint64(i), out, loggedFights)
+		// Seeded by name, so that each scenario has luck of its own and
+		// keeps it when others are added or removed.
+		named := fnv.New64a()
+		named.Write([]byte(sc.Name))
+		sum := simulate(sc, fights, seed+named.Sum64(), out, loggedFights)
 		pct := func(n int) string { return fmt.Sprintf("%.1f%%", 100*float64(n)/float64(fights)) }
 		of := func(n int) string { return fmt.Sprintf("%.0f%%", 100*float64(n)/float64(sum.attacks)) }
 		fmt.Fprintf(table, "%s\t%s\t%s\t%s\t%.1f\t%s\t%s\t%.2f\t%.2f\t%.1f\t%s\t%s\t%s\t%v\t%v-%v\t%.1f\t%s\t%s\t%s\t%s\t%s\t%.1f%%\t%.1f%%\t%.1f%%\n",
@@ -1112,9 +1112,7 @@ func main() {
 	flag.Float64Var(&beyond, "reach", beyond, "Metres beyond its best distance a test weapon other than the shield can strike from. 0 means the reach in the combat rules.")
 	flag.Float64Var(&effortPenalty, "effort", effortPenalty, "Levels the worst effort roll costs an attack or defence.")
 	flag.Float64Var(&aimCost, "aimcost", aimCost, "Levels an even aim roll takes off the attack, per level of aim strength. 0 means nobody can aim.")
-	flag.Float64Var(&protectCost, "protectcost", protectCost, "Levels an even protect roll takes off each defence, per level of protect strength. 0 means nobody can protect parts.")
 	flag.Float64Var(&opening, "opening", opening, "Levels a parried fighter loses off their dodge and off the parry and block of the parried weapon, for as long as the parried blow took.")
-	flag.Float64Var(&footLevels, "foot", footLevels, "Levels of footwork and running a person loses for each foot that does not work.")
 	only := flag.String("only", "", "Run only the scenarios with this in their name.")
 	flag.Parse()
 

@@ -11,7 +11,7 @@ func TestFootingUsesTheFootworkOfTheBodyType(t *testing.T) {
 	if got := human().Footing(ctx, 1.2); !got.Skills["footwork"] || got.Distance != 1.2 {
 		t.Errorf("a person's footing is %+v", got)
 	}
-	// The built-in object body has no footwork: a crate does not contest.
+	// The built-in object body has no footwork: a crate has no skills to roll.
 	if got := fighter("crate", 10, nil).Footing(ctx, 1.2); len(got.Skills) != 0 {
 		t.Errorf("a crate's footing is %+v", got)
 	}
@@ -59,9 +59,10 @@ func TestRetreatMovesTheDistanceByTheContest(t *testing.T) {
 	step := func(from float64, contested bool, rolls ...float64) float64 {
 		line := Line{"h": {At: from, Far: true}, "chaser": {}}
 		away, _ := runner.Retreating(ctx, from, inReach)
-		after := Footing{}
+		var after *Footing
 		if contested {
-			after = chaser.Footing(ctx, 1)
+			footing := chaser.Footing(ctx, 1)
+			after = &footing
 		}
 		line.Move(Act(ctx), runner, chaser, away, after, fixedRng(t, rolls...))
 		return line.Distance(newTestContext(ctx.ServerConfig(), ctx.Now().Add(time.Minute)), "h", "chaser")

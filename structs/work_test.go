@@ -286,7 +286,7 @@ func (e *exchange) moved(walk, begin time.Duration) float64 {
 	skill := e.attacker.Unsafe.Skills["stamina"]
 	found := skill.rechargeCoeff(first, 0)
 	move := func() {
-		apart(3).Move(at(walk), e.attacker, e.defender, Footing{Distance: 1, Effort: testEffort}, Footing{}, fixedRng(e.t, 0.5, 0.5))
+		apart(3).Move(at(walk), e.attacker, e.defender, Footing{Distance: 1, Effort: testEffort}, nil, fixedRng(e.t, 0.5, 0.5))
 	}
 	strike := func() {
 		e.began = e.attack.Begin(at(begin), e.attacker, e.defender.Unsafe.ID, fixedRng(e.t, 0.5, 0.5))

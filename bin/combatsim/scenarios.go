@@ -57,16 +57,12 @@ func person(name string, level float32) side {
 	}
 }
 
-// aimCost and protectCost are how many levels an even roll costs per level
-// of strength. They are placeholders.
-var aimCost, protectCost = 0.1, 0.03
+// aimCost is how many levels an even aim roll costs per level of
+// strength. It is a placeholder.
+var aimCost = 0.1
 
 // opening is CombatRules.Opening for the fights.
 var opening = structs.DefaultCombatRules().Opening
-
-// footLevels is how many levels of footwork and of running a person loses
-// for each foot that does not work. It is a placeholder.
-var footLevels = 3.0
 
 // effortPenalty is how many levels the worst effort roll costs.
 var effortPenalty = 10.0
@@ -373,7 +369,6 @@ func scenarios() []scenario {
 		{Name: "A 2 better at sword only", A: with(person("A", 10), swordOnly(2)), B: person("B", 10)},
 		{Name: "A has a shield, B has none", A: with(person("A", 10), shield), B: person("B", 10)},
 		{Name: "A cannot parry, B can", A: with(person("A", 10), noParry), B: person("B", 10)},
-		{Name: "A dagger, B sword", A: with(person("A", 10), holding("", "dagger")), B: person("B", 10)},
 		{Name: "A spear, B sword", A: with(person("A", 10), spearman), B: person("B", 10)},
 		{Name: "A spear, B sword with 5 better footwork", A: with(person("A", 10), spearman), B: with(person("B", 10), footwork(5))},
 	} {
@@ -478,13 +473,11 @@ func scenarios() []scenario {
 		scenario{Name: "hands: fist against fist", A: p("A", 10, holding("", "")), B: p("B", 10, holding("", ""))},
 		scenario{Name: "hands: both fists against one fist", A: p("A", 10, holding("", ""), everyPart), B: p("B", 10, holding("", ""))},
 		scenario{Name: "hands: both fists, 10 better at it, against one fist", A: p("A", 10, holding("", ""), everyPart, wielding(10)), B: p("B", 10, holding("", ""))},
-		scenario{Name: "hands: sword against sword", A: p("A", 10, holding("", "sword")), B: p("B", 10, holding("", "sword"))},
 		scenario{Name: "hands: sword and fist against sword", A: p("A", 10, holding("", "sword"), everyPart), B: p("B", 10, holding("", "sword"))},
 		scenario{Name: "hands: sword and fist, 10 better at it, against sword", A: p("A", 10, holding("", "sword"), everyPart, wielding(10)), B: p("B", 10, holding("", "sword"))},
 		scenario{Name: "hands: fist against sword", A: p("A", 10, holding("", "")), B: p("B", 10, holding("", "sword"))},
 		scenario{Name: "hands: both fists against sword", A: p("A", 10, holding("", ""), everyPart), B: p("B", 10, holding("", "sword"))},
 		scenario{Name: "hands: fist 5 better unarmed against sword", A: p("A", 10, holding("", ""), unarmed(5)), B: p("B", 10, holding("", "sword"))},
-		scenario{Name: "hands: sword and shield against sword", A: p("A", 10, holding("shield", "sword")), B: p("B", 10, holding("", "sword"))},
 		scenario{Name: "hands: sword and shield against sword and fist", A: p("A", 10, holding("shield", "sword")), B: p("B", 10, holding("", "sword"), everyPart)},
 		scenario{Name: "hands: one of two daggers against sword", A: p("A", 10, holding("dagger", "dagger")), B: p("B", 10, holding("", "sword"))},
 		scenario{Name: "hands: two daggers against sword", A: p("A", 10, holding("dagger", "dagger"), everyPart), B: p("B", 10, holding("", "sword"))},
@@ -540,7 +533,6 @@ func scenarios() []scenario {
 		scenario{Name: "stance: aggressive, 10 better at it, against none", A: p("A", 10, swordsman, in("aggressive"), standing(10)), B: p("B", 10, swordsman)},
 		scenario{Name: "stance: defensive, 10 worse at it, against none", A: p("A", 10, swordsman, in("defensive"), standing(-10)), B: p("B", 10, swordsman)},
 		scenario{Name: "stance: defensive, 10 better at it, against none", A: p("A", 10, swordsman, in("defensive"), standing(10)), B: p("B", 10, swordsman)},
-		scenario{Name: "stance: none against two", A: p("A", 10, swordsman), B: p("B", 10, swordsman), Abreast: 2},
 		scenario{Name: "stance: aggressive against two", A: p("A", 10, swordsman, in("aggressive")), B: p("B", 10, swordsman), Abreast: 2},
 		scenario{Name: "stance: defensive against two", A: p("A", 10, swordsman, in("defensive")), B: p("B", 10, swordsman), Abreast: 2},
 		scenario{Name: "stance: two aggressive against one", A: p("A", 10, swordsman, in("aggressive")), B: p("B", 10, swordsman), Allies: 2},
@@ -559,7 +551,6 @@ func scenarios() []scenario {
 	arms := []string{"leftArm", "rightArm", "leftHand", "rightHand"}
 	legs := []string{"leftLeg", "rightLeg", "leftFoot", "rightFoot"}
 	all = append(all,
-		scenario{Name: "aim: none against none", A: p("A", 10, swordsman), B: p("B", 10, swordsman)},
 		scenario{Name: "aim: head 2", A: p("A", 10, swordsman, aiming(2, "head")), B: p("B", 10, swordsman)},
 		scenario{Name: "aim: head 5", A: p("A", 10, swordsman, aiming(5, "head")), B: p("B", 10, swordsman)},
 		scenario{Name: "aim: head 10", A: p("A", 10, swordsman, aiming(10, "head")), B: p("B", 10, swordsman)},
@@ -582,7 +573,6 @@ func scenarios() []scenario {
 		scenario{Name: "aim: head and legs 5 against a mail shirt", A: p("A", 10, swordsman, aiming(5, append(legs, "head")...)), B: p("B", 10, swordsman, shirt(mail, 60))},
 		scenario{Name: "aim: head and legs 5 against a mail shirt, aim 5 better", A: p("A", 10, swordsman, aiming(5, append(legs, "head")...), skilled("aim", 5)), B: p("B", 10, swordsman, shirt(mail, 60))},
 		scenario{Name: "aim: head 5, aim 5 better", A: p("A", 10, swordsman, aiming(5, "head"), skilled("aim", 5)), B: p("B", 10, swordsman)},
-		scenario{Name: "protect: none in a mail shirt", A: p("A", 10, swordsman, shirt(mail, 60)), B: p("B", 10, swordsman)},
 		scenario{Name: "protect: head and legs 5 in a mail shirt", A: p("A", 10, swordsman, shirt(mail, 60), protecting(5, append(legs, "head")...)), B: p("B", 10, swordsman)},
 		scenario{Name: "protect: head and legs 5 in a mail shirt, protect 5 better", A: p("A", 10, swordsman, shirt(mail, 60), protecting(5, append(legs, "head")...), skilled("protect", 5)), B: p("B", 10, swordsman)},
 		scenario{Name: "protect: head 5, protect 5 better", A: p("A", 10, swordsman, protecting(5, "head"), skilled("protect", 5)), B: p("B", 10, swordsman)},
@@ -649,12 +639,10 @@ func scenarios() []scenario {
 		winded(scenario{Name: "greatsword against two swords", A: p("A", 10, holding("greatsword", "greatsword")), B: p("B", 10, swordsman), Abreast: 2}),
 		scenario{Name: "legs: sword on one foot against sword", A: p("A", 10, hurt("leftFoot")), B: p("B", 10)},
 		scenario{Name: "legs: sword on no feet against sword", A: p("A", 10, hurt("leftFoot", "rightFoot")), B: p("B", 10)},
-		scenario{Name: "legs: spear against sword", A: p("A", 10, spearman), B: p("B", 10)},
 		scenario{Name: "legs: spear on one foot against sword", A: p("A", 10, spearman, hurt("leftFoot")), B: p("B", 10)},
 		scenario{Name: "legs: spear on no feet against sword", A: p("A", 10, spearman, hurt("leftFoot", "rightFoot")), B: p("B", 10)},
 		scenario{Name: "legs: spear against sword on one foot", A: p("A", 10, spearman), B: p("B", 10, hurt("leftFoot"))},
 		scenario{Name: "legs: spear against sword on no feet", A: p("A", 10, spearman), B: p("B", 10, hurt("leftFoot", "rightFoot"))},
-		scenario{Name: "legs: dagger against sword", A: p("A", 10, dagger), B: p("B", 10)},
 		scenario{Name: "legs: dagger on one foot against sword", A: p("A", 10, dagger, hurt("leftFoot")), B: p("B", 10)},
 		scenario{Name: "legs: dagger against sword on one foot", A: p("A", 10, dagger), B: p("B", 10, hurt("leftFoot"))},
 		scenario{Name: "legs: flee on one foot from a sword", A: p("A", 10, fleeAt(1), hurt("leftFoot")), B: p("B", 10)},
@@ -662,21 +650,18 @@ func scenarios() []scenario {
 		scenario{Name: "legs: flee on no feet from a sword", A: p("A", 10, fleeAt(1), hurt("leftFoot", "rightFoot")), B: p("B", 10)},
 		scenario{Name: "legs: flee from a sword on one foot", A: p("A", 10, fleeAt(1)), B: p("B", 10, hurt("leftFoot"))},
 		scenario{Name: "legs: flee from a sword on no feet", A: p("A", 10, fleeAt(1)), B: p("B", 10, hurt("leftFoot", "rightFoot"))},
-		scenario{Name: "legs: flee at half health from a sword", A: p("A", 10, fleeAt(0.5)), B: p("B", 10)},
 		scenario{Name: "legs: spear aims at legs 5, aim 10 better, against sword", A: p("A", 10, holding("spear", "spear"), aiming(5, legs...), skilled("aim", 10)), B: p("B", 10, swordsman)},
 		scenario{Name: "legs: sword aims at legs 5, aim 10 better, against spear", A: p("A", 10, swordsman, aiming(5, legs...), skilled("aim", 10)), B: p("B", 10, holding("spear", "spear"))},
 		scenario{Name: "legs: sword aims at legs 5 against spear", A: p("A", 10, swordsman, aiming(5, legs...)), B: p("B", 10, holding("spear", "spear"))},
 		scenario{Name: "legs: sword aims at legs 5, aim 10 better, against one who flees", A: p("A", 10, swordsman, aiming(5, legs...), skilled("aim", 10)), B: p("B", 10, swordsman, fleeAt(1))},
 		scenario{Name: "legs: sword against one who flees", A: p("A", 10, swordsman), B: p("B", 10, swordsman, fleeAt(1))},
 		scenario{Name: "legs: spear aims at legs 5 against sword", A: p("A", 10, holding("spear", "spear"), aiming(5, legs...)), B: p("B", 10, swordsman)},
-		scenario{Name: "legs: spear held against dagger", A: p("A", 10, holding("spear", "spear")), B: p("B", 10, holding("", "dagger"))},
 		scenario{Name: "legs: spear aims at legs 5 against dagger", A: p("A", 10, holding("spear", "spear"), aiming(5, legs...)), B: p("B", 10, holding("", "dagger"))},
 		scenario{Name: "legs: spear aims at legs 5, aim 10 better, against dagger", A: p("A", 10, holding("spear", "spear"), aiming(5, legs...), skilled("aim", 10)), B: p("B", 10, holding("", "dagger"))},
 		winded(scenario{Name: "effort only: two hands, 5 better, against a line of 20", A: p("A", 15, holding("bastard", "bastard")), B: p("B", 10, swordsman), Line: 20}),
 		winded(scenario{Name: "effort only: one hand, 5 better, against a line of 20", A: p("A", 15, holding("", "bastard")), B: p("B", 10, swordsman), Line: 20}),
 		winded(scenario{Name: "effort only: two hands, 8 better, against a line of 20", A: p("A", 18, holding("bastard", "bastard")), B: p("B", 10, swordsman), Line: 20}),
 		winded(scenario{Name: "effort only: one hand, 8 better, against a line of 20", A: p("A", 18, holding("", "bastard")), B: p("B", 10, swordsman), Line: 20}),
-		scenario{Name: "legs: spear held against sword", A: p("A", 10, holding("spear", "spear")), B: p("B", 10, swordsman)},
 		scenario{Name: "A bow with an arrow on the string, B sword, met in a room", A: archer, B: p("B", 10)},
 		scenario{Name: "A bow, B sword, met in a room", A: p("A", 10, holding("bow", "bow")), B: p("B", 10)},
 		winded(scenario{Name: "flee: in mail from a sword", A: p("A", 10, suit(mail, 200), fleeAt(1)), B: p("B", 10)}),

@@ -63,7 +63,7 @@ A challenge is a skill check against a fixed difficulty level (not another chara
 - **Level**: Difficulty (float32). Higher = harder.
 - **Message**: Failure message shown to the user if the check fails.
 
-**Important**: Challenges are only for static environmental checks (e.g., notice hidden door, pick lock). For skill vs skill contests (combat, opposed checks), use `EffectiveSkills` + `Roll` directly and compare rolls.
+**Important**: A challenge is for a check against a fixed level: noticing a hidden door, picking a lock, and in combat rolls such as effort, speed, aim and healing. For skill vs skill contests (an attack against a parry, footwork against footwork), use `EffectiveSkills` + `Roll` directly and compare rolls.
 
 ## Two Fundamental Methods
 

@@ -218,7 +218,7 @@ func TestTheMoveBeforeAnAttackCanJoinItsAction(t *testing.T) {
 		rng := fixedRng(t, 0.5, 0.5, 0.5, 0.25, 0)
 		wants := footing
 		wants.Distance = 2
-		apart(1.5).Move(Act(ctx), attacker, defender, footing, wants, rng)
+		apart(1.5).Move(Act(ctx), attacker, defender, footing, &wants, rng)
 		return testSword.Resolve(Act(ctx), attacker, defender, nimble, paced(testSword), 0, rng).Removed[DodgePhase]
 	}
 	ctx := newTestContext(tiringConfig("footwork"), time.Unix(1000, 0))
@@ -272,7 +272,8 @@ func TestAStruggleForgetsASharedSkillOnce(t *testing.T) {
 	effort := Requirement{Challenge: Challenge{Skills: stamina}, Penalty: 15}
 	mine := Footing{Skills: stamina, Distance: 1, Effort: effort, Reach: inReach}
 	struggler := rusty()
-	apart(2).Move(Act(later), struggler, fighter("d", 1000, nil), mine, pressedWanting(3), fixedRng(t, 0, 0, 0.5, 0.5))
+	theirs := pressedWanting(3)
+	apart(2).Move(Act(later), struggler, fighter("d", 1000, nil), mine, &theirs, fixedRng(t, 0, 0, 0.5, 0.5))
 	// Using the skill brings some of it back, so it ends above the level
 	// of forgetting once. Forgotten twice it would be far below.
 	if got := struggler.Unsafe.Skills["stamina"].Practical; got < want {
@@ -291,7 +292,7 @@ func TestTheSpeedSkillIsInTheActionOfTheBlow(t *testing.T) {
 		defender := fighter("d", 1000, nil)
 		rng := fixedRng(t, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5)
 		move := Act(ctx)
-		apart(3).Move(move, attacker, defender, Footing{Distance: 1}, Footing{}, rng)
+		apart(3).Move(move, attacker, defender, Footing{Distance: 1}, nil, rng)
 		return testSword.Resolve(blow(move), attacker, defender, Defences{}, paced(testSword), 0, rng).Force
 	}
 	if got := force(func(move *Action) *Action { return move }); !near(got, 5) {
@@ -314,7 +315,7 @@ func TestTheMoveDoesNotSpendTheStaminaOfTheBlow(t *testing.T) {
 		defender := fighter("d", 1000, nil)
 		rng := fixedRng(t, 0.5, 0.1, 0.5, 0.1, 0.5, 0, 0)
 		move := Act(ctx)
-		apart(3).Move(move, attacker, defender, Footing{Distance: 1, Effort: heavy.Effort}, Footing{}, rng)
+		apart(3).Move(move, attacker, defender, Footing{Distance: 1, Effort: heavy.Effort}, nil, rng)
 		began := heavy.Begin(blow(move), attacker, defender.Unsafe.ID, rng)
 		return heavy.Resolve(Act(ctx), attacker, defender, Defences{}, began, 0, rng).Force
 	}
