@@ -301,8 +301,9 @@ Working out a fighter's movement rolls how they move from now on:
 - If both have the distance they want, nothing is rolled and nobody
   moves. Two swordsmen spend effort on distance only to get to each
   other.
-- A fighter is *pressed* while inside the [reach](#distance) of a weapon
-  the opponent holds, unless it is a [missile](#missiles) or the
+- A fighter is *pressed* while inside the reach of a weapon the
+  opponent holds, which is its best distance and its outer band
+  together, unless it is a [missile](#missiles) or the
   opponent [flees](#fleeing). If the two
   do not want to go the same way and either is pressed, footwork
   decides. Both roll their footwork skills. The winner goes towards the
@@ -404,12 +405,6 @@ backing pace, the defence penalty, the
 two [stretch](#rolls) numbers, the step and the start distance are the server's
 *combat rules*: a wizard
 can set them, and a server that sets none gets these values.
-
-A fighter contests the distance with one opponent only, their target.
-Anyone else attacking them gets their own best distance.
-
-[Hurt legs](#hurt-legs) lower footwork and running. With no foot left
-the fighter [cannot move](#distance).
 
 A fighter with several attacks wants one distance, that of their main
 attack, and contests it with the target of that attack. A swordsman does
@@ -1025,7 +1020,8 @@ decide.
 
 The engine does not say when a fight is over. A blow is begun only at
 a target in reach, so out of reach nobody is struck. One who flees
-moves away, and the engine tells how far apart any two are. When that
+moves away, and the [line](#distance) knows how far apart any two
+are; a script function to read it is planned. When that
 is far enough to be gone, through an exit or by some other rule, is for
 scripts to say. The simulation has no rooms and lets one go who has
 everyone awake who aims at them 20 metres off. One who
@@ -1062,8 +1058,9 @@ A blow on its way is an event in the engine's event queue, at the time
 it lands. When it comes due, Go code locks both fighters and works out
 the blow. The other kind of event is a look at somebody's movement:
 when its time is up, when a target comes into reach of a free weapon,
-when one who flees has got away, or when the time they
-[keep a pursuer](#distance) is up. After any event, every blow that can
+or when the time one who flees
+[keeps a pursuer](#distance) is up. The simulator also looks when one
+who flees comes to its 20 metres. After any event, every blow that can
 begin is begun and queued. Movement is worked out again only for the
 reasons given under [Distance](#distance).
 
@@ -1172,6 +1169,7 @@ are chosen when they are built.
 | What an object is | Body type and full health, weapon type, armour type | The caller |
 | Gear | Hold, let go, put on, take off | The caller |
 | Fighting | Attack (optional part and attack name), stop, take a stance | The caller |
+| Distance | Read how far apart two fighters are | Any two objects, by ID |
 | Bodies | Deal damage, add health, close wounds, restore a part, read a body's state | Any object, by ID |
 | Skills | Roll a set of skills and get the number | Any object, by default the caller |
 
@@ -1358,7 +1356,7 @@ line on what its simulation showed and what changed because of it, under
 | 49 | A natural weapon is held by the part it is on: a hurt hand punches worse, and a parried fist parries worse | Do fist fights change? Does a hurt hand show? | accepted |
 | 50 | A body moves on the parts that carry it: without one that works it stands, rolls no footwork and cannot flee | Does anything change for fighters with feet? Does a fighter with no feet left stand? | accepted |
 | 51 | Hurt legs: one list of movement skills for the server and a penalty on each weapon type, both by the share of the carrying parts that is lost | Does a fighter on hurt feet lose more? Do healthy fights stay as they were? | accepted |
-| 52 | No distance at which a body has got away: one who flees out of reach runs on, and scripts say when they are gone | Does anything change in the simulation, which keeps 20 m of its own? | simulated |
+| 52 | No distance at which a body has got away: one who flees out of reach runs on, and scripts say when they are gone | Does anything change in the simulation, which keeps 20 m of its own? | accepted |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 

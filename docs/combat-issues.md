@@ -10,7 +10,7 @@ and simple and logical comes first.
 
 Few of them are decided: an entry says so when it is.
 
-The whole rule system was last reviewed on 2026-12-30, before step 51
+The whole rule system was last reviewed on 2026-12-30, before step 52
 was accepted. What the reviews found and was not fixed at once is
 below, marked (review).
 
@@ -21,9 +21,8 @@ number were found as notes.
 
 ## 1. Breaking contact
 
-What a struggle wins, how far one must get to be away, and what a
-caught runner can still do are one question: how does a fighter get out
-of reach?
+What a struggle wins and what a caught runner can still do are one
+question: how does a fighter get out of reach?
 
 **B20. Inside reach, a won struggle still moves a share of the whole
 gap.** An archer at 1.2 m who wants 15 m and wins the footwork gets
@@ -35,10 +34,43 @@ of reach, and run from there?
 won struggle gets, where the backing pace beside it scales a speed. Two
 rules for "moving this way is harder", and a name left from before.
 
-**B35. A pursuer who wins a struggle can move away (review).** One who
-flees from 0.3 m wants 2.3, and the spear after them wants 2.5. If the
-spear wins the footwork, it takes the distance towards its own 2.5,
-which helps the one fleeing.
+**B35. A pursuer with a long weapon backs away from one who flees
+(review).** One who flees from 0.3 m wants 2.3, and the spear after
+them wants 2.5. Both want more distance, so no footwork is rolled and
+both back off: the pursuer helps the one fleeing out of reach.
+
+**Flight in the simulator is cut short by unrelated events (review,
+step 52).** A runner who won their way out of reach is to keep going
+to where they won, and only then turn and run. The simulator works out
+a fleer's wish anew at every event, so a blow landing while they are
+past the edge makes them turn early: 190 times in 500 fights of "flee:
+from a sword". Taking that out moves escapes by 0 to 2 points. It also
+hides the next entry, so the two go together.
+
+**The edge of a reach is not looked at when the two are not a pair
+(review, step 52).** Two who move for each other are looked at again
+when one crosses the edge of a reach. One who moves for somebody who
+does not move for them is not: a runner backing away from a pursuer
+who cannot move keeps backing, at the slower pace, past the edge to
+the end of the step. Whoever runs the fight must add that look, and
+nothing says so.
+
+**One fact about fleeing is kept in several places (review, step
+52).** Proposed as one change: a footing says "flees", and the rest
+follows from it.
+
+- "Turned" and a distance with no end are always set together. A
+  footing built by hand with one and not the other, pressed, gives a
+  movement that ends in the year 1677.
+- The weapon of one who flees presses nobody. The engine sees to it
+  for one who has turned. For one still backing away inside the reach
+  the caller must pass no reach, and a server that passes the real
+  one slows the pursuer in one half of a flight only.
+- A body type names retreat skills beside its footwork skills, both
+  `footwork` for a person. An archer backing away rolls one list and
+  a runner backing away the other, for the same act. With the retreat
+  distance gone, the retreat setting could shrink to the stride, or
+  go with B20.
 
 **B39. The footwork holds both for a whole step.** The winner gets to
 where they won, the loser gives ground until then, and both then wait
@@ -66,7 +98,7 @@ step 47 has it.
 from a sword" with stamina, about 0.5% of fights reach the 30 minute
 limit. The distance swings: the pursuer catches up to 1.2 m and gets a
 few blows in, and the runner breaks away again, as far as 7 to 19 m,
-but never the 20 m it takes to be gone. Why is not known. In the table
+but never the simulator's 20 m. Why is not known. In the table
 these fights are the "no result" column less the "escaped" column.
 
 **A lame pursuer and an archer who backs away never finish (review,
@@ -441,8 +473,7 @@ place (review).** Not stated anywhere: `Resolve` settles only the
 defender; which weapon sets `Footing.Reach` when the opponent holds
 several, or flees, or has a missile in front. The
 simulator also decides things the engine or the design should own: an
-archer standing still, who counts as a pursuer, when a fighter has got
-away, whom a fighter moves for and for how long one who flees keeps
+archer standing still, who counts as a pursuer, whom a fighter moves for and for how long one who flees keeps
 the pursuer they run from, and when their movement is worked out
 again. Old targets that no longer aim at a fleer still
 hold them in the fight. More the simulator does and a server must:
@@ -494,7 +525,11 @@ tells the distances and no more. To decide at wiring: what the example
 scripts ask before an exit can be taken (out of reach of every hand
 weapon, some distance, or both), whether a room has a size that stops
 fighters getting further apart, and what a pursuer's script does when
-it cannot catch or reach its target.
+it cannot catch or reach its target. With no script deciding, a flight
+never ends and each running pair is looked at every 1.5 seconds for
+good: with no exit in the simulator, 33% of "flee: from a sword" run
+to the 30 minute limit, and all of them from a pursuer on one foot.
+The example scripts need a default, such as a pursuer who gives up.
 
 **Whether one who cannot move can use an exit is not decided (review,
 step 50).** The design says the unconscious cannot. If the wiring asks
