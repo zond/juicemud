@@ -1023,8 +1023,9 @@ a target in reach, so out of reach nobody is struck. One who flees
 moves away, and the [line](#distance) knows how far apart any two
 are; a script function to read it is planned. When that
 is far enough to be gone, through an exit or by some other rule, is for
-scripts to say. The simulation has no rooms and lets one go who has
-everyone awake who aims at them 20 metres off. One who
+scripts to say. The simulation has no rooms and lets one go who is 20
+metres out of the range of every attack aimed at them by someone
+awake. One who
 [cannot move](#distance) does not get away: in the simulation they
 fight on where they are.
 
@@ -1060,7 +1061,7 @@ the blow. The other kind of event is a look at somebody's movement:
 when its time is up, when a target comes into reach of a free weapon,
 or when the time one who flees
 [keeps a pursuer](#distance) is up. The simulator also looks when one
-who flees comes to its 20 metres. After any event, every blow that can
+who flees comes to where it lets them go. After any event, every blow that can
 begin is begun and queued. Movement is worked out again only for the
 reasons given under [Distance](#distance).
 
@@ -3581,3 +3582,20 @@ each.
   gave one who flees no reach, so nothing moved. The engine now also
   leaves the weapon of one who has turned to run out of it, whatever
   its caller says.
+
+Afterwards the simulator's way out was set to 20 m beyond the range of
+each pursuer's weapon, where it was 20 m from the pursuer: 21.7 m from
+a sword and 23 m from a spear. Only fights with one who flees moved,
+and escapes fell by 0 to 4 points. Flights from a sword take a little
+longer, and in mail about 1% of them reach the 30 minute limit where
+0.5% did. No fight has one who flees from a bow: in a trial of 200
+such fights 62 got away where all did, since the run is 80 m and not
+20.
+
+| Fight | Escapes before | Now |
+|---|---|---|
+| Flee: from a sword | 58.9% | 56.6% |
+| Flee: from a dagger | 44.3% | 43.2% |
+| Flee: from a spear | 54.2% | 50.5% |
+| Flee: from a sword, 5 better footwork | 96.2% | 95.6% |
+| Flee: from two swords | 7.2% | 6.3% |

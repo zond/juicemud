@@ -573,7 +573,7 @@ func TestTheFightIsLookedAtWhenATargetComesToADistanceThatMatters(t *testing.T) 
 		// The pursuer is 10 m short of far enough, and falls behind at 5 m/s.
 		"one who flees, when the pursuer is far enough behind": {
 			a:     with(person("A", 10), func(s *side) { s.FleeAt = 1 }),
-			set:   func(b *battle, a, _ *fighter) float64 { return exit - 10 },
+			set:   func(b *battle, a, pursuer *fighter) float64 { return pursuer.gone(b.ctx, a) - 10 },
 			speed: 5,
 		},
 	} {
@@ -1308,5 +1308,30 @@ func TestNoTwoScenariosAreTheSameFight(t *testing.T) {
 			t.Errorf("%q is the same fight as %q", name, first)
 		}
 		seen[string(fight)] = name
+	}
+}
+
+// The simulator's way out is 20 m beyond what the pursuer's weapon
+// reaches, so that getting away from a spear is no shorter a run than
+// from a dagger.
+func TestOneWhoFleesIsGoneTwentyMetresOutOfRange(t *testing.T) {
+	for name, c := range map[string]struct {
+		pursuer      side
+		short, clear float64
+	}{
+		"sword": {person("B", 10), 21.5, 21.9},
+		"spear": {with(person("B", 10), holding("spear", "spear")), 22.8, 23.2},
+	} {
+		b := mustered(t, scenario{A: with(person("A", 10), func(s *side) { s.FleeAt = 1 }), B: c.pursuer})
+		a, pursuer := b.teams[0][0], b.teams[1][0]
+		b.stand(a, 0)
+		b.stand(pursuer, c.short)
+		if !b.plan() || b.escaped[0] != 0 {
+			t.Errorf("one who fled %v m from a %s was gone", c.short, name)
+		}
+		b.stand(pursuer, c.clear)
+		if b.plan() || b.escaped[0] != 1 {
+			t.Errorf("one who fled %v m from a %s was not gone", c.clear, name)
+		}
 	}
 }

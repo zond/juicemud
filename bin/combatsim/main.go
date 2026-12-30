@@ -134,10 +134,22 @@ func (f *fighter) ready(ctx *simContext, enemies []*fighter) {
 	})
 }
 
-// exit is how far away, in metres, everyone after a fighter must be
-// before the simulator lets them go. It stands in for the way out of a
-// room, which the engine leaves to scripts.
+// exit is how far out of the range of every attack aimed at them, in
+// metres, a fighter must be before the simulator lets them go. It stands in for
+// the way out of a room, which the engine leaves to scripts.
 const exit = 20.0
+
+// gone is the distance at which one who flees has got away from the
+// fighter, who aims at them.
+func (f *fighter) gone(ctx *simContext, fleer *fighter) float64 {
+	furthest := 0.0
+	for key, attack := range f.attacks {
+		if f.targets[key] == fleer {
+			furthest = max(furthest, attack.Range(ctx))
+		}
+	}
+	return furthest + exit
+}
 
 // worthAttacking is the enemies still on their feet, or all of them when
 // none is.
@@ -710,7 +722,7 @@ func (b *battle) array() bool {
 		}
 		clear := true
 		for _, enemy := range b.pursuers(f) {
-			clear = clear && b.distance(f, enemy) >= exit
+			clear = clear && b.distance(f, enemy) >= enemy.gone(b.ctx, f)
 		}
 		if clear {
 			fmt.Fprintf(b.out, "%7.1fs  %s gets away with %.1f health left.\n", b.result.Duration.Seconds(), f.Name, f.object.Unsafe.Health)
@@ -885,7 +897,7 @@ func (b *battle) horizon() time.Time {
 		}
 		if f.fleeing {
 			for _, enemy := range b.pursuers(f) {
-				when(f, enemy, exit)
+				when(f, enemy, enemy.gone(b.ctx, f))
 			}
 		}
 	}

@@ -95,10 +95,10 @@ are between the same two, after one won their way out of reach, as
 step 47 has it.
 
 **B37. A flight can go on without end (review).** In "flee: in mail
-from a sword" with stamina, about 0.5% of fights reach the 30 minute
+from a sword" with stamina, about 1% of fights reach the 30 minute
 limit. The distance swings: the pursuer catches up to 1.2 m and gets a
 few blows in, and the runner breaks away again, as far as 7 to 19 m,
-but never the simulator's 20 m. Why is not known. In the table
+but never as far as the simulator lets them go. Why is not known. In the table
 these fights are the "no result" column less the "escaped" column.
 
 **A lame pursuer and an archer who backs away never finish (review,
