@@ -540,8 +540,7 @@ func (a *Attack) Begin(act *Action, attacker *Object, targetID string, rng *rand
 }
 
 // Retreat is how a body backs out of a fight: away from whoever is after
-// it, see Line.Move. When it has got away is for whoever runs the fight
-// to say, from the distances on the line.
+// it, see Line.Move, until no weapon in their hands reaches it.
 type Retreat struct {
 	// Skills are rolled together against a pursuer's footwork when it
 	// comes to a struggle, inside the reach of their weapon. If empty
@@ -565,17 +564,20 @@ func (o *Object) Footing(ctx Context, distance float64) Footing {
 // fight, from an opponent now at distance whose weapon has the given
 // reach, see Attack.Reach. Inside the reach it backs away, and wants the
 // opponent one stride further off than they are. Out of reach it turns
-// and runs, with no distance at which it would stop. It does not say
-// whether the object can move, see Object.Mobile: one that cannot does
-// not get away.
-func (o *Object) Retreating(ctx Context, distance, reach float64) Footing {
+// and runs until it is margin metres beyond the reach, and never towards
+// the opponent. The margin is how much room whoever runs the fight wants
+// between the two before the object is free to go, see Clear. The reach
+// is 0 for an opponent who flees too: they keep nobody off. It does not
+// say whether the object can move, see Object.Mobile: one that cannot
+// does not get away.
+func (o *Object) Retreating(ctx Context, distance, reach, margin float64) Footing {
 	cfg, _ := o.bodyConfig(ctx)
-	footing := Footing{Skills: cfg.Retreat.Skills, Reach: reach}
+	footing := Footing{Skills: cfg.Retreat.Skills, Reach: reach, Flees: true}
 	alike(distance, &footing)
 	if footing.pressed(distance) {
 		footing.Distance = distance + cfg.Retreat.Stride
 	} else {
-		footing.Distance, footing.Turned = math.Inf(1), true
+		footing.Distance = max(distance, Within(reach+margin, distance))
 	}
 	return footing
 }
@@ -592,22 +594,34 @@ type Footing struct {
 	// of the fighter's kit, see Defences.Effort.
 	Effort Requirement
 	// Reach is how far the opponent's weapon reaches, see Attack.Reach,
-	// and 0 if they have none to hand or are getting away: one who flees
-	// does not attack, and keeps nobody off. Inside it the fighter is
-	// pressed, see Line.Move. Whoever runs the fight sets it.
+	// and 0 if they have none to hand. Inside it the fighter is pressed,
+	// see Line.Move. Whoever runs the fight sets it.
 	Reach float64
-	// Turned says the fighter has turned their back to run, so that
-	// CombatRules.BackingPace does not slow them and their own weapon is
-	// in nobody's way. Distance can be infinite only for one who has
-	// turned and is not pressed at the distance the two now have, as
-	// Retreating has it.
-	Turned bool
+	// Flees says the fighter is getting out of the fight. One who flees
+	// does not attack, so their own weapon is in nobody's way.
+	Flees bool
 }
 
 // pressed says the fighter is inside the reach of the opponent's weapon
 // at distance.
 func (f Footing) pressed(distance float64) bool {
 	return f.Reach > 0 && distance <= f.Reach
+}
+
+// Turned says one who flees has turned their back to run, with the
+// opponent at distance: they do once the opponent's weapon no longer
+// reaches them. CombatRules.BackingPace then does not slow them.
+func (f Footing) Turned(distance float64) bool {
+	return f.Flees && !f.pressed(distance)
+}
+
+// Clear says one who flees is free to go as far as one opponent is
+// concerned, who is now at distance and whose weapon has the given
+// reach: out of the reach and margin metres beyond, see
+// Object.Retreating. Whoever runs the fight asks it of everyone who aims
+// at the fighter, and has them run from one they are not clear of.
+func Clear(distance, reach, margin float64) bool {
+	return !Footing{Reach: Within(reach, distance)}.pressed(distance) && distance >= Within(reach+margin, distance)
 }
 
 // Speed is how fast bodies move under their own power. It is one server

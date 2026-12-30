@@ -24,24 +24,71 @@ func TestFootingUsesTheFootworkOfTheBodyType(t *testing.T) {
 
 func TestRetreatingBacksOffInReachAndRunsOutOfIt(t *testing.T) {
 	ctx := kitContext()
+	const reach, margin = 1.5, 20.0
 
-	got := human().Retreating(ctx, 1, 1.5)
-	if !got.Skills["footwork"] || got.Distance != 3 || got.Reach != 1.5 || got.Turned {
-		t.Errorf("a person in reach retreats with %+v", got)
+	// In reach: one stride further, and not yet turned.
+	got := human().Retreating(ctx, 1, reach, margin)
+	if !got.Skills["footwork"] || got.Distance != 3 || got.Reach != reach || !got.Flees || got.Turned(1) || Clear(1, reach, margin) {
+		t.Errorf("a person in reach retreats with %+v, turned %v, clear %v", got, got.Turned(1), Clear(1, reach, margin))
 	}
-	// Out of reach there is no distance at which the body would stop,
-	// however far off the opponent already is.
-	for _, distance := range []float64{3, 30, 3000} {
-		if got = human().Retreating(ctx, distance, 1.5); !got.Skills["footwork"] || !math.IsInf(got.Distance, 1) || !got.Turned || got.Reach != 1.5 {
-			t.Errorf("a person %v m off, out of reach, retreats with %+v, want turned and with no end to the run", distance, got)
+	// Out of reach and short of the margin beyond it: turned, and
+	// running for where the margin ends.
+	for _, distance := range []float64{1.6, 3, 21} {
+		got = human().Retreating(ctx, distance, reach, margin)
+		if !got.Skills["footwork"] || got.Distance != reach+margin || got.Reach != reach || !got.Turned(distance) || Clear(distance, reach, margin) {
+			t.Errorf("a person %v m off retreats with %+v, turned %v, clear %v; want turned, for %v m, not clear", distance, got, got.Turned(distance), Clear(distance, reach, margin), reach+margin)
 		}
 	}
-	// Nobody is pressed by one with no weapon to hand.
-	if got = human().Retreating(ctx, 1, 0); !got.Turned {
-		t.Errorf("a person retreating from no weapon does not turn to run: %+v", got)
+	// There, a hair short of it, and beyond: they have what they want,
+	// never run towards the opponent, and are free to go.
+	for _, distance := range []float64{reach + margin - hair/10, reach + margin, 30, 3000} {
+		got = human().Retreating(ctx, distance, reach, margin)
+		if got.Distance != distance || !got.Turned(distance) || !Clear(distance, reach, margin) {
+			t.Errorf("a person %v m off retreats with %+v, clear %v; want to stay that far and be clear", distance, got, Clear(distance, reach, margin))
+		}
+	}
+	if Clear(reach+margin-hair*10, reach, margin) {
+		t.Errorf("a person ten hairs short of the margin is clear")
+	}
+	// Being clear goes by where the two are now, not by where one of
+	// them was when they last wanted something: a stride out of reach
+	// is not the margin, and far enough is far enough.
+	if Clear(3, reach, margin) || !Clear(25, reach, margin) {
+		t.Errorf("with a reach of %v m and a margin of %v m, clear at 3 m: %v, at 25 m: %v; want no and yes", reach, margin, Clear(3, reach, margin), Clear(25, reach, margin))
+	}
+	// A hair is no distance at the edge of the reach either.
+	if Clear(reach+hair/10, reach, 0) || !Clear(reach+hair*10, reach, 0) {
+		t.Errorf("with no margin, a tenth of a hair past the reach is clear: %v, and ten hairs past: %v", Clear(reach+hair/10, reach, 0), Clear(reach+hair*10, reach, 0))
+	}
+	if made := (Footing{Distance: 20}); made.Turned(30) {
+		t.Errorf("one who does not flee has turned")
+	}
+	// Nobody is pressed by one with no weapon to hand, or with a bow:
+	// the margin is all there is to run.
+	if got = human().Retreating(ctx, 1, 0, margin); !got.Turned(1) || got.Distance != margin || Clear(1, 0, margin) {
+		t.Errorf("a person 1 m from no weapon retreats with %+v, clear %v; want turned, for %v m", got, Clear(1, 0, margin), margin)
+	}
+	if !Clear(margin, 0, margin) || !Clear(0, 0, 0) {
+		t.Errorf("from no weapon, clear at the margin: %v, and with no margin at no distance: %v", Clear(margin, 0, margin), Clear(0, 0, 0))
+	}
+	// With no margin, out of reach is enough.
+	if got = human().Retreating(ctx, 1.6, reach, 0); !Clear(1.6, reach, 0) || got.Distance != 1.6 {
+		t.Errorf("with no margin a person out of reach is not clear: %+v", got)
+	}
+	if Clear(reach, reach, 0) {
+		t.Errorf("with no margin a person at the edge of the reach is clear")
+	}
+	// A body with no stride wants the distance it has in reach, and is
+	// not clear for that.
+	config := ctx.ServerConfig()
+	body, _ := config.GetBodyConfig("humanoid")
+	body.Retreat = Retreat{}
+	config.SetBodyConfig("humanoid", body)
+	if got = human().Retreating(ctx, 1, reach, margin); got.Distance != 1 || Clear(1, reach, margin) || Clear(1, reach, 0) {
+		t.Errorf("a body with no stride, in reach, retreats with %+v, clear %v, with no margin %v; want not clear", got, Clear(1, reach, margin), Clear(1, reach, 0))
 	}
 	// The object body has no retreat skills: it rolls at level 0.
-	if got := fighter("crate", 10, nil).Retreating(ctx, 1, inReach); len(got.Skills) != 0 {
+	if got := fighter("crate", 10, nil).Retreating(ctx, 1, inReach, margin); len(got.Skills) != 0 {
 		t.Errorf("a crate retreats with %+v", got)
 	}
 }
@@ -54,7 +101,7 @@ func TestRetreatMovesTheDistanceByTheContest(t *testing.T) {
 	chaser.Unsafe.ID = "chaser"
 	step := func(from float64, contested bool, rolls ...float64) float64 {
 		line := Line{"h": {At: from, Far: true}, "chaser": {}}
-		away := runner.Retreating(ctx, from, inReach)
+		away := runner.Retreating(ctx, from, inReach, 20)
 		var after *Footing
 		if contested {
 			footing := chaser.Footing(ctx, 1)
@@ -109,31 +156,39 @@ func sound(t *testing.T, ctx Context, line Line, look time.Time, after time.Dura
 	return got
 }
 
-func TestOneWhoFleesOutOfReachRunsWithNoEnd(t *testing.T) {
-	// Nobody follows: at the full pace of one who has turned, step after
-	// step, with no distance at which they stop.
+func TestOneWhoFleesOutOfReachRunsUntilTheyAreClear(t *testing.T) {
+	const reach, margin = 1.5, 20.0
+	// Nobody follows: at the full pace of one who has turned, and no
+	// further than the margin beyond the reach.
 	ctx, runner, chaser, line := flight(t)
-	start, look := ctx.Now(), time.Time{}
-	for ctx.Now().Before(start.Add(time.Hour)) {
+	start := ctx.Now()
+	for looks := 0; ; looks++ {
 		distance := line.Distance(ctx, "h", "chaser")
-		look = line.Move(Act(ctx), runner, chaser, runner.Retreating(ctx, distance, 1.5), nil, fixedRng(t))
+		away := runner.Retreating(ctx, distance, reach, margin)
+		look := line.Move(Act(ctx), runner, chaser, away, nil, fixedRng(t))
+		sound(t, ctx, line, look, 0)
+		if Clear(distance, reach, margin) {
+			if !look.IsZero() || line["h"].Speed != 0 || !near(distance, reach+margin) {
+				t.Errorf("one who is clear at %v m goes at %v m/s and is looked at again: %v; want to stand at %v m", distance, line["h"].Speed, !look.IsZero(), reach+margin)
+			}
+			break
+		}
 		if got := line["h"].Speed; got != 8 {
 			t.Fatalf("%v m off, one who flees out of reach goes at %v m/s, want 8", distance, got)
 		}
-		sound(t, ctx, line, look, 0)
-		if look.IsZero() {
-			t.Fatalf("%v m off, one who runs is not looked at again", distance)
+		if look.IsZero() || looks > 100 {
+			t.Fatalf("%v m off after %v looks, one who runs is looked at again: %v", distance, looks, !look.IsZero())
 		}
 		ctx = newTestContext(ctx.ServerConfig(), look)
 	}
-	if got := line.Distance(ctx, "h", "chaser"); !near(got, 3+8*3600) {
-		t.Errorf("after an hour the runner is %v m off, want %v", got, 3+8*3600)
+	if got, want := ctx.Now().Sub(start).Seconds(), (reach+margin-3)/8; !near(got, want) {
+		t.Errorf("the run from 3 m to clear took %v s, want %v", got, want)
 	}
 
 	// One follows as fast: the two keep their distance and both go on.
 	ctx, runner, chaser, line = flight(t)
 	after := chaser.Footing(ctx, 1)
-	look = line.Move(Act(ctx), runner, chaser, runner.Retreating(ctx, 3, 1.5), &after, fixedRng(t))
+	look := line.Move(Act(ctx), runner, chaser, runner.Retreating(ctx, 3, reach, margin), &after, fixedRng(t))
 	if look.IsZero() || line["h"].Speed != 8 || line["chaser"].Speed != 8 {
 		t.Errorf("runner and chaser go at %v and %v m/s, looked at again: %v; want 8 and 8", line["h"].Speed, line["chaser"].Speed, !look.IsZero())
 	}
@@ -142,18 +197,18 @@ func TestOneWhoFleesOutOfReachRunsWithNoEnd(t *testing.T) {
 	}
 
 	// One who has the runner where they want them goes along. Footwork
-	// is not rolled even if the runner's weapon reaches them: a turned
-	// back keeps nobody off.
-	for _, reach := range []float64{0, 5} {
+	// is not rolled even if the runner's weapon reaches them: one who
+	// flees keeps nobody off.
+	for _, own := range []float64{0, 5} {
 		ctx, runner, chaser, line = flight(t)
 		after = chaser.Footing(ctx, 3)
-		after.Reach = reach
-		look = line.Move(Act(ctx), runner, chaser, runner.Retreating(ctx, 3, 1.5), &after, fixedRng(t))
+		after.Reach = own
+		look = line.Move(Act(ctx), runner, chaser, runner.Retreating(ctx, 3, reach, margin), &after, fixedRng(t))
 		if line["h"].Speed != 8 || line["chaser"].Speed != 8 {
-			t.Errorf("reach %v: runner and one who wants them at 3 m go at %v and %v m/s, want 8 and 8", reach, line["h"].Speed, line["chaser"].Speed)
+			t.Errorf("reach %v: runner and one who wants them at 3 m go at %v and %v m/s, want 8 and 8", own, line["h"].Speed, line["chaser"].Speed)
 		}
 		if got := sound(t, ctx, line, look, time.Minute); !near(got, 3) {
-			t.Errorf("reach %v: after a minute they are %v m apart, want 3", reach, got)
+			t.Errorf("reach %v: after a minute they are %v m apart, want 3", own, got)
 		}
 	}
 
@@ -163,7 +218,7 @@ func TestOneWhoFleesOutOfReachRunsWithNoEnd(t *testing.T) {
 		ctx, runner, chaser, line = flight(t)
 		after = chaser.Footing(ctx, 1)
 		after.Reach = 5
-		away := runner.Retreating(ctx, 3, 1.5)
+		away := runner.Retreating(ctx, 3, reach, margin)
 		if runnerFirst {
 			line.Move(Act(ctx), runner, chaser, away, &after, fixedRng(t))
 		} else {
@@ -181,8 +236,43 @@ func TestOneWhoFleesOutOfReachRunsWithNoEnd(t *testing.T) {
 	chaser.Unsafe.Skills["running"] = Skill{Name: "running", Practical: 40, Theoretical: 40}
 	after = chaser.Footing(ctx, 1)
 	after.Reach = 5
-	look = line.Move(Act(ctx), runner, chaser, runner.Retreating(ctx, 3, 1.5), &after, fixedRng(t, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5))
-	if got := line.Distance(newTestContext(ctx.ServerConfig(), look), "h", "chaser"); !near(got, 1.5) {
-		t.Errorf("a quicker pursuer is looked at again %v m behind the runner, want at the 1.5 m their weapon reaches", got)
+	look = line.Move(Act(ctx), runner, chaser, runner.Retreating(ctx, 3, reach, margin), &after, fixedRng(t, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5))
+	if got := line.Distance(newTestContext(ctx.ServerConfig(), look), "h", "chaser"); !near(got, reach) {
+		t.Errorf("a quicker pursuer is looked at again %v m behind the runner, want at the %v m their weapon reaches", got, reach)
+	}
+}
+
+// The weapon of one who flees is in nobody's way while they are still
+// backing off inside the pursuer's reach, either.
+func TestOneWhoBacksOffInReachKeepsNobodyOff(t *testing.T) {
+	const reach, margin = 1.5, 20.0
+	backing := 8 * DefaultCombatRules().BackingPace
+	for _, runnerFirst := range []bool{true, false} {
+		// The pursuer has the runner where they want them, inside the
+		// runner's own long weapon. Only the runner is pressed, and
+		// wants away: that is a struggle. Won by a half by the runner,
+		// half a stride of 2 m takes them out of the pursuer's reach, and the
+		// two are looked at again there, though the runner's weapon
+		// still reaches: it holds nobody.
+		ctx, runner, chaser, line := flight(t)
+		line["h"] = Place{At: 1, Far: true}
+		after := chaser.Footing(ctx, 1)
+		after.Reach = 5
+		away := runner.Retreating(ctx, 1, reach, margin)
+		var look time.Time
+		if runnerFirst {
+			look = line.Move(Act(ctx), runner, chaser, away, &after, fixedRng(t, 0.75, 0.25))
+		} else {
+			look = line.Move(Act(ctx), chaser, runner, after, &away, fixedRng(t, 0.25, 0.75))
+		}
+		if got := line["h"].Speed; !near(got, backing) {
+			t.Errorf("runner first %v: one who backs off in reach goes at %v m/s, want the backing pace of %v", runnerFirst, got, backing)
+		}
+		if step := ctx.ServerConfig().GetCombatRules().Step.Duration(); !look.Before(ctx.Now().Add(step)) {
+			t.Errorf("runner first %v: one who won their way out of the pursuer's reach is looked at after %v, want before the step of %v is over", runnerFirst, look.Sub(ctx.Now()), step)
+		}
+		if got := sound(t, ctx, line, look, look.Sub(ctx.Now())); !near(got, 2) {
+			t.Errorf("runner first %v: the two are looked at again %v m apart, want the 2 m the stride won", runnerFirst, got)
+		}
 	}
 }

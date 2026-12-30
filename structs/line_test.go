@@ -211,7 +211,7 @@ func TestBackingIsSlowerUnlessTurned(t *testing.T) {
 	}
 	f = face(t, 1)
 	turned := wanting(15)
-	turned.Turned = true
+	turned.Flees = true
 	f.move(0, turned, wanting(10))
 	if got, want := f.distance(500*ms), 1+4+backing/2; !near(got, want) {
 		t.Errorf("with one turned to run they are %v m apart after half a second, want %v", got, want)
@@ -232,7 +232,7 @@ func TestOneWhoHasTheirDistanceKeepsItAsFarAsTheyAreQuickEnough(t *testing.T) {
 	// One who has turned is as quick, and keeps the distance.
 	f := face(t, 10)
 	turned := wanting(10)
-	turned.Turned = true
+	turned.Flees = true
 	f.move(0, wanting(1), turned)
 	if got := f.distance(time.Second); !near(got, 10) {
 		t.Errorf("one who runs as fast as the closer is %v m away after a second, want 10", got)
@@ -519,7 +519,7 @@ func TestOneStepOnTheLineChangesTheDistanceToEverybody(t *testing.T) {
 	config := testConfig()
 	line := Line{"a": {}, "b": {At: 3}, "c": {At: 4}}
 	a, b := fighter("a", 100, nil), fighter("b", 100, nil)
-	away := Footing{Skills: testFootwork, Distance: 20, Turned: true}
+	away := Footing{Skills: testFootwork, Distance: 20, Flees: true}
 	line.Move(Act(newTestContext(config, then)), a, b, away, nil, fixedRng(t))
 
 	// A second at 8 m/s.
@@ -602,7 +602,7 @@ func TestLimitsAHairApartAreTheSameWhereverTheFightersStart(t *testing.T) {
 
 func TestNoReachIsNoReachHoweverNearTheOpponent(t *testing.T) {
 	ctx, o := bodied(t)
-	if footing := o.Retreating(ctx, hair/2, 0); !footing.Turned || footing.Reach != 0 {
+	if footing := o.Retreating(ctx, hair/2, 0, 20); !footing.Turned(hair/2) || footing.Reach != 0 {
 		t.Errorf("one half a hair from an unarmed opponent backs away from a reach: %+v", footing)
 	}
 	// Nor is it one when two move. No rolls are handed out: with a reach
@@ -630,10 +630,10 @@ func TestAHairsBreadthIsNoDistance(t *testing.T) {
 func TestOneWhoFleesIsPressedAHairOutsideAReach(t *testing.T) {
 	ctx, o := bodied(t)
 	reach := 5.0 / 3
-	if footing := o.Retreating(ctx, reach+hair/10, reach); footing.Turned {
+	if footing := o.Retreating(ctx, reach+hair/10, reach, 20); footing.Turned(reach + hair/10) {
 		t.Errorf("one a tenth of a hair outside a reach turned to run: %+v", footing)
 	}
-	if footing := o.Retreating(ctx, reach+hair*10, reach); !footing.Turned {
+	if footing := o.Retreating(ctx, reach+hair*10, reach, 20); !footing.Turned(reach + hair*10) {
 		t.Errorf("one ten hairs outside a reach did not turn to run: %+v", footing)
 	}
 }
@@ -835,7 +835,7 @@ func TestFootworkIsNotRolledOverAndOverAtTheEdgeOfAReach(t *testing.T) {
 	for now := then; now.Before(then.Add(fight)); {
 		ctx := newTestContext(config, now)
 		distance := line.Distance(ctx, "h", "chaser")
-		away := runner.Retreating(ctx, distance, reach)
+		away := runner.Retreating(ctx, distance, reach, 20)
 		if distance <= reach {
 			struggles++
 			if now.Sub(last) < ms {
@@ -870,19 +870,19 @@ func TestOneWhoFleesTurnsToRunWhenAStrideHasTakenThemOutOfReach(t *testing.T) {
 	chaser.Unsafe.ID = "chaser"
 	line := Line{"h": {At: 1, Far: true}, "chaser": {}}
 	const reach = 1.5
-	away := runner.Retreating(ctx, 1, reach)
+	away := runner.Retreating(ctx, 1, reach, 20)
 	after := chaser.Footing(ctx, 1)
 	look := line.Move(Act(ctx), runner, chaser, away, &after, fixedRng(t, 0.75, 0.25))
 	if step := ctx.ServerConfig().GetCombatRules().Step.Duration(); !look.Before(ctx.Now().Add(step)) {
 		t.Fatalf("one who won their way out of reach is looked at again after %v, want before the step of %v is over", look.Sub(ctx.Now()), step)
 	}
 	later := newTestContext(ctx.ServerConfig(), look)
-	away = runner.Retreating(later, line.Distance(later, "h", "chaser"), reach)
+	away = runner.Retreating(later, line.Distance(later, "h", "chaser"), reach, 20)
 	// A stride of 2 m won by a half is 1 m, from 1 m.
 	if got := line.Distance(later, "h", "chaser"); !near(got, 2) {
 		t.Fatalf("the one fleeing is looked at again %v m from the pursuer, want where the won stride took them, 2 m", got)
 	}
-	if !away.Turned {
+	if !away.Turned(line.Distance(later, "h", "chaser")) {
 		t.Fatalf("%v m from a weapon that reaches %v, the one fleeing has not turned to run", line.Distance(later, "h", "chaser"), reach)
 	}
 	// Nothing is rolled: it is a race, at the full pace of one who has turned.

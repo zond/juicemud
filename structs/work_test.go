@@ -334,7 +334,7 @@ func TestMovingIsWorkForTheTimeItIsWorkedOutFor(t *testing.T) {
 		o.Unsafe.Skills["stamina"] = Skill{Name: "stamina", Practical: 100, Theoretical: 100}
 	}
 	mine, theirs := wanting(1), wanting(100)
-	mine.Effort, theirs.Effort, theirs.Turned = testEffort, testEffort, true
+	mine.Effort, theirs.Effort, theirs.Flees = testEffort, testEffort, true
 	// Rested, each pays for the step they will run for.
 	f.move(0, mine, theirs, 0.5, 0.5, 0.5, 0.5)
 	for _, o := range []*Object{f.a, f.d} {

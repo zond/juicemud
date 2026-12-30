@@ -115,13 +115,15 @@ type mover struct {
 	Footing
 	// away is the way along the line from the other to this one.
 	away float64
+	// turned is Footing.Turned at the distance the two have.
+	turned bool
 }
 
 // pace rolls how fast the mover goes, towards the other or away. Moving
 // away is slower, unless they have turned to run.
 func (m mover) pace(act *Action, backing bool, rng *rand.Rand) float64 {
 	speed := m.who.Speed(act, m.other.Unsafe.ID, m.Effort, rng)
-	if backing && !m.Turned {
+	if backing && !m.turned {
 		speed *= act.ServerConfig().GetCombatRules().BackingPace
 	}
 	return speed
@@ -152,7 +154,7 @@ func (m mover) follow(act *Action, distance, speed float64, rng *rand.Rand) floa
 // crossing is when a distance that changes at rate, in metres per
 // second, comes to limit, if that is before look. Otherwise it is look.
 func crossing(look, now time.Time, distance, rate, limit float64) time.Time {
-	if limit == distance || rate == 0 || math.IsInf(limit, 0) {
+	if limit == distance || rate == 0 {
 		return look
 	}
 	seconds := (limit - distance) / rate
@@ -182,8 +184,8 @@ func crossing(look, now time.Time, distance, rate, limit float64) time.Time {
 // moves.
 //
 // If the two do not want to go the same way and either is pressed, see
-// Footing.Reach, footwork decides. The weapon of one who has turned to
-// run, see Footing.Turned, presses nobody. Both roll, and the winner goes towards
+// Footing.Reach, footwork decides. The weapon of one who flees, see
+// Footing.Flees, presses nobody. Both roll, and the winner goes towards
 // the distance they want: not at all on an even result, all the way on a
 // far better one. Moving closer inside the reach of a weapon gets less
 // far, by CombatRules.ClosingPace. The loser gives ground against the
@@ -233,13 +235,11 @@ func (l Line) Move(act *Action, a, b *Object, mine Footing, other *Footing, rng 
 	}
 	alike(distance, &mine, &theirs)
 	// A weapon is in the way of those its holder keeps off, and one who
-	// has turned their back keeps nobody off. So one who runs with no
-	// end to the distance they want is never in a struggle, where a
-	// share of the way there is won.
-	if mine.Turned {
+	// flees keeps nobody off.
+	if mine.Flees {
 		theirs.Reach = 0
 	}
-	if theirs.Turned {
+	if theirs.Flees {
 		mine.Reach = 0
 	}
 	// Two at one place have no way from one to the other, and any will do.
@@ -247,8 +247,8 @@ func (l Line) Move(act *Action, a, b *Object, mine Footing, other *Footing, rng 
 	if pa.At < pb.At || pa.At == pb.At && !pa.Far {
 		away = -1
 	}
-	ma := mover{who: a, other: b, Footing: mine, away: away}
-	mb := mover{who: b, other: a, Footing: theirs, away: -away}
+	ma := mover{who: a, other: b, Footing: mine, away: away, turned: mine.Turned(distance)}
+	mb := mover{who: b, other: a, Footing: theirs, away: -away, turned: theirs.Turned(distance)}
 	step := act.ServerConfig().GetCombatRules().Step.Duration()
 	look := now.Add(step)
 

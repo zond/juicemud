@@ -55,22 +55,11 @@ who cannot move keeps backing, at the slower pace, past the edge to
 the end of the step. Whoever runs the fight must add that look, and
 nothing says so.
 
-**One fact about fleeing is kept in several places (review, step
-52).** Proposed as one change: a footing says "flees", and the rest
-follows from it.
-
-- "Turned" and a distance with no end are always set together. A
-  footing built by hand with one and not the other, pressed, gives a
-  movement that ends in the year 1677.
-- The weapon of one who flees presses nobody. The engine sees to it
-  for one who has turned. For one still backing away inside the reach
-  the caller must pass no reach, and a server that passes the real
-  one slows the pursuer in one half of a flight only.
-- A body type names retreat skills beside its footwork skills, both
-  `footwork` for a person. An archer backing away rolls one list and
-  a runner backing away the other, for the same act. With the retreat
-  distance gone, the retreat setting could shrink to the stride, or
-  go with B20.
+**Two skill lists for the same footwork (review, step 52).** A body
+type names retreat skills beside its footwork skills, both `footwork`
+for a person. An archer backing away rolls one list and a runner
+backing away the other, for the same act. The retreat setting could
+shrink to the stride, or go with B20.
 
 **B39. The footwork holds both for a whole step.** The winner gets to
 where they won, the loser gives ground until then, and both then wait
@@ -535,16 +524,14 @@ The setting for the movement skills has no function. An effect cannot
 stop a body from moving or free it, as a net or a spell would: whether
 a body can move goes by body type, wounds and consciousness only.
 
-**When one who flees is gone is for scripts (step 52).** The engine
-tells the distances and no more. To decide at wiring: what the example
-scripts ask before an exit can be taken (out of reach of every hand
-weapon, some distance, or both), whether a room has a size that stops
-fighters getting further apart, and what a pursuer's script does when
-it cannot catch or reach its target. With no script deciding, a flight
-never ends and each running pair is looked at every 1.5 seconds for
-good: with no exit in the simulator, 33% of "flee: from a sword" run
-to the 30 minute limit, and all of them from a pursuer on one foot.
-The example scripts need a default, such as a pursuer who gives up.
+**What scripts do with one who is free to go (step 53).** The engine
+says when one who flees is clear of an opponent by the margin asked
+for. To build at wiring: trying to leave a room in a fight starts the
+flight, the margin comes from the size of the room, with a default for
+a room that has none, and the exit is taken when the fighter is clear
+of everyone who aims at them. Also to decide there: what a pursuer's
+script does when it cannot catch or reach its target, and whether
+anything follows one who ran on rather than left.
 
 **Whether one who cannot move can use an exit is not decided (review,
 step 50).** The design says the unconscious cannot. If the wiring asks

@@ -83,9 +83,9 @@ type side struct {
 // at distance: the best distance of its main attack, or to get further
 // away if it flees. moves is whether it moves for the opponent at all.
 func (f *fighter) footing(ctx *simContext, opponent *fighter, distance float64) (footing structs.Footing, moves bool) {
-	footing.Reach = opponent.reach(ctx)
+	footing.Reach = f.faces(ctx, opponent)
 	if f.fleeing {
-		footing, moves = f.object.Retreating(ctx, distance, footing.Reach), true
+		footing, moves = f.object.Retreating(ctx, distance, footing.Reach, exit), true
 	} else if attack, found := f.attacks[f.main]; found {
 		footing.Skills, footing.Distance = f.object.Footing(ctx, attack.Distance).Skills, attack.Distance
 		// One whose attack is spoilt by moving stands still while the
@@ -134,21 +134,30 @@ func (f *fighter) ready(ctx *simContext, enemies []*fighter) {
 	})
 }
 
-// exit is how far out of the range of every attack aimed at them, in
-// metres, a fighter must be before the simulator lets them go. It stands in for
-// the way out of a room, which the engine leaves to scripts.
+// exit is the margin, in metres, the simulator asks for before one who
+// flees is free to go, see structs.Object.Retreating. It stands in for
+// the way to the exit of a room.
 const exit = 20.0
 
-// gone is the distance at which one who flees has got away from the
-// fighter, who aims at them.
-func (f *fighter) gone(ctx *simContext, fleer *fighter) float64 {
+// faces is how far the weapon of an opponent is in the fighter's way:
+// their main attack, or for one who flees whatever is aimed at them.
+func (f *fighter) faces(ctx *simContext, opponent *fighter) float64 {
+	if f.fleeing {
+		return opponent.holds(ctx, f)
+	}
+	return opponent.reach(ctx)
+}
+
+// holds is how far the fighter's attacks aimed at one who flees are in
+// their way, 0 if none is.
+func (f *fighter) holds(ctx *simContext, fleer *fighter) float64 {
 	furthest := 0.0
 	for key, attack := range f.attacks {
 		if f.targets[key] == fleer {
-			furthest = max(furthest, attack.Range(ctx))
+			furthest = max(furthest, attack.Reach(ctx))
 		}
 	}
-	return furthest + exit
+	return furthest
 }
 
 // worthAttacking is the enemies still on their feet, or all of them when
@@ -685,16 +694,24 @@ func (b *battle) pursuers(f *fighter) []*fighter {
 	return pursuers
 }
 
+// holding lists the pursuers one who flees is not yet clear of, the
+// nearest first.
+func (b *battle) holding(f *fighter) []*fighter {
+	return slices.DeleteFunc(b.pursuers(f), func(enemy *fighter) bool {
+		return structs.Clear(b.distance(f, enemy), enemy.holds(b.ctx, f), exit)
+	})
+}
+
 // partner is the one opponent a fighter moves for: the target of their
-// main attack, or the nearest pursuer of one who flees. One who flees
-// keeps the pursuer they run from until fighter.keep, while that one is
-// still after them: who is nearest can change many times in a step, and
-// footwork would be rolled each time.
+// main attack, or for one who flees the nearest pursuer they are not
+// clear of. One who flees keeps the pursuer they run from until
+// fighter.keep, while that one still holds them: who is nearest can
+// change many times in a step, and footwork would be rolled each time.
 func (b *battle) partner(f *fighter) *fighter {
 	if !f.fleeing {
 		return f.contests()
 	}
-	pursuers := b.pursuers(f)
+	pursuers := b.holding(f)
 	if b.ctx.now.Before(f.keep) && f.wish.fleeing && slices.Contains(pursuers, f.wish.partner) {
 		return f.wish.partner
 	}
@@ -720,11 +737,7 @@ func (b *battle) array() bool {
 		if !f.fleeing {
 			continue
 		}
-		clear := true
-		for _, enemy := range b.pursuers(f) {
-			clear = clear && b.distance(f, enemy) >= enemy.gone(b.ctx, f)
-		}
-		if clear {
+		if len(b.holding(f)) == 0 {
 			fmt.Fprintf(b.out, "%7.1fs  %s gets away with %.1f health left.\n", b.result.Duration.Seconds(), f.Name, f.object.Unsafe.Health)
 			b.escaped[f.team]++
 			delete(b.line, f.object.Unsafe.ID)
@@ -765,7 +778,7 @@ func (b *battle) steer() {
 			footing, moves := f.footing(b.ctx, w.partner, b.distance(f, w.partner))
 			// Not the reach of the footing: that is the distance itself
 			// when the two are a hair from the edge, see structs.alike.
-			footings[f], w.moves, w.turned, w.reach = footing, moves, footing.Turned, w.partner.reach(b.ctx)
+			footings[f], w.moves, w.turned, w.reach = footing, moves, footing.Turned(b.distance(f, w.partner)), f.faces(b.ctx, w.partner)
 			if !f.fleeing {
 				w.distance = f.attacks[f.main].Distance
 			}
@@ -897,7 +910,7 @@ func (b *battle) horizon() time.Time {
 		}
 		if f.fleeing {
 			for _, enemy := range b.pursuers(f) {
-				when(f, enemy, enemy.gone(b.ctx, f))
+				when(f, enemy, enemy.holds(b.ctx, f)+exit)
 			}
 		}
 	}

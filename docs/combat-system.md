@@ -1018,19 +1018,22 @@ decide.
 
 ### Fleeing
 
-The engine does not say when a fight is over. A blow is begun only at
-a target in reach, so out of reach nobody is struck. One who flees
-moves away, and the [line](#distance) knows how far apart any two
-are; a script function to read it is planned. When that
-is far enough to be gone, through an exit or by some other rule, is for
-scripts to say. The simulation has no rooms and lets one go who is 20
-metres out of the range of every attack aimed at them by someone
-awake. One who
-[cannot move](#distance) does not get away: in the simulation they
-fight on where they are.
+One who flees works their way out of the reach of every hand weapon
+aimed at them, where they are [pressed](#distance), and then on by a
+*margin* that whoever runs the fight asks for. A [missile](#missiles)
+presses nobody: one under arrows can leave, and is shot at on the way.
+They are *clear* of an opponent when they are the margin beyond the
+reach of what that opponent aims at them, and *free to go* when they
+are clear of everyone. The engine says whether they are clear of an
+opponent. What happens then is for scripts: they take an exit, or
+run on. Planned for the wiring: trying to leave a room in a fight is
+fleeing, the margin comes from the room, and the exit is taken when
+the fighter is clear of everyone. The simulation has no rooms and asks
+for 20 metres. One who [cannot move](#distance) does not get away: in
+the simulation they fight on where they are.
 
 One who flees [moves](#distance) like anybody else, for the nearest
-pursuer: that is the one they run from. On a [line](#distance) a step
+pursuer they are not clear of: that is the one they run from. On a [line](#distance) a step
 away from one pursuer is a step towards any on the other side.
 
 - Inside the reach of the pursuer's weapon, the one fleeing backs away.
@@ -1039,15 +1042,16 @@ away from one pursuer is a step towards any on the other side.
   against the pursuer's footwork, at level 0 if it names none.
 - Out of reach they turn and run. It is then a race: both roll their
   speed, and the one fleeing is not slowed as one who backs away is.
-  They run for no distance in particular, and keep running.
+  They run until they are the margin beyond the reach, and never
+  towards a pursuer who is already further off.
 
 A pursuer takes part only if the one fleeing is their target.
 
 A fighter who flees does not attack, and their weapon is in nobody's
-way: a pursuer needs no footwork to come in on them. They still parry, dodge and block,
-and a [stance](#stances) that pays for defence with attack costs them
-nothing: guarding yourself is what one who runs does. Pursuers move and
-attack as usual. A pursuer who catches up begins a blow, and it falls
+way: a pursuer needs no footwork to come in on them. They still parry,
+dodge and block, and a [stance](#stances) that pays for defence with
+attack costs them nothing: guarding yourself is what one who runs
+does. Pursuers move and attack as usual. A pursuer who catches up begins a blow, and it falls
 short if the one fleeing is out of reach again when it lands.
 
 Chasing someone into the next room, and moving in a fight for other
@@ -1358,6 +1362,7 @@ line on what its simulation showed and what changed because of it, under
 | 50 | A body moves on the parts that carry it: without one that works it stands, rolls no footwork and cannot flee | Does anything change for fighters with feet? Does a fighter with no feet left stand? | accepted |
 | 51 | Hurt legs: one list of movement skills for the server and a penalty on each weapon type, both by the share of the carrying parts that is lost | Does a fighter on hurt feet lose more? Do healthy fights stay as they were? | accepted |
 | 52 | No distance at which a body has got away: one who flees out of reach runs on, and scripts say when they are gone | Does anything change in the simulation, which keeps 20 m of its own? | accepted |
+| 53 | Disengaging: one who flees is free to go a margin beyond the reach of every hand weapon aimed at them | Does anything change in the simulation? | simulated |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -1388,7 +1393,8 @@ line on what its simulation showed and what changed because of it, under
   it and takes them off, decides who contests a distance, and has each
   fighter's movement worked out when it is time.
 - Body types name the skills for footwork and for backing out of a fight,
-  with the stride. The caller decides when a fighter has got away.
+  with the stride. The engine says when one who flees is clear of an
+  opponent, and the caller asks it of everyone who aims at them.
   The caller also tells each working out of movement how far the
   other's weapon reaches, keeps
   each blow from when it begins until it lands, and tells each blow how
@@ -3599,3 +3605,22 @@ such fights 62 got away where all did, since the run is 80 m and not
 | Flee: from a spear | 54.2% | 50.5% |
 | Flee: from a sword, 5 better footwork | 96.2% | 95.6% |
 | Flee: from two swords | 7.2% | 6.3% |
+
+### Step 53: disengaging
+
+One who flees is free to go when they are a margin, which the caller
+asks for, beyond the reach of every hand weapon aimed at them. Out of reach they
+run for that distance, where since step 52 they ran with no end. The
+engine says when they are clear of an opponent, and the simulator asks
+it with a margin of 20 m, where it had a check of its own. The weapon
+of one who flees presses nobody, by one mark on what they want of the
+distance. 2,000 fights each.
+
+- Of 238 rows, 236 print the same figures to the last digit.
+- "Flee: from three swords" moved by 0.1 points, one fight or two in
+  2,000, and "flee: from two swords" by 0.01 limbs lost a fight. One
+  who is clear of a pursuer no longer runs on from them, as they did
+  since step 52, and runs from the nearest they are not clear of.
+- A bow holds nobody, so one who flees from an archer is free to go
+  20 m off, where since the change after step 52 it took 80 m. No
+  simulated fight has that.

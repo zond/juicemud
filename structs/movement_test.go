@@ -104,7 +104,7 @@ func TestAChaseIsARunUntilTheEdgeOfTheReach(t *testing.T) {
 	}
 	// One who chases at the same speed never gets to the edge.
 	turned := wanting(10)
-	turned.Turned = true
+	turned.Flees = true
 	f = face(t, 8)
 	after = f.run(3, mine, turned)
 	if got := f.distance(after); !near(got, 8) {
@@ -131,7 +131,7 @@ func TestArrivingLeavesNoDistanceToWalkOff(t *testing.T) {
 
 func TestRunningTakesEffortOfBoth(t *testing.T) {
 	mine := Footing{Skills: testFootwork, Distance: 1, Effort: testEffort}
-	theirs := Footing{Skills: testFootwork, Distance: 15, Effort: testEffort, Turned: true}
+	theirs := Footing{Skills: testFootwork, Distance: 15, Effort: testEffort, Flees: true}
 	worn, fresh := 4*math.Pow(10, -0.15), 4.0
 	// The closer rolls the worst effort and the other an even one, and
 	// then the other way around.

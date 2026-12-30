@@ -573,7 +573,7 @@ func TestTheFightIsLookedAtWhenATargetComesToADistanceThatMatters(t *testing.T) 
 		// The pursuer is 10 m short of far enough, and falls behind at 5 m/s.
 		"one who flees, when the pursuer is far enough behind": {
 			a:     with(person("A", 10), func(s *side) { s.FleeAt = 1 }),
-			set:   func(b *battle, a, pursuer *fighter) float64 { return pursuer.gone(b.ctx, a) - 10 },
+			set:   func(b *battle, a, pursuer *fighter) float64 { return pursuer.holds(b.ctx, a) + exit - 10 },
 			speed: 5,
 		},
 	} {
@@ -1311,19 +1311,23 @@ func TestNoTwoScenariosAreTheSameFight(t *testing.T) {
 	}
 }
 
-// The simulator's way out is 20 m beyond what the pursuer's weapon
-// reaches, so that getting away from a spear is no shorter a run than
-// from a dagger.
-func TestOneWhoFleesIsGoneTwentyMetresOutOfRange(t *testing.T) {
+// The simulator's way out is 20 m beyond where the pursuer's weapon is
+// in the way, so that getting away from a spear is no shorter a run
+// than from a dagger. A bow is in nobody's way: 20 m from it is enough.
+func TestOneWhoFleesIsGoneTwentyMetresOutOfReach(t *testing.T) {
 	for name, c := range map[string]struct {
 		pursuer      side
 		short, clear float64
 	}{
 		"sword": {person("B", 10), 21.5, 21.9},
 		"spear": {with(person("B", 10), holding("spear", "spear")), 22.8, 23.2},
+		"bow":   {with(person("B", 10), holding("bow", "bow")), 19.8, 20.2},
 	} {
 		b := mustered(t, scenario{A: with(person("A", 10), func(s *side) { s.FleeAt = 1 }), B: c.pursuer})
 		a, pursuer := b.teams[0][0], b.teams[1][0]
+		if got, want := pursuer.holds(b.ctx, a), c.clear-0.2-exit; got < want-1e-9 || got > want+1e-9 {
+			t.Fatalf("a %s is in the way of one who flees for %v m, want %v", name, got, want)
+		}
 		b.stand(a, 0)
 		b.stand(pursuer, c.short)
 		if !b.plan() || b.escaped[0] != 0 {
@@ -1333,5 +1337,82 @@ func TestOneWhoFleesIsGoneTwentyMetresOutOfRange(t *testing.T) {
 		if b.plan() || b.escaped[0] != 1 {
 			t.Errorf("one who fled %v m from a %s was not gone", c.clear, name)
 		}
+	}
+}
+
+// Who is nearest is not who holds one who flees: a bow holds nobody, and
+// a sword behind the archer still does. One who is clear of the nearest
+// pursuer runs on from the next, and does not stand between the two for
+// good.
+func TestOneWhoFleesRunsFromThePursuerWhoStillHoldsThem(t *testing.T) {
+	b := mustered(t, scenario{A: with(person("A", 10), fleer), B: with(person("B", 10), noFeet), Abreast: 2})
+	a, archer, sword := b.teams[0][0], b.teams[1][0], b.teams[1][1]
+	bow := &structs.Object{Unsafe: &structs.ObjectDO{ID: "B's bow", Health: weaponHealth, MaxHealth: weaponHealth, BodyConfigID: "object", WeaponConfigID: "bow"}}
+	archer.held = map[string]*structs.Object{"leftHand": bow, "rightHand": bow}
+	place := func(at float64) {
+		b.stand(a, at)
+		b.stand(archer, 19)
+		b.stand(sword, 19.5)
+		a.keep = time.Time{}
+		if !b.plan() {
+			t.Fatalf("with the one who flees at %v m the fight is over", at)
+		}
+	}
+	place(0)
+	if got, want := archer.holds(b.ctx, a), 0.0; got != want || sword.holds(b.ctx, a) <= 0 {
+		t.Fatalf("the archer holds one who flees for %v m and the swordsman for %v m, want 0 and more", got, sword.holds(b.ctx, a))
+	}
+	if got := b.pursuers(a); len(got) != 2 || got[0] != archer {
+		t.Fatalf("the nearest pursuer is not the archer: the test shows nothing")
+	}
+	if got := b.partner(a); got != archer {
+		t.Errorf("19 m from an archer, one who flees runs from %v, want the archer", got.Name)
+	}
+	// 20 m from the archer is clear of them. The swordsman is 20.5 m
+	// off, and holds for 21.7.
+	place(-1)
+	if got := b.partner(a); got != sword {
+		t.Fatalf("clear of the archer and not of the swordsman, one who flees runs from %v, want the swordsman", got.Name)
+	}
+	if got := b.line[a.object.Unsafe.ID]; got.Speed == 0 || a.look.IsZero() {
+		t.Errorf("clear of the archer and not of the swordsman, one who flees stands: %+v, looked at again: %v", got, !a.look.IsZero())
+	}
+	place(0)
+	b.run()
+	if b.escaped[0] != 1 || b.result.Duration > time.Minute {
+		t.Errorf("one who flees from an archer and a swordsman who cannot follow: %v got away, after %v", b.escaped[0], b.result.Duration)
+	}
+}
+
+// What holds one who flees is the furthest attack aimed at them, not the
+// pursuer's main attack: they run for its reach, and when it is aimed at
+// them no longer their movement is worked out anew.
+func TestOneWhoFleesIsHeldByTheFurthestAttackAimedAtThem(t *testing.T) {
+	b := mustered(t, scenario{A: with(person("A", 10), fleer), B: person("B", 10)})
+	a, pursuer := b.teams[0][0], b.teams[1][0]
+	b.stand(a, 0)
+	b.stand(pursuer, 6)
+	reach := pursuer.reach(b.ctx)
+	long := pursuer.attacks[pursuer.main]
+	long.Distance += 2
+	pursuer.attacks["off"], pursuer.targets["off"] = long, a
+	b.steer()
+	footing, _ := a.footing(b.ctx, pursuer, 6)
+	if reach <= 0 || footing.Reach != reach+2 || footing.Distance != reach+2+exit || a.wish.reach != reach+2 {
+		t.Fatalf("held by a sword that reaches %v m and an attack that reaches 2 m further, one who flees has a footing for a reach of %v m, wants %v m, and a wish for a reach of %v m",
+			reach, footing.Reach, footing.Distance, a.wish.reach)
+	}
+	// Out of both reaches before and after: turning is not what changes.
+	look, turned := a.look, a.wish.turned
+	delete(pursuer.attacks, "off")
+	delete(pursuer.targets, "off")
+	b.ctx.now = b.ctx.now.Add(time.Millisecond)
+	if !b.ctx.now.Before(look) {
+		t.Fatalf("the one who flees is due to be looked at already: the test shows nothing")
+	}
+	b.steer()
+	if a.wish.reach != reach || a.wish.turned != turned || !turned || a.look.Equal(look) {
+		t.Errorf("when the long attack is gone, the wish is for a reach of %v m, want %v; turned %v, was %v; looked at anew: %v",
+			a.wish.reach, reach, a.wish.turned, turned, !a.look.Equal(look))
 	}
 }
