@@ -630,16 +630,11 @@ func (o *Object) skillModifiers(ctx Context) map[string]float64 {
 			}
 		}
 	}
-	now := Stamp(ctx.Now()).Uint64()
-	for id, effect := range o.Unsafe.Effects {
-		if effect.ExpiresAt != 0 && effect.ExpiresAt <= now {
-			delete(o.Unsafe.Effects, id)
-			continue
-		}
-		if cfg, found := ctx.ServerConfig().GetEffect(effect.ConfigID); found {
-			for skill, levels := range cfg.Skills {
-				modifiers[skill] += levels
-			}
+	o.forget(Stamp(ctx.Now()).Uint64())
+	for configID, strength := range o.strongest(ctx) {
+		cfg, _ := ctx.ServerConfig().GetEffect(configID)
+		for skill, levels := range cfg.Skills {
+			modifiers[skill] += levels * strength
 		}
 	}
 	return modifiers

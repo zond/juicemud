@@ -171,7 +171,7 @@ func TestABlowThatFallsShortTrainsTheSameWhateverChangesTheRoll(t *testing.T) {
 		short.Outer = 1
 		attacker := fighter("a", 100, map[string]float32{"sword": 10})
 		attacker.Unsafe.Learning = true
-		attacker.Unsafe.Effects = map[string]Effect{"mood": {ConfigID: "mood"}}
+		attacker.Unsafe.Effects = map[string]Effect{"mood": {ConfigID: "mood", Strength: 1}}
 		short.Resolve(Act(ctx), attacker, fighter("d", 100, nil), Defences{}, Blow{Took: 2 * time.Second}, 5, fixedRng(t, 0.5))
 		return attacker.Unsafe.Skills["sword"].Theoretical - 10
 	}

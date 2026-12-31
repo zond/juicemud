@@ -1,0 +1,209 @@
+package main
+
+import (
+	"testing"
+	"time"
+
+	"github.com/zond/juicemud/structs"
+)
+
+// hold puts the built-in hold on a fighter at a strength, for that long
+// from now.
+func (b *battle) hold(f *fighter, strength float32, lasts time.Duration) time.Time {
+	until := b.ctx.now.Add(lasts)
+	f.object.Unsafe.Effects = map[string]structs.Effect{structs.Held: {ConfigID: structs.Held, Strength: strength, ExpiresAt: structs.Stamp(until).Uint64()}}
+	return until
+}
+
+// thrown plays the fight until the net lands or falls short, and
+// returns who threw it from which hand, and how many blows the throw
+// was counted as landed.
+func thrown(t *testing.T, b *battle) (*fighter, string, int) {
+	t.Helper()
+	for range 20 {
+		at, thrower, key := b.next()
+		if at.IsZero() {
+			break
+		}
+		b.ctx.now = at
+		if thrower == nil {
+			b.plan()
+			continue
+		}
+		net := thrower.held[key] != nil && thrower.held[key].Unsafe.WeaponConfigID == "net"
+		before := b.result.Landed
+		b.strike(thrower, key)
+		b.plan()
+		if net {
+			return thrower, key, b.result.Landed - before
+		}
+	}
+	t.Fatalf("no net was thrown")
+	return nil, "", 0
+}
+
+// A thrown net that lands is on the one it was thrown at, and their
+// movement is worked out for it at once.
+func TestAThrownNetHoldsTheOneItLandsOn(t *testing.T) {
+	sure := func(s *side) { s.Skills["throwing"] = 60 }
+	b := mustered(t, scenario{A: with(person("A", 10), fleer), B: with(with(person("B", 10), netted), sure)})
+	a := b.teams[0][0]
+	if a.wish.slowed != 1 || b.plane[a.object.Unsafe.ID].Velocity == (structs.Point{}) {
+		t.Fatalf("before the net is thrown the runner has %v of their speed and goes %+v, want all of it and on their way", a.wish.slowed, b.plane[a.object.Unsafe.ID].Velocity)
+	}
+
+	_, _, landed := thrown(t, b)
+
+	left, _ := a.object.Slowed(b.ctx)
+	if len(a.object.Unsafe.Effects) != 1 || left >= 1 || landed != 1 || a.object.Unsafe.Health != a.Health {
+		t.Fatalf("after the throw the runner has the effects %+v and %v of their speed, with %d blows landed and health %v; want one hold, one landed and nobody hurt", a.object.Unsafe.Effects, left, landed, a.object.Unsafe.Health)
+	}
+	if a.wish.slowed != left {
+		t.Errorf("the runner was worked out for %v of their speed, want the %v the hold leaves", a.wish.slowed, left)
+	}
+}
+
+// A net is thrown once: whether it lands or not the hand it was in is
+// empty afterwards, and fights on as a fist.
+func TestANetIsThrownOnce(t *testing.T) {
+	for name, throwing := range map[string]float32{"a throw that lands": 60, "a throw that is dodged": -60} {
+		skilled := func(s *side) { s.Skills["throwing"] = throwing }
+		b := mustered(t, scenario{A: person("A", 10), B: with(with(person("B", 10), netted), skilled)})
+
+		thrower, hand, landed := thrown(t, b)
+
+		// Only a throw that takes hold counts as landed.
+		if held := b.teams[0][0].object.Unsafe.Effects; (len(held) > 0) != (throwing > 0) || landed != len(held) {
+			t.Fatalf("%s: the effects on the other are %+v, with %d landed", name, held, landed)
+		}
+		if item, found := thrower.held[hand]; found {
+			t.Errorf("%s: the hand still holds %v", name, item.Unsafe.WeaponConfigID)
+		}
+		if attack, found := thrower.attacks[hand]; !found || attack.Hold.Effect != "" || attack.Weapon.Item != nil {
+			t.Errorf("%s: the hand attacks with %+v, found %v; want its fist", name, attack, found)
+		}
+		if _, begun := thrower.blows[hand]; begun && thrower.blows[hand].with != nil {
+			t.Errorf("%s: a blow with the net is still on its way", name)
+		}
+	}
+}
+
+// One who flees and is held fast cannot, and goes on fleeing when the
+// hold is over.
+func TestOneWhoFleesAndIsHeldFastFleesAgainWhenItIsOver(t *testing.T) {
+	b := mustered(t, scenario{A: with(person("A", 10), fleer), B: person("B", 10), Start: 5})
+	a := b.teams[0][0]
+	until := b.hold(a, 1, 10*time.Second)
+	b.plan()
+	if a.fleeing || !a.flees {
+		t.Fatalf("held fast, fleeing is %v and flees %v; want one who would and cannot", a.fleeing, a.flees)
+	}
+	b.ctx.now = until
+	b.plan()
+	if !a.fleeing || b.plane[a.object.Unsafe.ID].Velocity == (structs.Point{}) {
+		t.Errorf("when the hold is over fleeing is %v and they go %+v, want them on their way", a.fleeing, b.plane[a.object.Unsafe.ID].Velocity)
+	}
+}
+
+// A net that falls short is thrown all the same, and the hand is empty.
+func TestANetThatFallsShortIsGoneToo(t *testing.T) {
+	// Slow enough not to be clear away before the throw is made, and
+	// the thrower slower still.
+	slow := func(levels float32) func(*side) { return func(s *side) { s.Skills["running"] = levels } }
+	b := mustered(t, scenario{A: with(with(person("A", 10), fleer), slow(-50)), B: with(with(person("B", 10), netted), slow(-100)), Start: 5.9})
+	runner := b.teams[0][0]
+	before := b.result.Attacks
+
+	thrower, hand, landed := thrown(t, b)
+
+	if b.result.Attacks != before || landed != 0 || len(runner.object.Unsafe.Effects) != 0 {
+		t.Fatalf("the throw was resolved as a blow (%d), landed %d times and left the effects %+v; want it to fall short: the test shows nothing", b.result.Attacks-before, landed, runner.object.Unsafe.Effects)
+	}
+	if item, found := thrower.held[hand]; found {
+		t.Errorf("the hand still holds %v after a throw that fell short", item.Unsafe.WeaponConfigID)
+	}
+	if attack, found := thrower.attacks[hand]; !found || attack.Hold.Effect != "" || attack.Weapon.Item != nil {
+		t.Errorf("the hand attacks with %+v, found %v; want its fist", attack, found)
+	}
+}
+
+// Under several effects that slow, nothing about what a fighter wants
+// changes from one look to the next, and their movement is left alone.
+func TestSeveralEffectsThatSlowDoNotWorkTheMovementOutAnew(t *testing.T) {
+	b := mustered(t, scenario{A: with(person("A", 10), fleer), B: person("B", 10), Start: 5})
+	a := b.teams[0][0]
+	a.object.Unsafe.Effects = map[string]structs.Effect{}
+	// Shares with no short binary form: three factors of few digits
+	// multiply to the same number in any order.
+	for i, name := range []string{"tar", "glue", "mud"} {
+		b.ctx.config.SetEffect(name, structs.EffectConfig{Slows: 0.9 - 0.3*float64(i)})
+		a.object.Unsafe.Effects[name] = structs.Effect{ConfigID: name, Strength: 0.32 + 0.23*float32(i)}
+	}
+	b.plan()
+	place, look := b.plane[a.object.Unsafe.ID], a.look
+	for range 200 {
+		b.plan()
+		if got := b.plane[a.object.Unsafe.ID]; got != place || !a.look.Equal(look) {
+			t.Fatalf("with nothing changed the runner goes %+v and is looked at %v, was %+v and %v", got, a.look, place, look)
+		}
+	}
+}
+
+// One who is held is slowed when it happens, not when their time to be
+// looked at comes: nothing else about what they want changed.
+func TestOneWhoIsHeldIsSlowedAtOnce(t *testing.T) {
+	b := mustered(t, scenario{A: with(person("A", 10), fleer), B: person("B", 10), Start: 5})
+	a := b.teams[0][0]
+	b.ctx.now = b.ctx.now.Add(50 * time.Millisecond)
+	if got := b.plane[a.object.Unsafe.ID]; got.Velocity == (structs.Point{}) || !b.ctx.now.Before(a.look) {
+		t.Fatalf("the runner goes %+v and is looked at %v from now, want them on their way and not due: the test shows nothing", got.Velocity, a.look.Sub(b.ctx.now))
+	}
+	b.hold(a, 1, time.Minute)
+	b.plan()
+	if got := b.plane[a.object.Unsafe.ID]; got.Velocity != (structs.Point{}) {
+		t.Errorf("one held fast 50 ms ago still moves: %+v", got)
+	}
+}
+
+// The end of a hold is an event of the fight. With one held fast and a
+// pursuer who cannot walk nobody moves and no blow is on its way, and
+// the fight would stand still for good.
+func TestTheFightIsLookedAtWhenAHoldEnds(t *testing.T) {
+	b := mustered(t, scenario{A: with(person("A", 10), fleer), B: with(person("B", 10), noFeet), Start: 5})
+	a := b.teams[0][0]
+	until := b.hold(a, 1, 10*time.Second)
+	b.plan()
+	if got := b.plane[a.object.Unsafe.ID]; got.Velocity != (structs.Point{}) || !a.look.IsZero() {
+		t.Fatalf("one held fast goes %+v and is looked at again at %v, want them standing with no time to look at", got.Velocity, a.look)
+	}
+	// The time the pursuer is kept for comes first, and changes nothing.
+	for events := 0; b.ctx.now.Before(until); events++ {
+		at, attacker, _ := b.next()
+		if at.IsZero() || at.After(until) || attacker != nil || events > 2 {
+			t.Fatalf("event %d after %v is at %v with a blow by %v, want the end of the hold at %v after no more than one other event", events, b.ctx.now.Sub(b.ctx.start), at, attacker, until)
+		}
+		b.ctx.now = at
+		b.plan()
+	}
+	if got := b.plane[a.object.Unsafe.ID]; got.Velocity == (structs.Point{}) || got.Since != until {
+		t.Errorf("when the hold ended the runner was set moving at %v and goes %+v, want on their way from %v", got.Since, got.Velocity, until)
+	}
+}
+
+// A hold that takes no hold is not counted as a blow that landed.
+func TestAHoldThatTakesNoHoldIsNotCountedAsLanded(t *testing.T) {
+	sure := func(s *side) { s.Skills["throwing"] = 60 }
+	b := mustered(t, scenario{A: person("A", 10), B: with(with(person("B", 10), netted), sure)})
+	net, _ := b.ctx.config.GetWeaponConfig("net")
+	attack := net.Attacks[net.Default]
+	attack.Hold.Time = 0
+	net.Attacks = map[string]structs.Attack{net.Default: attack}
+	b.ctx.config.SetWeaponConfig("net", net)
+	for _, f := range b.teams[1] {
+		f.ready(b.ctx, b.teams[0])
+	}
+
+	if _, _, landed := thrown(t, b); landed != 0 || len(b.teams[0][0].object.Unsafe.Effects) != 0 {
+		t.Errorf("a net that holds for no time counted as %d landed and left the effects %+v, want neither", landed, b.teams[0][0].object.Unsafe.Effects)
+	}
+}

@@ -119,11 +119,35 @@ type BodyConfig struct {
 	HealTime SkillDuration
 }
 
-// EffectConfig is an effect type: what a temporary effect on an object does.
+// EffectConfig is an effect type: what a temporary effect on an object
+// does at full strength. An effect does as much of it as its strength
+// says, see Effect.
 type EffectConfig struct {
 	// Skills is how many levels each named skill changes by while the
 	// effect lasts.
 	Skills map[string]float64
+	// Slows is the share of its speed the object loses while the effect
+	// lasts, see Object.Speed: at 1 it is held in place. It is taken
+	// off the speed itself and not off a skill, so that it holds
+	// whatever skills a server rolls for speed. What is taken is this
+	// times the strength of the effect, and never more than all nor
+	// less than nothing: above 1 the effect holds in place from a
+	// strength of one over this, and below 0 is read as 0.
+	Slows float64 `json:",omitempty"`
+}
+
+// Held is the name of the built-in effect type for an attack that holds,
+// see Hold.
+const Held = "held"
+
+// builtinEffects are the built-in effect types, which a server has
+// unless it sets its own of the same name, see ServerConfig.GetEffect.
+// One who is held fast stands where they are, and is as bad at footwork
+// and dodging as DefaultLameness makes one whose feet are all but gone.
+// It is looked in for every effect on every object, so it is made once,
+// and must not be changed.
+var builtinEffects = map[string]EffectConfig{
+	Held: {Skills: map[string]float64{"footwork": -6, "dodge": -6}, Slows: 1},
 }
 
 // DamageTypeConfig defines properties of a damage type.

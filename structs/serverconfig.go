@@ -202,11 +202,15 @@ func (c *ServerConfig) SetStance(name string, stance Stance) {
 	c.stances[name] = stance
 }
 
-// GetEffect returns the effect type with a name.
+// GetEffect returns the effect type with a name: the server's own, or
+// else the built-in one of that name, see Held.
 func (c *ServerConfig) GetEffect(name string) (EffectConfig, bool) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	effect, ok := c.effects[name]
+	if effect, ok := c.effects[name]; ok {
+		return effect, true
+	}
+	effect, ok := builtinEffects[name]
 	return effect, ok
 }
 

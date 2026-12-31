@@ -269,6 +269,8 @@ func armourLoad(worn map[string][]Armour) float64 {
 // order. The fighter picks their distance by it, and it pays no handicap
 // for the other parts attacking beside it.
 //
+// An attack that holds does none of its written damage, see Hold, and
+// none is expected of it.
 // What to expect is the written damage at the level the fighter knows the
 // attack's skills to, less what the grip and hurt legs cost the weapon. Power is left out. A dagger master
 // leads with the dagger, though a sword hits harder. Nothing is rolled.
@@ -283,7 +285,11 @@ func (o *Object) MainAttack(ctx Context, attacks map[string]Attack) (part string
 	for _, candidate := range slices.Sorted(maps.Keys(attacks)) {
 		attack := attacks[candidate]
 		level := o.known(ctx, attack.Skills) - attack.Penalty
-		if expected := (sum(attack.Damage) + sum(attack.CriticalDamage)) * ceiling(level); expected > most {
+		damage := sum(attack.Damage) + sum(attack.CriticalDamage)
+		if attack.Hold.Effect != "" {
+			damage = 0
+		}
+		if expected := damage * ceiling(level); expected > most {
 			part, most, found = candidate, expected, true
 		}
 	}

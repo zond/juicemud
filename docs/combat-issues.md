@@ -169,14 +169,41 @@ Nothing but footwork and pace holds anybody. Being surrounded makes a
 fighter easier to hit since step 55, but hardly harder to lose: one
 who gets out of reach of the first pursuer runs through the rest.
 
-**Attacks that hold instead of hurt (idea).** A wrestling attack, on
-a natural weapon or on a net or bolas, would lower how fast the one it
-lands on moves, for a time. One who flees through a ring of pursuers
-must pass within reach of such an attack, so being surrounded would
-trap them, which the behind penalty of step 55 does not do. One who
-is held also defends worse, at least against every attack but the one
-that holds them (decided). It needs an effect that changes speed, and
-belongs with grappling in the design doc's "Not designed yet".
+**What is left of the attacks that hold (step 58).** An attack can
+hold since step 58, tested with a thrown net. Still to build or
+decide:
+
+- A hand cannot choose between striking and holding: a weapon type
+  has a list of attacks and the engine only ever uses the default.
+  Planned as step 59: whoever runs the fight names the attack, and a
+  hand that holds somebody can only hold on or let go. The grip on the
+  built-in fist is its test.
+- A hold that also hurts when it lands well enough: a joint lock.
+  Planned with step 59, as the critical damage of the hold.
+- One who is held defends worse against everybody, the holder too. It
+  was decided that it should at least be against everybody else. A
+  hold is stored under who holds, so the holder could be spared. That
+  is not built.
+- "Nobody manoeuvres while wrestling": the holder is free to walk
+  off. Giving the holder the same effect was tried and made holding a
+  loss, because they then defend worse too.
+- A throw practically never holds anybody quite still: of 918 nets
+  that took hold in the runs of step 58 none did, and the strongest
+  left a two-thousandth of the speed. So the rule that one with no
+  speed left cannot move almost never acts for the held. It also
+  makes a step where there should be none: one who flees and is slowed
+  to a crawl still counts as fleeing and does not strike back, and at
+  exactly no speed they turn and fight. An effect type that takes
+  more than all the speed at full strength, see `EffectConfig.Slows`,
+  holds fast from a lower strength, and may be the answer: the
+  built-in `held` takes exactly all. For the user to decide.
+- One who has turned to run and is held quite still faces no way, so
+  no blow comes from behind them.
+- A shield does not stop a net.
+- The numbers of the test net are placeholders: its pace, time and
+  distances.
+- The simulator cannot give the members of a team different gear, so
+  "two swords, one of them with a net" cannot be run.
 
 **A58. Nobody is in anybody's way (step 54).** The plane has places
 and no bodies. A fighter walks through another to get round a third,
@@ -185,21 +212,14 @@ one fighter, so "more attackers help less after three or four", which
 has evidence behind it, cannot be tested. It has no walls either:
 nobody can hold a doorway or be backed into a corner.
 
-**An attack with no written damage is only half an attack (review,
-step 57).** It lands on a part and stops there: armour on the part,
-power, how critical it was and wear are all skipped. A net or a grab
-would ignore armour. To settle with the attacks that hold.
+**An attack with neither damage nor a hold is only half an attack
+(review, step 57).** It lands on a part and stops there: armour on the
+part, power, how critical it was and wear are all skipped.
 
-**What an effect on a fighter cannot say or do (review, step 57).**
-It has a type and an end, and its type changes skills. It does not
-say who put it there. Effects under different names add up without
-limit, where openings do not. Nothing has movement worked out anew
-when an effect changes how fast a fighter is, so they keep their old
-pace for up to a step, and nothing says when the next effect ends. A
-change of the running skill slows nobody below a tenth of their pace,
-not at all on a server with a stretch of 0, and not at all if the
-speed setting names another skill (A34 says so for hurt legs). To
-settle with the attacks that hold.
+**What an effect on a fighter cannot say (review, step 57).** Only a
+hold says who put it there, in the ID it is stored under. Nothing says
+when an effect that does not slow ends, so a caller cannot make an
+event of it.
 
 **Cover is not modelled (idea).** A missile holds nobody in place, so
 one under arrows just leaves. Something to stay behind would give a
@@ -570,6 +590,12 @@ share their random numbers. Nothing but a test can set a duration.
 ## 11. Server wiring
 
 To do when the server is wired, which comes last.
+
+**Where a thrown weapon ends up (step 58).** An attack can say the
+weapon itself is thrown, and whoever runs the fight must then take it
+out of the hand. Where the item goes is not decided: on the ground,
+or on the one it holds. Picking a net up again, and whether one in a
+net carries it away, belong here too.
 
 **A32. What the caller of the engine must do is not written in one
 place (review).** Each duty is said where it belongs: in the comments

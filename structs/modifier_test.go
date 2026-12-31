@@ -101,10 +101,10 @@ func TestEffectiveSkillsAreChangedByEffectsUntilTheyRunOut(t *testing.T) {
 	ctx := newTestContext(config, now)
 	who := fighter("a", 100, map[string]float32{"footwork": 20})
 	who.Unsafe.Effects = map[string]Effect{
-		"ale":     {ConfigID: "drunk", ExpiresAt: Stamp(now.Add(time.Minute)).Uint64()},
-		"prayer":  {ConfigID: "blessed"},
-		"old":     {ConfigID: "drunk", ExpiresAt: Stamp(now).Uint64()},
-		"unknown": {ConfigID: "no such type"},
+		"ale":     {ConfigID: "drunk", ExpiresAt: Stamp(now.Add(time.Minute)).Uint64(), Strength: 1},
+		"prayer":  {ConfigID: "blessed", Strength: 1},
+		"old":     {ConfigID: "drunk", ExpiresAt: Stamp(now).Uint64(), Strength: 1},
+		"unknown": {ConfigID: "no such type", Strength: 1},
 	}
 
 	if got := who.EffectiveSkills(ctx, feet); !near(got, 17) {

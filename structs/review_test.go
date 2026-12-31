@@ -382,7 +382,7 @@ func TestCheckWithDetailsBlamesASkillAnEffectLowers(t *testing.T) {
 	blamed := map[string]int{}
 	for i := range 500 {
 		challenger := fighter("c", 100, map[string]float32{"left": 20, "right": 20})
-		challenger.Unsafe.Effects = map[string]Effect{"cold": {ConfigID: "numb"}}
+		challenger.Unsafe.Effects = map[string]Effect{"cold": {ConfigID: "numb", Strength: 1}}
 		ctx := newTestContext(config, time.Unix(int64(1000+i*100), 0))
 		if _, name := challenge.CheckWithDetails(ctx, challenger, "target"); name != "" {
 			blamed[name]++

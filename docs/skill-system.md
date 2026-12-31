@@ -311,12 +311,23 @@ Modifiers come from three places, and they add up:
   lost, see [hurt legs](combat-system.md#hurt-legs).
 - **Temporary effects.** An object stores effects in a map, keyed by an ID
   the caller picks. Each names an *effect type* from the server config and
-  the game time it runs out; 0 is never. The effect type lists skills and
-  levels. An effect that has run out is ignored and removed the next time
-  the object's skills are read. An effect whose type is not in the config
-  does nothing to skills. The ID `opened` is taken, and so are IDs that
-  start with `opened/`: the engine uses them, without a type, to mark a
-  fighter whose blow was [parried](combat-system.md#phases). Scripts cannot add or remove effects yet; that is planned.
+  the game time it runs out; 0 is never. It also has a strength from 0
+  to 1, and more is read as 1. The effect type lists skills and
+  levels, and the effect changes each skill by its levels times its
+  strength, so one of a type stored with a strength of 0 does
+  nothing. Effects of one type do not add up: the
+  strongest that has not run out counts. Effects of different types
+  do. An effect type can also slow, see
+  [holds](combat-system.md#holds), which is how an attack puts an
+  effect on somebody. An effect that has run out is ignored, and removed
+  the next time the object's skills are read or a hold is put on it. An effect whose type is
+  neither in the config nor built in does nothing. The ID `opened` is
+  taken, and so are IDs that start with `opened/`: the engine uses
+  them, without a type, to mark a fighter whose blow was
+  [parried](combat-system.md#phases). IDs that start with the name of
+  an effect type and a slash are taken too: a hold is stored under its
+  effect type, the ID of the holder and the ID of the item or the name
+  of the body part that holds, with slashes between. Scripts cannot add or remove effects yet; that is planned.
 
 ## Skill vs Skill Comparison
 

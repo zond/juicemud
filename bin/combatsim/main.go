@@ -121,8 +121,10 @@ func (f *fighter) ready(ctx *simContext, enemies []*fighter) {
 	f.attacks = map[string]structs.Attack{}
 	candidates := worthAttacking(ctx, enemies)
 	awake := !f.object.Unconscious(ctx)
-	// One who cannot move cannot flee, and fights on where they are.
-	f.fleeing = f.object.Mobile(ctx) && (f.fleeing || f.object.Unsafe.Health <= f.FleeAt*f.Health)
+	// One who cannot move cannot flee, and fights on where they are
+	// until they can again.
+	f.flees = f.flees || f.object.Unsafe.Health <= f.FleeAt*f.Health
+	f.fleeing = f.flees && f.object.Mobile(ctx)
 	switch {
 	case f.fleeing:
 		f.kit(ctx, candidates)
@@ -259,8 +261,10 @@ type wish struct {
 	// moves is whether the fighter moves for the partner. mobile is
 	// whether they can: it is in the wish so that one who can no longer
 	// move is stopped at once, by Plane.Move, and not when their time for
-	// it comes.
+	// it comes. slowed is what effects leave of their speed, see
+	// structs.Object.Slowed, for the same reason.
 	fleeing, moves, mobile bool
+	slowed                 float64
 	// distance is the best distance of the main attack of one who does
 	// not flee, and reach how far the partner's weapon reaches. One who
 	// flees is always moving.
@@ -314,9 +318,10 @@ type fighter struct {
 	targets map[string]*fighter
 	// team is 0 for A and 1 for B, and slot the fighter's number in it.
 	team, slot int
-	// fleeing is whether the fighter is backing out of the fight. One who
-	// has started goes on for as long as they can move.
-	fleeing bool
+	// flees is whether the fighter has made up their mind to get out of
+	// the fight, which they do not change, and fleeing whether they are
+	// backing out of it now: one who cannot move does not.
+	flees, fleeing bool
 }
 
 func set(names []string) map[string]bool {
@@ -810,6 +815,7 @@ func (b *battle) steer() {
 	wishes, footings, due := map[*fighter]wish{}, map[*fighter]structs.Footing{}, map[*fighter]bool{}
 	for _, f := range all {
 		w := wish{partner: b.partner(f), fleeing: f.fleeing, mobile: f.object.Mobile(b.ctx)}
+		w.slowed, _ = f.object.Slowed(b.ctx)
 		if w.partner != nil {
 			footing, moves := f.footing(b.ctx, w.partner, b.distance(f, w.partner))
 			// Not the reach of the footing: that is the distance itself
@@ -980,6 +986,9 @@ func (b *battle) horizon() time.Time {
 		if f.fleeing && b.ctx.now.Before(f.keep) {
 			sooner(f.keep)
 		}
+		if _, until := f.object.Slowed(b.ctx); !until.IsZero() {
+			sooner(until)
+		}
 		for key, attack := range f.attacks {
 			// A free weapon begins a blow when its target comes into
 			// reach. One who stands to shoot does so from there, and one
@@ -1019,6 +1028,9 @@ func (b *battle) strike(attacker *fighter, key string) {
 	delete(attacker.blows, key)
 	attacker.landed[key] = act
 	attacker.moved = 0
+	if attack.Thrown {
+		maps.DeleteFunc(attacker.held, func(_ string, item *structs.Object) bool { return item == attack.Weapon.Item })
+	}
 	if r.OutOfReach {
 		fmt.Fprintf(b.out, "%7.1fs  %s's %s falls short of %s at %.2f m\n", b.result.Duration.Seconds(), attacker.Name, key, defender.Name, distance)
 		return
@@ -1036,6 +1048,15 @@ func (b *battle) strike(attacker *fighter, key string) {
 	if r.StoppedBy != "" {
 		b.result.StoppedBy[r.StoppedBy]++
 		fmt.Fprintf(b.out, " -> stopped by %s\n", r.StoppedBy)
+		return
+	}
+	if attack.Hold.Effect != "" {
+		if r.Held > 0 {
+			b.result.Landed++
+			fmt.Fprintf(b.out, " -> holds %s at %.2f\n", defender.Name, r.Held)
+		} else {
+			fmt.Fprintf(b.out, " -> takes no hold on %s\n", defender.Name)
+		}
 		return
 	}
 	b.land(defender, r)

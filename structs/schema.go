@@ -889,6 +889,7 @@ func (bodyPartState *BodyPartState) UnmarshalPlain(tn int, b []byte) (n int, err
 type Effect struct {
     ConfigID string
     ExpiresAt uint64
+    Strength float32
 }
 
 // Reserved Ids - Effect
@@ -903,6 +904,7 @@ func (effect *Effect) Size() int {
 func (effect *Effect) size(id uint16) (s int) {
     s += bstd.SizeString(effect.ConfigID) + 2
     s += bstd.SizeUint64() + 2
+    s += bstd.SizeFloat32() + 2
 
     if id > 255 {
         s += 5
@@ -916,6 +918,7 @@ func (effect *Effect) size(id uint16) (s int) {
 func (effect *Effect) SizePlain() (s int) {
     s += bstd.SizeString(effect.ConfigID)
     s += bstd.SizeUint64()
+    s += bstd.SizeFloat32()
     return
 }
 
@@ -931,6 +934,8 @@ func (effect *Effect) marshal(tn int, b []byte, id uint16) (n int) {
     n = bstd.MarshalString(n, b, effect.ConfigID)
     n = bgenimpl.MarshalTag(n, b, bgenimpl.Fixed64, 2)
     n = bstd.MarshalUint64(n, b, effect.ExpiresAt)
+    n = bgenimpl.MarshalTag(n, b, bgenimpl.Fixed32, 3)
+    n = bstd.MarshalFloat32(n, b, effect.Strength)
 
     n += 2
     b[n-2] = 1
@@ -943,6 +948,7 @@ func (effect *Effect) MarshalPlain(tn int, b []byte) (n int) {
     n = tn
     n = bstd.MarshalString(n, b, effect.ConfigID)
     n = bstd.MarshalUint64(n, b, effect.ExpiresAt)
+    n = bstd.MarshalFloat32(n, b, effect.Strength)
     return n
 }
 
@@ -983,6 +989,17 @@ func (effect *Effect) unmarshal(tn int, b []byte, r []uint16, id uint16) (n int,
             return
         }
     }
+    if n, ok, err = bgenimpl.HandleCompatibility(n, b, effectRIds, 3); err != nil {
+        if err == bgenimpl.ErrEof {
+            return n, nil
+        }
+        return
+    }
+    if ok {
+        if n, effect.Strength, err = bstd.UnmarshalFloat32(n, b); err != nil {
+            return
+        }
+    }
     n += 2
     return
 }
@@ -994,6 +1011,9 @@ func (effect *Effect) UnmarshalPlain(tn int, b []byte) (n int, err error) {
         return
     }
     if n, effect.ExpiresAt, err = bstd.UnmarshalUint64(n, b); err != nil {
+        return
+    }
+    if n, effect.Strength, err = bstd.UnmarshalFloat32(n, b); err != nil {
         return
     }
     return

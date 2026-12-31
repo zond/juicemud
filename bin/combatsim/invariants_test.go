@@ -245,6 +245,19 @@ func TestOurOwnRules(t *testing.T) {
 		{"skill can beat numbers", goal, "many: one, 5 better, against two", "many: one against two", 0.3, aWins},
 		{"an opening after a parry shortens the fight", goal, "parry and dodge, equal, a parry opens nobody", "parry and dodge, equal", 1.5, seconds},
 		{"footwork gets the short weapon in", goal, "A dagger, 5 better footwork, B sword", "A dagger, B sword", 0.2, aWins},
+		{"a net keeps one who flees from getting away", goal, "flee: from a sword", "flee: from a sword and a net", 0.1, escapes},
+	})
+}
+
+// TestANetHelpsAgainstOneWhoStays checks that a net thrown once is worth
+// the hand it takes in a duel. It is worth a few points, so these fights
+// are run more often than the others: over fewer, a net that did nothing
+// would pass half the time.
+func TestANetHelpsAgainstOneWhoStays(t *testing.T) {
+	r := newResults(t)
+	r.fights = 8000
+	r.check([]ordering{
+		{"a net helps against one who stays", "the design", "hands: sword and net against sword", "hands: sword and fist against sword", 0.015, aWins},
 	})
 }
 

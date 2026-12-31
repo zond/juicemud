@@ -73,7 +73,7 @@ var effortPenalty = 10.0
 // loads are how much work the test weapons and armours are to fight with,
 // where 1 is as much again as fighting with nothing. They are placeholders.
 var loads = map[string]float64{
-	"dagger": 0.1, "sword": 0.25, "bastard": 0.25, "spear": 0.3, "short spear": 0.25, "greatsword": 0.5, "shield": 0.4, "bow": 0.2,
+	"dagger": 0.1, "sword": 0.25, "bastard": 0.25, "spear": 0.3, "short spear": 0.25, "greatsword": 0.5, "shield": 0.4, "bow": 0.2, "net": 0.1,
 	"leather": 0.2, "mail": 0.7, "platemail": 1,
 }
 
@@ -123,6 +123,18 @@ func weaponTypes() map[string]structs.WeaponConfig {
 	bow.DefencePenalty = map[string]float64{structs.ParryPhase: 15, structs.DodgePhase: 5, structs.BlockPhase: 5}
 	bow.Pace = 5.25
 	bow.MovePenalty, bow.Missile = 5, true
+	// The net is thrown from a few steps off and holds for ten seconds.
+	// It hurts nobody and can only be dodged. It is thrown once: the
+	// hand is then empty.
+	net := &structs.Attack{
+		Skills:   map[string]bool{"throwing": true},
+		Hold:     structs.Hold{Effect: structs.Held, Time: 10},
+		Distance: 3, Inner: 3, Outer: 3,
+		Speed:    map[string]bool{"speed": true},
+		Handling: 10,
+		Missile:  true,
+		Thrown:   true,
+	}
 	great := sword()
 	great.Damage = map[string]float64{"slashing": swordDamage * 1.5}
 	great.CriticalDamage = map[string]float64{"slashing": swordCritical * 1.5}
@@ -146,6 +158,7 @@ func weaponTypes() map[string]structs.WeaponConfig {
 		"slow dagger":         {LamePenalty: lamePenalty * 1.5, Load: loads["dagger"], Pace: sword().Pace, Default: "attack", Attacks: worn(dagger()), Parry: short, ConditionPenalty: 10},
 		"bow":                 {LamePenalty: lamePenalty / 2, Load: loads["bow"], Pace: bow.Pace, Default: "attack", Attacks: worn(bow), ConditionPenalty: 10, Hands: 2, HandPenalty: 10},
 		"shield":              {LamePenalty: lamePenalty, Load: loads["shield"], Pace: 3, Default: "attack", Attacks: worn(bash), Parry: wide, Block: structs.Defence{Skills: map[string]bool{"block": true}}, ConditionPenalty: 10},
+		"net":                 {Load: loads["net"], Pace: 4, Default: "attack", Attacks: map[string]structs.Attack{"attack": *net}},
 	}
 }
 
@@ -310,6 +323,14 @@ func shield(s *side) {
 }
 
 func drawn(s *side) { s.Drawn = true }
+
+// netted gives a side a net in the left hand beside what is in the right,
+// and the skill to throw it at their sword level.
+func netted(s *side) {
+	s.Holds, s.Skills = maps.Clone(s.Holds), maps.Clone(s.Skills)
+	s.Holds["leftHand"], s.Skills["throwing"] = "net", s.Skills["sword"]
+	s.EveryPart = true
+}
 
 func with(s side, change func(*side)) side {
 	change(&s)
@@ -476,6 +497,7 @@ func scenarios() []scenario {
 		scenario{Name: "hands: both fists, 10 better at it, against one fist", A: p("A", 10, holding("", ""), everyPart, wielding(10)), B: p("B", 10, holding("", ""))},
 		scenario{Name: "hands: sword and fist against sword", A: p("A", 10, holding("", "sword"), everyPart), B: p("B", 10, holding("", "sword"))},
 		scenario{Name: "hands: sword and fist, 10 better at it, against sword", A: p("A", 10, holding("", "sword"), everyPart, wielding(10)), B: p("B", 10, holding("", "sword"))},
+		scenario{Name: "hands: sword and net against sword", A: p("A", 10, netted), B: p("B", 10, holding("", "sword"))},
 		scenario{Name: "hands: fist against sword", A: p("A", 10, holding("", "")), B: p("B", 10, holding("", "sword"))},
 		scenario{Name: "hands: both fists against sword", A: p("A", 10, holding("", ""), everyPart), B: p("B", 10, holding("", "sword"))},
 		scenario{Name: "hands: fist 5 better unarmed against sword", A: p("A", 10, holding("", ""), unarmed(5)), B: p("B", 10, holding("", "sword"))},
@@ -605,6 +627,8 @@ func scenarios() []scenario {
 		scenario{Name: "flee: from a dagger", A: p("A", 10, fleeAt(1)), B: p("B", 10, holding("", "dagger"))},
 		scenario{Name: "flee: from a spear", A: p("A", 10, fleeAt(1)), B: p("B", 10, spearman)},
 		scenario{Name: "flee: from a spear, from arm's length", A: p("A", 10, fleeAt(1)), B: p("B", 10, spearman), Start: 0.4},
+		scenario{Name: "flee: from a sword and a net", A: p("A", 10, fleeAt(1)), B: p("B", 10, netted)},
+		scenario{Name: "flee: from two with a sword and a net", A: p("A", 10, fleeAt(1)), B: p("B", 10, netted), Abreast: 2},
 		scenario{Name: "flee: from two swords", A: p("A", 10, fleeAt(1)), B: p("B", 10), Abreast: 2},
 		scenario{Name: "flee: from three swords", A: p("A", 10, fleeAt(1)), B: p("B", 10), Abreast: 3},
 		scenario{Name: "flee: from three swords, 5 better footwork", A: p("A", 10, fleeAt(1), footwork(5)), B: p("B", 10), Abreast: 3},

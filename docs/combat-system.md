@@ -350,16 +350,17 @@ Working out a fighter's movement rolls how they move from now on:
 
 A body moves on the parts that carry it. A person's feet do. One whose
 carrying parts are all disabled or gone cannot move, and neither can
-one who is unconscious, or a body type with no such part: a crate, a
-plant. One who cannot move stands where they are, rolls no footwork and
+one who is unconscious, one [held](#holds) so fast that no speed is
+left, or a body type with no such part: a crate, a plant. One who cannot move stands where they are, rolls no footwork and
 cannot flee. Whoever fights them picks the distance. Until the last
 foot is lost, each lost foot only costs levels, see
 [hurt legs](#hurt-legs).
 
 A fighter's movement is worked out again when its time is up, when what
 they want changes, when the reach of the weapon they are up against
-changes, when they can no longer move or can again, and when the one
-they move for was set moving anew.
+changes, when they can no longer move or can again, when a
+[hold](#holds) on them starts, changes or ends, and when the one they
+move for was set moving anew.
 Nothing else touches it: a blow that lands moves nobody.
 
 Speed is one server setting: the skills rolled for it, `running` unless a
@@ -485,7 +486,13 @@ each can be used alone:
   the defender's roll in each [phase](#phases): for an arrow much off the
   parry, and some off the dodge and the block.
 
-Ammunition, a thrown weapon leaving the hand and shooting into another
+A missile can also be the weapon itself, *thrown*: a net, bolas, a
+javelin. Such an attack is made once. Whether it lands or not, the item
+is then out of the hand, and the hand is free for what it can do
+empty. The engine does not keep what is in a hand, so whoever runs the
+fight takes the item out of it when the blow has been resolved.
+
+Ammunition, where a thrown weapon ends up and shooting into another
 room are for scripts and the server wiring, and not built.
 
 ### Phases
@@ -659,6 +666,58 @@ a share of 0.9. A master leaves
 most blows nearly untouched, so most of their hits on a novice are critical.
 Everything a defence or a layer of armour takes off the force lowers the
 share, so armour protects against critical hits on the parts it covers.
+
+### Holds
+
+An attack can hold whoever it lands on instead of hurting them: a
+thrown net, bolas, a grip. It names an effect type, a time, and the
+skills that ward it off.
+
+- It is not parried or blocked, and armour does nothing against it.
+  The defender *wards* it off with the skills the attack names, for a
+  grip their own wrestling. That is a parry made with the body instead
+  of a weapon: it is rolled where the parry would be and opens the
+  holder as a parry does, unless the hold was a missile. It recovers
+  as its skills recharge, and no weapon in the hand and no hurt hand
+  makes it better or worse. [Effort](#effort) lowers it like every
+  defence, and so do a blow from behind, a stance, and being open.
+  A hold that names no such skills, like a net, has no such roll.
+- It is then dodged as any attack.
+- It lands on no body part, so nothing is aimed or protected, and any
+  damage written on it is not done.
+- The share of the force left after the defences is the *strength* of
+  the hold, above 0 and at most 1. The defender gets the effect for
+  the time, at that strength. A hold for no time, or of an effect type
+  that does not exist, takes no hold.
+- Each weapon of each holder has its own hold on the defender, stored
+  under the effect type, the holder and the item or body part. Taking
+  it again replaces it: a grip is as firm as it was last taken.
+- Effects of one effect type do not add up, whoever put them there.
+  The strongest counts while it lasts, and then the next: one in a net
+  who is also gripped for a moment is back in the net when the grip is
+  gone. Effects of different types do add up, and each that slows
+  takes its share off what the others leave.
+- The holder is not held.
+
+An effect type says what share of their speed one loses at full
+strength, and which skills change by how many levels. Both go by the
+strength: a hold at half strength takes half of each. The built-in
+type `held` takes all the speed, and 6 levels from footwork and from
+dodge, which is what a body [with no working foot](#hurt-legs) loses.
+It is built in: a server that has no effect type of that name gets
+this one, and one that has uses its own. One who is held therefore
+also defends worse, against everybody. No effect is read as stronger
+than 1, and none takes more than all of the speed. A type may be
+written to take more than all of it at full strength: with 2 it holds
+in place from half strength up.
+
+One with no speed left [cannot move](#distance), like one with no foot
+to stand on, until an effect ends. They can still be fought, and still
+fight whoever is in reach.
+
+Not built: a hold that also hurts (a joint lock), a hand that chooses
+between striking and holding, and breaking free as an action of its
+own. A hand that holds somebody can still strike with the same hand.
 
 ### Timing
 
@@ -1268,7 +1327,7 @@ There are no built-in typed commands for combat. The repository will ship
 
 ### Configs
 
-Body types, damage types, weapon types and armour types are stored with the
+Body types, damage types, weapon types, armour types and effect types are stored with the
 server. Each has a `get`, a `set` and a list function, following
 `getSkillConfig` and `setSkillConfig`.
 
@@ -1343,7 +1402,7 @@ unconscious fighter protects nothing.
 
 Each of these gets its own short design round when its turn comes:
 changing weapons in a fight, chasing someone who has got away, effects
-that do more than change skills, cover, grappling, guarding
+that do more than change skills and speed, cover, grappling beyond a [hold](#holds), guarding
 and terrain.
 
 Changing weapons has a direction already: a fighter drops or stows what
@@ -1451,6 +1510,7 @@ line on what its simulation showed and what changed because of it, under
 | 55 | A blow from the side or behind is harder to parry, dodge and block: up to the behind penalty, 3 levels | How much worse does one against several do? Does fleeing from several get harder? | accepted |
 | 56 | Getting away by one rule: nobody wins more than a stride in a struggle, one who flees rolls footwork like anybody and has one way to go in reach and out of it | Does any fight without an archer or a runner change? Is the bow that backs away worse off? | accepted |
 | 57 | The simulation no longer looks at every event whether one who flees is out of reach: the look the engine asked for says when | How many more get away? Does anything but fleeing change? | accepted |
+| 58 | An attack that holds: warded off and dodged, slowing by how well it landed. A thrown net as the test | Does a net stop one who flees? Is it worth a hand in a duel? Does any fight without one change? | built |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -1489,8 +1549,9 @@ line on what its simulation showed and what changed because of it, under
   far the attacker has moved and how far round the defender it comes
   from.
 - Skill modifiers are in `structs/structs.go`. An object can store
-  temporary effects. The only one the engine adds is the mark after a
-  parried blow, and no effect type is built in.
+  temporary effects. The engine adds the mark after a parried blow and
+  the effect of a [hold](#holds), and one effect type is built in,
+  `held`.
 - Aiming and protecting are in `structs/attack.go` as `Focus`. An object
   can store the parts it aims at and protects, and how hard, but nothing in
   the server sets them yet.
@@ -3868,3 +3929,25 @@ The review before the step was accepted found no fault in it. It found
 two in the engine, put right with it: a critical share of 1 could give
 an infinitely critical hit, and a blow that fell short trained its
 skills by the wrong amount while anything raised or lowered them.
+
+### Step 58: attacks that hold
+
+The test weapon is a thrown net: best from 3 m and usable 3 m either
+way, holding for 10 seconds, with no skills to ward it off. It is
+thrown once, and the hand then fights on as a fist. All its numbers
+are placeholders. 2,000 fights each.
+
+- All 239 rows without a net are the same to the last digit.
+- One who flees from a sword gets away 56.5% of the time, and from a
+  sword and a net 39.8%. From two who each have both, 5.0%, where two
+  plain swords let 13.0% go.
+- Sword and net beat a sword 53.9% of the time, where sword and fist
+  win 50.9%.
+- Of the 2,000 nets thrown at one who flees from one, 46% took hold,
+  41% were dodged and 13% fell short.
+- A net that takes hold has a strength of 0.63 in the middle, and
+  between 0.15 and 0.92 eight times in ten. A usual one leaves a third
+  of the speed. None of the 918 that took hold left no speed at all:
+  the strongest had a strength of 0.9995. So a thrown net slows, and
+  [cannot move](#distance) never came of one.
+- 0.1% of the duels have no result.

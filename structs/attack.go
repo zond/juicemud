@@ -2,6 +2,7 @@ package structs
 
 import (
 	"cmp"
+	"maps"
 	"math"
 	"math/rand/v2"
 	"slices"
@@ -105,6 +106,39 @@ type Attack struct {
 	// with the pace of the weapon, see WeaponConfig.Pace. An attack with
 	// none is made again at once.
 	Pace SkillDuration
+	// Hold makes the attack one that holds instead of hurting, see Hold.
+	Hold Hold
+	// Thrown says the weapon itself is what flies, as a net, bolas or a
+	// javelin, and not something that leaves it, as the arrow of a bow.
+	// The engine does not keep
+	// what is in a hand, see Object.Kit: when a blow with such an attack
+	// has been resolved, whether it fell short, was stopped or landed,
+	// the caller must take the item out of the hand it was in.
+	Thrown bool
+}
+
+// Hold is what an attack does that holds whoever it lands on instead of
+// hurting them: a net, bolas, a grip. Such an attack is not parried or
+// blocked and armour does nothing against it. It is dodged, and warded
+// off with the skills it names. It lands on no body part, so nothing is
+// aimed or protected, and none of its written damage is done.
+type Hold struct {
+	// Effect names the effect type the defender gets, see
+	// ServerConfig.GetEffect. Without one the attack does not hold. With
+	// one that is not known the attack is still one that holds, and
+	// never takes hold.
+	Effect string
+	// Time is how long the effect lasts. A hold for no time never takes
+	// hold.
+	Time SkillDuration
+	// Ward is the skills the defender wards the hold off with: a parry
+	// made with the body instead of a weapon. It is rolled where the
+	// parry would be and counts as one, so it opens the holder as a
+	// parry does. It recovers as its skills recharge, and no weapon in
+	// the hand and no hurt hand makes it better or worse. Effort lowers
+	// it like every defence. Without any the hold can only be dodged,
+	// as a thrown net.
+	Ward map[string]bool
 }
 
 // Defence is one way a defender takes force out of an attack.
@@ -466,7 +500,8 @@ type AttackResult struct {
 	// Force is the attack roll.
 	Force float64
 	// Removed is how much of the force each phase took, by phase name. A
-	// phase that was skipped or never reached has no entry.
+	// phase that was skipped or never reached has no entry. What the
+	// warding off of a hold took, see Hold.Ward, is under ParryPhase.
 	Removed map[string]float64
 	// StoppedBy is the phase that left nothing of the force, or empty if the
 	// attack got through.
@@ -485,6 +520,11 @@ type AttackResult struct {
 	// Bleeding is the health per second the wound it opened drains at
 	// first. 0 if it opened none.
 	Bleeding float64
+	// Held is the strength of the hold the attack took on the defender,
+	// see Hold: the share of its force that was left. 0 if it took none,
+	// which is also so when the hold is for no time or names an effect
+	// type nobody knows.
+	Held float64
 	// OutOfReach is whether the blow fell short: the target was too far
 	// away when it landed. Then nothing else is set.
 	OutOfReach bool
@@ -690,16 +730,83 @@ func DefaultSpeed() Speed {
 // Speed rolls how fast the object moves right now, in metres per second.
 // effort is rolled too, and what it costs comes off the speed roll:
 // hurrying is work. The caller says for how long, see Action.work: the
-// roll cannot know. It does not say whether the object can move at all,
-// see Object.Mobile.
+// roll cannot know. Effects that slow the object take their share off
+// it, see Object.Slowed. It does not say whether the object can move at
+// all, see Object.Mobile.
 // Caller must hold write access to the object. rng must not be nil.
 func (o *Object) Speed(ctx Context, targetID string, effort Requirement, rng *rand.Rand) float64 {
+	left, _ := o.Slowed(ctx)
 	speed := ctx.ServerConfig().GetSpeed()
 	score := -effort.cost(ctx, o, targetID, rng)
 	if speed.HasChallenge() {
 		score += speed.Check(ctx, o, targetID, rng)
 	}
-	return cmp.Or(speed.Pace, DefaultSpeed().Pace) * stretch(score, ctx.ServerConfig().GetCombatRules().Stretch)
+	return cmp.Or(speed.Pace, DefaultSpeed().Pace) * stretch(score, ctx.ServerConfig().GetCombatRules().Stretch) * left
+}
+
+// Slowed is the share of its speed the effects on the object leave it
+// right now, see EffectConfig.Slows: 1 with none that slows it, and 0
+// for one held in place, who is not Mobile. Each effect type takes its
+// share off what the others leave. until is the first time an effect
+// that slows it ends, and no time if none does: whoever moves the
+// object works its movement out anew then, see Plane.Move.
+func (o *Object) Slowed(ctx Context) (left float64, until time.Time) {
+	if len(o.Unsafe.Effects) == 0 {
+		return 1, time.Time{}
+	}
+	left = 1
+	strongest := o.strongest(ctx)
+	// In sorted order: the last digit of a product depends on the
+	// order, and a caller compares what it gets with what it got.
+	for _, configID := range slices.Sorted(maps.Keys(strongest)) {
+		cfg, _ := ctx.ServerConfig().GetEffect(configID)
+		left *= 1 - max(0, min(1, cfg.Slows*strongest[configID]))
+	}
+	now, first := Stamp(ctx.Now()).Uint64(), uint64(0)
+	for _, effect := range o.Unsafe.Effects {
+		cfg, _ := ctx.ServerConfig().GetEffect(effect.ConfigID)
+		if effect.over(now) || cfg.Slows <= 0 || effect.Strength <= 0 || effect.ExpiresAt == 0 {
+			continue
+		}
+		if first == 0 || effect.ExpiresAt < first {
+			first = effect.ExpiresAt
+		}
+	}
+	if first != 0 {
+		until = Timestamp(first).Time()
+	}
+	return left, until
+}
+
+// strongest is the strength of each effect type that is on the object
+// right now. Effects of one type do not add up, whoever put them there:
+// one held by two is held as fast as the firmer of them holds, and when
+// that one lets go, as fast as the other. No strength is read as above
+// 1, however it was stored: everything that goes by the strength of an
+// effect reads it here.
+func (o *Object) strongest(ctx Context) map[string]float64 {
+	if len(o.Unsafe.Effects) == 0 {
+		return nil
+	}
+	now := Stamp(ctx.Now()).Uint64()
+	result := map[string]float64{}
+	for _, effect := range o.Unsafe.Effects {
+		if effect.ConfigID != "" && !effect.over(now) {
+			result[effect.ConfigID] = max(result[effect.ConfigID], min(1, float64(effect.Strength)))
+		}
+	}
+	return result
+}
+
+// forget removes the effects on the object that have run out by now.
+// It is done whenever its skills are read and whenever a hold is put on
+// it, so that what never rolls a skill does not gather every hold that
+// was ever on it.
+func (o *Object) forget(now uint64) {
+	if len(o.Unsafe.Effects) == 0 {
+		return
+	}
+	maps.DeleteFunc(o.Unsafe.Effects, func(_ string, effect Effect) bool { return effect.over(now) })
 }
 
 // hair is how far apart, in metres, two distances can be and still be
@@ -917,6 +1024,9 @@ func (a *Attack) severity(share float64) float64 {
 // is unconscious, or dead by the time the blow lands, has only its dodge
 // bonus and its armour, worn badly. Items named
 // as Gear lose condition, and a broken one does nothing.
+// An attack that holds, see Hold, is worn down by the warding off it
+// names and by dodge only, and what is left of its force is how
+// strongly it holds the defender: nothing is hit and nothing damaged.
 // blow is the blow that lands now, as Attack.Begin started it. The
 // attacker paid for it there. Warding it off is as much work for the
 // defender, said from now on like all work, see Attack.Begin.
@@ -954,6 +1064,12 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 	cfg, hasBody := defender.bodyConfig(act)
 	aim := a.Aim.on(defender, cfg)
 	defences.Protect = defences.Protect.on(defender, cfg)
+	holds := a.Hold.Effect != ""
+	if holds {
+		// A hold lands on no part: aiming and protecting can change
+		// nothing, and are not tried.
+		aim, defences.Protect = Focus{}, Focus{}
+	}
 	// One who bled to death before the blow landed, which settling the
 	// body has just found, stops no more of it than one who is out.
 	awake := !defender.Unconscious(act) && !defender.Dead()
@@ -966,15 +1082,22 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 	type phase struct {
 		name string
 		Defence
+		// bodily says the defence is made with the body and not with
+		// something held: it is worse while the fighter is open, see
+		// Opened.
+		bodily bool
 	}
 	var phases []phase
-	if len(defences.Parry.Skills) > 0 && !defences.Parry.Broken() {
-		phases = append(phases, phase{ParryPhase, defences.Parry})
+	switch {
+	case holds && awake && len(a.Hold.Ward) > 0:
+		phases = append(phases, phase{ParryPhase, Defence{Skills: a.Hold.Ward}, true})
+	case !holds && len(defences.Parry.Skills) > 0 && !defences.Parry.Broken():
+		phases = append(phases, phase{ParryPhase, defences.Parry, false})
 	}
 	// A body that cannot dodge still gets its bonus: a crate is small or large.
-	phases = append(phases, phase{DodgePhase, defences.Dodge})
-	if len(defences.Block.Skills) > 0 && !defences.Block.Broken() {
-		phases = append(phases, phase{BlockPhase, defences.Block})
+	phases = append(phases, phase{DodgePhase, defences.Dodge, true})
+	if !holds && len(defences.Block.Skills) > 0 && !defences.Block.Broken() {
+		phases = append(phases, phase{BlockPhase, defences.Block, false})
 	}
 	// Defending against one blow is one effort, however many defences it
 	// takes. It is set below, with the defender's other rolls.
@@ -983,7 +1106,7 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 	level := func(p phase) float64 {
 		overworked += p.Overwork
 		open := 0.0
-		if p.name == DodgePhase && awake {
+		if p.bodily && awake {
 			open = defender.opening(act, Opened)
 		}
 		// A body that does nothing to stop the blow is as hard to hit
@@ -1038,7 +1161,11 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 		}
 	}
 
-	if hasBody && left > 0 {
+	switch {
+	case left <= 0:
+	case holds:
+		result.Held = a.hold(act, attacker, defender, left/result.Force)
+	case hasBody:
 		if result.Part = defender.hitPart(cfg, shifts, rng); result.Part != "" {
 			a.land(act, attacker, defender, cfg, defences.Armour[result.Part], awake, left, &result, rng)
 		}
@@ -1060,22 +1187,60 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 	return result
 }
 
+// hold puts the attack's hold on the defender at a strength, and
+// returns the strength it took at: 0 for a hold that lasts no time or
+// names an effect type nobody knows. Each weapon of each holder has a
+// hold of its own on the defender, and landing again changes that one:
+// a grip is as firm as it was last taken, not as it once was. What
+// several holds do together is for Object.strongest.
+func (a *Attack) hold(ctx Context, attacker, defender *Object, strength float64) float64 {
+	if _, known := ctx.ServerConfig().GetEffect(a.Hold.Effect); !known || a.Hold.Time <= 0 {
+		return 0
+	}
+	id := a.Hold.Effect + "/" + attacker.Unsafe.ID
+	switch {
+	case a.Weapon.Item != nil:
+		id += "/" + a.Weapon.Item.Unsafe.ID
+	case a.Weapon.Part != "":
+		id += "/" + a.Weapon.Part
+	}
+	defender.forget(Stamp(ctx.Now()).Uint64())
+	effect := Effect{ConfigID: a.Hold.Effect, ExpiresAt: Stamp(ctx.Now().Add(a.Hold.Time.Duration())).Uint64()}
+	return defender.affect(id, effect, strength)
+}
+
 // Opened is the ID of the effect on a fighter whose blow was parried, and
 // on the weapon they struck with. A natural weapon is marked on the
 // fighter, under Opened, a slash and its part. It has no effect type: it
 // only marks the time, and CombatRules.Opening says what it costs.
 const Opened = "opened"
 
-// open sets a mark on the object as open until the given time. A mark
-// already there that lasts longer is kept: openings do not add up.
-func (o *Object) open(mark string, until uint64) {
-	if o.Unsafe.Effects[mark].ExpiresAt >= until {
-		return
-	}
+// over says the effect has run out by now.
+func (e Effect) over(now uint64) bool {
+	return e.ExpiresAt != 0 && e.ExpiresAt <= now
+}
+
+// affect puts an effect on the object under id at a strength, in place
+// of whatever was there under that id, and returns the strength it has:
+// what was asked for, kept between nothing and all of what its type
+// does. Everything in the engine that puts an effect on an object does
+// it here, so that none is stored stronger than that.
+func (o *Object) affect(id string, effect Effect, strength float64) float64 {
+	strength = max(0, min(1, strength))
+	effect.Strength = float32(strength)
 	if o.Unsafe.Effects == nil {
 		o.Unsafe.Effects = map[string]Effect{}
 	}
-	o.Unsafe.Effects[mark] = Effect{ExpiresAt: until}
+	o.Unsafe.Effects[id] = effect
+	return strength
+}
+
+// open sets a mark on the object as open until the given time. A mark
+// already there that lasts longer is kept: openings do not add up.
+func (o *Object) open(mark string, until uint64) {
+	if o.Unsafe.Effects[mark].ExpiresAt < until {
+		o.affect(mark, Effect{ExpiresAt: until}, 1)
+	}
 }
 
 // opening is how many levels the object loses to the parry a mark is of.
