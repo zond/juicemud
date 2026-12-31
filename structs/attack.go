@@ -380,6 +380,12 @@ type Defences struct {
 	Protect Focus
 	// Armour is the layers worn on each body part, outermost first.
 	Armour map[string][]Armour
+	// Side is how far round the defender the blow comes from, in radians
+	// from straight in front of them, and 0 for one who faces no way.
+	// From the side or behind it is harder to parry, dodge and block,
+	// see CombatRules.BehindPenalty. Whoever runs the fight sets it for
+	// each blow, see Side.
+	Side float64
 }
 
 // Armour is one layer of protection on a body part.
@@ -618,6 +624,24 @@ type Footing struct {
 // at distance.
 func (f Footing) pressed(distance float64) bool {
 	return f.Reach > 0 && distance <= f.Reach
+}
+
+// beyond is the nearest distance that is out of a reach: at the edge
+// of a reach one is still in it, so it is the first distance that is
+// not taken for the edge, see Within.
+func beyond(reach float64) float64 {
+	return reach + 2*hair
+}
+
+// edge is the distance at which movement must be looked at again for
+// the reach, with the opponent now at distance. One who flees turns to
+// run as they get out of the reach, see Turned, so from inside it is
+// looked at beyond the reach.
+func (f Footing) edge(distance float64) float64 {
+	if f.Flees && f.pressed(distance) {
+		return beyond(f.Reach)
+	}
+	return f.Reach
 }
 
 // Turned says one who flees has turned their back to run, with the
@@ -940,13 +964,20 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 	// Defending against one blow is one effort, however many defences it
 	// takes. It is set below, with the defender's other rolls.
 	tired, overworked := 0.0, 0.0
+	behind := rules.BehindPenalty * (1 - math.Cos(defences.Side)) / 2
 	level := func(p phase) float64 {
 		overworked += p.Overwork
 		open := 0.0
 		if p.name == DodgePhase && awake {
 			open = defender.opening(act, Opened)
 		}
-		return p.Bonus + modifier(defences.Stance.defence(p.name), guard) - protectCost - rules.DefencePenalty - a.DefencePenalty[p.name] - p.penalty(act, defender) - tired - open + defender.effectiveSkills(act, p.Skills, p.Recovery)
+		// A body that does nothing to stop the blow is as hard to hit
+		// from anywhere.
+		flanked := 0.0
+		if len(p.Skills) > 0 {
+			flanked = behind
+		}
+		return p.Bonus + modifier(defences.Stance.defence(p.name), guard) - protectCost - rules.DefencePenalty - a.DefencePenalty[p.name] - p.penalty(act, defender) - tired - open - flanked + defender.effectiveSkills(act, p.Skills, p.Recovery)
 	}
 
 	// Later phases are levelled only when reached: a level that is not

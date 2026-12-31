@@ -177,6 +177,13 @@ type CombatRules struct {
 	// A parry is a redirection, so this belongs to the parry alone.
 	Opening float64
 
+	// BehindPenalty is how many levels a fighter's parry, dodge and block
+	// lose to a blow from straight behind them, see Defences.Side. It
+	// grows smoothly from nothing in front: a blow from the side loses
+	// them half of it. This is what makes it worth getting round
+	// somebody, and what being surrounded costs.
+	BehindPenalty float64
+
 	// Recovery is the share of a weapon's pace after which its parry and
 	// block are at full strength again: a weapon comes back to guard
 	// sooner than it strikes again. With 0 they recover at once, unless
@@ -236,7 +243,7 @@ func (r *CombatRules) UnmarshalJSON(data []byte) error {
 
 // DefaultCombatRules returns the combat rules of a server that has set none.
 func DefaultCombatRules() CombatRules {
-	return CombatRules{DefencePenalty: 3, EdgePenalty: 6, Outer: 0.5, Inner: 1.2, ClosingPace: 0.8, BackingPace: 0.7, Opening: 3, Recovery: 2.0 / 3, Stretch: 100, PowerStretch: 40, Step: 1.5, Start: 3}
+	return CombatRules{DefencePenalty: 3, EdgePenalty: 6, Outer: 0.5, Inner: 1.2, ClosingPace: 0.8, BackingPace: 0.7, Opening: 3, BehindPenalty: 3, Recovery: 2.0 / 3, Stretch: 100, PowerStretch: 40, Step: 1.5, Start: 3}
 }
 
 // DefaultBodyConfigs returns the built-in body configurations.

@@ -64,6 +64,9 @@ var aimCost = 0.1
 // opening is CombatRules.Opening for the fights.
 var opening = structs.DefaultCombatRules().Opening
 
+// behind is CombatRules.BehindPenalty for the fights.
+var behind = structs.DefaultCombatRules().BehindPenalty
+
 // effortPenalty is how many levels the worst effort roll costs.
 var effortPenalty = 10.0
 

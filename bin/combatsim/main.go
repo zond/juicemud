@@ -478,7 +478,7 @@ func muster(sc scenario, rng *rand.Rand, out io.Writer) *battle {
 		ctx.config.SetStance(name, stance)
 	}
 	rules := structs.DefaultCombatRules()
-	rules.Opening = opening
+	rules.Opening, rules.BehindPenalty = opening, behind
 	if sc.NoOpening {
 		rules.Opening = 0
 	}
@@ -995,6 +995,14 @@ func (b *battle) strike(attacker *fighter, key string) {
 	// What a fighter parries with depends on which of their weapons is
 	// open at this moment, so it is worked out as the blow lands.
 	_, defender.defences = defender.object.Kit(b.ctx, defender.held, defender.worn, nil)
+	id := defender.object.Unsafe.ID
+	var front structs.Point
+	if defender.wish.turned {
+		front = b.plane.Going(b.ctx, id)
+	} else if faced := b.partner(defender); faced != nil {
+		front = b.plane.Way(b.ctx, id, faced.object.Unsafe.ID)
+	}
+	defender.defences.Side = structs.Side(front, b.plane.Way(b.ctx, id, attacker.object.Unsafe.ID))
 	r := attack.Resolve(act, attacker.object, defender.object, defender.defences, attacker.blows[key].Blow, distance, b.rng)
 	delete(attacker.blows, key)
 	attacker.landed[key] = act
@@ -1207,6 +1215,7 @@ func main() {
 	flag.Float64Var(&beyond, "reach", beyond, "Metres beyond its best distance a test weapon other than the shield can strike from. 0 means the reach in the combat rules.")
 	flag.Float64Var(&effortPenalty, "effort", effortPenalty, "Levels the worst effort roll costs an attack or defence.")
 	flag.Float64Var(&aimCost, "aimcost", aimCost, "Levels an even aim roll takes off the attack, per level of aim strength. 0 means nobody can aim.")
+	flag.Float64Var(&behind, "behind", behind, "Levels a fighter's parry, dodge and block lose to a blow from straight behind them.")
 	flag.Float64Var(&opening, "opening", opening, "Levels a parried fighter loses off their dodge and off the parry and block of the parried weapon, for as long as the parried blow took.")
 	only := flag.String("only", "", "Run only the scenarios with this in their name.")
 	flag.Parse()

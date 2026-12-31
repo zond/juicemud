@@ -879,3 +879,129 @@ func TestOneWhoWalksUpToAnOpponentWhoDoesNotMoveForThemIsNotLookedAtAtTheEdgeOfT
 		t.Errorf("one who walks up from 3 m to 1.2 m at 8 m/s is looked at after %v s, want %v", got, want)
 	}
 }
+
+// nearest is how near one who runs at a bearing passes any of those at
+// the ways, counting one they leave behind as passed where they are.
+func nearest(bearing float64, ways []Point) float64 {
+	passed := math.Inf(1)
+	for _, way := range ways {
+		off := math.Abs(math.Remainder(way.bearing()-bearing, 2*math.Pi))
+		passed = min(passed, way.length()*math.Sin(min(off, math.Pi/2)))
+	}
+	return passed
+}
+
+// The way that is taken is one of those that may be: with opponents
+// evenly round, the gap beside the one the fighter moves for leads back
+// towards that one, and the nearest way that does not leads straight at
+// the next. The gap beyond that one is open.
+func TestEscapeTakesNoWayItHasNotLookedDown(t *testing.T) {
+	for _, first := range []float64{2, 2.1, 2.5} {
+		for _, round := range []float64{0, 1, -2.5} {
+			from := toward(round, first)
+			others := []Point{toward(round+math.Pi/2, 2), toward(round+math.Pi, 2), toward(round-math.Pi/2, 2)}
+			got := Escape(from, others)
+			if !near(math.Abs(got), math.Pi/4) {
+				t.Errorf("four evenly round, the first %v m off: the turn is %v, want an eighth either way, between two", first, got)
+			}
+			if passed := nearest(heads(from, others), append(others, from)); passed < math.Sqrt2-1e-9 {
+				t.Errorf("four evenly round, the first %v m off: the fighter passes one at %v m, want no nearer than %v", first, passed, math.Sqrt2)
+			}
+		}
+	}
+	fifth := 2 * math.Pi / 5
+	others := []Point{toward(fifth, 2), toward(2*fifth, 2), toward(3*fifth, 2), toward(4*fifth, 2)}
+	if passed, want := nearest(heads(Point{X: 2}, others), append(others, Point{X: 2})), 2*math.Sin(fifth/2); passed < want-1e-9 {
+		t.Errorf("five evenly round: the fighter passes one at %v m, want no nearer than %v", passed, want)
+	}
+}
+
+// However the opponents stand, the turn is no more than a quarter either
+// way, and no middle of a gap that far round or less, nor either way a
+// quarter round, passes them further off.
+func TestEscapeIsTheBestOfTheWaysThatDoNotLeadBack(t *testing.T) {
+	rng := rand.New(rand.NewPCG(54, 1))
+	for range 5000 {
+		first := toward(rng.Float64()*2*math.Pi, 0.5+rng.Float64()*20)
+		others := make([]Point, rng.IntN(6))
+		for i := range others {
+			others[i] = toward(rng.Float64()*2*math.Pi, 0.5+rng.Float64()*20)
+		}
+		all := append([]Point{first}, others...)
+		got := Escape(first, others)
+		if math.Abs(got) > math.Pi/2+1e-12 {
+			t.Fatalf("from %+v and %+v the turn is %v, want no more than a quarter either way", first, others, got)
+		}
+		away := first.bearing() + math.Pi
+		tries := []float64{away - math.Pi/2, away + math.Pi/2}
+		bearings := make([]float64, len(all))
+		for i, way := range all {
+			bearings[i] = arc(first.bearing(), way.bearing())
+		}
+		slices.Sort(bearings)
+		for i, at := range bearings {
+			next := 2 * math.Pi
+			if i+1 < len(bearings) {
+				next = bearings[i+1]
+			}
+			if middle := (at + next) / 2; math.Abs(middle-math.Pi) <= math.Pi/2 {
+				tries = append(tries, first.bearing()+middle)
+			}
+		}
+		passed := nearest(away+got, all)
+		for _, try := range tries {
+			if better := nearest(try, all); better > passed+1e-9 {
+				t.Fatalf("from %+v and %+v the fighter turns %v and passes one at %v m, though %v round from the first passes none nearer than %v m", first, others, got, passed, try-first.bearing(), better)
+			}
+		}
+	}
+}
+
+// One who backs out of a reach is looked at again when they are out of
+// it, and can turn to run: at the edge itself they are still in it, and
+// would set off backing again.
+func TestOneWhoBacksOutOfAReachIsLookedAtWhenTheyAreOutOfIt(t *testing.T) {
+	const reach, margin = 1.7, 20.0
+	for _, paired := range []bool{false, true} {
+		ctx, runner, chaser, plane := flight(t)
+		plane["h"] = Place{At: Point{X: 1.2}}
+		away := runner.Retreating(ctx, 1.2, reach, margin)
+		var backing *Footing
+		if paired {
+			// A pursuer who wants more room too: nobody struggles.
+			backing = &Footing{Skills: testFootwork, Distance: 5}
+		}
+		look := plane.Move(Act(ctx), runner, chaser, away, backing, fixedRng(t))
+		if got, want := along(t, plane["h"].Velocity), 8*DefaultCombatRules().BackingPace; !near(got, want) {
+			t.Fatalf("paired %v: one who backs off in reach goes at %v m/s, want %v", paired, got, want)
+		}
+		later := newTestContext(ctx.ServerConfig(), look)
+		distance := plane.Distance(later, "h", "chaser")
+		if distance > reach+1e-5 {
+			t.Errorf("paired %v: one who backs out of a reach of %v is looked at again %v m off, want as they get out of it", paired, reach, distance)
+		}
+		away = runner.Retreating(later, distance, reach, margin)
+		if !away.Turned(distance) {
+			t.Fatalf("paired %v: looked at again %v m off, one who backs out of a reach of %v has not turned to run", paired, distance, reach)
+		}
+		if paired {
+			backing = &Footing{Skills: testFootwork, Distance: 5}
+		}
+		plane.Move(Act(later), runner, chaser, away, backing, fixedRng(t))
+		if got := along(t, plane["h"].Velocity); !near(got, 8) {
+			t.Errorf("paired %v: out of the reach the one who flees goes at %v m/s, want the full 8", paired, got)
+		}
+	}
+}
+
+// One who stands a rounding error short of the front is in front. It is
+// the way there that is nothing, not the angle: the same angle far off
+// is a step to take, and that one is the last round.
+func TestFlankTakesAHairsBreadthShortOfTheFrontForTheFront(t *testing.T) {
+	for far, want := range map[float64]float64{2: 0, 100: -2 * math.Pi / 3} {
+		others := []Point{toward(0, far), toward(math.Pi, far)}
+		if got := Flank(Point{X: far}, toward(-1e-7, far), others); math.Abs(got-want) > 1e-6 {
+			t.Errorf("%v m off and 1e-7 short of the front, %v m from it: the turn is %v, want %v", far, far*1e-7, got, want)
+		}
+	}
+}

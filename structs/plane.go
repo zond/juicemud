@@ -86,6 +86,12 @@ func (p Plane) Way(ctx Context, from, to string) Point {
 	return p.At(ctx, to).minus(p.At(ctx, from))
 }
 
+// Going is how the fighter is moving now, in metres a second each way,
+// and no way for one who stands.
+func (p Plane) Going(ctx Context, id string) Point {
+	return p[id].velocity(ctx.Now())
+}
+
 // settle makes now the time a fighter's place is told from, and returns
 // the place.
 func (p Plane) settle(now time.Time, id string) Place {
@@ -114,6 +120,19 @@ func arc(from, to float64) float64 {
 	return math.Mod(math.Mod(to-from, 2*math.Pi)+2*math.Pi, 2*math.Pi)
 }
 
+// Side is the Defences.Side of a blow: how far round from front, the
+// way a fighter faces, the way from them to the attacker is, see
+// Plane.Way. A fighter faces the one they move for, and one who has
+// turned to run the way they go, see Plane.Going. It is from 0 to half
+// a turn, the same to either side, and 0 with no way to tell: for one
+// who faces no way, and with the attacker where the fighter stands.
+func Side(front, from Point) float64 {
+	if front == (Point{}) || from == (Point{}) {
+		return 0
+	}
+	return math.Abs(math.Remainder(from.bearing()-front.bearing(), 2*math.Pi))
+}
+
 // Flank is the Footing.Turn of one of several who move for the same
 // opponent, so that they spread out evenly around them. front is the
 // way from the opponent to the one the opponent moves for, own the way
@@ -130,7 +149,7 @@ func Flank(front, own Point, others []Point) float64 {
 	// whole turn round.
 	round := func(way Point) float64 {
 		at := arc(front.bearing(), way.bearing())
-		if 2*math.Pi-at < hair {
+		if (2*math.Pi-at)*way.length() < hair {
 			return 0
 		}
 		return at
@@ -156,10 +175,11 @@ func Flank(front, own Point, others []Point) float64 {
 // to one side the fighter runs away from the lot, and one far off counts
 // for less than one at arm's length. Of two gaps as good it is the
 // wider, and then the first anticlockwise from the opponent they move
-// for. They never run towards that opponent, though: the turn is no
-// more than a quarter either way, or they would be back inside the
-// reach they just got out of. From one opponent the way is straight
-// away from them, and the turn is 0.
+// for. They never run towards that opponent, though, or they would be
+// back inside the reach they just got out of: a gap whose middle is
+// more than a quarter turn from straight away is not taken, and the
+// way a quarter turn off is, if it is the best there is. From one
+// opponent the way is straight away from them, and the turn is 0.
 func Escape(first Point, others []Point) float64 {
 	type holder struct{ arc, far float64 }
 	holders := []holder{{far: first.length()}}
@@ -167,24 +187,31 @@ func Escape(first Point, others []Point) float64 {
 		holders = append(holders, holder{arc(first.bearing(), other.bearing()), other.length()})
 	}
 	slices.SortFunc(holders, func(a, b holder) int { return cmp.Compare(a.arc, b.arc) })
-	heading, room, width := 0.0, -1.0, 0.0
+	// The two ways a quarter turn from straight away are tried as they
+	// are, and lose to a gap as good.
+	tries := []struct{ heading, gap float64 }{{heading: math.Pi / 2}, {heading: 3 * math.Pi / 2}}
 	for i, h := range holders {
 		gap := 2*math.Pi - h.arc
 		if i+1 < len(holders) {
 			gap = holders[i+1].arc - h.arc
 		}
-		middle := h.arc + gap/2
+		if middle := h.arc + gap/2; math.Abs(middle-math.Pi) <= math.Pi/2 {
+			tries = append(tries, struct{ heading, gap float64 }{middle, gap})
+		}
+	}
+	heading, room, width := 0.0, -1.0, -1.0
+	for _, try := range tries {
 		passed := math.Inf(1)
 		for _, other := range holders {
 			// One a quarter turn or more off the way is left behind.
-			off := min(arc(other.arc, middle), arc(middle, other.arc), math.Pi/2)
+			off := min(arc(other.arc, try.heading), arc(try.heading, other.arc), math.Pi/2)
 			passed = min(passed, other.far*math.Sin(off))
 		}
-		if passed > room || passed == room && gap > width {
-			heading, room, width = middle, passed, gap
+		if passed > room || passed == room && try.gap > width {
+			heading, room, width = try.heading, passed, try.gap
 		}
 	}
-	return max(-math.Pi/2, min(math.Pi/2, heading-math.Pi))
+	return heading - math.Pi
 }
 
 // mover is one of two fighters whose movement is being worked out.
@@ -437,7 +464,7 @@ func (p Plane) Move(act *Action, a, b *Object, mine Footing, other *Footing, rng
 	ma, mb := seat(a, b, mine, 1, axis, distance), seat(b, a, theirs, -1, axis, distance)
 	step := act.ServerConfig().GetCombatRules().Step.Duration()
 	look := now.Add(step)
-	limits := []float64{mine.Distance, theirs.Distance, mine.Reach, theirs.Reach}
+	limits := []float64{mine.Distance, theirs.Distance, mine.edge(distance), theirs.edge(distance)}
 
 	switch {
 	case !paired:
@@ -447,10 +474,8 @@ func (p Plane) Move(act *Action, a, b *Object, mine Footing, other *Footing, rng
 		ma.speed = ma.follow(act, distance, pb.Velocity.dot(axis), rng)
 		ma.stay(act, across(pb.Velocity, axis), rng)
 		limits = []float64{mine.Distance}
-		// The way one who flees goes changes at the edge of the reach,
-		// see Footing.Turned.
 		if mine.Flees {
-			limits = append(limits, mine.Reach)
+			limits = append(limits, mine.edge(distance))
 		}
 	case ma.placed(distance) && mb.placed(distance):
 	case mine.Distance == distance && theirs.Distance == distance:
@@ -538,9 +563,7 @@ func struggle(act *Action, a, b *mover, axis Point, distance float64, now, look 
 	speed := min(math.Abs(winner.speed)*(1-margin)/(2-margin), loser.pace(act, goal < distance, rng))
 	loser.speed = -math.Copysign(1, goal-distance) * loser.away * speed
 	until := crossing(look, now, axis.times(distance), axis.times(a.speed-b.speed), goal)
-	// At the edge of a reach one is still in it: out is the first
-	// distance that is not taken for the edge.
-	if out := max(a.Reach, b.Reach) + 2*hair; goal >= out {
+	if goal >= beyond(max(a.Reach, b.Reach)) {
 		return until, until
 	}
 	return until, look

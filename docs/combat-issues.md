@@ -11,7 +11,7 @@ and simple and logical comes first.
 
 Few of them are decided: an entry says so when it is.
 
-The whole rule system was last reviewed on 2026-12-30, before step 52
+The whole rule system was last reviewed on 2026-12-31, before step 54
 was accepted. What the reviews found and was not fixed at once is
 below, marked (review).
 
@@ -45,16 +45,7 @@ step 52).** A runner who won their way out of reach is to keep going
 to where they won, and only then turn and run. The simulator works out
 a fleer's wish anew at every event, so a blow landing while they are
 past the edge makes them turn early: about 200 times in 500 fights of
-"flee: from a sword". Taking that out moves escapes by 0 to 2 points. It also
-hides the next entry, so the two go together.
-
-**The edge of a reach is not looked at when the two are not a pair
-(review, step 52).** Two who move for each other are looked at again
-when one crosses the edge of a reach. One who moves for somebody who
-does not move for them is not: a runner backing away from a pursuer
-who cannot move keeps backing, at the slower pace, past the edge to
-the end of the step. Whoever runs the fight must add that look, and
-nothing says so.
+"flee: from a sword". Taking that out moves escapes by 0 to 2 points.
 
 **Two skill lists for the same footwork (review, step 52).** A body
 type names retreat skills beside its footwork skills, both `footwork`
@@ -75,12 +66,13 @@ and footwork was rolled up to 20 times in one instant. That version
 let 11 points fewer get away from a sword.
 
 **B42. With several pursuers footwork is still rolled more often than
-once a step (review).** Since step 48 one who flees keeps the pursuer
-they run from until their movement is next due. Against three swords,
-with 5 better footwork, about a third of the footwork rolls still come
-less than a step after the fighter's last, where about one in six do
-against one sword. About half of those are against another opponent
-than the last roll: when
+once a step (review).** Since step 54 one who flees keeps the pursuer
+they run from for a whole step. Against three swords,
+with 5 better footwork, about four in ten of the footwork rolls still
+come less than a step after the fighter's last, where about two in ten
+do against one sword (counted in 300 fights at the review before step
+54 was accepted). About four in ten of those are against another
+opponent than the last roll: when
 the time for one pursuer is up the next one can be another. The rest
 are between the same two, after one won their way out of reach, as
 step 47 has it.
@@ -100,8 +92,19 @@ the move do nothing. Neither gives up. Giving up is a choice for a
 script in a game, so the simulation is left as it is; see also B24 and
 B37.
 
-**B26. One who has turned to run still parries, dodges and blocks at
-full strength.**
+**B26. One who has turned to run still parries, dodges and blocks.**
+Since step 55 they do so up to 3 levels worse against a blow from
+behind, like anybody. Whether a back turned should parry at all is
+open.
+
+**One who moves for nobody cannot be got round (review, step 55).** A
+fighter faces the one they move for, so one who attacks nobody faces
+no way, and no blow at them is lowered by the behind penalty. One
+who is surrounded and stops hitting back then defends up to 3 levels
+better against all but one. In the simulator it is rare, 48 of about
+4,600 blows in "one against three". On a server scripts say who hits
+back, and it would be common. A fighter could keep facing the one they
+last moved for, or the caller could say which way anybody faces.
 
 **The weapon of one who cannot move is in nobody's way (review, step
 50).** Getting inside a spear takes footwork because the spear is in
@@ -507,7 +510,9 @@ To do when the server is wired, which comes last.
 
 **A32. What the caller of the engine must do is not written in one
 place (review).** Not stated anywhere: `Resolve` settles only the
-defender; which weapon sets `Footing.Reach` when the opponent holds
+defender; how far round a blow comes from (`Defences.Side`, which the
+simulator takes from whom the defender moves for, or from the way one
+who has turned to run is going); which weapon sets `Footing.Reach` when the opponent holds
 several (the simulator takes the main attack, and for one who flees
 the furthest one aimed at them). The simulator also decides that an
 archer stands still, which the engine or the design should own. More
@@ -546,7 +551,8 @@ the blow under way.
 **A28. Scripts are not planned to reach stances, effect types or the
 combat rules (review).** The list of configs in the design doc leaves
 them out, though the doc says a wizard can set the rules. The function
-table also has nothing for fleeing, distance, aiming, protecting, a
+table also has nothing for fleeing, placing fighters and saying which
+way they turn, aiming, protecting, a
 second target or adding effects, and the config list no speed
 setting. For getting away see "What scripts do with one who is free to
 go". The speed roll

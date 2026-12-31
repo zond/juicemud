@@ -405,7 +405,8 @@ and with no outer band it reaches anywhere.
 
 The edge penalty, the two default band numbers, the closing pace, the
 backing pace, the defence penalty, the
-[opening after a parry](#phases), the [recovery](#timing) share, the
+[opening after a parry](#phases), the
+[behind penalty](#surrounding), the [recovery](#timing) share, the
 two [stretch](#rolls) numbers, the step and the start distance are the server's
 *combat rules*: a wizard
 can set them, and a server that sets none gets these values.
@@ -445,9 +446,23 @@ Nobody tries to get round an opponent who has turned to
 says which way each fighter wants to get round; the simulation does it
 as told here.
 
-Being surrounded costs nothing yet. A penalty on the defences against
-those one does not face is the next step of the
-[build list](#build-list).
+A fighter faces the one they move for, and one who has turned to
+[run](#fleeing) faces the way they run. A blow from anywhere else comes
+from the side or from behind, and is harder to stop: the parry, dodge
+and block against it lose up to the *behind penalty*, 3 levels for a
+blow from straight behind. The loss grows smoothly from nothing in
+front: a seventh of it an eighth of a turn round, half of it from the
+side, three quarters of it a third of a turn round. So the second of
+two attackers, who stands opposite the first, meets defences 3 levels
+lower, and the second and third of three meet them 2.25 lower. A
+pursuer straight behind one who runs meets them 3 lower, and so does
+an arrow shot after them.
+
+Only what the defender does to stop the blow is lowered. A body's
+dodge bonus with no skills to it is the same from anywhere: one who is
+out, or a crate, is not hit more easily from behind. Whoever runs the
+fight says for each blow how far round it comes from. One who moves
+for nobody faces no way, and no blow at them is lowered.
 
 ### Missiles
 
@@ -518,6 +533,8 @@ For parry, dodge and block the amount is a roll of the defender's skill.
 - Attacks have no recovery time, see [Timing](#timing). Weakening
   attacks made soon after a parry was tried, and let a dagger beat a
   sword 98% of the time.
+- A blow from the side or behind lowers them by up to the
+  [behind penalty](#surrounding).
 - Every one of these rolls is then lowered by the *defence penalty*, 3
   levels. Stopping a blow is harder than striking one. Without the penalty
   a fighter with several defences is almost never hit; see
@@ -1072,7 +1089,8 @@ Between two on opposite sides it is out sideways. With pursuers all
 round it leads through the gap where the nearest one passed is
 furthest off, so one far away counts for less than one at arm's
 length. It never leads towards the pursuer they just backed away
-from.
+from: a quarter turn from straight away is the most they turn, and
+they turn that far when no gap within it is better.
 
 - Inside the reach of the pursuer's weapon, the one fleeing backs away.
   They want to be one *stride* further off, 2 metres for a person. If
@@ -1213,7 +1231,7 @@ are chosen when they are built.
 | What an object is | Body type and full health, weapon type, armour type | The caller |
 | Gear | Hold, let go, put on, take off | The caller |
 | Fighting | Attack (optional part and attack name), stop, take a stance | The caller |
-| Distance | Read how far apart two fighters are | Any two objects, by ID |
+| Distance | Read how far apart two fighters are, put a fighter on the plane | Any two objects, by ID |
 | Bodies | Deal damage, add health, close wounds, restore a part, read a body's state | Any object, by ID |
 | Skills | Roll a set of skills and get the number | Any object, by default the caller |
 
@@ -1299,7 +1317,7 @@ unconscious fighter protects nothing.
 
 Each of these gets its own short design round when its turn comes:
 changing weapons in a fight, chasing someone who has got away, effects
-that do more than change skills, cover, flanking, grappling, guarding
+that do more than change skills, cover, grappling, guarding
 and terrain.
 
 Changing weapons has a direction already: a fighter drops or stows what
@@ -1402,7 +1420,8 @@ line on what its simulation showed and what changed because of it, under
 | 51 | Hurt legs: one list of movement skills for the server and a penalty on each weapon type, both by the share of the carrying parts that is lost | Does a fighter on hurt feet lose more? Do healthy fights stay as they were? | accepted |
 | 52 | No distance at which a body has got away: one who flees out of reach runs on, and scripts say when they are gone | Does anything change in the simulation, which keeps 20 m of its own? | accepted |
 | 53 | Disengaging: one who flees is free to go a margin beyond the reach of every hand weapon aimed at them | Does anything change in the simulation? | accepted |
-| 54 | Fighters stand on a plane: several who fight one spread out around them, and one who flees takes the way that keeps them furthest from all who hold them | Does a duel stay exactly as it was? What changes for one against several? | built |
+| 54 | Fighters stand on a plane: several who fight one spread out around them, and one who flees takes the way that keeps them furthest from all who hold them | Does a duel stay exactly as it was? What changes for one against several? | accepted |
+| 55 | A blow from the side or behind is harder to parry, dodge and block: up to the behind penalty, 3 levels | How much worse does one against several do? Does fleeing from several get harder? | built |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -1439,7 +1458,8 @@ line on what its simulation showed and what changed because of it, under
   The caller also tells each working out of movement how far the
   other's weapon reaches, keeps
   each blow from when it begins until it lands, and tells each blow how
-  far the attacker has moved.
+  far the attacker has moved and how far round the defender it comes
+  from.
 - Skill modifiers are in `structs/structs.go`. An object can store
   temporary effects. The only one the engine adds is the mark after a
   parried blow, and no effect type is built in.
@@ -3708,3 +3728,37 @@ Being surrounded costs nothing yet. 2,000 fights each.
   surrounded, the next step.
 - The fights of several cost about a tenth more time to simulate, and
   fleeing from several twice as much, since those fights last longer.
+
+The review before the step was accepted changed two things. One who
+flees from four or five evenly round could head straight at one of
+them, and one who backs out of a reach was looked at a hair inside it
+and turned to run late. With both put right 232 of 239 rows are the
+same to the last digit, and none moved by more than half a point.
+
+### Step 55: a blow from the side or behind
+
+The parry, dodge and block against a blow lose up to the behind
+penalty, by how far round from the defender's front it comes. 2,000
+fights each, with the penalty at 0, 3 and 6 levels.
+
+- At 0 all 239 rows are as before. At 3 and 6 every fight of one
+  against one is the same to the last digit: 207 rows.
+- Being outnumbered costs more, and even sides stay even:
+
+  | Fight | 0 | 3 | 6 |
+  |---|---|---|---|
+  | one, 5 better, against two | 90.5% | 82.0% | 66.3% |
+  | one, 5 better, against three | 59.5% | 37.8% | 18.6% |
+  | one, 10 better, against three | 97.5% | 94.2% | 87.5% |
+  | one in plate against three | 15.7% | 7.5% | 4.3% |
+  | one with a shield against two | 10.0% | 5.2% | 4.0% |
+  | three against three | 50.9% | 50.8% | 50.4% |
+
+  The penalty is kept at 3. The figures at 6 are from before one who
+  has turned to run faced the way they run; that changes no fight in
+  which nobody flees.
+- Fleeing from several is hardly harder: from two swords 13.5% get
+  away (13.8% without the penalty), from three 8.1% (8.3%), and from
+  three with 5 better footwork 34.5% (38.4%). One who runs is out of
+  reach of most blows, and one who backs away in reach faces the
+  pursuer. What catches a runner is still footwork and pace.
