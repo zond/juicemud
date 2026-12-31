@@ -52,6 +52,10 @@ type side struct {
 	// fights with what they hold and with their free hands. A two-handed
 	// type in two hands is one item held in both.
 	Holds map[string]string
+	// Uses names the attack a hand makes instead of the default of what
+	// it holds or of its natural weapon, see structs.Object.Kit: a hand
+	// that grabs.
+	Uses map[string]string
 	// EveryPart makes a side attack with every part that can.
 	// Otherwise they attack with their most damaging weapon only.
 	EveryPart bool
@@ -131,6 +135,13 @@ func (f *fighter) ready(ctx *simContext, enemies []*fighter) {
 	case awake && len(candidates) > 0:
 		f.attacks = f.kit(ctx, candidates)
 	}
+	// A hand that no longer attacks has let go: its holder has passed
+	// out or turned to run, or it is lost.
+	for key := range f.targets {
+		if _, attacks := f.attacks[key]; !attacks {
+			f.letGo(key)
+		}
+	}
 	f.main, _ = f.object.MainAttack(ctx, f.attacks)
 	maps.DeleteFunc(f.blows, func(key string, begun blow) bool {
 		attack, found := f.attacks[key]
@@ -181,7 +192,7 @@ func worthAttacking(ctx *simContext, enemies []*fighter) []*fighter {
 
 // kit works out the fighter's attacks, aims them, and sets their defences.
 func (f *fighter) kit(ctx *simContext, candidates []*fighter) map[string]structs.Attack {
-	every, _ := f.object.Kit(ctx, f.held, f.worn, nil)
+	every, _ := f.object.Kit(ctx, f.held, f.worn, nil, f.Uses)
 	keys := slices.Sorted(maps.Keys(every))
 	if main, found := f.object.MainAttack(ctx, every); found && !f.EveryPart {
 		// A blow under way is finished before the fighter changes hands:
@@ -197,14 +208,15 @@ func (f *fighter) kit(ctx *simContext, candidates []*fighter) map[string]structs
 		aims[key] = f.aim(key, candidates, n).Name
 	}
 	var attacks map[string]structs.Attack
-	attacks, f.defences = f.object.Kit(ctx, f.held, f.worn, aims)
+	attacks, f.defences = f.object.Kit(ctx, f.held, f.worn, aims, f.Uses)
 	return attacks
 }
 
 // aim returns the target of an attack: the one it has while that one is
 // worth attacking, or else a new one. The fighters of a team start on
 // different opponents, and the nth attack of one who spreads goes for its
-// own. A new target costs the attack its tempo.
+// own. A new target costs the attack its tempo, and a hand that turns to
+// somebody else lets go of the one it held, see structs.Gear.LetGo.
 func (f *fighter) aim(key string, candidates []*fighter, n int) *fighter {
 	if slices.Contains(candidates, f.targets[key]) {
 		return f.targets[key]
@@ -212,9 +224,24 @@ func (f *fighter) aim(key string, candidates []*fighter, n int) *fighter {
 	if !f.Spread {
 		n = 0
 	}
+	f.letGo(key)
 	f.targets[key] = candidates[(f.slot+n)%len(candidates)]
 	delete(f.blows, key)
 	return f.targets[key]
+}
+
+// letGo ends the hold a hand has on its target, see
+// structs.Gear.LetGo.
+func (f *fighter) letGo(key string) {
+	old := f.targets[key]
+	if old == nil {
+		return
+	}
+	gear := structs.Gear{Item: f.held[key]}
+	if gear.Item == nil {
+		gear.Part = key
+	}
+	gear.LetGo(f.object, old.object)
 }
 
 // nextBlow returns the key and landing time of the fighter's earliest blow.
@@ -612,6 +639,9 @@ func (b *battle) bleed() bool {
 // bury takes a dead fighter out of the fight. One of B is replaced while
 // there are more in line.
 func (b *battle) bury(dead *fighter) {
+	for key := range dead.targets {
+		dead.letGo(key)
+	}
 	delete(b.plane, dead.object.Unsafe.ID)
 	b.teams[dead.team] = slices.DeleteFunc(b.teams[dead.team], func(f *fighter) bool { return f == dead })
 	if dead.team == 0 {
@@ -1015,7 +1045,7 @@ func (b *battle) strike(attacker *fighter, key string) {
 	attack.Moved = attacker.moved
 	// What a fighter parries with depends on which of their weapons is
 	// open at this moment, so it is worked out as the blow lands.
-	_, defender.defences = defender.object.Kit(b.ctx, defender.held, defender.worn, nil)
+	_, defender.defences = defender.object.Kit(b.ctx, defender.held, defender.worn, nil, nil)
 	id := defender.object.Unsafe.ID
 	var front structs.Point
 	if defender.turned {
@@ -1050,16 +1080,20 @@ func (b *battle) strike(attacker *fighter, key string) {
 		fmt.Fprintf(b.out, " -> stopped by %s\n", r.StoppedBy)
 		return
 	}
-	if attack.Hold.Effect != "" {
-		if r.Held > 0 {
-			b.result.Landed++
-			fmt.Fprintf(b.out, " -> holds %s at %.2f\n", defender.Name, r.Held)
-		} else {
-			fmt.Fprintf(b.out, " -> takes no hold on %s\n", defender.Name)
-		}
+	switch {
+	case attack.Hold.Effect == "":
+		b.land(defender, r)
+	case r.Held <= 0:
+		fmt.Fprintf(b.out, " -> takes no hold on %s\n", defender.Name)
 		return
+	case r.Part == "":
+		b.result.Landed++
+		fmt.Fprintf(b.out, " -> holds %s at %.2f\n", defender.Name, r.Held)
+		return
+	default:
+		fmt.Fprintf(b.out, " -> holds %s at %.2f", defender.Name, r.Held)
+		b.land(defender, r)
 	}
-	b.land(defender, r)
 	switch {
 	case defender.object.Dead():
 		b.result.Helpless = wasOut
@@ -1096,10 +1130,15 @@ func (b *battle) land(defender *fighter, r structs.AttackResult) {
 }
 
 // shed drops what the fighter held in and wore on a part that was cut
-// off and the parts below it. What another part still holds or wears
-// stays, load and all.
+// off and the parts below it, and lets go of whom it held. What another
+// part still holds or wears stays, load and all.
 func (f *fighter) shed(ctx *simContext, cut string) {
 	cfg, _ := ctx.config.GetBodyConfig(f.Body)
+	for key := range f.targets {
+		if cfg.Under(key, cut) {
+			f.letGo(key)
+		}
+	}
 	maps.DeleteFunc(f.held, func(part string, _ *structs.Object) bool { return cfg.Under(part, cut) })
 	maps.DeleteFunc(f.worn, func(part string, _ []structs.Armour) bool { return cfg.Under(part, cut) })
 }

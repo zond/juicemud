@@ -7,9 +7,13 @@ import (
 	"time"
 )
 
-// holdContext is a test context whose server has set no effect types.
+// holdContext is a test context whose server has its own effect type
+// for a hold, one that takes all the speed only at full strength, so
+// that what is left of the speed shows the strength of a hold.
 func holdContext(now time.Time) *testContext {
-	return newTestContext(testConfig(), now)
+	config := testConfig()
+	config.SetEffect(Held, EffectConfig{Skills: map[string]float64{"footwork": -6, "dodge": -6}, Slows: 1})
+	return newTestContext(config, now)
 }
 
 // heldBy is where the hold of a fighter with no weapon is kept on whoever
@@ -42,7 +46,7 @@ func TestAHoldThatLandsHoldsByTheShareOfItsForceThatIsLeft(t *testing.T) {
 	defender := fighter("d", 100, map[string]float32{"dodge": 13})
 	// What is written as damage on an attack that holds is not done.
 	net := testNet()
-	net.Damage, net.CriticalDamage, net.CriticalShare = map[string]float64{"slashing": 20}, map[string]float64{"slashing": 20}, 0.5
+	net.Damage = map[string]float64{"slashing": 20}
 
 	got := net.Resolve(Act(ctx), thrower(), defender, testDodge, paced(net), 0, fixedRng(t, 0.5, 0.5))
 
@@ -234,16 +238,31 @@ func TestOfSeveralHoldsTheStrongestCountsWhileItLasts(t *testing.T) {
 	}
 }
 
-// A hold belongs to who holds and with what. Taking it again changes
-// that one, weaker or stronger, and leaves those of others alone.
-func TestAHoldTakenAgainIsAsItWasLastTaken(t *testing.T) {
+// A hold belongs to who holds and with what. Taking it again while it
+// lasts is holding on: it is then as strong as the stronger of the two
+// and lasts as long as the longer, whichever came first. Those of
+// others are left alone.
+func TestTakingHoldAgainIsHoldingOn(t *testing.T) {
 	now := time.Unix(1000, 0)
 	defender := fighter("d", 100, nil)
 	firm := throwAt(t, defender, "a", nil, now, 10, 0.9).Held
 	loose := throwAt(t, defender, "a", nil, now.Add(time.Second), 3, 0.5).Held
-	want := Effect{ConfigID: Held, ExpiresAt: Stamp(now.Add(4 * time.Second)).Uint64(), Strength: float32(loose)}
-	if got := defender.Unsafe.Effects[heldBy("a")]; firm <= loose || got != want || len(defender.Unsafe.Effects) != 1 {
-		t.Errorf("after a firm hold of %v and then a loose one of %v by the same hand the effects are %+v, want only %+v", firm, loose, defender.Unsafe.Effects, want)
+	want := Effect{ConfigID: Held, ExpiresAt: Stamp(now.Add(10 * time.Second)).Uint64(), Strength: float32(firm)}
+	if got := defender.Unsafe.Effects[heldBy("a")]; firm <= loose || loose <= 0 || got != want || len(defender.Unsafe.Effects) != 1 {
+		t.Errorf("after a firm hold of %v for long and then a loose one of %v for short by the same hand the effects are %+v, want only %+v", firm, loose, defender.Unsafe.Effects, want)
+	}
+	other := fighter("e", 100, nil)
+	throwAt(t, other, "a", nil, now, 3, 0.5)
+	throwAt(t, other, "a", nil, now.Add(time.Second), 10, 0.9)
+	want.ExpiresAt = Stamp(now.Add(11 * time.Second)).Uint64()
+	if got := other.Unsafe.Effects[heldBy("a")]; got != want || len(other.Unsafe.Effects) != 1 {
+		t.Errorf("after a loose hold for short and then a firm one for long the effects are %+v, want only %+v", other.Unsafe.Effects, want)
+	}
+	// A hold that has run out is not held on to.
+	late := throwAt(t, other, "a", nil, now.Add(time.Minute), 3, 0.5).Held
+	want = Effect{ConfigID: Held, ExpiresAt: Stamp(now.Add(time.Minute + 3*time.Second)).Uint64(), Strength: float32(late)}
+	if got := other.Unsafe.Effects[heldBy("a")]; got != want {
+		t.Errorf("a hold taken when the last had run out is %+v, want %+v", got, want)
 	}
 
 	net := item(10)
@@ -278,8 +297,18 @@ func TestAHoldThatCanDoNothingTakesNoHold(t *testing.T) {
 // and a server's own of the same name comes first.
 func TestTheBuiltInEffectTypesAreThereOnAnyServer(t *testing.T) {
 	config := NewServerConfig()
-	if got, found := config.GetEffect(Held); !found || got.Slows != 1 || got.Skills["dodge"] != -6 || got.Skills["footwork"] != -6 {
+	if got, found := config.GetEffect(Held); !found || got.Slows != 2 || got.Skills["dodge"] != -6 || got.Skills["footwork"] != -6 {
 		t.Errorf("a server that has set nothing has the effect type %+v, found %v; want the built-in one", got, found)
+	}
+	// The built-in hold holds fast from half strength, on a server
+	// that has set nothing.
+	bare := newTestContext(testConfig(), time.Unix(1000, 0))
+	for strength, want := range map[float64]float64{0.25: 0.5, 0.5: 0, 0.9: 0} {
+		who := human()
+		who.affect("x", Effect{ConfigID: Held}, strength)
+		if left, _ := who.Slowed(bare); !near(left, want) || who.Mobile(bare) != (want > 0) {
+			t.Errorf("held at %v by the built-in hold, %v of the speed is left and mobile is %v; want %v", strength, left, who.Mobile(bare), want)
+		}
 	}
 	config.SetEffect(Held, EffectConfig{Slows: 0.5})
 	if got, _ := config.GetEffect(Held); got.Slows != 0.5 || len(got.Skills) != 0 {
@@ -489,9 +518,10 @@ func (f *facing) held(who *Object, strength float32) {
 	who.Unsafe.Effects = map[string]Effect{Held: {ConfigID: Held, Strength: strength}}
 }
 
-// One who is held runs slower by the strength of the hold.
+// One who is held runs slower by the strength of the hold: the built-in
+// one takes twice its strength of the speed.
 func TestOneWhoIsHeldRunsSlower(t *testing.T) {
-	for strength, want := range map[float32]float64{0: 13, 0.5: 9, 1: 5} {
+	for strength, want := range map[float32]float64{0: 13, 0.25: 9, 0.5: 5} {
 		f := face(t, 5)
 		f.held(f.a, strength)
 		f.move(0, fleeing(0), Footing{})

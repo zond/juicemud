@@ -52,7 +52,7 @@ func person(name string, level float32) side {
 	return side{
 		Name:   name,
 		Health: 10,
-		Skills: map[string]float32{"sword": level, "parry": level, "dodge": level, "block": level, "speed": level, "strength": level, "running": level, "footwork": level, "unarmed": level, "multi wielding": level, "multi targeting": level, "aggressive stance": level, "defensive stance": level, "aim": level, "protect": level},
+		Skills: map[string]float32{"sword": level, "parry": level, "dodge": level, "block": level, "speed": level, "strength": level, "running": level, "footwork": level, "unarmed": level, "wrestling": level, "multi wielding": level, "multi targeting": level, "aggressive stance": level, "defensive stance": level, "aim": level, "protect": level},
 		Holds:  map[string]string{"rightHand": "sword"},
 	}
 }
@@ -332,6 +332,12 @@ func netted(s *side) {
 	s.EveryPart = true
 }
 
+// grabs makes the left hand of a side grab instead of punch, beside
+// what the right does.
+func grabs(s *side) {
+	s.Uses, s.EveryPart = map[string]string{"leftHand": "grab"}, true
+}
+
 func with(s side, change func(*side)) side {
 	change(&s)
 	return s
@@ -488,6 +494,9 @@ func scenarios() []scenario {
 	wielding := func(edge float32) func(*side) {
 		return func(s *side) { s.Skills["multi wielding"] += edge }
 	}
+	wrestling := func(edge float32) func(*side) {
+		return func(s *side) { s.Skills["wrestling"] += edge }
+	}
 	unarmed := func(edge float32) func(*side) {
 		return func(s *side) { s.Skills["unarmed"] += edge }
 	}
@@ -498,6 +507,11 @@ func scenarios() []scenario {
 		scenario{Name: "hands: sword and fist against sword", A: p("A", 10, holding("", "sword"), everyPart), B: p("B", 10, holding("", "sword"))},
 		scenario{Name: "hands: sword and fist, 10 better at it, against sword", A: p("A", 10, holding("", "sword"), everyPart, wielding(10)), B: p("B", 10, holding("", "sword"))},
 		scenario{Name: "hands: sword and net against sword", A: p("A", 10, netted), B: p("B", 10, holding("", "sword"))},
+		scenario{Name: "hands: grab and fist against both fists", A: p("A", 10, holding("", ""), grabs), B: p("B", 10, holding("", ""), everyPart)},
+		scenario{Name: "hands: grab and fist, 5 better at wrestling, against both fists", A: p("A", 10, holding("", ""), grabs, wrestling(5)), B: p("B", 10, holding("", ""), everyPart)},
+		scenario{Name: "hands: grab and fist against grab and fist", A: p("A", 10, holding("", ""), grabs), B: p("B", 10, holding("", ""), grabs)},
+		scenario{Name: "hands: grab and fist against sword", A: p("A", 10, holding("", ""), grabs), B: p("B", 10, holding("", "sword"))},
+		scenario{Name: "hands: sword and grab against sword and fist", A: p("A", 10, holding("", "sword"), grabs), B: p("B", 10, holding("", "sword"), everyPart)},
 		scenario{Name: "hands: fist against sword", A: p("A", 10, holding("", "")), B: p("B", 10, holding("", "sword"))},
 		scenario{Name: "hands: both fists against sword", A: p("A", 10, holding("", ""), everyPart), B: p("B", 10, holding("", "sword"))},
 		scenario{Name: "hands: fist 5 better unarmed against sword", A: p("A", 10, holding("", ""), unarmed(5)), B: p("B", 10, holding("", "sword"))},
@@ -629,6 +643,14 @@ func scenarios() []scenario {
 		scenario{Name: "flee: from a spear, from arm's length", A: p("A", 10, fleeAt(1)), B: p("B", 10, spearman), Start: 0.4},
 		scenario{Name: "flee: from a sword and a net", A: p("A", 10, fleeAt(1)), B: p("B", 10, netted)},
 		scenario{Name: "flee: from two with a sword and a net", A: p("A", 10, fleeAt(1)), B: p("B", 10, netted), Abreast: 2},
+		scenario{Name: "flee: from both fists", A: p("A", 10, fleeAt(1)), B: p("B", 10, holding("", ""), everyPart)},
+		scenario{Name: "flee: from two with both fists", A: p("A", 10, fleeAt(1)), B: p("B", 10, holding("", ""), everyPart), Abreast: 2},
+		scenario{Name: "flee: from three with both fists", A: p("A", 10, fleeAt(1)), B: p("B", 10, holding("", ""), everyPart), Abreast: 3},
+		scenario{Name: "flee: from a grab and a fist", A: p("A", 10, fleeAt(1)), B: p("B", 10, holding("", ""), grabs)},
+		scenario{Name: "flee: from two with a grab and a fist", A: p("A", 10, fleeAt(1)), B: p("B", 10, holding("", ""), grabs), Abreast: 2},
+		scenario{Name: "flee: from three with a grab and a fist", A: p("A", 10, fleeAt(1)), B: p("B", 10, holding("", ""), grabs), Abreast: 3},
+		scenario{Name: "flee: from three with a sword and a fist", A: p("A", 10, fleeAt(1)), B: p("B", 10, holding("", "sword"), everyPart), Abreast: 3},
+		scenario{Name: "flee: from three with a sword and a grab", A: p("A", 10, fleeAt(1)), B: p("B", 10, holding("", "sword"), grabs), Abreast: 3},
 		scenario{Name: "flee: from two swords", A: p("A", 10, fleeAt(1)), B: p("B", 10), Abreast: 2},
 		scenario{Name: "flee: from three swords", A: p("A", 10, fleeAt(1)), B: p("B", 10), Abreast: 3},
 		scenario{Name: "flee: from three swords, 5 better footwork", A: p("A", 10, fleeAt(1), footwork(5)), B: p("B", 10), Abreast: 3},

@@ -557,6 +557,13 @@ func TestWardingOffAMissileIsAtMostASecondOfWork(t *testing.T) {
 		t.Errorf("a missile after a rest was %v uses for the target, want 1", uses(d))
 	}
 
+	// A weapon that is thrown is a missile, whatever else it says.
+	thrown := newExchange(t)
+	thrown.attack.Thrown = true
+	if a, d, _ := thrown.blow(0); !near(uses(a), 2) || !near(uses(d), 1) {
+		t.Errorf("a thrown weapon was %v uses for the thrower and %v for the target, want 2 and 1", uses(a), uses(d))
+	}
+
 	// A slower missile is no more work to ward off, and a quicker one
 	// than a second is less.
 	for pace, want := range map[float32]float64{5: 1, 0.5: 0.5} {

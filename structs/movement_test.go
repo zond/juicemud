@@ -219,7 +219,7 @@ func TestServerRulesSetHowMuchSkillChangesMovementAndRecovery(t *testing.T) {
 	shield.Pace = 3
 	config.SetWeaponConfig("shield", shield)
 	held := map[string]*Object{"leftHand": weapon("shield", 10)}
-	_, defences := human().Kit(ctx, held, nil, map[string]string{"leftHand": "foe"})
+	_, defences := human().Kit(ctx, held, nil, map[string]string{"leftHand": "foe"}, nil)
 	if got := float64(defences.Parry.Recovery); !near(got, 1.5) {
 		t.Errorf("parry recovers in %v, want half the shield's pace of 3", got)
 	}

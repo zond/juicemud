@@ -1,6 +1,8 @@
 package main
 
 import (
+	"maps"
+	"slices"
 	"testing"
 	"time"
 
@@ -205,5 +207,107 @@ func TestAHoldThatTakesNoHoldIsNotCountedAsLanded(t *testing.T) {
 
 	if _, _, landed := thrown(t, b); landed != 0 || len(b.teams[0][0].object.Unsafe.Effects) != 0 {
 		t.Errorf("a net that holds for no time counted as %d landed and left the effects %+v, want neither", landed, b.teams[0][0].object.Unsafe.Effects)
+	}
+}
+
+// wrestler has empty hands, of which the left grabs.
+func wrestler(name string) side {
+	return with(with(person(name, 10), holding("", "")), grabs)
+}
+
+// A hand that is said to grab holds, beside the fist that leads.
+func TestAHandThatGrabsHoldsBesideTheFistThatLeads(t *testing.T) {
+	b := mustered(t, scenario{A: wrestler("A"), B: person("B", 10)})
+	a := b.teams[0][0]
+	if grab, punch := a.attacks["leftHand"], a.attacks["rightHand"]; grab.Hold.Effect != structs.Held || punch.Hold.Effect != "" || len(punch.Damage) == 0 || a.main != "rightHand" {
+		t.Errorf("the left hand makes %+v and the right %+v, led by %q; want a grab beside a punch that leads", grab, punch, a.main)
+	}
+}
+
+// A grab that takes hold firmly hurts, and is written and counted as a
+// blow that landed.
+func TestAGrabThatWrenchesIsABlowThatLanded(t *testing.T) {
+	master := func(s *side) { s.Skills["wrestling"] = 60 }
+	b := mustered(t, scenario{A: with(wrestler("A"), master), B: person("B", 10), Start: 0.5})
+	a, other := b.teams[0][0], b.teams[1][0]
+	for range 40 {
+		at, f, key := b.next()
+		b.ctx.now = at
+		if f == nil {
+			b.plan()
+			continue
+		}
+		if f != a || key != "leftHand" {
+			delete(f.blows, key)
+			continue
+		}
+		b.strike(a, key)
+		break
+	}
+	if _, held := other.object.Unsafe.Effects[structs.Held+"/A/leftHand"]; !held || other.object.Unsafe.Health >= other.Health {
+		t.Fatalf("after the grab of a master the other has the effects %+v and health %v of %v, want them held and hurt", other.object.Unsafe.Effects, other.object.Unsafe.Health, other.Health)
+	}
+	if b.result.Landed != 1 || b.result.Criticals != 1 {
+		t.Errorf("%d blows landed and %d were critical, want the one", b.result.Landed, b.result.Criticals)
+	}
+}
+
+// A hand that turns to somebody else lets go of the one it held, and
+// of nobody while it keeps to the one it has.
+func TestAHandThatTurnsToAnotherLetsGo(t *testing.T) {
+	b := mustered(t, scenario{A: wrestler("A"), B: person("B", 10), Abreast: 2})
+	a, first, second := b.teams[0][0], b.teams[1][0], b.teams[1][1]
+	hold := structs.Effect{ConfigID: structs.Held, Strength: 1}
+	held := func() map[string]structs.Effect {
+		return map[string]structs.Effect{structs.Held + "/A/leftHand": hold, structs.Held + "/A/rightHand": hold, structs.Held + "/C/leftHand": hold}
+	}
+	if a.targets["leftHand"] != first {
+		t.Fatalf("the left hand is on %v, want the first of the two", a.targets["leftHand"])
+	}
+	first.object.Unsafe.Effects = held()
+
+	if got := a.aim("leftHand", []*fighter{first, second}, 0); got != first || len(first.object.Unsafe.Effects) != 3 {
+		t.Errorf("a hand that keeps to %v left the effects %+v on them, want all three", got.Name, first.object.Unsafe.Effects)
+	}
+	got := a.aim("leftHand", []*fighter{second}, 0)
+	if _, still := first.object.Unsafe.Effects[structs.Held+"/A/leftHand"]; got != second || still || len(first.object.Unsafe.Effects) != 2 {
+		t.Errorf("a hand that turned to %v left the effects %+v on the one it held, want only its own gone", got.Name, first.object.Unsafe.Effects)
+	}
+}
+
+// A hand that no longer attacks has let go of whom it held: when its
+// holder passes out or turns to run, and when it is cut off. A hand
+// that still attacks has not, and nobody lets go for another.
+func TestAHandThatNoLongerAttacksLetsGo(t *testing.T) {
+	hold := structs.Effect{ConfigID: structs.Held, Strength: 0.3}
+	left, right, other := structs.Held+"/A/leftHand", structs.Held+"/A/rightHand", structs.Held+"/C/leftHand"
+	for name, tc := range map[string]struct {
+		change func(b *battle, a *fighter)
+		want   []string
+	}{
+		"nothing happens": {func(*battle, *fighter) {}, []string{left, right, other}},
+		"the holder passes out": {func(b *battle, a *fighter) {
+			a.object.Unsafe.BodyParts = map[string]structs.BodyPartState{"head": {Damage: 10}}
+			if !a.object.Unconscious(b.ctx) {
+				t.Fatalf("A with a disabled head is not out")
+			}
+		}, []string{other}},
+		"the holder turns to run": {func(_ *battle, a *fighter) { a.flees = true }, []string{other}},
+		"the hand is cut off": {func(b *battle, a *fighter) {
+			a.object.Unsafe.BodyParts = map[string]structs.BodyPartState{"leftHand": {Severed: true}}
+			b.land(a, structs.AttackResult{Part: "leftHand", Severed: true})
+		}, []string{right, other}},
+		"the holder dies": {func(b *battle, a *fighter) { b.bury(a) }, []string{other}},
+	} {
+		b := mustered(t, scenario{A: wrestler("A"), B: person("B", 10)})
+		a, held := b.teams[0][0], b.teams[1][0]
+		held.object.Unsafe.Effects = map[string]structs.Effect{left: hold, right: hold, other: hold}
+		tc.change(b, a)
+		a.ready(b.ctx, []*fighter{held})
+
+		got := slices.Sorted(maps.Keys(held.object.Unsafe.Effects))
+		if want := slices.Sorted(slices.Values(tc.want)); !slices.Equal(got, want) {
+			t.Errorf("%s: the holds left are %v, want %v", name, got, want)
+		}
 	}
 }

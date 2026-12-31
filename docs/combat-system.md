@@ -112,7 +112,7 @@ depends on what the skill is to the action.
 
 | The skill... | Rule | Used for |
 |---|---|---|
-| is what the action is made of | **Amount.** The skills are rolled together, and the roll is the amount. | The force of an attack, and what a parry, dodge or block takes off it |
+| is what the action is made of | **Amount.** The skills are rolled together, and the roll is the amount. | The force of an attack, and what a parry, dodge or block, or the warding off of a [hold](#holds), takes off it |
 | pulls against someone else's | **Contest.** Both roll. The winner's lead, as a share of both rolls together, says how far things move their way: not at all on an even result. | Footwork |
 | is needed, but does not make the action better | **Requirement.** No cost at an even roll or better, rising to a written penalty at the worst roll. | Effort, multi wielding, multi targeting, armour use |
 | buys a gain at a price | **Trade.** The gain is as written at an even roll, nothing at the worst and double at the best. The price is the other way round. | Stances, aiming, protecting |
@@ -134,7 +134,7 @@ Rolls are made at the moment of the action they affect:
 |---|---|
 | Attack | Once per attack |
 | Footwork | Once each time the [movement](#distance) of two who contest a distance is worked out, if they do not want to go the same way and either is [pressed](#distance), and so once per step, 1.5 seconds, between the same two, or sooner after one has won their way out of reach. |
-| Parry, dodge, block | Once each per attack that reaches them |
+| Parry, dodge, block | Once each per attack that reaches them. Against a [hold](#holds) the warding off it names is rolled in place of the parry, and there is no block |
 | Effort | Once when a blow begins, once per blow defended against, and once each time a fighter's [movement](#distance) is worked out and they move or struggle, if the body has an effort challenge. Each attack, parry or block with a weapon in too few hands counts for more |
 | Power | Once per blow that gets through, if the attack names power skills |
 | Speed | Once when a blow begins, to time it |
@@ -421,7 +421,8 @@ While it waits it rolls nothing.
 The main attack is the one the fighter can expect the most damage from:
 its written damage, critical damage included, at the level they have
 learnt its skills to, less what a bad grip and [hurt legs](#hurt-legs)
-cost the weapon. A dagger master leads
+cost the weapon. A [hold](#holds) counts as no damage, so it leads
+only when nothing else does. A dagger master leads
 with the dagger though a sword hits harder. Of equals it is the one whose
 part comes first in sorted order. Nothing is rolled for the choice, and
 tiredness, a worn weapon and whatever raises or lowers a skill for a
@@ -487,7 +488,7 @@ each can be used alone:
   parry, and some off the dodge and the block.
 
 A missile can also be the weapon itself, *thrown*: a net, bolas, a
-javelin. Such an attack is made once. Whether it lands or not, the item
+javelin. What is thrown is always a missile. Such an attack is made once. Whether it lands or not, the item
 is then out of the hand, and the hand is free for what it can do
 empty. The engine does not keep what is in a hand, so whoever runs the
 fight takes the item out of it when the blow has been resolved.
@@ -499,7 +500,8 @@ room are for scripts and the server wiring, and not built.
 
 The force is worn down in phases, in this order: parry, dodge, block, then
 one phase for each layer of armour on the part that was hit, from the
-outermost in.
+outermost in. An attack that [holds](#holds) has other phases: a
+warding off in place of the parry, the dodge, and nothing more.
 
 Each phase produces an amount and compares it with the force that is left.
 
@@ -683,15 +685,36 @@ skills that ward it off.
   defence, and so do a blow from behind, a stance, and being open.
   A hold that names no such skills, like a net, has no such roll.
 - It is then dodged as any attack.
-- It lands on no body part, so nothing is aimed or protected, and any
-  damage written on it is not done.
+- Nothing is aimed or protected, and the plain damage written on it
+  is not done.
 - The share of the force left after the defences is the *strength* of
   the hold, above 0 and at most 1. The defender gets the effect for
   the time, at that strength. A hold for no time, or of an effect type
   that does not exist, takes no hold.
 - Each weapon of each holder has its own hold on the defender, stored
-  under the effect type, the holder and the item or body part. Taking
-  it again replaces it: a grip is as firm as it was last taken.
+  under the effect type, the holder and the item or body part.
+- A hand or an item that holds somebody can hold on or let go. Taking
+  hold again while the hold lasts is *holding on*: the hold is then as
+  strong as the stronger of the two and lasts as long as the longer.
+  One that is warded off or dodged leaves the hold as it was. Any
+  other attack with that hand or item on the one it holds lets go
+  first, whether it then lands or not: nobody punches with the hand
+  they hold with. A hold of another effect type is another attack, so
+  a hand or an item has one hold on somebody at most.
+- Whoever runs the fight lets go for a hand that turns to somebody
+  else, picks something up or puts down what it held, is lost, or
+  simply lets go, and for one whose holder passes out or dies. The
+  engine does not know whom a hand was last used on, nor which hand an
+  item is in: the hold of a bare hand is stored under the hand, and is
+  not ended by a blow with what the hand has since picked up. The
+  simulation lets go for a hand that no longer attacks: its holder
+  has passed out, died or turned to run, or the hand is cut off.
+- A hold that takes at a strength above the attack's
+  [critical share](#critical-hits) also *hurts*, as a joint lock does.
+  It does the attack's critical damage, by how far above the share it
+  is, as a critical hit does, to a part picked by hit weight. Armour
+  does nothing against it, and the weapon is not worn. A hold with no
+  critical damage only holds.
 - Effects of one effect type do not add up, whoever put them there.
   The strongest counts while it lasts, and then the next: one in a net
   who is also gripped for a moment is back in the net when the grip is
@@ -701,23 +724,30 @@ skills that ward it off.
 
 An effect type says what share of their speed one loses at full
 strength, and which skills change by how many levels. Both go by the
-strength: a hold at half strength takes half of each. The built-in
-type `held` takes all the speed, and 6 levels from footwork and from
-dodge, which is what a body [with no working foot](#hurt-legs) loses.
+strength: a hold at half strength takes half of each. A type may be
+written to take more than all of the speed at full strength, and then
+holds in place from a lower strength. The built-in type `held` is
+written to take twice all of it, so it slows at a strength below a
+half and holds in place from there up. It takes 6 levels from footwork
+and from dodge at full strength, which is what a body
+[with no working foot](#hurt-legs) loses.
 It is built in: a server that has no effect type of that name gets
 this one, and one that has uses its own. One who is held therefore
 also defends worse, against everybody. No effect is read as stronger
-than 1, and none takes more than all of the speed. A type may be
-written to take more than all of it at full strength: with 2 it holds
-in place from half strength up.
+than 1, and none takes more than all of the speed.
 
 One with no speed left [cannot move](#distance), like one with no foot
 to stand on, until an effect ends. They can still be fought, and still
 fight whoever is in reach.
 
-Not built: a hold that also hurts (a joint lock), a hand that chooses
-between striking and holding, and breaking free as an action of its
-own. A hand that holds somebody can still strike with the same hand.
+The built-in `fist` can `grab` as well as `punch`, see
+[Weapons](#weapons): a hold of the `held` type for 3 seconds, made and
+warded off with the `wrestling` skill, from the distance of a punch.
+Warding it off is 5 levels harder, as hard as knocking a punch aside
+with a hand. It hurts above a strength of 0.8, for up to 4
+bludgeoning.
+
+Not built: breaking free as an action of its own.
 
 ### Timing
 
@@ -981,6 +1011,13 @@ An object is a weapon if it names a weapon type. A weapon type has a map of
 *attacks*, keyed by name, and one of them is named as the default. A dagger
 has `stab` and `throw`; a rifle has `shoot` and `butt`.
 
+Whoever runs the fight says which attack a body part makes with what it
+holds, or with its natural weapon. A part with none named makes the
+default. A name the weapon does not have is no attack: the weapon then
+only defends. What is held in two hands goes by the first of them, in
+sorted order, that has one named. Letting a player choose is for the
+server wiring.
+
 Each attack has its own verb (planned, with the
 [fight text](#fight-text)), written damage and penetration per damage type,
 attack skills, [power](#damage) skills, best distance and band, wear
@@ -989,7 +1026,9 @@ to make well. One level does four jobs. The attack's speed skills are
 rolled against it, its power skills are rolled against it, its
 [aiming](#aiming-and-protecting) skills are rolled against it, and a
 blow's force is measured against it to see whether the weapon is
-[spared](#condition). The attack also has the cost of aiming.
+[spared](#condition). The attack also has the cost of aiming. An
+attack can also be a [missile, thrown, worse on the move and harder to
+defend against](#missiles), and can [hold](#holds).
 
 The weapon type as a whole has how many holding parts it wants, a penalty per
 missing hand, a penalty for [hurt legs](#hurt-legs), how it parries and blocks, a condition penalty, its
@@ -1510,15 +1549,16 @@ line on what its simulation showed and what changed because of it, under
 | 55 | A blow from the side or behind is harder to parry, dodge and block: up to the behind penalty, 3 levels | How much worse does one against several do? Does fleeing from several get harder? | accepted |
 | 56 | Getting away by one rule: nobody wins more than a stride in a struggle, one who flees rolls footwork like anybody and has one way to go in reach and out of it | Does any fight without an archer or a runner change? Is the bow that backs away worse off? | accepted |
 | 57 | The simulation no longer looks at every event whether one who flees is out of reach: the look the engine asked for says when | How many more get away? Does anything but fleeing change? | accepted |
-| 58 | An attack that holds: warded off and dodged, slowing by how well it landed. A thrown net as the test | Does a net stop one who flees? Is it worth a hand in a duel? Does any fight without one change? | built |
+| 58 | An attack that holds: warded off and dodged, slowing by how well it landed. A thrown net as the test | Does a net stop one who flees? Is it worth a hand in a duel? Does any fight without one change? | accepted |
+| 59 | A hand that grabs: whoever runs the fight names the attack a part makes, a hand that holds can hold on or let go, and a hold that takes firmly hurts. The built-in hold holds in place from half strength | Is a grab worth a hand? Does it keep one who flees? Does any fight without one change? | built |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
 ### What exists
 
 - `structs/attack.go` has the attack with parry, dodge and block as phases,
-  the blow that begins and lands, missiles, the speed and power rolls,
-  and the quality function.
+  the blow that begins and lands, missiles, [holds](#holds), the speed
+  and power rolls, and the quality function.
 - `structs/combat.go` has hits on body parts and the checks for dead and
   unconscious, severing, wounds and healing. Critical hits, effort, the
   opening after a parry, armour layers and the wear on weapons, shields
@@ -1527,12 +1567,13 @@ line on what its simulation showed and what changed because of it, under
   wound levels and the other [body moments](#body-moments) have no events
   yet: that is the last step, the server wiring.
 - `structs/combatconfig.go` has the body types, damage types, weapon
-  types, combat rules and the movement skills that
-  [hurt legs](#hurt-legs) lower, with one weapon type built in, `fist`.
+  types, effect types, combat rules and the movement skills that
+  [hurt legs](#hurt-legs) lower, with one weapon type built in, `fist`,
+  and one effect type, `held`.
   The speed roll is in `structs/attack.go`. Its setting and the
   movement skills are read and set in `structs/serverconfig.go`.
 - `structs/kit.go` works out a fighter's attacks, parry, dodge and block
-  from their body, what their parts hold and whom each part is aimed at, with the
+  from their body, what their parts hold, which attack each makes and whom each part is aimed at, with the
   handicaps for multi wielding and multi targeting. An object can store its
   weapon type and what each part holds, but nothing in the server sets them
   yet, and targets and blows under way per part are not stored.
@@ -3951,3 +3992,71 @@ are placeholders. 2,000 fights each.
   the strongest had a strength of 0.9995. So a thrown net slows, and
   [cannot move](#distance) never came of one.
 - 0.1% of the duels have no result.
+
+### Step 59: a hand that grabs
+
+The built-in fist can grab, and the built-in hold now holds in place
+from half strength, see [Holds](#holds). A wrestler here has empty
+hands, grabs with the left and punches with the right, and everybody
+has the wrestling skill at their level. The numbers of the grab are
+placeholders. 2,000 fights each.
+
+- All 239 rows without a hold are the same to the last digit.
+- With the hold holding in place from half strength, 63% of the nets
+  that take hold do so, where none did. More get away for it, not
+  fewer: from a sword and a net 42.7% (39.8%), and from two with both
+  5.2% (5.0%). One who is held in place stops fleeing and fights until
+  it is over: they win 4.3% of those fights, where they won none.
+  Sword and net beat a sword 53.5% of the time (53.9%).
+- A grab is worth less than a punch. A wrestler beats one who punches
+  with both hands 27.3% of the time. With wrestling 5 levels better
+  than everything else it is 62.8%.
+- Two wrestlers are even, and a fight between them has 1.2 holds that
+  hurt. At a critical share of 0.9 there were 0.4 and at 0.7 1.6,
+  measured before holding on was built.
+- Against a sword a wrestler wins 9.5% and two fists 12.2%. A sword
+  and a grab are as good as a sword and a fist: 51.1% against each
+  other. Beside the sword the grab is at the edge of its reach.
+- A grab does not keep one who flees. From one wrestler 46.0% get
+  away and from two fists 36.6%; from two it is 19.5% and 20.5%, from
+  three 15.7% and 15.3%, and from three with a sword and a grab 7.8%
+  where three with a sword and a fist let 8.4% go.
+- Against an equal who punches with both hands, 43% of the grabs
+  take hold, and 56% of those hold in place.
+
+The review of the step ran each of these with one thing changed, to
+find the cause. These are the reviewer's runs, not kept in the table.
+
+Getting away, 10,000 fights each with the same seed:
+
+| The built-in hold | From a grab and a fist | From a sword and a net |
+|---|---|---|
+| As built: holds in place from half strength | 45.9% | 42.6% |
+| Holds in place only at full strength | 41.1% | 41.5% |
+| Does nothing | 46.2% | 57.2% |
+| As built, but one held in place does not strike back | 40.0% | 39.8% |
+
+So a grab as built keeps one who flees no better than a hold that
+does nothing. The cause is in the simulation: one who flees and
+cannot move fights back, and fighting back serves them better than
+creeping away did.
+
+The duel of an equal wrestler against one who punches with both
+hands, 2,000 fights each. As built it was 27.8% then; it is 27.3%
+since a hand lets go when its holder passes out or dies:
+
+- with the hold taking nothing off the dodge: 19.3%. Without the
+  slowing and the footwork as well it is the same, so those give
+  nothing at arm's length.
+- with a hold that never hurts: 22.2%.
+- with a hold of 10 seconds: 31.5%.
+- against one with no wrestling at all, the wrestler at level 10:
+  50.2%.
+- when neither has any wrestling: 15.5%, where one fist against two
+  wins about 22%. Grabbing is then worse than leaving the hand idle.
+
+A hold is worth less than the punch it replaces. All it gives in a
+duel is up to 6 levels off one of the two defences for a moment, and
+seldom a wrench, where the punch did damage every time it landed.
+What a hold should give the one who holds is open, see the
+[issues](combat-issues.md).

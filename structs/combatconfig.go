@@ -142,12 +142,13 @@ const Held = "held"
 
 // builtinEffects are the built-in effect types, which a server has
 // unless it sets its own of the same name, see ServerConfig.GetEffect.
-// One who is held fast stands where they are, and is as bad at footwork
-// and dodging as DefaultLameness makes one whose feet are all but gone.
+// A hold of half strength or more holds fast: one so held stands where
+// they are. At full strength they are as bad at footwork and dodging as
+// DefaultLameness makes one whose feet are all but gone.
 // It is looked in for every effect on every object, so it is made once,
 // and must not be changed.
 var builtinEffects = map[string]EffectConfig{
-	Held: {Skills: map[string]float64{"footwork": -6, "dodge": -6}, Slows: 1},
+	Held: {Skills: map[string]float64{"footwork": -6, "dodge": -6}, Slows: 2},
 }
 
 // DamageTypeConfig defines properties of a damage type.
@@ -492,6 +493,20 @@ func DefaultWeaponConfigs() map[string]WeaponConfig {
 					Speed:    map[string]bool{"speed": true},
 					Handling: 10,
 					Aim:      Focus{Challenge: Challenge{Skills: map[string]bool{"aim": true}}, Cost: 0.1},
+				},
+				// A grip holds for a few seconds and is fought off by
+				// wrestling too, which is as hard as knocking a punch
+				// aside with a hand. Only one that is little opposed
+				// wrenches something.
+				"grab": {
+					Skills:         map[string]bool{"wrestling": true},
+					Hold:           Hold{Effect: Held, Time: 3, Ward: map[string]bool{"wrestling": true}},
+					DefencePenalty: map[string]float64{ParryPhase: 5},
+					CriticalShare:  0.8,
+					CriticalDamage: map[string]float64{"bludgeoning": 4},
+					Distance:       0.5,
+					Speed:          map[string]bool{"speed": true},
+					Handling:       10,
 				},
 			},
 		},

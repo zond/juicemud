@@ -452,7 +452,7 @@ func TestMultiTargetingCostsForEachExtraTarget(t *testing.T) {
 		2: {"a": "x", "b": "y", "c": "y"},
 		3: {"a": "x", "b": "y", "c": "z"},
 	} {
-		attacks, _ := who.Kit(ctx, nil, nil, aims)
+		attacks, _ := who.Kit(ctx, nil, nil, aims, nil)
 		if got := attacks["a"].Handicaps; len(attacks) != 3 || len(got) != 0 {
 			t.Fatalf("at %d targets: %d attacks and the main one handicapped by %+v, want 3 and none", targets, len(attacks), got)
 		}
@@ -552,7 +552,7 @@ func TestAWeaponThatNamesNoHandsWantsOne(t *testing.T) {
 	who := human()
 	who.Unsafe.BodyParts = map[string]BodyPartState{"rightHand": {Damage: 5}}
 
-	attacks, _ := who.Kit(ctx, map[string]*Object{"rightHand": weapon("sword", 10)}, nil, map[string]string{"rightHand": "foe"})
+	attacks, _ := who.Kit(ctx, map[string]*Object{"rightHand": weapon("sword", 10)}, nil, map[string]string{"rightHand": "foe"}, nil)
 
 	if got := attacks["rightHand"]; !near(got.Penalty, 2) || !near(got.Overwork, 0.5) {
 		t.Errorf("a sword in a hand with half its health: penalty %v and overwork %v, want 2 and 0.5", got.Penalty, got.Overwork)
@@ -566,9 +566,9 @@ func TestALoadBelowNothingCountsAsNone(t *testing.T) {
 	body, _ := ctx.ServerConfig().GetBodyConfig("humanoid")
 	body.Effort = Requirement{Challenge: Challenge{Skills: map[string]bool{"stamina": true}, Level: 2}, Penalty: 10}
 	ctx.ServerConfig().SetBodyConfig("humanoid", body)
-	_, bare := human().Kit(ctx, nil, nil, nil)
+	_, bare := human().Kit(ctx, nil, nil, nil, nil)
 
-	_, light := human().Kit(ctx, nil, map[string][]Armour{"torso": {{Load: -0.5}}}, nil)
+	_, light := human().Kit(ctx, nil, map[string][]Armour{"torso": {{Load: -0.5}}}, nil, nil)
 
 	if got, want := light.Effort.Challenge.Level, bare.Effort.Challenge.Level; got != want {
 		t.Errorf("under a load of -0.5 the effort level is %v, want the bare body's %v", got, want)
@@ -581,8 +581,8 @@ func TestEmptyAimsAttackWithNothing(t *testing.T) {
 	ctx := kitContext()
 	held := map[string]*Object{"rightHand": weapon("sword", 10)}
 
-	every, _ := human().Kit(ctx, held, nil, nil)
-	none, defences := human().Kit(ctx, held, nil, map[string]string{})
+	every, _ := human().Kit(ctx, held, nil, nil, nil)
+	none, defences := human().Kit(ctx, held, nil, map[string]string{}, nil)
 
 	if len(every) != 2 {
 		t.Errorf("without aims %d parts attack, want the sword and the free fist", len(every))

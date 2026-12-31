@@ -22,6 +22,21 @@ type weaponSource struct {
 	attacks bool
 }
 
+// attack is the attack the fighter makes with the source: the one named
+// for the first of its parts that has one named, and else the weapon's
+// default. A name the weapon does not know is no attack.
+func (s weaponSource) attack(uses map[string]string) (Attack, bool) {
+	name := s.weapon.Default
+	for _, part := range s.parts {
+		if named, found := uses[part]; found {
+			name = named
+			break
+		}
+	}
+	attack, found := s.weapon.Attacks[name]
+	return attack, found
+}
+
 // usable reports whether a part is on the body and working. A part works
 // only if every part between it and the root does: a hand on a disabled arm
 // holds nothing.
@@ -137,9 +152,13 @@ func (o *Object) weaponSources(ctx Context, cfg BodyConfig, held map[string]*Obj
 // part to the item in it; an item held in two hands is under both. worn is
 // the layers of armour on each body part, outermost first. aims maps each
 // part the fighter attacks with to the ID of its target; nil means every
-// part that can attack, at one target.
+// part that can attack, at one target. uses maps a part to the name of
+// the attack it makes with what it holds, or with its natural weapon:
+// a hand that grips instead of punching. A part that is not in it makes
+// the default attack of the weapon, and a name the weapon does not have
+// is no attack at all: the weapon then only defends.
 //
-// attacks has the default attack of each weapon in use, keyed by the first
+// attacks has one attack of each weapon in use, keyed by the first
 // part that holds it. A fighter with more than one attack gets the
 // body type's multi-wield handicap on every attack but the main one, with
 // its penalty counted once per extra attack, and one attacking more than one
@@ -168,7 +187,7 @@ func (o *Object) weaponSources(ctx Context, cfg BodyConfig, held map[string]*Obj
 //
 // The best parry and block depend on what is open right now, so callers
 // work the defences out when a blow lands, not before.
-func (o *Object) Kit(ctx Context, held map[string]*Object, worn map[string][]Armour, aims map[string]string) (attacks map[string]Attack, defences Defences) {
+func (o *Object) Kit(ctx Context, held map[string]*Object, worn map[string][]Armour, aims, uses map[string]string) (attacks map[string]Attack, defences Defences) {
 	attacks = map[string]Attack{}
 	defences.Armour = worn
 	cfg, ok := o.bodyConfig(ctx)
@@ -185,7 +204,7 @@ func (o *Object) Kit(ctx Context, held map[string]*Object, worn map[string][]Arm
 	// at nobody.
 	targets := map[string]bool{}
 	for _, source := range o.weaponSources(ctx, cfg, held, aims) {
-		if attack, found := source.weapon.Attacks[source.weapon.Default]; found && source.attacks {
+		if attack, found := source.attack(uses); found && source.attacks {
 			attack.Weapon, attack.Penalty, attack.Pace = source.gear, source.penalty, source.weapon.Pace
 			attack.Overwork = source.missing
 			attacks[source.parts[0]] = attack
@@ -269,8 +288,9 @@ func armourLoad(worn map[string][]Armour) float64 {
 // order. The fighter picks their distance by it, and it pays no handicap
 // for the other parts attacking beside it.
 //
-// An attack that holds does none of its written damage, see Hold, and
-// none is expected of it.
+// An attack that holds is expected to do none, whatever it does when it
+// holds well, see Hold: the lead is the attack the fighter hurts most
+// with, and a grip beside a fist is made beside it.
 // What to expect is the written damage at the level the fighter knows the
 // attack's skills to, less what the grip and hurt legs cost the weapon. Power is left out. A dagger master
 // leads with the dagger, though a sword hits harder. Nothing is rolled.

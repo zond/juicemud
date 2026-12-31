@@ -246,6 +246,7 @@ func TestOurOwnRules(t *testing.T) {
 		{"an opening after a parry shortens the fight", goal, "parry and dodge, equal, a parry opens nobody", "parry and dodge, equal", 1.5, seconds},
 		{"footwork gets the short weapon in", goal, "A dagger, 5 better footwork, B sword", "A dagger, B sword", 0.2, aWins},
 		{"a net keeps one who flees from getting away", goal, "flee: from a sword", "flee: from a sword and a net", 0.1, escapes},
+		{"wrestling helps the one who grabs", goal, "hands: grab and fist, 5 better at wrestling, against both fists", "hands: grab and fist against both fists", 0.1, aWins},
 	})
 }
 
@@ -931,7 +932,7 @@ func TestABlowUnderWayIsFinishedBeforeTheFighterChangesHands(t *testing.T) {
 	}
 	begun := a.blows["leftHand"]
 	a.object.Unsafe.BodyParts = map[string]structs.BodyPartState{"leftHand": {Damage: 0.01}}
-	fresh, _ := a.object.Kit(b.ctx, a.held, a.worn, nil)
+	fresh, _ := a.object.Kit(b.ctx, a.held, a.worn, nil, nil)
 	if lead, _ := a.object.MainAttack(b.ctx, fresh); lead != "rightHand" || len(fresh) != 2 {
 		t.Fatalf("with the left hand scratched the lead is %q of %v attacks; the check below shows nothing", lead, len(fresh))
 	}
@@ -985,7 +986,7 @@ func TestOneWhoLosesAHandShedsWhatWasOnIt(t *testing.T) {
 	}
 	b := mustered(t, scenario{A: with(person("A", 10), guarded), B: person("B", 10), Effort: effort})
 	a := b.teams[0][0]
-	_, light := a.object.Kit(b.ctx, map[string]*structs.Object{"rightHand": a.held["rightHand"]}, nil, nil)
+	_, light := a.object.Kit(b.ctx, map[string]*structs.Object{"rightHand": a.held["rightHand"]}, nil, nil, nil)
 	laden := a.defences.Effort.Challenge.Level
 	if a.held["leftHand"] == nil || len(a.worn["leftHand"]) == 0 || laden <= light.Effort.Challenge.Level {
 		t.Fatalf("with shield and mail on the left hand the effort level is %v, and %v with the sword alone", laden, light.Effort.Challenge.Level)

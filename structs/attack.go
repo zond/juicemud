@@ -6,6 +6,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -84,7 +85,8 @@ type Attack struct {
 	// Missile says the attack leaves the weapon. It is then not in the
 	// way of someone walking into it, see Reach, a parry of it opens
 	// nobody, and warding it off is at most a second of work, see
-	// Resolve.
+	// Resolve. An attack that is Thrown is a missile too, whatever this
+	// says.
 	Missile bool
 	// MovePenalty is the levels the attack loses for each metre the
 	// attacker has moved since their last attack: a bow shoots badly on
@@ -117,11 +119,29 @@ type Attack struct {
 	Thrown bool
 }
 
+// missile says the attack flies: something leaves the weapon, or the
+// weapon the hand.
+func (a *Attack) missile() bool {
+	return a.Missile || a.Thrown
+}
+
 // Hold is what an attack does that holds whoever it lands on instead of
 // hurting them: a net, bolas, a grip. Such an attack is not parried or
 // blocked and armour does nothing against it. It is dodged, and warded
-// off with the skills it names. It lands on no body part, so nothing is
-// aimed or protected, and none of its written damage is done.
+// off with the skills it names. Nothing is aimed or protected, and none
+// of its written damage is done. One that takes hold at a strength
+// above the attack's CriticalShare also hurts, as a joint lock does: it
+// does the attack's CriticalDamage by how far above, as a critical hit
+// does, to a part picked by hit weight and whatever armour is on it.
+//
+// A hand or an item that holds somebody can hold on or let go. Taking
+// hold again while the hold lasts is holding on: the hold is then as
+// strong as the stronger of the two and lasts as long as the longer,
+// and one that fails leaves it as it was. Any other attack made with
+// it on the one it holds lets go first, see Gear.LetGo: nobody punches
+// with the hand they hold with. A hold of another effect type is
+// another attack, so a hand or an item has one hold on somebody at
+// most.
 type Hold struct {
 	// Effect names the effect type the defender gets, see
 	// ServerConfig.GetEffect. Without one the attack does not hold. With
@@ -508,7 +528,7 @@ type AttackResult struct {
 	StoppedBy string
 	// Part is the body part the attack landed on or was stopped by the
 	// armour of. It is empty if a defence stopped the attack or the
-	// defender cannot be hurt.
+	// defender cannot be hurt, and for a hold that only holds.
 	Part string
 	// Damage is what the defender took, per damage type.
 	Damage map[string]float64
@@ -521,7 +541,8 @@ type AttackResult struct {
 	// first. 0 if it opened none.
 	Bleeding float64
 	// Held is the strength of the hold the attack took on the defender,
-	// see Hold: the share of its force that was left. 0 if it took none,
+	// see Hold: the share of its force that was left. The defender may
+	// be held more firmly than that by an earlier one. 0 if it took none,
 	// which is also so when the hold is for no time or names an effect
 	// type nobody knows.
 	Held float64
@@ -898,7 +919,7 @@ func (a *Attack) Reaches(ctx Context, distance float64) bool {
 // around it takes footwork: whoever runs the fight sets Footing.Reach
 // from this.
 func (a *Attack) Reach(ctx Context) float64 {
-	if a.Missile {
+	if a.missile() {
 		return 0
 	}
 	return a.Range(ctx)
@@ -1026,7 +1047,8 @@ func (a *Attack) severity(share float64) float64 {
 // as Gear lose condition, and a broken one does nothing.
 // An attack that holds, see Hold, is worn down by the warding off it
 // names and by dodge only, and what is left of its force is how
-// strongly it holds the defender: nothing is hit and nothing damaged.
+// strongly it holds the defender. Nothing is hit and nothing damaged
+// unless it holds firmly enough to hurt.
 // blow is the blow that lands now, as Attack.Begin started it. The
 // attacker paid for it there. Warding it off is as much work for the
 // defender, said from now on like all work, see Attack.Begin.
@@ -1042,6 +1064,10 @@ func (a *Attack) severity(share float64) float64 {
 // Caller must hold write access to both objects. rng must not be nil.
 func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defences, blow Blow, distance float64, rng *rand.Rand) AttackResult {
 	rules := act.ServerConfig().GetCombatRules()
+	holds := a.Hold.Effect != ""
+	// The hand that strikes has let go to do it, and so has one that
+	// takes another kind of hold.
+	a.Weapon.release(attacker, defender, a.Hold.Effect)
 	if !a.Reaches(act, distance) {
 		// Nothing comes of the roll: it is made for the use and the
 		// training, as by a blow at their equal, who defends at the
@@ -1057,18 +1083,18 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 	// shooter's own to reload: warding it off is the work of a moment,
 	// no more than the second of a roll that says nothing.
 	warding := blow.Took
-	if a.Missile {
+	if a.missile() {
 		warding = min(warding, time.Second)
 	}
 	defender.SettleBody(act)
 	cfg, hasBody := defender.bodyConfig(act)
 	aim := a.Aim.on(defender, cfg)
 	defences.Protect = defences.Protect.on(defender, cfg)
-	holds := a.Hold.Effect != ""
 	if holds {
-		// A hold lands on no part: aiming and protecting can change
-		// nothing, and are not tried.
+		// A hold is not aimed, and warded off where a blow is parried,
+		// see Hold.
 		aim, defences.Protect = Focus{}, Focus{}
+		defences.Parry, defences.Block = Defence{Skills: a.Hold.Ward}, Defence{}
 	}
 	// One who bled to death before the blow landed, which settling the
 	// body has just found, stops no more of it than one who is out.
@@ -1082,22 +1108,15 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 	type phase struct {
 		name string
 		Defence
-		// bodily says the defence is made with the body and not with
-		// something held: it is worse while the fighter is open, see
-		// Opened.
-		bodily bool
 	}
 	var phases []phase
-	switch {
-	case holds && awake && len(a.Hold.Ward) > 0:
-		phases = append(phases, phase{ParryPhase, Defence{Skills: a.Hold.Ward}, true})
-	case !holds && len(defences.Parry.Skills) > 0 && !defences.Parry.Broken():
-		phases = append(phases, phase{ParryPhase, defences.Parry, false})
+	if len(defences.Parry.Skills) > 0 && !defences.Parry.Broken() {
+		phases = append(phases, phase{ParryPhase, defences.Parry})
 	}
 	// A body that cannot dodge still gets its bonus: a crate is small or large.
-	phases = append(phases, phase{DodgePhase, defences.Dodge, true})
-	if !holds && len(defences.Block.Skills) > 0 && !defences.Block.Broken() {
-		phases = append(phases, phase{BlockPhase, defences.Block, false})
+	phases = append(phases, phase{DodgePhase, defences.Dodge})
+	if len(defences.Block.Skills) > 0 && !defences.Block.Broken() {
+		phases = append(phases, phase{BlockPhase, defences.Block})
 	}
 	// Defending against one blow is one effort, however many defences it
 	// takes. It is set below, with the defender's other rolls.
@@ -1105,8 +1124,11 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 	behind := rules.BehindPenalty * (1 - math.Cos(defences.Side)) / 2
 	level := func(p phase) float64 {
 		overworked += p.Overwork
+		// A defence made with the body and not with something held
+		// is worse while the fighter is open, see Opened. What is
+		// held has its own opening, in its penalty.
 		open := 0.0
-		if p.bodily && awake {
+		if on, _ := p.Gear.opened(defender); on == nil && awake {
 			open = defender.opening(act, Opened)
 		}
 		// A body that does nothing to stop the blow is as hard to hit
@@ -1165,6 +1187,9 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 	case left <= 0:
 	case holds:
 		result.Held = a.hold(act, attacker, defender, left/result.Force)
+		if hasBody {
+			a.lock(act, attacker, defender, cfg, &result, rng)
+		}
 	case hasBody:
 		if result.Part = defender.hitPart(cfg, shifts, rng); result.Part != "" {
 			a.land(act, attacker, defender, cfg, defences.Armour[result.Part], awake, left, &result, rng)
@@ -1177,7 +1202,7 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 	// A parry opens the attacker by knocking the weapon they hold out of
 	// line, for as long as the blow took to make. A missile has left
 	// their hands.
-	if result.StoppedBy == ParryPhase && !a.Missile {
+	if result.StoppedBy == ParryPhase && !a.missile() {
 		until := Stamp(act.Now().Add(blow.Took)).Uint64()
 		attacker.open(Opened, until)
 		if on, mark := a.Weapon.opened(attacker); on != nil {
@@ -1190,23 +1215,79 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 // hold puts the attack's hold on the defender at a strength, and
 // returns the strength it took at: 0 for a hold that lasts no time or
 // names an effect type nobody knows. Each weapon of each holder has a
-// hold of its own on the defender, and landing again changes that one:
-// a grip is as firm as it was last taken, not as it once was. What
-// several holds do together is for Object.strongest.
+// hold of its own on the defender, see Gear.grip, and taking hold again
+// while that one lasts is holding on, see Hold. What the holds of
+// several do together is for Object.strongest.
 func (a *Attack) hold(ctx Context, attacker, defender *Object, strength float64) float64 {
 	if _, known := ctx.ServerConfig().GetEffect(a.Hold.Effect); !known || a.Hold.Time <= 0 {
 		return 0
 	}
-	id := a.Hold.Effect + "/" + attacker.Unsafe.ID
-	switch {
-	case a.Weapon.Item != nil:
-		id += "/" + a.Weapon.Item.Unsafe.ID
-	case a.Weapon.Part != "":
-		id += "/" + a.Weapon.Part
-	}
 	defender.forget(Stamp(ctx.Now()).Uint64())
+	id := a.Hold.Effect + a.Weapon.grip(attacker)
 	effect := Effect{ConfigID: a.Hold.Effect, ExpiresAt: Stamp(ctx.Now().Add(a.Hold.Time.Duration())).Uint64()}
-	return defender.affect(id, effect, strength)
+	took := max(0, min(1, strength))
+	if before, held := defender.Unsafe.Effects[id]; held && before.ConfigID == effect.ConfigID {
+		strength = max(took, float64(before.Strength))
+		if before.ExpiresAt == 0 || before.ExpiresAt > effect.ExpiresAt {
+			effect.ExpiresAt = before.ExpiresAt
+		}
+	}
+	defender.affect(id, effect, strength)
+	return took
+}
+
+// lock does the damage of a hold that took firmly enough to hurt, see
+// Hold: the attack's critical damage by how far the strength of the
+// hold is above its critical share. Armour is not asked, and the weapon
+// is not worn.
+func (a *Attack) lock(ctx Context, attacker, defender *Object, cfg BodyConfig, result *AttackResult, rng *rand.Rand) {
+	severity := a.severity(result.Held)
+	if severity <= 0 || len(a.CriticalDamage) == 0 {
+		return
+	}
+	if result.Part = defender.hitPart(cfg, nil, rng); result.Part == "" {
+		return
+	}
+	result.Severity = severity
+	landed := scaled(a.CriticalDamage, severity*a.power(ctx, attacker, defender.Unsafe.ID, rng))
+	result.Damage, result.Severed = defender.takeHit(ctx, cfg, result.Part, landed)
+	if !defender.Dead() {
+		result.Bleeding = defender.openWound(ctx, cfg, result.Part, landed, result.Severed, rng)
+	}
+}
+
+// grip is what the ID of every hold ends in that a holder has on
+// somebody with the gear: the holder and the item, or for a natural
+// weapon the part.
+func (g Gear) grip(holder *Object) string {
+	switch {
+	case g.Item != nil:
+		return "/" + holder.Unsafe.ID + "/" + g.Item.Unsafe.ID
+	case g.Part != "":
+		return "/" + holder.Unsafe.ID + "/" + g.Part
+	}
+	return "/" + holder.Unsafe.ID
+}
+
+// LetGo ends the hold the holder has on held with the gear, of
+// whatever effect type. Attack.Resolve does it for the one attacked.
+// Whoever runs the fight does it when the hand turns to somebody else,
+// picks something up or puts down what it held, is lost, or simply
+// lets go, and when the holder passes out or dies: the engine does not
+// know whom a hand was last used on, nor which hand an item is in, and
+// a hold is kept under the item, or under the part for a bare hand.
+// Caller must hold write access to held.
+func (g Gear) LetGo(holder, held *Object) {
+	g.release(holder, held, "")
+}
+
+// release ends the holds the holder has on held with the gear, but for
+// one of the effect type to keep.
+func (g Gear) release(holder, held *Object, keep string) {
+	grip := g.grip(holder)
+	maps.DeleteFunc(held.Unsafe.Effects, func(id string, effect Effect) bool {
+		return effect.ConfigID != "" && effect.ConfigID != keep && strings.HasSuffix(id, grip)
+	})
 }
 
 // Opened is the ID of the effect on a fighter whose blow was parried, and

@@ -149,7 +149,7 @@ func TestAWeaponsAttackParryAndBlockLoseItsLamePenaltyByTheShare(t *testing.T) {
 			if right != nil {
 				held["rightHand"] = right
 			}
-			return who.Kit(ctx, held, nil, nil)
+			return who.Kit(ctx, held, nil, nil, nil)
 		}
 
 		attacks, defences := kit(weapon("shield", 10), weapon("sword", 10))

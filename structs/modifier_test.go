@@ -145,7 +145,7 @@ func TestKitWeaponInFewerHandsIsMoreWork(t *testing.T) {
 	} {
 		who := human()
 		who.Unsafe.BodyParts = c.parts
-		attacks, defences := who.Kit(ctx, c.held, nil, map[string]string{"rightHand": "d", "leftHand": "d"})
+		attacks, defences := who.Kit(ctx, c.held, nil, map[string]string{"rightHand": "d", "leftHand": "d"}, nil)
 		for _, attack := range attacks {
 			// The free fist of a one-handed grip attacks too.
 			if attack.Weapon.Item != great {

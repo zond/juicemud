@@ -10,7 +10,7 @@ Every issue and every fix is held to the two tests in the
 and simple and logical comes first. Few of the issues are decided: an
 entry says so when it is.
 
-The whole rule system was last reviewed on 2026-12-31, before step 57
+The whole rule system was last reviewed on 2027-01-01, before step 58
 was accepted. What the reviews found and was not fixed at once is
 below, marked (review).
 
@@ -23,7 +23,8 @@ Three questions run through most of what is open in the rules:
 
 - **How does a fighter get out of reach, and what keeps them in?**
   Sections 1 and 3. Getting away has one rule since step 56, with
-  edges left, and nothing but footwork and pace holds anybody.
+  edges left. Footwork and pace hold a fighter, and since step 58 an
+  attack that holds.
 - **Whom does a fighter have to do with?** Section 2. A fighter moves
   for one opponent, faces that one, and has their weapon in that one's
   way only.
@@ -165,21 +166,48 @@ strike when they can, but plan their movement for getting away only.
 
 ## 3. What keeps a fighter where they are
 
-Nothing but footwork and pace holds anybody. Being surrounded makes a
-fighter easier to hit since step 55, but hardly harder to lose: one
-who gets out of reach of the first pursuer runs through the rest.
+Footwork and pace hold a fighter, and an attack that holds: a net
+since step 58, a grab since step 59. Being surrounded makes a fighter
+easier to hit since step 55, but hardly harder to lose: one who gets
+out of reach of the first pursuer runs through the rest, unless one of
+them takes hold.
 
 **What is left of the attacks that hold (step 58).** An attack can
 hold since step 58, tested with a thrown net. Still to build or
 decide:
 
-- A hand cannot choose between striking and holding: a weapon type
-  has a list of attacks and the engine only ever uses the default.
-  Planned as step 59: whoever runs the fight names the attack, and a
-  hand that holds somebody can only hold on or let go. The grip on the
-  built-in fist is its test.
-- A hold that also hurts when it lands well enough: a joint lock.
-  Planned with step 59, as the critical damage of the hold.
+- A grab is worth less than a punch (step 59). An equal who grabs
+  with one hand and punches with the other loses to one who punches
+  with both, 27.3%, and only breaks even against one with no wrestling
+  at all, see step 59 in the design document. The hold takes up to 6
+  levels off the dodge for a moment, leaves parry and block alone, and
+  does no damage, and the punch it replaces did. For the user. A
+  candidate: the effect type lowers every defence of the one held, as
+  an opening does, by a number of levels times the strength of the
+  hold.
+- One who flees and is held in place fights back, and does better
+  for it than one who is only slowed: holding in place from half
+  strength let more get away, see step 59. In the simulator one who
+  flees and can move does not strike. Belongs with "a runner who may
+  still strike". For the user.
+- There is no breaking free. A loose grab taken again keeps a firm
+  hold at its full strength for the whole time of the new one, a grab
+  that fails costs the hold nothing, and the one held is free only
+  when its time is up or the hand strikes. Whether a grab that is
+  taken again and warded off should break the hold, breaking free by
+  warding, is for the user.
+- A hand that holds somebody still parries with its fist.
+- A hold never leads: the main attack is picked by damage, and a hold
+  counts as none. So a grab beside a fist or a sword always pays the
+  handicap for a second weapon and is made at the other's distance.
+  Belongs with A21 and with letting a fighter choose their lead.
+- Whoever runs the fight must let go for a hand, see Holds in the
+  design document. A hold whose holder is dead or gone stays until its
+  time is up if they forget. The engine could ask the holder's state
+  when the hold is read, but an effect names its holder only in its
+  key, and the one held does not know the holder's object.
+- The hand that strikes lets go when its blow lands, not when it
+  begins.
 - One who is held defends worse against everybody, the holder too. It
   was decided that it should at least be against everybody else. A
   hold is stored under who holds, so the holder could be spared. That
@@ -187,21 +215,18 @@ decide:
 - "Nobody manoeuvres while wrestling": the holder is free to walk
   off. Giving the holder the same effect was tried and made holding a
   loss, because they then defend worse too.
-- A throw practically never holds anybody quite still: of 918 nets
-  that took hold in the runs of step 58 none did, and the strongest
-  left a two-thousandth of the speed. So the rule that one with no
-  speed left cannot move almost never acts for the held. It also
-  makes a step where there should be none: one who flees and is slowed
-  to a crawl still counts as fleeing and does not strike back, and at
-  exactly no speed they turn and fight. An effect type that takes
-  more than all the speed at full strength, see `EffectConfig.Slows`,
-  holds fast from a lower strength, and may be the answer: the
-  built-in `held` takes exactly all. For the user to decide.
+- One who flees and is slowed, but not held in place, still counts as
+  fleeing and does not strike back. Held in place they turn and fight.
+  Since step 59 the built-in hold holds in place from half strength,
+  so the step between the two is at a hold of a half and no longer at
+  a freak one: 63% of the nets that took hold in the runs of step 59
+  held in place.
 - One who has turned to run and is held quite still faces no way, so
   no blow comes from behind them.
 - A shield does not stop a net.
 - The numbers of the test net are placeholders: its pace, time and
-  distances.
+  distances. So are those of the built-in grab: 3 seconds, 5 levels
+  off the warding, hurting above 0.8 for up to 4.
 - The simulator cannot give the members of a team different gear, so
   "two swords, one of them with a net" cannot be run.
 
@@ -220,6 +245,23 @@ part, power, how critical it was and wear are all skipped.
 hold says who put it there, in the ID it is stored under. Nothing says
 when an effect that does not slow ends, so a caller cannot make an
 event of it.
+
+**Losing speed is done in two ways (review, step 58).** A hold takes
+a share off the speed itself, whatever skills the server rolls for
+speed. Hurt legs take 60 levels off a skill named `running`, and a
+separate rule stops the body when no carrying part works. The older
+way is behind A34 and behind "one useless foot halves the speed, and
+the second stops it": with one and a half feet lost a body still has
+0.36 of its speed, and with all but a hundredth lost 0.25. Taking the
+share the legs have lost off the speed would close both, drop the 60,
+and make "no speed left cannot move" one rule. The numbers move, so it
+needs a simulation.
+
+**Held and lame charge twice for the same thing (review, step 58).**
+`held` takes 6 levels off footwork and dodge because that is what
+useless feet cost, and the two add up: one with no working foot who is
+also held fast dodges 12 levels worse. Either the worse of the two
+should count, or it should be written down why they add.
 
 **Cover is not modelled (idea).** A missile holds nobody in place, so
 one under arrows just leaves. Something to stay behind would give a
@@ -634,9 +676,9 @@ server that stores the blow under way per part would lose it, and the
 simulator does: one who loses the first hand on a greatsword gives up
 the blow under way.
 
-**A28. Scripts are not planned to reach stances, effect types or the
-combat rules (review).** The list of configs in the design doc leaves
-them out, though the doc says a wizard can set the rules. The function
+**A28. Scripts are not planned to reach stances or the combat rules
+(review).** The list of configs in the design doc leaves them out,
+though the doc says a wizard can set the rules. The function
 table also has nothing for fleeing, saying which way a fighter turns,
 aiming, protecting, a
 second target or adding effects, and the config list no speed
@@ -644,10 +686,15 @@ setting. For getting away see "What scripts do with one who is free to
 go". The speed roll
 that scripts are planned to get for travel has no function named.
 Nothing tells a script or the fight text how much power a blow had.
-The setting for the movement skills has no function. An effect cannot
-stop a body from moving or free it, as a net or a spell would: whether
-a body can move goes by body type, wounds and consciousness only; see
-"Attacks that hold instead of hurt" in section 3.
+The setting for the movement skills has no function. Nor has naming
+the attack a hand makes, or letting go of somebody, see
+"What is left of the attacks that hold" in section 3.
+
+**An effect stored without a strength does nothing (review, step
+58).** Everywhere else a number that is not set means the ordinary
+case. Whatever puts an effect on an object from a script must settle
+it, by reading no strength as full strength or by refusing one
+without, before the script function for effects exists.
 
 **What scripts do with one who is free to go (step 53).** The engine
 says when one who flees is clear of an opponent by the margin asked
