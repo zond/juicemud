@@ -7,9 +7,8 @@ that may play wrong, kept to be looked at again; they say so.
 
 Every issue and every fix is held to the two tests in the
 [design goals](combat-system.md#design-goals): every rule serves a purpose,
-and simple and logical comes first.
-
-Few of them are decided: an entry says so when it is.
+and simple and logical comes first. Few of the issues are decided: an
+entry says so when it is.
 
 The whole rule system was last reviewed on 2026-12-31, before step 55
 was accepted. What the reviews found and was not fixed at once is
@@ -20,10 +19,30 @@ each section can be taken as one piece of work. An issue keeps its
 letter and number, which the design doc refers to. Issues with no
 number were found as notes.
 
-## 1. Breaking contact
+Three questions run through most of what is open in the rules:
+
+- **How does a fighter get out of reach, and what keeps them in?**
+  Sections 1 and 3. Getting away has several rules that do not agree,
+  and nothing but footwork and pace holds anybody.
+- **Whom does a fighter have to do with?** Section 2. A fighter moves
+  for one opponent, faces that one, and has their weapon in that one's
+  way only.
+- **What lowers which roll?** Sections 4 to 8. Hurt parts, tiredness,
+  wear, missing hands and the opening each lower their own set of
+  rolls, and work is paid for and trained by rules with edges of their
+  own.
+
+The rest is settings, the server wiring, tuning and what is not
+tested.
+
+## 1. Getting out of reach
 
 What a struggle wins and what a caught runner can still do are one
-question: how does a fighter get out of reach?
+question: how does a fighter get out of reach? Today an archer who
+backs off, one who flees in reach and one who flees out of reach each
+go by a rule of their own. Proposed, not decided: one rule for all
+three, which is to get just out of reach by footwork and then run,
+along one way that is held for a step.
 
 **B20. Inside reach, a won struggle still moves a share of the whole
 gap.** An archer at 1.2 m who wants 15 m and wins the footwork gets
@@ -39,6 +58,19 @@ rules for "moving this way is harder", and a name left from before.
 (review).** One who flees from 0.3 m wants 2.3, and the spear after
 them wants 2.5. Both want more distance, so no footwork is rolled and
 both back off: the pursuer helps the one fleeing out of reach.
+
+**One who flees from several has two rules for the way to go (review,
+step 54).** In reach they back straight away from the one they
+struggle with, also when that leads into the others: of the steps back
+from two swords, four in ten head for another pursuer within 2.5 m.
+Out of reach they take the way that keeps them furthest from all. At
+the edge of a reach the two can disagree, and a surrounded runner is
+then looked at again and again within microseconds: about one event
+in a thousand when fleeing from three. One rule for the way, held for
+a step like the pursuer they run from, would settle both; it needs a
+footwork struggle that is not along the way between the two. The way
+is also picked anew each time movement is worked out: evenly
+surrounded, a runner can pick another gap each time.
 
 **Flight in the simulator is cut short by unrelated events (review,
 step 52).** A runner who won their way out of reach is to keep going
@@ -77,34 +109,29 @@ the time for one pursuer is up the next one can be another. The rest
 are between the same two, after one won their way out of reach, as
 step 47 has it.
 
-**B37. A flight can go on without end (review).** In "flee: in mail
-from a sword" with stamina, about 1% of fights reach the 30 minute
-limit. The distance swings: the pursuer catches up to 1.2 m and gets a
-few blows in, and the runner breaks away again, as far as 7 to 19 m,
-but never as far as the simulator lets them go. Why is not known. In the table
+**B37. Some flights and chases never finish (review).** In "flee: in
+mail from a sword" with stamina, about 1% of fights reach the 30
+minute limit. The distance swings: the pursuer catches up to 1.2 m and
+gets a few blows in, and the runner breaks away again, as far as 7 to
+19 m, but never as far as the simulator lets them go. Why is not
+known. In "A bow that backs away, B sword, from 30 m" 18% of fights
+reach the limit since step 51: two arrows in a leg and the swordsman
+no longer gets in reach, while the archer's shots on the move do
+nothing. Neither gives up. Giving up is a choice for a script in a
+game, so the simulation is left as it is; see also B24. In the table
 these fights are the "no result" column less the "escaped" column.
 
-**A lame pursuer and an archer who backs away never finish (review,
-step 51).** In "A bow that backs away, B sword, from 30 m" 18% of
-fights reach the 30 minute limit, where none did. Two arrows in a leg
-and the swordsman no longer gets in reach, while the archer's shots on
-the move do nothing. Neither gives up. Giving up is a choice for a
-script in a game, so the simulation is left as it is; see also B24 and
-B37.
+## 2. Whom a fighter has to do with
 
-**B26. One who has turned to run still parries, dodges and blocks.**
-Since step 55 they do so up to 3 levels worse against a blow from
-behind, like anybody. Whether a back turned should parry at all is
-open.
+Since step 54 fighters stand on a plane, but a fighter still has to
+do with one opponent at a time: the one they move for. They contest
+the distance with that one, face that one, and have their weapon in
+that one's way only. The entries here are what that leaves out. The
+duties it leaves to the caller are in A32.
 
-**One who moves for nobody cannot be got round (review, step 55).** A
-fighter faces the one they move for, so one who attacks nobody faces
-no way, and no blow at them is lowered by the behind penalty. One
-who is surrounded and stops hitting back then defends up to 3 levels
-better against all but one. In the simulator it is rare, 48 of about
-4,600 blows in "one against three". On a server scripts say who hits
-back, and it would be common. A fighter could keep facing the one they
-last moved for, or the caller could say which way anybody faces.
+**A33. Reach counts against one opponent only (review).** When the
+defender's target is someone else, the attacker walks to their distance
+and the defender's spear does not slow them.
 
 **The weapon of one who cannot move is in nobody's way (review, step
 50).** Getting inside a spear takes footwork because the spear is in
@@ -113,51 +140,6 @@ no roll and at full pace, though one who can move and has no footwork
 skill still contests at level 0. The spear wins 9% on one foot and
 never on none. Proposed: one who cannot move still rolls footwork for
 keeping the other out, and only cannot move themselves.
-
-## 2. One fighter, several opponents
-
-Since step 54 fighters stand on a plane, but reach and who contests a
-distance still go by one opponent. The duties this leaves to the
-caller are in A32.
-
-**A58. Nobody is in anybody's way (step 54).** The plane has places
-and no bodies. A fighter walks through another to get round a third,
-an ally does not shield an ally, and nothing limits how many can reach
-one fighter, so "more attackers help less after three or four", which
-has evidence behind it, cannot be tested. It has no walls either:
-nobody can hold a doorway or be backed into a corner.
-
-**Attacks that hold instead of hurt (idea).** A wrestling attack, on
-a natural weapon or on a net or bolas, would lower how fast the one it
-lands on moves, for a time. One who flees through a ring of pursuers
-must pass within reach of such an attack, so being surrounded would
-trap them, which the behind penalty of step 55 does not do. One who
-is held also defends worse, at least against every attack but the one
-that holds them (decided). It needs an effect that changes speed, and
-belongs with grappling in the design doc's "Not designed yet".
-
-**Cover is not modelled (idea).** A missile holds nobody in place, so
-one under arrows just leaves. Something to stay behind would give a
-reason not to, and would let an archer pin somebody.
-
-**Getting round is rough at the edges (step 54).**
-
-- One goes for their place along the straight way, which cuts nearer
-  to the opponent than the round way and can lead through them. That
-  can take them over the edge of a reach, and so to a look.
-- Those at the same bearing from the opponent get the same place: the
-  order they stand in does not tell them apart. Whoever places
-  fighters has to avoid it.
-- One who has their place goes with an opponent who moves for somebody
-  else, but only along the way between them with one who moves for
-  them. Otherwise two who went with each other would never get round
-  one another.
-- The way to run from several is picked anew each time movement is
-  worked out. Evenly surrounded, a runner can pick another gap each
-  time.
-- The simulation puts team mates a metre apart round the enemy by how
-  many are there, which at a start of 2 m is a wide angle, and does
-  not look at where those already there have walked to.
 
 **A ring of fighters who each move for the next is worked out over and
 over (review, step 54).** A chases B3, who backs away from A3, who
@@ -174,35 +156,67 @@ ring before the one they move for and does not go back, against what
 time. To settle with A33: who contests a distance with whom when it
 is not mutual.
 
-**One who flees from several has two rules for the way to go (review,
-step 54).** In reach they back straight away from the one they
-struggle with, also when that leads into the others: of the steps back
-from two swords, four in ten head for another pursuer within 2.5 m.
-Out of reach they take the way that keeps them furthest from all. At
-the edge of a reach the two can disagree, and a surrounded runner is
-then looked at again and again within microseconds: about one event
-in a thousand when fleeing from three. One rule for the way, held for
-a step like the pursuer they run from, would settle both; it needs a
-footwork struggle that is not along the way between the two.
+**One who moves for nobody cannot be got round (review, step 55).** A
+fighter faces the one they move for, so one who attacks nobody faces
+no way, and no blow at them is lowered by the behind penalty. One
+who is surrounded and stops hitting back then defends up to 3 levels
+better against all but one. In the simulator it is rare, 48 of about
+4,600 blows in "one against three". On a server scripts say who hits
+back, and it would be common. A fighter could keep facing the one they
+last moved for, or the caller could say which way anybody faces.
+
+**B26. One who has turned to run still parries, dodges and blocks.**
+Since step 55 they do so up to 3 levels worse against a blow from
+behind, like anybody. Whether a back turned should parry at all is
+open.
 
 **One who flees may still want to strike (idea).** Today one who flees
 does not attack, and their weapon keeps nobody off. Asked for: they
 strike when they can, but plan their movement for getting away only.
 
-**A33. Reach counts against one opponent only (review).** When the
-defender's target is someone else, the attacker walks to their distance
-and the defender's spear does not slow them.
+**Getting round is rough at the edges (step 54).**
 
-**A31. The move penalty knows nothing of standing still (review).** It
-is per metre since the last attack. An archer who ran 10 m and then
-stood for 4 s pays for all 10 m. The metres are also cleared by the
-other hand's attack. They are summed by the caller from the places on
-the plane: a caller who forgets has no move penalty.
+- One goes for their place along the straight way, which cuts nearer
+  to the opponent than the round way and can lead through them. That
+  can take them over the edge of a reach, and so to a look.
+- Those at the same bearing from the opponent get the same place: the
+  order they stand in does not tell them apart. Whoever places
+  fighters has to avoid it.
+- One who has their place goes with an opponent who moves for somebody
+  else, but only along the way between them with one who moves for
+  them. Otherwise two who went with each other would never get round
+  one another.
+- The simulation puts team mates a metre apart round the enemy by how
+  many are there, which at a start of 2 m is a wide angle, and does
+  not look at where those already there have walked to.
 
-**Mixed teams are not simulated**: a spear and a dagger against one
-fighter.
+## 3. What keeps a fighter where they are
 
-## 3. Paying for work
+Nothing but footwork and pace holds anybody. Being surrounded makes a
+fighter easier to hit since step 55, but hardly harder to lose: one
+who gets out of reach of the first pursuer runs through the rest.
+
+**Attacks that hold instead of hurt (idea).** A wrestling attack, on
+a natural weapon or on a net or bolas, would lower how fast the one it
+lands on moves, for a time. One who flees through a ring of pursuers
+must pass within reach of such an attack, so being surrounded would
+trap them, which the behind penalty of step 55 does not do. One who
+is held also defends worse, at least against every attack but the one
+that holds them (decided). It needs an effect that changes speed, and
+belongs with grappling in the design doc's "Not designed yet".
+
+**A58. Nobody is in anybody's way (step 54).** The plane has places
+and no bodies. A fighter walks through another to get round a third,
+an ally does not shield an ally, and nothing limits how many can reach
+one fighter, so "more attackers help less after three or four", which
+has evidence behind it, cannot be tested. It has no walls either:
+nobody can hold a doorway or be backed into a corner.
+
+**Cover is not modelled (idea).** A missile holds nobody in place, so
+one under arrows just leaves. Something to stay behind would give a
+reason not to, and would let an archer pin somebody.
+
+## 4. Paying for work
 
 Since step 39 work tires a skill by its seconds, and since step 40 a
 skill keeps one time that it has paid up to. These are the edges of
@@ -267,7 +281,7 @@ blows, and a line wears a fighter down by leaving no pause, but
 warding off three blows in a second is one second of work. Decided
 with step 39; here in case it plays wrong.
 
-## 4. What trains a skill
+## 5. What trains a skill
 
 **A50. Training does not go by the second (review).** A skill is
 trained once in an action, however long the work. A dagger blow of a
@@ -293,7 +307,7 @@ of the others are worked out, since the kit knows no distance.
 does not. With the default recharge of 0 it does: 100 rolls in one
 instant raised a skill from 10 to 10.83.
 
-## 5. When a weapon is ready again
+## 6. When a weapon is ready again
 
 Recovery is kept by skill and the opening by item or part. Both say
 whether a weapon is ready.
@@ -312,7 +326,7 @@ but not footwork. The marks on items are never removed, only
 overwritten. A mark does not follow the hand: a sword drawn into a
 parried fist's hand parries unopened.
 
-## 6. Picking the best attack or defence
+## 7. Picking the best attack or defence
 
 One rule is wanted for what a blow or a parry can be expected to do.
 
@@ -342,7 +356,7 @@ this holds for fists too: a scratch on the leading hand moves the lead
 to the other. The simulation finishes the blow under way first. Hurt
 legs do the same between weapons with different penalties for them.
 
-## 7. What lowers which roll
+## 8. What lowers which roll
 
 Condition, too few hands, tiredness and handicaps each lower a
 different set of rolls, with no written reason. Wear and bleeding have
@@ -362,8 +376,8 @@ left, and all the critical damage is then added whatever its type. A
 blade of 2 slashing and 8 fire with 10 critical slashing and a
 critical share of 0.7, against armour that stops all slashing, still
 does slashing damage in 98% of the hits that hurt one who does not
-dodge, and in 16% against a dodge as good as the attack. No weapon built in or simulated mixes types.
-Either each critical type goes by the share of that type that got
+dodge, and in 16% against a dodge as good as the attack. No weapon
+built in or simulated mixes types. Either each critical type goes by the share of that type that got
 through, or the design says critical damage gets past type
 protection.
 
@@ -399,7 +413,7 @@ Four rules lower rolls for a hurt body, each its own way:
   wound: a paw at half health loses its share of the hand penalty and
   its share of the hurt-legs penalty, and is more work.
 - A body type with no carrying part, which stands rooted (see the
-  defaults that surprise in section 8), dodges and strikes at full
+  defaults that surprise in section 9), dodges and strikes at full
   strength, where a person who lost both feet dodges six levels worse.
 
 **A weapon's penalty for hurt legs lowers six rolls at once (step
@@ -407,6 +421,12 @@ Four rules lower rolls for a hurt body, each its own way:
 parry and block. At 1.5 levels it is most of what no feet cost a
 swordsman: 12% against an equal with it, 38% without. Should it lower
 power and aim?
+
+**A31. The move penalty knows nothing of standing still (review).** It
+is per metre since the last attack. An archer who ran 10 m and then
+stood for 4 s pays for all 10 m. The metres are also cleared by the
+other hand's attack. They are summed by the caller from the places on
+the plane: a caller who forgets has no move penalty.
 
 **B43. A natural weapon takes no wear (review).** Since step 49 a
 natural weapon is held by the part it is on, for grip and for the
@@ -429,7 +449,7 @@ Over a line of 20 that costs the fighter four points. Accepted as one
 rule with no exception; say if the weapon's condition should be left
 out.
 
-## 8. Settings that surprise or hang
+## 9. Settings that surprise or hang
 
 One pass should give each setting here a default or refuse it. Those
 that hang must be done before the server is wired.
@@ -482,7 +502,7 @@ config.
 - A weapon that wants two hands costs nothing in one unless a hand
   penalty is written or the body has an effort challenge.
 - A weapon type with no penalty for hurt legs loses nothing on them,
-  which is most of what no feet cost (section 7).
+  which is most of what no feet cost (section 8).
 - A stored list of movement skills replaces the built-in one whole,
   where stored combat rules are laid over the defaults: storing only
   climbing drops footwork, dodge and running.
@@ -527,7 +547,7 @@ weapon cannot be paced differently.
 left of it. With no reuse set that is 0 after any use, which says
 little (review).
 
-## 9. Looking and challenges, outside combat
+## 10. Looking and challenges, outside combat
 
 **Looking is many uses of a skill, not one action (review).** Each
 hidden description is its own check. With a recharge on perception the
@@ -542,7 +562,7 @@ two to three times the duration set, and the next for what is left
 of a third. Two descriptions of one object with the same skills
 share their random numbers. Nothing but a test can set a duration.
 
-## 10. Server wiring
+## 11. Server wiring
 
 To do when the server is wired, which comes last.
 
@@ -595,7 +615,8 @@ that scripts are planned to get for travel has no function named.
 Nothing tells a script or the fight text how much power a blow had.
 The setting for the movement skills has no function. An effect cannot
 stop a body from moving or free it, as a net or a spell would: whether
-a body can move goes by body type, wounds and consciousness only.
+a body can move goes by body type, wounds and consciousness only; see
+"Attacks that hold instead of hurt" in section 3.
 
 **What scripts do with one who is free to go (step 53).** The engine
 says when one who flees is clear of an opponent by the margin asked
@@ -631,7 +652,7 @@ server today. Stored settings
 with the old reach and penalties per metre are ignored when read; no
 server has any yet.
 
-## 11. Tuning against the guesses
+## 12. Tuning against the guesses
 
 Worth one pass when the rules above have stopped moving, not before.
 
@@ -717,7 +738,7 @@ the sword's reach is a guess either way.
 - Damage, critical damage and critical share of weapons were set for
   unarmoured fighters.
 
-## 12. Not simulated or tested
+## 13. Not simulated or tested
 
 **A20. Settings nothing uses (review).** No body type sets a recovery
 time for its dodge, and nothing but tests reads the time a stance
@@ -728,6 +749,8 @@ has a damage multiplier: both are tested and never simulated.
 stand until the runner is nearer than 15 m and then back away. Others
 are not simulated.
 
+- Mixed teams are not simulated: a spear and a dagger against one
+  fighter.
 - The time it takes to get into a stance is not simulated.
 - No simulated fight has a skill with a recharge time, other than for
   effort, named for both moving and fighting, so step 32 is tested by
