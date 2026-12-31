@@ -87,12 +87,11 @@ func TestAChaseIsARunUntilTheEdgeOfTheReach(t *testing.T) {
 	if want := 25 * time.Second / 12; (after-want).Abs() > time.Microsecond || !near(f.distance(after), 3) {
 		t.Fatalf("the chase came to %v m after %v, want the edge at 3 m after %v", f.distance(after), after, want)
 	}
-	// At the edge it is footwork. The one who backs away wins half of
-	// the 7 m more they want, and takes most of a step to get there
-	// with the loser coming after.
+	// At the edge it is footwork. The one who backs away wants 7 m
+	// more, and wins half of a stride of 2 m.
 	f.move(after, mine, theirs, 0.25, 0.75)
-	if got := f.distance(after + time.Minute); !near(got, 6.5) {
-		t.Errorf("when the one backing away won at the edge they ended at %v m, want 6.5", got)
+	if got := f.distance(after + time.Minute); !near(got, 4) {
+		t.Errorf("when the one backing away won at the edge they ended at %v m, want 4", got)
 	}
 
 	// A reach shorter than the distance the closer wants is never in

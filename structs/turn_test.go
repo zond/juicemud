@@ -686,14 +686,13 @@ func TestOneWhoHasTurnedRunsTheirTurnRoundFromStraightAway(t *testing.T) {
 			}
 		}
 	}
-	// In reach they back off along the way between the two, whatever turn
-	// they would take: they have not turned.
+	// In reach they go the same way, backing: they have not turned.
 	ctx, runner, chaser, plane := flight(t)
 	plane["h"] = Place{At: Point{X: 1}}
 	away := runner.Retreating(ctx, 1, reach, margin)
 	away.Turn = math.Pi / 2
 	plane.Move(Act(ctx), runner, chaser, away, nil, fixedRng(t))
-	if got, want := plane["h"].Velocity, (Point{X: 8 * DefaultCombatRules().BackingPace}); !same(got, want) {
+	if got, want := plane["h"].Velocity, (Point{Y: 8 * DefaultCombatRules().BackingPace}); !same(got, want) {
 		t.Errorf("one who backs off in reach with a turn to take goes at %+v, want %+v", got, want)
 	}
 	// One who is clear has nowhere to go, and does not walk round the

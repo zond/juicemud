@@ -545,50 +545,40 @@ func (a *Attack) Begin(act *Action, attacker *Object, targetID string, rng *rand
 	return blow
 }
 
-// Retreat is how a body backs away from a pursuer whose weapon reaches
-// it, see Plane.Move and Object.Retreating.
-type Retreat struct {
-	// Skills are rolled together against a pursuer's footwork when it
-	// comes to a struggle, inside the reach of their weapon. If empty
-	// the body rolls at level 0.
-	Skills map[string]bool
-	// Stride is how many metres further away the body gets inside that
-	// reach, if it wins the contest outright. Out of reach it runs, see
-	// Retreating.
-	Stride float64
-}
-
 // Footing is how the object contests distance when it wants an opponent at
-// distance, with the footwork skills of its body type. An object without a
-// body, or whose body has no footwork, has no skills to roll.
+// distance, with the footwork skills and the stride of its body type. An
+// object without a body, or whose body has no footwork, has no skills to
+// roll.
 func (o *Object) Footing(ctx Context, distance float64) Footing {
 	cfg, _ := o.bodyConfig(ctx)
-	return Footing{Skills: cfg.Footwork, Distance: distance}
+	return Footing{Skills: cfg.Footwork, Distance: distance, Stride: cfg.Stride}
 }
 
 // Retreating is how the object contests distance while it gets out of a
 // fight, from an opponent now at distance whose weapon has the given
-// reach, see Attack.Reach. Inside the reach it backs away, and wants the
-// opponent one stride further off than they are. Out of reach it turns
-// and runs until it is margin metres beyond the reach. Clear of the
-// opponent, see Clear, it wants them no nearer than they are. The margin
-// is how much room whoever runs the fight wants between the two before
-// the object is free to go. The reach is 0 for an opponent who aims no
-// weapon in the hand at the object, or flees too: they hold nobody.
-// Which way it runs from several is for whoever runs the fight to say,
-// see Escape. It does not say whether the object can move, see
-// Object.Mobile: one that cannot does not get away.
+// reach, see Attack.Reach. It wants the opponent margin metres beyond
+// the reach. Inside the reach it wants a stride beyond it at the
+// least: getting away takes footwork there, see Plane.Move, and a win
+// is then a share of a whole stride however small the margin. Out of
+// the reach the object turns and runs. Clear of the opponent, see
+// Clear, it wants them no nearer than they are. The margin is how much
+// room whoever runs the fight wants between the two before the object
+// is free to go. The
+// reach is 0 for an opponent who aims no weapon in the hand at the
+// object, or flees too: they hold nobody. Which way it goes from
+// several is for whoever runs the fight to say, see Escape. It does not
+// say whether the object can move, see Object.Mobile: one that cannot
+// does not get away.
 func (o *Object) Retreating(ctx Context, distance, reach, margin float64) Footing {
-	cfg, _ := o.bodyConfig(ctx)
-	footing := Footing{Skills: cfg.Retreat.Skills, Reach: reach, Flees: true}
+	footing := o.Footing(ctx, distance)
+	footing.Reach, footing.Flees = reach, true
 	alike(distance, &footing)
-	switch {
-	case footing.pressed(distance):
-		footing.Distance = distance + cfg.Retreat.Stride
-	case Clear(distance, reach, margin):
-		footing.Distance = distance
-	default:
-		footing.Distance = Within(reach+margin, distance)
+	if !Clear(distance, reach, margin) {
+		room := margin
+		if footing.pressed(distance) {
+			room = max(margin, footing.stride())
+		}
+		footing.Distance = Within(reach+room, distance)
 	}
 	return footing
 }
@@ -600,6 +590,9 @@ type Footing struct {
 	Skills map[string]bool
 	// Distance is how far away, in metres, the fighter wants the opponent.
 	Distance float64
+	// Stride is how many metres the fighter can win in one footwork
+	// struggle, see BodyConfig.Stride. With none it is DefaultStride.
+	Stride float64
 	// Effort is rolled when the fighter struggles or moves, and its cost
 	// comes off their roll. Whoever runs the fight sets it to the effort
 	// of the fighter's kit, see Defences.Effort.
@@ -613,11 +606,24 @@ type Footing struct {
 	Flees bool
 	// Turn is how far round the opponent the fighter wants to get, in
 	// radians anticlockwise from where they are, and 0 if the opponent
-	// is all they move for. One who has turned to run, see Turned, runs
-	// that far round from straight away from the opponent. Any other
-	// walks round the opponent to there, see Plane.Move. Whoever runs
-	// the fight sets it, see Flank and Escape.
+	// is all they move for. One who flees and wants to be further off
+	// goes that far round from straight away from the opponent, in
+	// reach and out of it, unless they lose a footwork struggle: then
+	// they give ground straight back. Their turn must be no more than
+	// a quarter either way, as Escape gives it: further round leads
+	// back towards the opponent. Any other walks round the opponent to
+	// there. See Plane.Move. Whoever runs the fight sets it, see Flank
+	// and Escape.
 	Turn float64
+}
+
+// DefaultStride is the Footing.Stride, in metres, of a fighter who names
+// none: a person's.
+const DefaultStride = 2.0
+
+// stride is the Footing.Stride the fighter has, named or not.
+func (f Footing) stride() float64 {
+	return cmp.Or(f.Stride, DefaultStride)
 }
 
 // pressed says the fighter is inside the reach of the opponent's weapon

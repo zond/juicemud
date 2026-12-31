@@ -26,9 +26,10 @@ func TestRetreatingBacksOffInReachAndRunsOutOfIt(t *testing.T) {
 	ctx := kitContext()
 	const reach, margin = 1.5, 20.0
 
-	// In reach: one stride further, and not yet turned.
+	// In reach: for where the margin ends too, with the body's
+	// footwork, and not yet turned.
 	got := human().Retreating(ctx, 1, reach, margin)
-	if !got.Skills["footwork"] || got.Distance != 3 || got.Reach != reach || !got.Flees || got.Turned(1) || Clear(1, reach, margin) {
+	if !got.Skills["footwork"] || got.Distance != reach+margin || got.Reach != reach || !got.Flees || got.Turned(1) || Clear(1, reach, margin) {
 		t.Errorf("a person in reach retreats with %+v, turned %v, clear %v", got, got.Turned(1), Clear(1, reach, margin))
 	}
 	// Out of reach and short of the margin beyond it: turned, and
@@ -82,16 +83,24 @@ func TestRetreatingBacksOffInReachAndRunsOutOfIt(t *testing.T) {
 	if Clear(reach, reach, 0) {
 		t.Errorf("with no margin a person at the edge of the reach is clear")
 	}
-	// A body with no stride wants the distance it has in reach, and is
-	// not clear for that.
-	config := ctx.ServerConfig()
-	body, _ := config.GetBodyConfig("humanoid")
-	body.Retreat = Retreat{}
-	config.SetBodyConfig("humanoid", body)
-	if got = human().Retreating(ctx, 1, reach, margin); got.Distance != 1 || Clear(1, reach, margin) || Clear(1, reach, 0) {
-		t.Errorf("a body with no stride, in reach, retreats with %+v, clear %v, with no margin %v; want not clear", got, Clear(1, reach, margin), Clear(1, reach, 0))
+	// In reach with a margin of less than a stride: a stride beyond the
+	// reach, so that a win is a share of a whole stride.
+	for _, small := range []float64{0, 1} {
+		if got = human().Retreating(ctx, 1, reach, small); got.Distance != reach+DefaultStride {
+			t.Errorf("with a margin of %v m a person in reach retreats for %v m, want a stride beyond the reach of %v m", small, got.Distance, reach)
+		}
 	}
-	// The object body has no retreat skills: it rolls at level 0.
+	// Out of reach the margin is all they want, however small: there
+	// they are clear, and that is when they are looked at.
+	if got = human().Retreating(ctx, 1.6, reach, 0.5); got.Distance != reach+0.5 || !got.Turned(1.6) || Clear(1.6, reach, 0.5) {
+		t.Errorf("with a margin of 0.5 m a person 1.6 m off retreats with %+v, clear %v; want turned, for %v m, not clear", got, Clear(1.6, reach, 0.5), reach+0.5)
+	}
+	f := face(t, 1.6)
+	look := f.move(0, got, Footing{}, 0.5, 0.5)
+	if at := f.distance(look.Sub(then)); !near(at, reach+0.5) || !Clear(at, reach, 0.5) {
+		t.Errorf("one who runs for a margin of 0.5 m is looked at %v m off, clear %v; want at %v m, clear", at, Clear(at, reach, 0.5), reach+0.5)
+	}
+	// The object body has no footwork skills: it rolls at level 0.
 	if got := fighter("crate", 10, nil).Retreating(ctx, 1, inReach, margin); len(got.Skills) != 0 {
 		t.Errorf("a crate retreats with %+v", got)
 	}
@@ -115,7 +124,8 @@ func TestRetreatMovesTheDistanceByTheContest(t *testing.T) {
 		return plane.Distance(newTestContext(ctx.ServerConfig(), ctx.Now().Add(time.Minute)), "h", "chaser")
 	}
 
-	// Rolls of 0.75 against 0.25 are a margin of a half: half a stride.
+	// Rolls of 0.75 against 0.25 are a margin of a half: half a stride
+	// of 2 m, however far they want to get.
 	if got := step(1, true, 0.75, 0.25); !near(got, 2) {
 		t.Errorf("a won step back ends at %v m, want 2", got)
 	}
@@ -124,9 +134,9 @@ func TestRetreatMovesTheDistanceByTheContest(t *testing.T) {
 	if got := step(3, true, 0.25, 0.75); !near(got, 2) {
 		t.Errorf("a lost step back ends at %v m, want 2", got)
 	}
-	// Nobody contests: a full stride.
-	if got := step(1, false); !near(got, 3) {
-		t.Errorf("an uncontested step back ends at %v m, want 3", got)
+	// Nobody contests: the whole step at the backing pace of 5.6 m/s.
+	if got := step(1, false); !near(got, 1+5.6*1.5) {
+		t.Errorf("an uncontested step back ends at %v m, want %v", got, 1+5.6*1.5)
 	}
 }
 

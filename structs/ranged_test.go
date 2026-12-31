@@ -111,15 +111,18 @@ func TestOneLookGoesNoFurtherThanSpeedAllows(t *testing.T) {
 	if got, want := walk(wanting(30), Footing{}, 1), 1+4*step*DefaultCombatRules().BackingPace; !near(got, want) {
 		t.Errorf("backing uncontested ended at %v, want %v", got, want)
 	}
-	// A won struggle that would close 40% of 29 m closes what the step
-	// allows: the winner at 4 m/s, less the third of it that the loser
-	// gives ground at after losing by a half.
+	// A won struggle that would close 40% of 29 m, by one whose stride
+	// is longer than that, closes what the step allows: the winner at
+	// 4 m/s, less the third of it that the loser gives ground at after
+	// losing by a half.
 	gain := 4 - 4.0/3
-	if got, want := walk(pressedWanting(1), pressedWanting(30), 30, 0.75, 0.25), 30-gain*step; !near(got, want) {
+	closer := pressedWanting(1)
+	closer.Stride = 100
+	if got, want := walk(closer, pressedWanting(30), 30, 0.75, 0.25), 30-gain*step; !near(got, want) {
 		t.Errorf("a won struggle ended at %v, want %v", got, want)
 	}
 	// So does one that the other wins.
-	if got, want := walk(pressedWanting(30), pressedWanting(1), 30, 0.25, 0.75), 30-gain*step; !near(got, want) {
+	if got, want := walk(pressedWanting(30), closer, 30, 0.25, 0.75), 30-gain*step; !near(got, want) {
 		t.Errorf("a struggle won by the other ended at %v, want %v", got, want)
 	}
 }

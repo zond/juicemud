@@ -453,10 +453,13 @@ func TestTheLoserOfAStruggleGoesNoFasterThanTheyCan(t *testing.T) {
 func TestAStruggleChangesTheDistanceNoFurtherThanTheStepAllows(t *testing.T) {
 	step := DefaultCombatRules().Step.Duration()
 	f := face(t, 1.5)
-	// Half of the 28.5 m more that the one backing wants, at their
-	// backing pace of 5.6 m/s less the third of it that the loser follows
-	// at: far more than a step allows.
-	f.move(0, pressedWanting(0.5), pressedWanting(30), 0.2, 0.6)
+	// Half of the 28.5 m more that the one backing wants, whose stride
+	// is longer than that, at their backing pace of 5.6 m/s less the
+	// third of it that the loser follows at: far more than a step
+	// allows.
+	long := pressedWanting(30)
+	long.Stride = 100
+	f.move(0, pressedWanting(0.5), long, 0.2, 0.6)
 	gain := 8 * DefaultCombatRules().BackingPace * 2 / 3
 	if got, want := f.distance(time.Minute), 1.5+gain*step.Seconds(); !near(got, want) || got >= 1.5+28.5/2 {
 		t.Errorf("a struggle won for 14 m ended %v m apart, want the %v that the step allows", got, want)
@@ -787,6 +790,8 @@ func TestAStruggleEndsWhereTheWinnerGotToOutOfReach(t *testing.T) {
 		f := face(t, 1.5)
 		mine, theirs := wanting(c.wish), wanting(0.5)
 		mine.Reach, theirs.Reach = c.mine, c.theirs
+		// A stride that is not what limits the win here.
+		mine.Stride = 100
 		look := f.move(0, mine, theirs, c.rolls...)
 		if !c.out {
 			if !look.Equal(then.Add(step)) {

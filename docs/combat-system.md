@@ -113,7 +113,7 @@ depends on what the skill is to the action.
 | The skill... | Rule | Used for |
 |---|---|---|
 | is what the action is made of | **Amount.** The skills are rolled together, and the roll is the amount. | The force of an attack, and what a parry, dodge or block takes off it |
-| pulls against someone else's | **Contest.** Both roll. The winner's lead, as a share of both rolls together, says how far things move their way: not at all on an even result. | Footwork, backing out of a fight |
+| pulls against someone else's | **Contest.** Both roll. The winner's lead, as a share of both rolls together, says how far things move their way: not at all on an even result. | Footwork |
 | is needed, but does not make the action better | **Requirement.** No cost at an even roll or better, rising to a written penalty at the worst roll. | Effort, multi wielding, multi targeting, armour use |
 | buys a gain at a price | **Trade.** The gain is as written at an even roll, nothing at the worst and double at the best. The price is the other way round. | Stances, aiming, protecting |
 | can spare what it uses | **Finesse.** Nothing up to an even roll, rising towards a written share the better it is. | Weapon wear (from the force of the attack roll), armour deflection (from the same roll as armour use) |
@@ -133,7 +133,7 @@ Rolls are made at the moment of the action they affect:
 | Roll | When |
 |---|---|
 | Attack | Once per attack |
-| Footwork | Once each time the [movement](#distance) of two who contest a distance is worked out, if they do not want to go the same way and either is [pressed](#distance), and so once per step, 1.5 seconds, between the same two, or sooner after one has won their way out of reach. One who [flees](#fleeing) rolls the body's retreat skills in its place |
+| Footwork | Once each time the [movement](#distance) of two who contest a distance is worked out, if they do not want to go the same way and either is [pressed](#distance), and so once per step, 1.5 seconds, between the same two, or sooner after one has won their way out of reach. |
 | Parry, dodge, block | Once each per attack that reaches them |
 | Effort | Once when a blow begins, once per blow defended against, and once each time a fighter's [movement](#distance) is worked out and they move or struggle, if the body has an effort challenge. Each attack, parry or block with a weapon in too few hands counts for more |
 | Power | Once per blow that gets through, if the attack names power skills |
@@ -313,8 +313,11 @@ Working out a fighter's movement rolls how they move from now on:
   do not want to go the same way and either is pressed, footwork
   decides. Both roll their footwork skills. The winner goes towards the
   distance they want: not at all on an even result, nearly all the way
-  on a much better one. The loser gives ground against that, less the
-  more clearly they lost: as far as the distance changes if they nearly
+  on a much better one. Nobody wins more than their *stride* so, 2
+  metres for a body type that names none, however far off they want to
+  be: an archer with a sword at their throat gets out of its reach a
+  stride at a time, like anybody. The loser gives ground against
+  that, less the more clearly they lost: as far as the distance changes if they nearly
   held, and not at all if they lost outright. The winner goes that far
   more. So both move, and the two end up further along the way
   the winner went: one who closes follows the loser back, one who backs
@@ -733,7 +736,7 @@ The body type itself has its dodge skills and dodge bonus, an [effort](#effort) 
 penalty, a healing challenge, the numbers for
 [bleeding](#bleeding), and a challenge and penalty each for
 [multi wielding and multi targeting](#targets). It also names the skills
-for footwork and for [backing out of a fight](#fleeing), and the challenge
+for footwork, the stride a won footwork struggle is measured by, and the challenge
 and cost for [protecting parts](#aiming-and-protecting).
 
 Health shares need not add up to 1. Body health and part health are separate
@@ -1084,21 +1087,33 @@ nothing of a flight under arrows. One who [cannot move](#distance) does not get 
 the simulation they fight on where they are.
 
 One who flees [moves](#distance) like anybody else, for the nearest
-pursuer they are not clear of: that is the one they back away from in
-reach. Once they have turned to run they take the way that keeps
-them furthest from all they are not clear of. From one pursuer that is
-straight away, and from several on one side it is away from the lot.
+pursuer they are not clear of, and wants to be the margin beyond that
+one's reach. While the weapon reaches them they want a stride beyond
+it at the least, so that a win is a share of a whole stride however
+small the margin. They have one way to go, in reach and out of it:
+the way that keeps them furthest from all they are not clear of. From
+one pursuer that is straight away, and from several on one side it is
+away from the lot.
 Between two on opposite sides it is out sideways. With pursuers all
 round it leads through the gap where the nearest one passed is
 furthest off, so one far away counts for less than one at arm's
-length. It never leads towards the pursuer they just backed away
+length. It never leads towards the pursuer they are getting away
 from: a quarter turn from straight away is the most they turn, and
-they turn that far when no gap within it is better.
+they turn that far when no gap within it is better. In the simulation
+they keep the way for a step at the least, as they keep the pursuer
+they run from: until their movement is first worked out after it.
 
-- Inside the reach of the pursuer's weapon, the one fleeing backs away.
-  They want to be one *stride* further off, 2 metres for a person. If
-  it comes to footwork, they roll the body type's retreat skills
-  against the pursuer's footwork, at level 0 if it names none.
+- Inside the reach of the pursuer's weapon it takes footwork, their
+  footwork skills against the pursuer's, and a win is a share of a
+  stride like any other. They then go as far and as fast as they
+  would have gone straight away, but their way: a narrow win is a
+  short move whichever way it leads. The pursuer follows what that makes straight away, and goes
+  beside them as far as they are quick enough. So going round costs
+  some of what was won: a quarter turn round, a win takes them out
+  from between two pursuers and gains nothing on the one who keeps
+  beside them. One who loses gives ground straight back.
+- In reach with no struggle, as from a pursuer who cannot move or
+  backs off too, they go their way as well.
 - Out of reach they turn and run. It is then a race: both roll their
   speed, and the one fleeing is not slowed as one who backs away is.
   They run until they are the margin beyond the reach. Clear of a
@@ -1425,6 +1440,7 @@ line on what its simulation showed and what changed because of it, under
 | 53 | Disengaging: one who flees is free to go a margin beyond the reach of every hand weapon aimed at them | Does anything change in the simulation? | accepted |
 | 54 | Fighters stand on a plane: several who fight one spread out around them, and one who flees takes the way that keeps them furthest from all who hold them | Does a duel stay exactly as it was? What changes for one against several? | accepted |
 | 55 | A blow from the side or behind is harder to parry, dodge and block: up to the behind penalty, 3 levels | How much worse does one against several do? Does fleeing from several get harder? | accepted |
+| 56 | Getting away by one rule: nobody wins more than a stride in a struggle, one who flees rolls footwork like anybody and has one way to go in reach and out of it | Does any fight without an archer or a runner change? Is the bow that backs away worse off? | built |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -1455,8 +1471,7 @@ line on what its simulation showed and what changed because of it, under
   and takes them off, decides who contests a distance, says which way
   each wants to get round an opponent or run from several, and has
   each fighter's movement worked out when it is time.
-- Body types name the skills for footwork and for backing out of a fight,
-  with the stride. The engine says when one who flees is clear of an
+- Body types name the skills for footwork, and the stride. The engine says when one who flees is clear of an
   opponent, and the caller asks it of everyone who aims at them.
   The caller also tells each working out of movement how far the
   other's weapon reaches, keeps
@@ -3710,7 +3725,7 @@ flees takes the way that keeps them furthest from all who hold them.
 Being surrounded costs nothing yet. 2,000 fights each.
 
 - Every fight of one against one in which nobody flees prints the same
-  figures to the last digit. Of 239 rows, 187 do.
+  figures to the last digit. Of 238 rows, 186 do.
 - One against one, one who flees is less than 1.5 points from before:
   they now keep the pursuer they run from for a whole step.
 - With several on a side no row moved by more than 2 points: getting
@@ -3735,7 +3750,7 @@ Being surrounded costs nothing yet. 2,000 fights each.
 The review before the step was accepted changed two things. One who
 flees from four or five evenly round could head straight at one of
 them, and one who backs out of a reach was looked at a hair inside it
-and turned to run late. With both put right 232 of 239 rows are the
+and turned to run late. With both put right 231 of 238 rows are the
 same to the last digit, and none moved by more than half a point.
 
 ### Step 55: a blow from the side or behind
@@ -3744,8 +3759,8 @@ The parry, dodge and block against a blow lose up to the behind
 penalty, by how far round from the defender's front it comes. 2,000
 fights each, with the penalty at 0, 3 and 6 levels.
 
-- At 0 all 239 rows are as before. At 3 and 6 every fight of one
-  against one is the same to the last digit: 207 rows.
+- At 0 all 238 rows are as before. At 3 and 6 every fight of one
+  against one is the same to the last digit: 206 rows.
 - Being outnumbered costs more, and even sides stay even:
 
   | Fight | 0 | 3 | 6 |
@@ -3765,3 +3780,43 @@ fights each, with the penalty at 0, 3 and 6 levels.
   three with 5 better footwork 34.5% (38.4%). One who runs is out of
   reach of most blows, and one who backs away in reach faces the
   pursuer. What catches a runner is still footwork and pace.
+
+### Step 56: getting away by one rule
+
+Nobody wins more than a stride in a footwork struggle, the retreat
+setting of a body type is gone, and one who flees has one way to go in
+reach and out of it. 2,000 fights each.
+
+- Every fight in which nobody flees prints the same figures to the
+  last digit, but for one bow: 233 of 238 rows are the same.
+- "A bow that backs away, B sword, from 30 m" wins 39.1% (39.5%), and
+  its median fight is 26 s (37 s). An archer with a sword at their
+  throat used to win several metres at once and now gets out a stride
+  at a time. It costs them next to nothing.
+- Fleeing from one pursuer is the same to the last digit. The stride
+  was the measure of a runner's win before, and still is.
+- Fleeing from several:
+
+  | Fleeing from | Got away before | Now |
+  |---|---|---|
+  | two swords | 13.5% | 12.3% |
+  | three swords | 8.1% | 8.4% |
+  | three swords, with 5 better footwork | 34.5% | 37.7% |
+  | two swords, at half health | 0.9% | 0.5% |
+
+  Only the third is more than chance moves a row. One who wins their
+  footwork no longer backs into another pursuer, which is the likely
+  reason; it was not traced.
+- Movement worked out twice within ten millionths of a second, as when
+  the two rules for the way disagreed at the edge of a reach, is down
+  from 144 events to 65 in 500 fights of fleeing from three, and from
+  39 to 3 from two.
+- A fourth rule was built and taken out: nobody backs away from one who
+  is leaving. In "flee: from a spear, from arm's length", made for it,
+  45.2% got away with it and 44.1% without. The spear backs off for a
+  third of a second, and footwork decides from there either way.
+- The review found that with a small margin, which the simulation does
+  not use, one who fled could hardly win their way out of a reach: they
+  wanted to be just out of it, and a win is only a share of the way.
+  They now want a stride of room beyond the reach at the least. With a
+  margin of 0 and of 1 the pursuer wins as often as before the step.

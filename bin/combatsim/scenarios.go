@@ -604,6 +604,7 @@ func scenarios() []scenario {
 		scenario{Name: "flee: from a sword, 5 worse footwork", A: p("A", 10, fleeAt(1), footwork(-5)), B: p("B", 10)},
 		scenario{Name: "flee: from a dagger", A: p("A", 10, fleeAt(1)), B: p("B", 10, holding("", "dagger"))},
 		scenario{Name: "flee: from a spear", A: p("A", 10, fleeAt(1)), B: p("B", 10, spearman)},
+		scenario{Name: "flee: from a spear, from arm's length", A: p("A", 10, fleeAt(1)), B: p("B", 10, spearman), Start: 0.4},
 		scenario{Name: "flee: from two swords", A: p("A", 10, fleeAt(1)), B: p("B", 10), Abreast: 2},
 		scenario{Name: "flee: from three swords", A: p("A", 10, fleeAt(1)), B: p("B", 10), Abreast: 3},
 		scenario{Name: "flee: from three swords, 5 better footwork", A: p("A", 10, fleeAt(1), footwork(5)), B: p("B", 10), Abreast: 3},

@@ -87,7 +87,9 @@ func (f *fighter) footing(ctx *simContext, opponent *fighter, distance float64) 
 	if f.fleeing {
 		footing, moves = f.object.Retreating(ctx, distance, footing.Reach, exit), true
 	} else if attack, found := f.attacks[f.main]; found {
-		footing.Skills, footing.Distance = f.object.Footing(ctx, attack.Distance).Skills, attack.Distance
+		reach := footing.Reach
+		footing = f.object.Footing(ctx, attack.Distance)
+		footing.Reach = reach
 		// One whose attack is spoilt by moving stands still while the
 		// target is in reach, and so lets the opponent pick the distance.
 		// One who kites stands only until the target is nearer than the
@@ -261,8 +263,7 @@ type wish struct {
 	fleeing, moves, mobile, turned bool
 	// distance is the best distance of the main attack of one who does
 	// not flee, and reach how far the partner's weapon reaches. One who
-	// flees wants a stride more wherever they are while that weapon
-	// reaches them, and is always moving.
+	// flees is always moving.
 	distance, reach float64
 }
 
@@ -297,8 +298,12 @@ type fighter struct {
 	// keep is until when one who flees keeps the pursuer they run from,
 	// see battle.partner: a step, see structs.CombatRules.Step, from
 	// when their movement was last worked out for a new opponent, or
-	// with the time before it up.
+	// with the time before it up. way is the way they go, see
+	// battle.turn: no way before it is picked, and picked anew the
+	// first time their movement is worked out with that time up. So it
+	// is kept for a step at the least, and for no working out more.
 	keep time.Time
+	way  structs.Point
 	// main is the part the fighter leads with, if they have an attack.
 	main string
 	// targets is whom each attack is aimed at.
@@ -861,6 +866,11 @@ func (b *battle) move(f *fighter, wishes map[*fighter]wish, footings map[*fighte
 		footing := footings[w.partner]
 		moved, theirs = append(moved, w.partner), &footing
 	}
+	for _, m := range moved {
+		if wishes[m].partner != m.wish.partner || wishes[m].fleeing != m.wish.fleeing || !b.ctx.now.Before(m.keep) {
+			m.keep, m.way = b.ctx.now.Add(b.ctx.config.GetCombatRules().Step.Duration()), structs.Point{}
+		}
+	}
 	look := time.Time{}
 	if w.moves {
 		mine := footings[f]
@@ -873,22 +883,21 @@ func (b *battle) move(f *fighter, wishes map[*fighter]wish, footings map[*fighte
 		b.plane.Stand(b.ctx, f.object.Unsafe.ID)
 	}
 	for _, m := range moved {
-		if wishes[m].partner != m.wish.partner || wishes[m].fleeing != m.wish.fleeing || !b.ctx.now.Before(m.keep) {
-			m.keep = b.ctx.now.Add(b.ctx.config.GetCombatRules().Step.Duration())
-		}
 		due[m], m.wish, m.look = false, wishes[m], look
 	}
 }
 
 // turn is the structs.Footing.Turn of a fighter who moves for a partner.
-// One who flees runs the way that keeps them furthest from all who hold
-// them. Any other spreads out around the partner with those of their
-// team who fight the same one, unless the partner has turned to run:
-// there is no getting round a runner, only after them. In front is the
-// one the partner moves for, whoever that is, or else the first of the
-// team. It is no part of the wish: who stands where changes all the
-// time, and the movement of everybody would be worked out anew at
-// every event.
+// One who flees goes the way that keeps them furthest from all who hold
+// them, and keeps that way for a step at the least, see fighter.way:
+// picked anew at every look it could change each time, and in reach
+// they would never get anywhere. Any other spreads out
+// around the partner with those of their team who fight the same one,
+// unless the partner has turned to run: there is no getting round a
+// runner, only after them. In front is the one the partner moves for,
+// whoever that is, or else the first of the team. It is no part of the
+// wish: who stands where changes all the time, and the movement of
+// everybody would be worked out anew at every event.
 func (b *battle) turn(f *fighter, wishes map[*fighter]wish) float64 {
 	partner := wishes[f].partner
 	ways := func(from *fighter, to []*fighter) []structs.Point {
@@ -899,8 +908,17 @@ func (b *battle) turn(f *fighter, wishes map[*fighter]wish) float64 {
 		return result
 	}
 	if f.fleeing {
-		rest := slices.DeleteFunc(b.holding(f), func(holder *fighter) bool { return holder == partner })
-		return structs.Escape(ways(f, []*fighter{partner})[0], ways(f, rest))
+		first := ways(f, []*fighter{partner})[0]
+		away := math.Atan2(-first.Y, -first.X)
+		if f.way == (structs.Point{}) {
+			rest := slices.DeleteFunc(b.holding(f), func(holder *fighter) bool { return holder == partner })
+			sin, cos := math.Sincos(away + structs.Escape(first, ways(f, rest)))
+			f.way = structs.Point{X: cos, Y: sin}
+		}
+		// The pursuer has moved since the way was picked, and it must
+		// still not lead back towards them.
+		turn := math.Remainder(math.Atan2(f.way.Y, f.way.X)-away, 2*math.Pi)
+		return max(-math.Pi/2, min(math.Pi/2, turn))
 	}
 	if wishes[partner].turned {
 		return 0

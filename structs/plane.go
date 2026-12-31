@@ -175,8 +175,8 @@ func Flank(front, own Point, others []Point) float64 {
 // to one side the fighter runs away from the lot, and one far off counts
 // for less than one at arm's length. Of two gaps as good it is the
 // wider, and then the first anticlockwise from the opponent they move
-// for. They never run towards that opponent, though, or they would be
-// back inside the reach they just got out of: a gap whose middle is
+// for. They never go towards that opponent, though, whose reach they
+// are getting out of or just got out of: a gap whose middle is
 // more than a quarter turn from straight away is not taken, and the
 // way a quarter turn off is, if it is the best there is. From one
 // opponent the way is straight away from them, and the turn is 0.
@@ -221,9 +221,11 @@ type mover struct {
 	// away is the way along the axis between the two that leads from
 	// the other to this one.
 	away float64
-	// turned is Footing.Turned at the distance the two have, and runs
-	// whether they are also short of the distance they want: one who is
-	// clear of the other only keeps away from them, straight.
+	// turned is Footing.Turned at the distance the two have. runs says
+	// they go Footing.Turn round from straight away: one who flees and
+	// is short of the distance they want, in reach or out of it. One
+	// who is clear of the other only keeps away from them, straight,
+	// and one who loses a struggle gives ground straight back.
 	turned, runs bool
 	// round is the straight way to the place Footing.Turn round the
 	// other at the distance the mover wants, for one who does not flee
@@ -242,7 +244,7 @@ type mover struct {
 // axis.
 func seat(who, other *Object, footing Footing, away float64, axis Point, distance float64) *mover {
 	m := &mover{who: who, other: other, Footing: footing, away: away, turned: footing.Turned(distance)}
-	m.runs = m.turned && footing.Distance != distance
+	m.runs = footing.Flees && footing.Distance > distance
 	// Nobody steps a hair's breadth, see Within.
 	if !footing.Flees && 2*footing.Distance*math.Abs(math.Sin(footing.Turn/2)) >= hair {
 		m.round = axis.times(away * footing.Distance).turned(footing.Turn).minus(axis.times(away * distance))
@@ -309,8 +311,8 @@ func (m *mover) stay(act *Action, drift Point, rng *rand.Rand) {
 }
 
 // course is how the mover goes at their speed: along axis and beside
-// the other, for one who runs from several Footing.Turn round from the
-// axis, and for one who goes round straight for their place.
+// the other, for one who runs Footing.Turn round from the axis, and for
+// one who goes round straight for their place.
 func (m *mover) course(axis Point) Point {
 	switch {
 	case m.runs:
@@ -393,7 +395,9 @@ func crossing(look, now time.Time, gap, velocity Point, limit float64) time.Time
 // Footing.Reach, footwork decides. The weapon of one who flees, see
 // Footing.Flees, presses nobody. Both roll, and the winner goes towards
 // the distance they want: not at all on an even result, all the way on a
-// far better one. Moving closer inside the reach of a weapon gets less
+// far better one. Nobody wins more than their stride so, see
+// Footing.Stride, however far they want to go: out of a reach is got a
+// stride at a time. Moving closer inside the reach of a weapon gets less
 // far, by CombatRules.ClosingPace. The loser gives ground against the
 // winner until the distance is what the winner won, or the time is up.
 // That holds for CombatRules.Step, so footwork between the two is
@@ -404,9 +408,18 @@ func crossing(look, now time.Time, gap, velocity Point, limit float64) time.Time
 //
 // Otherwise nothing is in anybody's way and each moves at their speed,
 // see Object.Speed, straight for the place they want: at their distance
-// from the other, and Footing.Turn round them. One who has turned to
-// run and is not yet clear of the other runs Footing.Turn round from
-// straight away instead. One who is where they want to be stays there
+// from the other, and Footing.Turn round them.
+//
+// One who flees and is short of the distance they want has one way to
+// go, in reach and out of it: Footing.Turn round from straight away.
+// When they win a struggle they go as far and as fast that way as
+// they would have gone straight away, so the further round the way is
+// the less they gain on the other, who goes beside them as far as they
+// are quick enough. If they lose the struggle they give ground
+// straight back, and the other, who spends their pace on closing, does
+// not go beside them.
+//
+// One who is where they want to be stays there
 // as far as they are quick enough: along the axis only if the other
 // moves for them, and with the other all the way if not. They move
 // until the first of them gets what they want or one of them comes to
@@ -480,7 +493,9 @@ func (p Plane) Move(act *Action, a, b *Object, mine Footing, other *Footing, rng
 	case ma.placed(distance) && mb.placed(distance):
 	case mine.Distance == distance && theirs.Distance == distance:
 		ma.speed, mb.speed = ma.follow(act, distance, 0, rng), mb.follow(act, distance, 0, rng)
-	case (mine.Distance-distance)*(theirs.Distance-distance) <= 0 && (mine.pressed(distance) || theirs.pressed(distance)):
+	// By sign and not by product: one who flees from a reach without end
+	// wants a distance without end.
+	case cmp.Compare(mine.Distance, distance)*cmp.Compare(theirs.Distance, distance) <= 0 && (mine.pressed(distance) || theirs.pressed(distance)):
 		ma.round, mb.round = Point{}, Point{}
 		until, again := struggle(act, ma, mb, axis, distance, now, look, rng)
 		act.work(a, mine.Effort.Challenge.Skills, again.Sub(now), 0)
@@ -524,16 +539,24 @@ func (p Plane) Move(act *Action, a, b *Object, mine Footing, other *Footing, rng
 
 // struggle rolls footwork between two for the time until look, and sets
 // their speeds along axis. The winner changes the distance towards what
-// they want, by as much of the way as they won by. The loser gives
-// ground against that, less the more clearly they lost: as far as the
-// distance changes if they nearly held, and not at all if they lost
-// outright. So both move, more the less even the rolls, and with even
-// rolls nobody does. If the time is up first, the distance has not
-// changed as far.
+// they want, by as much of the way as they won by, and of a stride if
+// the way is longer, see Footing.Stride. The loser gives ground against
+// that, less the more clearly they lost: as far as the distance changes
+// if they nearly held, and not at all if they lost outright. So both
+// move, more the less even the rolls, and with even rolls nobody does.
+// If the time is up first, the distance has not changed as far.
+//
+// How fast and how long the two move is worked out along the axis. A
+// winner who runs, see mover.runs, then goes that fast and that long
+// their own way. The loser follows what that makes straight away, and
+// goes beside them as far as they are quick enough. So what the
+// footwork won is how far the winner goes, and the further round their
+// way is the less of it they gain on the loser: none of it a quarter
+// turn round. A loser gives ground along the axis.
 //
 // It returns until when the two move, and when to look again: look, or
-// when the winner has got as far as they won if that is out of the
-// reach of both, since footwork then decides no longer. Not sooner: one
+// when the two stop if they are then out of the reach of both, since
+// footwork then decides no longer. Not sooner: one
 // looked at as they pass the edge of the reach is caught there again in
 // no time by a quicker pursuer, and footwork is rolled over and over in
 // one instant. The caller pays both for struggling until then.
@@ -552,7 +575,8 @@ func struggle(act *Action, a, b *mover, axis Point, distance float64, now, look 
 	if winner.pressed(distance) && winner.Distance < distance {
 		share *= act.ServerConfig().GetCombatRules().ClosingPace
 	}
-	goal := Within(distance+(winner.Distance-distance)*share, distance)
+	stride := winner.stride()
+	goal := Within(distance+max(-stride, min(stride, winner.Distance-distance))*share, distance)
 	if goal == distance {
 		return look, look
 	}
@@ -563,7 +587,17 @@ func struggle(act *Action, a, b *mover, axis Point, distance float64, now, look 
 	speed := min(math.Abs(winner.speed)*(1-margin)/(2-margin), loser.pace(act, goal < distance, rng))
 	loser.speed = -math.Copysign(1, goal-distance) * loser.away * speed
 	until := crossing(look, now, axis.times(distance), axis.times(a.speed-b.speed), goal)
-	if goal >= beyond(max(a.Reach, b.Reach)) {
+	loser.runs = false
+	if winner.runs {
+		// The loser follows what the winner makes straight away, and
+		// goes beside them with the rest.
+		loser.speed *= math.Cos(winner.Turn)
+		loser.stay(act, across(winner.course(axis), axis), rng)
+	}
+	// One whose way led round the other is not as far from them as
+	// they won.
+	moved := a.course(axis).minus(b.course(axis)).times(until.Sub(now).Seconds())
+	if axis.times(distance).plus(moved).length() >= beyond(max(a.Reach, b.Reach)) {
 		return until, until
 	}
 	return until, look

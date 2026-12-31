@@ -71,8 +71,10 @@ type BodyConfig struct {
 	// that cannot move at all has no part that carries it.
 	Footwork map[string]bool
 
-	// Retreat is how the body backs out of a fight.
-	Retreat Retreat
+	// Stride is how many metres the body can win in one footwork
+	// struggle, see Plane.Move. A body that names none has
+	// DefaultStride.
+	Stride float64
 
 	// Effort is what fighting takes out of the body: normally its stamina
 	// against a level for fighting with nothing wielded or worn. Gear
@@ -263,7 +265,6 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 		"humanoid": {
 			Dodge:         Defence{Skills: map[string]bool{"dodge": true}},
 			Footwork:      map[string]bool{"footwork": true},
-			Retreat:       Retreat{Skills: map[string]bool{"footwork": true}, Stride: 2},
 			MultiWield:    Requirement{Challenge: Challenge{Skills: map[string]bool{"multi wielding": true}, Level: 15}, Penalty: 8},
 			MultiTarget:   Requirement{Challenge: Challenge{Skills: map[string]bool{"multi targeting": true}, Level: 15}, Penalty: 8},
 			Protect:       Focus{Challenge: Challenge{Skills: map[string]bool{"protect": true}, Level: 10}, Cost: 0.03},

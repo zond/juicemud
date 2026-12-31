@@ -22,8 +22,8 @@ number were found as notes.
 Three questions run through most of what is open in the rules:
 
 - **How does a fighter get out of reach, and what keeps them in?**
-  Sections 1 and 3. Getting away has several rules that do not agree,
-  and nothing but footwork and pace holds anybody.
+  Sections 1 and 3. Getting away has one rule since step 56, with
+  edges left, and nothing but footwork and pace holds anybody.
 - **Whom does a fighter have to do with?** Section 2. A fighter moves
   for one opponent, faces that one, and has their weapon in that one's
   way only.
@@ -37,40 +37,21 @@ tested.
 
 ## 1. Getting out of reach
 
-What a struggle wins and what a caught runner can still do are one
-question: how does a fighter get out of reach? Today an archer who
-backs off, one who flees in reach and one who flees out of reach each
-go by a rule of their own. Proposed, not decided: one rule for all
-three, which is to get just out of reach by footwork and then run,
-along one way that is held for a step.
-
-**B20. Inside reach, a won struggle still moves a share of the whole
-gap.** An archer at 1.2 m who wants 15 m and wins the footwork gets
-several metres in a step, where one who flees gets a stride
-of 2 m. Two rules for breaking contact. Could both want to be just out
-of reach, and run from there?
+Since step 56 there is one rule for it: out of a reach by footwork, a
+stride at a time, then run, along one way. These are its edges.
 
 **B41. The closing pace is not a pace (review).** It scales how far a
 won struggle gets, where the backing pace beside it scales a speed. Two
 rules for "moving this way is harder", and a name left from before.
 
 **B35. A pursuer with a long weapon backs away from one who flees
-(review).** One who flees from 0.3 m wants 2.3, and the spear after
-them wants 2.5. Both want more distance, so no footwork is rolled and
-both back off: the pursuer helps the one fleeing out of reach.
-
-**One who flees from several has two rules for the way to go (review,
-step 54).** In reach they back straight away from the one they
-struggle with, also when that leads into the others: of the steps back
-from two swords, four in ten head for another pursuer within 2.5 m.
-Out of reach they take the way that keeps them furthest from all. At
-the edge of a reach the two can disagree, and a surrounded runner is
-then looked at again and again within microseconds: about one event
-in a thousand when fleeing from three. One rule for the way, held for
-a step like the pursuer they run from, would settle both; it needs a
-footwork struggle that is not along the way between the two. The way
-is also picked anew each time movement is worked out: evenly
-surrounded, a runner can pick another gap each time.
+(review).** One who flees from 0.4 m wants away, and the spear after
+them wants 2.5 m. Both want more distance, so no footwork is rolled
+and both back off until the spear has its distance. Measured at step
+56 and left: in "flee: from a spear, from arm's length" 44.1% get
+away so and 45.2% with a pursuer who stands instead, inside the noise.
+It lasts about a third of a second, and footwork decides from there
+either way.
 
 **Flight in the simulator is cut short by unrelated events (review,
 step 52).** A runner who won their way out of reach is to keep going
@@ -78,12 +59,6 @@ to where they won, and only then turn and run. The simulator works out
 a fleer's wish anew at every event, so a blow landing while they are
 past the edge makes them turn early: about 200 times in 500 fights of
 "flee: from a sword". Taking that out moves escapes by 0 to 2 points.
-
-**Two skill lists for the same footwork (review, step 52).** A body
-type names retreat skills beside its footwork skills, both `footwork`
-for a person. An archer backing away rolls one list and a runner
-backing away the other, for the same act. The retreat setting could
-shrink to the stride, or go with B20.
 
 **B39. The footwork holds both for a whole step.** The winner gets to
 where they won, the loser gives ground until then, and both then wait
@@ -480,9 +455,8 @@ such a body. The planned checks refuse only shares of 0 or less.
 - A reuse below 0 is not refused when a skill is configured, and with
   work that is not a whole number of seconds it stores a skill that is
   not a number.
-- A body type with an empty retreat setting has a stride of 0, so one
-  who backs away wants the distance they have and gets out of reach
-  only if the pursuer lets them.
+- A stride below 0 on a body type has every struggle it wins move the
+  two apart, also when it wanted to close (read from the code).
 - A body with a healing challenge and no heal time never heals, and
   with no wound duration no wound opens (read from the code).
 

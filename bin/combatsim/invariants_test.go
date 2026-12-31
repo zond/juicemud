@@ -1048,22 +1048,34 @@ func TestThoseWithoutFootworkWalkUpAndFight(t *testing.T) {
 	}
 }
 
-// A body without retreat skills backs out like any other, and rolls for
-// it at level 0.
-func TestOneWithoutRetreatSkillsStrugglesToGetAway(t *testing.T) {
+// One who flees struggles out of a reach with the footwork skills of
+// their body, like anybody. A body without any backs out all the same,
+// and rolls for it at level 0.
+func TestOneWhoFleesRollsTheFootworkOfTheirBody(t *testing.T) {
 	// At 1.5 m the pursuer wants to be nearer and the one fleeing further.
 	sc := scenario{A: with(person("A", 10), fleer), B: person("B", 10), Start: 1.5}
-	b := reshaped(sc, func(body *structs.BodyConfig) { body.Retreat.Skills = nil })
-	b.plan()
-	a, pursuer := b.teams[0][0], b.teams[1][0]
-	if a.look.IsZero() || !a.look.Equal(pursuer.look) {
-		t.Errorf("one without retreat skills, in reach of the pursuer, is to be looked at %v and the pursuer %v, want one time for the pair", a.look, pursuer.look)
-	}
-	if got := pursuer.object.Unsafe.Skills["footwork"]; got.LastUsedAt == 0 {
-		t.Errorf("no footwork was rolled against one who backs away without retreat skills")
-	}
-	if got := a.object.Unsafe.Skills["footwork"]; got.LastUsedAt != 0 {
-		t.Errorf("one without retreat skills rolled footwork to back away: %+v", got)
+	for name, c := range map[string]struct {
+		footwork map[string]bool
+		rolled   bool
+	}{
+		"a person":                 {map[string]bool{"footwork": true}, true},
+		"a body with no footwork":  {nil, false},
+		"a body that names others": {map[string]bool{"dodge": true}, false},
+	} {
+		b := reshaped(sc, func(body *structs.BodyConfig) { body.Footwork = c.footwork })
+		b.plan()
+		a, pursuer := b.teams[0][0], b.teams[1][0]
+		if a.look.IsZero() || !a.look.Equal(pursuer.look) {
+			t.Errorf("%s: one who flees in reach of the pursuer is to be looked at %v and the pursuer %v, want one time for the pair", name, a.look, pursuer.look)
+		}
+		for _, f := range []*fighter{a, pursuer} {
+			if got := f.object.Unsafe.Skills["footwork"].LastUsedAt != 0; got != c.rolled {
+				t.Errorf("%s: %s rolled footwork in the struggle: %v, want %v", name, f.Name, got, c.rolled)
+			}
+		}
+		if c.footwork["dodge"] && a.object.Unsafe.Skills["dodge"].LastUsedAt == 0 {
+			t.Errorf("%s: one who flees did not roll the skills their body names for footwork", name)
+		}
 	}
 }
 
