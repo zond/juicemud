@@ -5,8 +5,8 @@ import (
 	"testing"
 )
 
-// Clone used to read the size and then copy in two separate steps, so an
-// object that grew in between overran the buffer and panicked.
+// An object that grows between the reading of its size and the copy must
+// not overrun the buffer.
 func TestCloneWhileObjectChanges(t *testing.T) {
 	o := &Object{Unsafe: &ObjectDO{}}
 	done := make(chan struct{})

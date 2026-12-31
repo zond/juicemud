@@ -10,7 +10,7 @@ Every issue and every fix is held to the two tests in the
 and simple and logical comes first. Few of the issues are decided: an
 entry says so when it is.
 
-The whole rule system was last reviewed on 2026-12-31, before step 55
+The whole rule system was last reviewed on 2026-12-31, before step 56
 was accepted. What the reviews found and was not fixed at once is
 below, marked (review).
 
@@ -52,13 +52,6 @@ and both back off until the spear has its distance. Measured at step
 away so and 45.2% with a pursuer who stands instead, inside the noise.
 It lasts about a third of a second, and footwork decides from there
 either way.
-
-**Flight in the simulator is cut short by unrelated events (review,
-step 52).** A runner who won their way out of reach is to keep going
-to where they won, and only then turn and run. The simulator works out
-a fleer's wish anew at every event, so a blow landing while they are
-past the edge makes them turn early: about 200 times in 500 fights of
-"flee: from a sword". Taking that out moves escapes by 0 to 2 points.
 
 **B39. The footwork holds both for a whole step.** The winner gets to
 where they won, the loser gives ground until then, and both then wait
@@ -161,6 +154,11 @@ strike when they can, but plan their movement for getting away only.
   else, but only along the way between them with one who moves for
   them. Otherwise two who went with each other would never get round
   one another.
+- The way to run from several is picked anew each time movement is
+  worked out. Keeping it for a step was built with step 56 and taken
+  out: it changed no outcome, and saved about one in seven of the
+  workings out that come within a millisecond of the last when
+  fleeing from three.
 - The simulation puts team mates a metre apart round the enemy by how
   many are there, which at a start of 2 m is a wide angle, and does
   not look at where those already there have walked to.
@@ -580,8 +578,8 @@ the blow under way.
 **A28. Scripts are not planned to reach stances, effect types or the
 combat rules (review).** The list of configs in the design doc leaves
 them out, though the doc says a wizard can set the rules. The function
-table also has nothing for fleeing, placing fighters and saying which
-way they turn, aiming, protecting, a
+table also has nothing for fleeing, saying which way a fighter turns,
+aiming, protecting, a
 second target or adding effects, and the config list no speed
 setting. For getting away see "What scripts do with one who is free to
 go". The speed roll

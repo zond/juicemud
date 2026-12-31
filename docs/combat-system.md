@@ -289,13 +289,10 @@ moment a target comes into reach can be put in the
 
 A fighter moves for one opponent: the target of their main attack, or
 if they [flee](#fleeing) the nearest pursuer they are not
-[clear](#fleeing) of. Whoever runs the fight picks that opponent. One
-who flees should keep the pursuer they run from for a step, while
-they are not clear of that one: between two pursuers who is nearest
-changes with every step back from either, and their movement would be
-worked out over and over in one instant. The simulation does so. They want
-that opponent at the best distance of their main attack. Their other
-attacks are made from wherever that leaves them. Two *contest* a
+[clear](#fleeing) of. Whoever runs the fight picks that opponent, and
+should let one who flees [keep theirs](#fleeing) for a step. One who
+does not flee wants that opponent at the best distance of their main
+attack. Their other attacks are made from wherever that leaves them. Two *contest* a
 distance when each is the one the other moves for. Their movement is
 then worked out together. The distance between two is settled along
 the straight way between them, as if nobody else were there.
@@ -360,8 +357,9 @@ foot is lost, each lost foot only costs levels, see
 [hurt legs](#hurt-legs).
 
 A fighter's movement is worked out again when its time is up, when what
-they want changes, when they can no longer move or can again, and when
-the one they move for was set moving anew.
+they want changes, when the reach of the weapon they are up against
+changes, when they can no longer move or can again, and when the one
+they move for was set moving anew.
 Nothing else touches it: a blow that lands moves nobody.
 
 Speed is one server setting: the skills rolled for it, `running` unless a
@@ -833,9 +831,11 @@ scripts. They wake when no vital part is disabled any more.
 Attackers do not stop when their target passes out. They stop when it dies.
 Whom to attack is the fighter's choice: in the simulation one whose
 target passes out turns to an opponent still standing, if there is one. A
-dead object cannot be attacked. A blow already on its way when the
-target bleeds to death lands on a body that stops no more of it than
-one that is out. What happens to the dead is for scripts: a
+dead object cannot be attacked, and a blow under way at one
+[stops](#attacks-in-the-queue) when it comes due. Only a death nobody
+has seen yet is met by the blow itself: one who bled to death since
+their body was last looked at is found dead as the blow lands, and it
+lands on a body that stops no more of it than one that is out. What happens to the dead is for scripts: a
 script that adds health to a dead body has brought it back. The dead
 lose and gain no health, so the time it was dead costs nothing. Their
 wounds go on closing.
@@ -920,7 +920,8 @@ An object is a weapon if it names a weapon type. A weapon type has a map of
 *attacks*, keyed by name, and one of them is named as the default. A dagger
 has `stab` and `throw`; a rifle has `shoot` and `butt`.
 
-Each attack has its own verb, written damage and penetration per damage type,
+Each attack has its own verb (planned, with the
+[fight text](#fight-text)), written damage and penetration per damage type,
 attack skills, [power](#damage) skills, best distance and band, wear
 factor and sparing share, and a *handling level*: how hard the attack is
 to make well. One level does four jobs. The attack's speed skills are
@@ -1099,9 +1100,14 @@ round it leads through the gap where the nearest one passed is
 furthest off, so one far away counts for less than one at arm's
 length. It never leads towards the pursuer they are getting away
 from: a quarter turn from straight away is the most they turn, and
-they turn that far when no gap within it is better. In the simulation
-they keep the way for a step at the least, as they keep the pursuer
-they run from: until their movement is first worked out after it.
+they turn that far when no gap within it is better.
+
+One who flees should keep the pursuer they run from for a step at the
+least, while they are not clear of that one: between two pursuers who
+is nearest changes with every step back from either, and their
+movement would be worked out over and over in one instant. The
+simulation does so, until their movement is first worked out after
+the step. The way they go is picked each time it is worked out.
 
 - Inside the reach of the pursuer's weapon it takes footwork, their
   footwork skills against the pursuer's, and a win is a share of a
@@ -1139,7 +1145,7 @@ it lands. When it comes due, Go code locks both fighters and works out
 the blow. The other kind of event is a look at somebody's movement:
 when its time is up, when a target comes into reach of a free weapon,
 or when the time one who flees
-[keeps a pursuer](#distance) is up. After any event, every blow that can
+[keeps a pursuer](#fleeing) is up. After any event, every blow that can
 begin is begun and queued. Movement is worked out again only for the
 reasons given under [Distance](#distance).
 
@@ -1354,7 +1360,8 @@ is a judgement of how much each would change a fight.
 3. Gaps within a covered part, such as a visor or an armpit, for an aim to
    find. Parts with no armour at all can be aimed at today.
 4. Room: a doorway that lets one fighter meet two one at a time, a limit
-   on how many can reach one fighter, and the danger of turning to run.
+   on how many can reach one fighter, and whether one who has turned
+   to run can parry at all.
 5. Losing the will to fight before being disabled. This probably belongs
    in scripts.
 
@@ -1440,7 +1447,8 @@ line on what its simulation showed and what changed because of it, under
 | 53 | Disengaging: one who flees is free to go a margin beyond the reach of every hand weapon aimed at them | Does anything change in the simulation? | accepted |
 | 54 | Fighters stand on a plane: several who fight one spread out around them, and one who flees takes the way that keeps them furthest from all who hold them | Does a duel stay exactly as it was? What changes for one against several? | accepted |
 | 55 | A blow from the side or behind is harder to parry, dodge and block: up to the behind penalty, 3 levels | How much worse does one against several do? Does fleeing from several get harder? | accepted |
-| 56 | Getting away by one rule: nobody wins more than a stride in a struggle, one who flees rolls footwork like anybody and has one way to go in reach and out of it | Does any fight without an archer or a runner change? Is the bow that backs away worse off? | built |
+| 56 | Getting away by one rule: nobody wins more than a stride in a struggle, one who flees rolls footwork like anybody and has one way to go in reach and out of it | Does any fight without an archer or a runner change? Is the bow that backs away worse off? | accepted |
+| 57 | The simulation no longer looks at every event whether one who flees is out of reach: the look the engine asked for says when | How many more get away? Does anything but fleeing change? | built |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -3820,3 +3828,36 @@ reach and out of it. 2,000 fights each.
   wanted to be just out of it, and a win is only a share of the way.
   They now want a stride of room beyond the reach at the least. With a
   margin of 0 and of 1 the pursuer wins as often as before the step.
+
+The review before the step was accepted found faults in this
+document, put right with it, and one rule with no effect. The
+simulation kept the way of one who flees for a step, like the pursuer
+they run from. With the way picked anew each time, over 6,000 fights
+as many got away: from two swords 12.3% both ways, from three 8.5% and
+8.6%, from three with 5 better footwork 37.1% and 36.4%. It is taken
+out.
+
+### Step 57: no second look at the edge of a reach
+
+One who wins their way out of a reach by footwork is to go on to where
+they won, and be looked at there. The simulation also asked at every
+event anywhere whether each one fleeing was out of reach yet, and
+worked their movement out anew the moment they were: in 500 fights of
+each scenario of fleeing from one sword, 2,838 times. It no longer
+asks. The engine says when to look, at the edge of a reach whenever
+crossing it matters. 2,000 fights each.
+
+- Only fights in which somebody flees changed: 25 rows, of which 22 by
+  1.5 points or less. The figures are with the way of one who flees
+  picked anew each time, see step 56.
+- From one pursuer a point or two more get away: from a sword 56.5%
+  (55.5%), from a dagger 45.0% (43.0%), from a spear 51.3% (50.5%),
+  from a sword with stamina 55.2% (53.1%). The pursuer used to be set
+  after them the moment they passed the edge, and now stands by what
+  the footwork gave until they are where they won.
+- From several it is inside what chance moves a row: two swords 13.0%
+  (12.3%), three 8.7% (8.4%), three with 5 better footwork 36.4%
+  (37.7%).
+- Movement worked out anew past the edge and before the look, for
+  the edge alone: none. It still is when the one fleeing gets another
+  pursuer to run from, as it should be.

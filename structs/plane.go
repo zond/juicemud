@@ -432,8 +432,9 @@ func crossing(look, now time.Time, gap, velocity Point, limit float64) time.Time
 //
 // Whoever runs the fight calls this for a fighter when the time it
 // returned has come, when what the fighter wants has changed, when the
-// fighter can no longer move or can again, and when the one they move
-// for was set moving anew by someone else. A new Footing.Turn alone is
+// reach of a weapon they are up against has, when the fighter can no
+// longer move or can again, and when the one they move for was set
+// moving anew by someone else. A new Footing.Turn alone is
 // no reason to: it is read when the movement is worked out anyway. They
 // should not let a fighter switch opponents in the middle of a step
 // without need: each call can roll footwork.

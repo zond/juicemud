@@ -260,7 +260,7 @@ type wish struct {
 	// whether they can: it is in the wish so that one who can no longer
 	// move is stopped at once, by Plane.Move, and not when their time for
 	// it comes.
-	fleeing, moves, mobile, turned bool
+	fleeing, moves, mobile bool
 	// distance is the best distance of the main attack of one who does
 	// not flee, and reach how far the partner's weapon reaches. One who
 	// flees is always moving.
@@ -293,17 +293,21 @@ type fighter struct {
 	at    structs.Point
 	// wish is what the fighter's movement was last worked out for, and
 	// look when it must be worked out again, see structs.Plane.Move.
-	wish wish
-	look time.Time
+	// turned is whether they had turned to run then, see
+	// structs.Footing.Turned. It is no part of the wish: Plane.Move
+	// looks again when getting out of a reach or into one changes how a
+	// fighter moves, and one who won their way out by footwork goes on
+	// to where they won before they turn. Of those who move for each
+	// other in a ring, see battle.steer, one may so read what another
+	// did before this working out.
+	wish   wish
+	look   time.Time
+	turned bool
 	// keep is until when one who flees keeps the pursuer they run from,
 	// see battle.partner: a step, see structs.CombatRules.Step, from
 	// when their movement was last worked out for a new opponent, or
-	// with the time before it up. way is the way they go, see
-	// battle.turn: no way before it is picked, and picked anew the
-	// first time their movement is worked out with that time up. So it
-	// is kept for a step at the least, and for no working out more.
+	// with the time before it up.
 	keep time.Time
-	way  structs.Point
 	// main is the part the fighter leads with, if they have an attack.
 	main string
 	// targets is whom each attack is aimed at.
@@ -810,7 +814,7 @@ func (b *battle) steer() {
 			footing, moves := f.footing(b.ctx, w.partner, b.distance(f, w.partner))
 			// Not the reach of the footing: that is the distance itself
 			// when the two are a hair from the edge, see structs.alike.
-			footings[f], w.moves, w.turned, w.reach = footing, moves, footing.Turned(b.distance(f, w.partner)), f.faces(b.ctx, w.partner)
+			footings[f], w.moves, w.reach = footing, moves, f.faces(b.ctx, w.partner)
 			if !f.fleeing {
 				w.distance = f.attacks[f.main].Distance
 			}
@@ -867,9 +871,7 @@ func (b *battle) move(f *fighter, wishes map[*fighter]wish, footings map[*fighte
 		moved, theirs = append(moved, w.partner), &footing
 	}
 	for _, m := range moved {
-		if wishes[m].partner != m.wish.partner || wishes[m].fleeing != m.wish.fleeing || !b.ctx.now.Before(m.keep) {
-			m.keep, m.way = b.ctx.now.Add(b.ctx.config.GetCombatRules().Step.Duration()), structs.Point{}
-		}
+		m.turned = wishes[m].partner != nil && footings[m].Turned(b.distance(m, wishes[m].partner))
 	}
 	look := time.Time{}
 	if w.moves {
@@ -883,21 +885,22 @@ func (b *battle) move(f *fighter, wishes map[*fighter]wish, footings map[*fighte
 		b.plane.Stand(b.ctx, f.object.Unsafe.ID)
 	}
 	for _, m := range moved {
+		if wishes[m].partner != m.wish.partner || wishes[m].fleeing != m.wish.fleeing || !b.ctx.now.Before(m.keep) {
+			m.keep = b.ctx.now.Add(b.ctx.config.GetCombatRules().Step.Duration())
+		}
 		due[m], m.wish, m.look = false, wishes[m], look
 	}
 }
 
 // turn is the structs.Footing.Turn of a fighter who moves for a partner.
 // One who flees goes the way that keeps them furthest from all who hold
-// them, and keeps that way for a step at the least, see fighter.way:
-// picked anew at every look it could change each time, and in reach
-// they would never get anywhere. Any other spreads out
-// around the partner with those of their team who fight the same one,
-// unless the partner has turned to run: there is no getting round a
-// runner, only after them. In front is the one the partner moves for,
-// whoever that is, or else the first of the team. It is no part of the
-// wish: who stands where changes all the time, and the movement of
-// everybody would be worked out anew at every event.
+// them. Any other spreads out around the partner with those of their
+// team who fight the same one, unless the partner has turned to run:
+// there is no getting round a runner, only after them. In front is the
+// one the partner moves for, whoever that is, or else the first of the
+// team. It is no part of the wish: who stands where changes all the
+// time, and the movement of everybody would be worked out anew at
+// every event.
 func (b *battle) turn(f *fighter, wishes map[*fighter]wish) float64 {
 	partner := wishes[f].partner
 	ways := func(from *fighter, to []*fighter) []structs.Point {
@@ -908,19 +911,10 @@ func (b *battle) turn(f *fighter, wishes map[*fighter]wish) float64 {
 		return result
 	}
 	if f.fleeing {
-		first := ways(f, []*fighter{partner})[0]
-		away := math.Atan2(-first.Y, -first.X)
-		if f.way == (structs.Point{}) {
-			rest := slices.DeleteFunc(b.holding(f), func(holder *fighter) bool { return holder == partner })
-			sin, cos := math.Sincos(away + structs.Escape(first, ways(f, rest)))
-			f.way = structs.Point{X: cos, Y: sin}
-		}
-		// The pursuer has moved since the way was picked, and it must
-		// still not lead back towards them.
-		turn := math.Remainder(math.Atan2(f.way.Y, f.way.X)-away, 2*math.Pi)
-		return max(-math.Pi/2, min(math.Pi/2, turn))
+		rest := slices.DeleteFunc(b.holding(f), func(holder *fighter) bool { return holder == partner })
+		return structs.Escape(ways(f, []*fighter{partner})[0], ways(f, rest))
 	}
-	if wishes[partner].turned {
+	if partner.turned {
 		return 0
 	}
 	var round []*fighter
@@ -1015,7 +1009,7 @@ func (b *battle) strike(attacker *fighter, key string) {
 	_, defender.defences = defender.object.Kit(b.ctx, defender.held, defender.worn, nil)
 	id := defender.object.Unsafe.ID
 	var front structs.Point
-	if defender.wish.turned {
+	if defender.turned {
 		front = b.plane.Going(b.ctx, id)
 	} else if faced := b.partner(defender); faced != nil {
 		front = b.plane.Way(b.ctx, id, faced.object.Unsafe.ID)
@@ -1230,8 +1224,8 @@ func main() {
 	flag.Float64Var(&swordDamage, "damage", swordDamage, "Written damage of a sword or spear blow. The dagger does half.")
 	flag.Float64Var(&swordCritical, "critical", swordCritical, "Damage the most severe critical hit adds for a sword or spear. The dagger adds half.")
 	flag.Float64Var(&swordShare, "share", swordShare, "Share of its force a sword or spear blow must keep to be critical. The dagger needs a third less room above it.")
-	flag.Float64Var(&beyond, "reach", beyond, "Metres beyond its best distance a test weapon other than the shield can strike from. 0 means the reach in the combat rules.")
-	flag.Float64Var(&effortPenalty, "effort", effortPenalty, "Levels the worst effort roll costs an attack or defence.")
+	flag.Float64Var(&beyond, "reach", beyond, "Metres beyond its best distance a test weapon other than the shield and the bow can strike from. 0 means the reach in the combat rules.")
+	flag.Float64Var(&effortPenalty, "effort", effortPenalty, "Levels the worst effort roll costs an attack, a defence, footwork or speed.")
 	flag.Float64Var(&aimCost, "aimcost", aimCost, "Levels an even aim roll takes off the attack, per level of aim strength. 0 means nobody can aim.")
 	flag.Float64Var(&behind, "behind", behind, "Levels a fighter's parry, dodge and block lose to a blow from straight behind them.")
 	flag.Float64Var(&opening, "opening", opening, "Levels a parried fighter loses off their dodge and off the parry and block of the parried weapon, for as long as the parried blow took.")

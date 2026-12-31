@@ -197,10 +197,9 @@ func TestTheTurnSpreadsThoseWhoMoveForTheSameOpponent(t *testing.T) {
 	wishes[target] = faces
 	turns(wishes, map[*fighter]float64{last: 0, first: third + 2*apart, middle: 2*third + apart - 2*math.Pi}, "with the target moving for the last,")
 	// There is no getting round one who has turned to run.
-	faces = b.wishes()[target]
-	faces.turned = true
-	wishes[target] = faces
-	turns(wishes, map[*fighter]float64{first: 0, middle: 0, last: 0}, "with the target turned to run,")
+	target.turned = true
+	turns(b.wishes(), map[*fighter]float64{first: 0, middle: 0, last: 0}, "with the target turned to run,")
+	target.turned = false
 	// With a target who moves for nobody, the first of the team is in front.
 	wishes = b.wishes()
 	faces = wishes[target]
@@ -428,11 +427,8 @@ func TestOneWhoFleesTakesTheirTurnWhenThePursuerIsWorkedOutFirst(t *testing.T) {
 	b.stand(runner, 0)
 	b.stand(first, 3)
 	b.stand(second, -3)
-	for _, f := range []*fighter{runner, first, second} {
-		f.wish, f.look, f.keep = wish{}, time.Time{}, time.Time{}
-	}
-	b.steer()
-	if runner.wish.partner != first || first.wish.partner != runner || !runner.wish.turned {
+	b.afresh()
+	if runner.wish.partner != first || first.wish.partner != runner || !runner.turned {
 		t.Fatalf("the one fleeing and the first pursuer are no pair as the test wants: %+v, %+v", runner.wish, first.wish)
 	}
 	if got := b.plane[runner.object.Unsafe.ID].Velocity; got.Y < 1 || math.Abs(got.X) > 1e-9 {

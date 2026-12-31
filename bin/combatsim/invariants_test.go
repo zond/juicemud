@@ -892,10 +892,11 @@ func TestAHairAtTheEdgeOfAReachDoesNotWorkTheMovementOutAnew(t *testing.T) {
 	reach := pursuer.reach(b.ctx)
 	b.stand(a, 0)
 	b.stand(pursuer, reach+5e-7)
-	b.steer()
+	// Put there by hand, they crossed no edge that anything looked at.
+	b.afresh()
 	look, wish := a.look, a.wish
-	if want := b.ctx.now.Add(b.ctx.config.GetCombatRules().Step.Duration()); !look.Equal(want) || wish.turned {
-		t.Fatalf("one who flees with the pursuer a hair past the edge of the reach is looked at after %v, turned %v, want footwork for a step", look.Sub(b.ctx.now), wish.turned)
+	if want := b.ctx.now.Add(b.ctx.config.GetCombatRules().Step.Duration()); !look.Equal(want) || a.turned {
+		t.Fatalf("one who flees with the pursuer a hair past the edge of the reach is looked at after %v, turned %v, want footwork for a step", look.Sub(b.ctx.now), a.turned)
 	}
 	b.ctx.now = b.ctx.now.Add(time.Millisecond / 2)
 	b.stand(pursuer, reach-0.002)
@@ -1484,7 +1485,7 @@ func TestOneWhoFleesIsHeldByTheFurthestAttackAimedAtThem(t *testing.T) {
 			reach, footing.Reach, footing.Distance, a.wish.reach)
 	}
 	// Out of both reaches before and after: turning is not what changes.
-	look, turned := a.look, a.wish.turned
+	look, turned := a.look, a.turned
 	delete(pursuer.attacks, "off")
 	delete(pursuer.targets, "off")
 	b.ctx.now = b.ctx.now.Add(time.Millisecond)
@@ -1492,9 +1493,9 @@ func TestOneWhoFleesIsHeldByTheFurthestAttackAimedAtThem(t *testing.T) {
 		t.Fatalf("the one who flees is due to be looked at already: the test shows nothing")
 	}
 	b.steer()
-	if a.wish.reach != reach || a.wish.turned != turned || !turned || a.look.Equal(look) {
+	if a.wish.reach != reach || a.turned != turned || !turned || a.look.Equal(look) {
 		t.Errorf("when the long attack is gone, the wish is for a reach of %v m, want %v; turned %v, was %v; looked at anew: %v",
-			a.wish.reach, reach, a.wish.turned, turned, !a.look.Equal(look))
+			a.wish.reach, reach, a.turned, turned, !a.look.Equal(look))
 	}
 }
 

@@ -62,12 +62,9 @@ func TestOneWhoHasTurnedToRunFacesTheWayTheyGo(t *testing.T) {
 	b.stand(runner, 0)
 	b.stand(first, 3)
 	b.stand(second, -3)
-	for _, f := range []*fighter{runner, first, second} {
-		f.wish, f.look, f.keep = wish{}, time.Time{}, time.Time{}
-	}
-	b.steer()
-	if runner.wish.partner != first || !runner.wish.turned || b.partner(runner) != first {
-		t.Fatalf("the one fleeing has not turned to run from the first pursuer as the test wants: %+v", runner.wish)
+	b.afresh()
+	if runner.wish.partner != first || !runner.turned || b.partner(runner) != first {
+		t.Fatalf("the one fleeing has not turned to run from the first pursuer as the test wants: %+v, turned %v", runner.wish, runner.turned)
 	}
 	id := runner.object.Unsafe.ID
 	side := func(attacker *fighter) float64 {
@@ -109,11 +106,8 @@ func TestOneWhoBacksAwayFacesThePursuer(t *testing.T) {
 	b.stand(runner, 0)
 	b.stand(first, 0.8)
 	b.put(second, structs.Point{Y: 1})
-	for _, f := range []*fighter{runner, first, second} {
-		f.wish, f.look, f.keep = wish{}, time.Time{}, time.Time{}
-	}
-	b.steer()
-	if runner.wish.partner != first || runner.wish.turned || b.partner(runner) != first {
+	b.afresh()
+	if runner.wish.partner != first || runner.turned || b.partner(runner) != first {
 		t.Fatalf("the one fleeing does not back away from the first pursuer as the test wants: %+v", runner.wish)
 	}
 	if going := b.plane.Going(b.ctx, runner.object.Unsafe.ID); going.X >= 0 {
