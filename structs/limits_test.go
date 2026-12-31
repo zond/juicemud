@@ -2,6 +2,7 @@ package structs
 
 import (
 	"math"
+	"math/rand/v2"
 	"testing"
 	"time"
 )
@@ -126,5 +127,113 @@ func TestTheMainAttackOfOneWithALevelTooHighToRollIsStillTheHeavier(t *testing.T
 	}
 	if _, found := strong.MainAttack(kitContext(), map[string]Attack{"c": attacks["c"]}); !found {
 		t.Errorf("an attack that does no damage is no main attack at this level, want it found as at any other")
+	}
+}
+
+// The sums of a blow's force over several damage types can round to a
+// hair more than all of it getting through. With a critical share of 1
+// that was a hit infinitely critical, and damage that was no number.
+func TestACriticalShareOfAllTheForceIsNeverReached(t *testing.T) {
+	config := testConfig()
+	for _, name := range []string{"slashing", "piercing", "fire"} {
+		config.SetDamageType(name, DamageTypeConfig{})
+	}
+	keen := &Attack{
+		Skills:         testSword.Skills,
+		Damage:         map[string]float64{"slashing": 7, "piercing": 3.3, "fire": 0.1},
+		CriticalShare:  1,
+		CriticalDamage: map[string]float64{"slashing": 10},
+	}
+	rng := rand.New(rand.NewPCG(1, 2))
+	for i := range 2000 {
+		ctx := newTestContext(config, time.Unix(int64(1000+10*i), 0))
+		attacker := fighter("a", 100, map[string]float32{"sword": 80})
+		defender := fighter("d", 1e6, map[string]float32{"dodge": -200})
+		got := keen.Resolve(Act(ctx), attacker, defender, testDodge, Blow{Took: 2 * time.Second}, 0, rng)
+		if got.Severity != 0 {
+			t.Fatalf("blow %d was critical by %v with a critical share of 1", i, got.Severity)
+		}
+		if !number(float64(defender.Unsafe.Health)) {
+			t.Fatalf("blow %d left the defender at %v health", i, defender.Unsafe.Health)
+		}
+	}
+}
+
+// One who swings short learns against their equal: one as good as they
+// have learnt to be. What lowers or raises their own roll for the
+// moment does not make that equal better or worse.
+func TestABlowThatFallsShortTrainsTheSameWhateverChangesTheRoll(t *testing.T) {
+	grown := func(change float64) float32 {
+		config := testConfig()
+		config.SetEffect("mood", EffectConfig{Skills: map[string]float64{"sword": change}})
+		ctx := newTestContext(config, time.Unix(1000, 0))
+		short := *testSword
+		short.Outer = 1
+		attacker := fighter("a", 100, map[string]float32{"sword": 10})
+		attacker.Unsafe.Learning = true
+		attacker.Unsafe.Effects = map[string]Effect{"mood": {ConfigID: "mood"}}
+		short.Resolve(Act(ctx), attacker, fighter("d", 100, nil), Defences{}, Blow{Took: 2 * time.Second}, 5, fixedRng(t, 0.5))
+		return attacker.Unsafe.Skills["sword"].Theoretical - 10
+	}
+	plain := grown(0)
+	if plain <= 0 {
+		t.Fatalf("a blow that fell short taught nothing")
+	}
+	for _, change := range []float64{20, -20} {
+		if got := grown(change); got != plain {
+			t.Errorf("a blow that fell short with the skill changed by %v taught %v, want the %v of a plain one", change, got, plain)
+		}
+	}
+}
+
+// One who has not swung for long has forgotten some of what they could
+// do. Their equal has forgotten as much, once and not twice: a blow
+// that falls short teaches them what one that reaches an equal does.
+func TestABlowThatFallsShortAfterALongRestTrainsAsOneAtAnEqual(t *testing.T) {
+	grown := func(distance float64) float32 {
+		config := testConfig()
+		config.SetSkillConfig("sword", SkillConfig{Forget: Duration(100 * 24 * time.Hour)})
+		now := time.Unix(1e9, 0)
+		ctx := newTestContext(config, now)
+		short := *testSword
+		short.Outer = 1
+		attacker := fighter("a", 100, nil)
+		attacker.Unsafe.Learning = true
+		attacker.Unsafe.Skills["sword"] = Skill{Name: "sword", Practical: 20, Theoretical: 20, LastUsedAt: Stamp(now.Add(-100 * 24 * time.Hour)).Uint64()}
+		forgot := attacker.EffectiveSkills(ctx, short.Skills)
+		attacker.Unsafe.Skills["sword"] = Skill{Name: "sword", Practical: 20, Theoretical: 20, LastUsedAt: Stamp(now.Add(-100 * 24 * time.Hour)).Uint64()}
+		defender := fighter("d", 1000, map[string]float32{"dodge": float32(forgot)})
+		short.Resolve(Act(ctx), attacker, defender, testDodge, Blow{Took: 2 * time.Second}, distance, fixedRng(t, 0.5, 0.5, 0, 0, 0, 0, 0, 0))
+		return attacker.Unsafe.Skills["sword"].Theoretical - 20
+	}
+	reached, short := grown(0), grown(5)
+	if short <= 0 {
+		t.Fatalf("a blow that fell short taught nothing")
+	}
+	if math.Abs(float64(short-reached)) > float64(reached)*1e-3 {
+		t.Errorf("a blow that fell short after a long rest taught %v, want the %v of one that reached an equal", short, reached)
+	}
+}
+
+// The same rounding must not make a hit more critical than wholly so.
+func TestNoHitIsMoreThanWhollyCritical(t *testing.T) {
+	config := testConfig()
+	for _, name := range []string{"slashing", "piercing", "fire"} {
+		config.SetDamageType(name, DamageTypeConfig{})
+	}
+	keen := &Attack{
+		Skills:         testSword.Skills,
+		Damage:         map[string]float64{"slashing": 7, "piercing": 3.3, "fire": 0.1},
+		CriticalShare:  0.5,
+		CriticalDamage: map[string]float64{"slashing": 10},
+	}
+	rng := rand.New(rand.NewPCG(1, 2))
+	for i := range 2000 {
+		ctx := newTestContext(config, time.Unix(int64(1000+10*i), 0))
+		defender := fighter("d", 1e6, map[string]float32{"dodge": -200})
+		got := keen.Resolve(Act(ctx), fighter("a", 100, map[string]float32{"sword": 80}), defender, testDodge, Blow{Took: 2 * time.Second}, 0, rng)
+		if got.Severity > 1 {
+			t.Fatalf("blow %d was critical by %v, want at most 1", i, got.Severity)
+		}
 	}
 }

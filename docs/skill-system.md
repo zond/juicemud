@@ -295,7 +295,8 @@ A skill modifier is a number of levels, plus or minus, for one named skill.
 It is added to the skill's effective level every time that level is read,
 so every roll and every challenge sees it. It changes what the roll is made
 at, not the stored skill: training and forgetting go on as if it were not
-there.
+there. The pick of a fighter's main attack does not see it either, see
+the [combat system](combat-system.md#distance).
 
 Modifiers come from three places, and they add up:
 

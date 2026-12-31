@@ -423,9 +423,10 @@ learnt its skills to, less what a bad grip and [hurt legs](#hurt-legs)
 cost the weapon. A dagger master leads
 with the dagger though a sword hits harder. Of equals it is the one whose
 part comes first in sorted order. Nothing is rolled for the choice, and
-tiredness and a worn weapon do not change it, so the lead does not
-move from blow to blow. Letting a fighter choose is not designed. A spear and a
-dagger against one fighter always have one of the two at the right distance.
+tiredness, a worn weapon and whatever raises or lowers a skill for a
+time do not change it, so the lead does not move from blow to blow.
+Letting a fighter choose is not designed. A spear and a dagger against
+one fighter always have one of the two at the right distance.
 
 ### Surrounding
 
@@ -752,7 +753,8 @@ much of their use is gone. The *share lost* is the mean over those
 parts of the use each has lost, where [use](#holding) is counted as for
 a hand: a person with one useless foot of two has lost half, and one
 with a foot at half its health a quarter. A leg cut off takes its foot
-with it.
+with it. A body carried by its root part, which cannot be disabled
+while the body is awake, is never lame.
 
 Two things are lowered by that share:
 
@@ -1448,7 +1450,7 @@ line on what its simulation showed and what changed because of it, under
 | 54 | Fighters stand on a plane: several who fight one spread out around them, and one who flees takes the way that keeps them furthest from all who hold them | Does a duel stay exactly as it was? What changes for one against several? | accepted |
 | 55 | A blow from the side or behind is harder to parry, dodge and block: up to the behind penalty, 3 levels | How much worse does one against several do? Does fleeing from several get harder? | accepted |
 | 56 | Getting away by one rule: nobody wins more than a stride in a struggle, one who flees rolls footwork like anybody and has one way to go in reach and out of it | Does any fight without an archer or a runner change? Is the bow that backs away worse off? | accepted |
-| 57 | The simulation no longer looks at every event whether one who flees is out of reach: the look the engine asked for says when | How many more get away? Does anything but fleeing change? | built |
+| 57 | The simulation no longer looks at every event whether one who flees is out of reach: the look the engine asked for says when | How many more get away? Does anything but fleeing change? | accepted |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -3861,3 +3863,8 @@ crossing it matters. 2,000 fights each.
 - Movement worked out anew past the edge and before the look, for
   the edge alone: none. It still is when the one fleeing gets another
   pursuer to run from, as it should be.
+
+The review before the step was accepted found no fault in it. It found
+two in the engine, put right with it: a critical share of 1 could give
+an infinitely critical hit, and a blow that fell short trained its
+skills by the wrong amount while anything raised or lowered them.

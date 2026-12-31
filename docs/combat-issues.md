@@ -10,7 +10,7 @@ Every issue and every fix is held to the two tests in the
 and simple and logical comes first. Few of the issues are decided: an
 entry says so when it is.
 
-The whole rule system was last reviewed on 2026-12-31, before step 56
+The whole rule system was last reviewed on 2026-12-31, before step 57
 was accepted. What the reviews found and was not fixed at once is
 below, marked (review).
 
@@ -185,6 +185,22 @@ one fighter, so "more attackers help less after three or four", which
 has evidence behind it, cannot be tested. It has no walls either:
 nobody can hold a doorway or be backed into a corner.
 
+**An attack with no written damage is only half an attack (review,
+step 57).** It lands on a part and stops there: armour on the part,
+power, how critical it was and wear are all skipped. A net or a grab
+would ignore armour. To settle with the attacks that hold.
+
+**What an effect on a fighter cannot say or do (review, step 57).**
+It has a type and an end, and its type changes skills. It does not
+say who put it there. Effects under different names add up without
+limit, where openings do not. Nothing has movement worked out anew
+when an effect changes how fast a fighter is, so they keep their old
+pace for up to a step, and nothing says when the next effect ends. A
+change of the running skill slows nobody below a tenth of their pace,
+not at all on a server with a stretch of 0, and not at all if the
+speed setting names another skill (A34 says so for hurt legs). To
+settle with the attacks that hold.
+
 **Cover is not modelled (idea).** A missile holds nobody in place, so
 one under arrows just leaves. Something to stay behind would give a
 reason not to, and would let an archer pin somebody.
@@ -308,7 +324,11 @@ do (review).** It adds all the critical damage whatever the critical
 share, so a pen knife with 1 damage and 8 critical leads over a sword
 with 6, even with a share that never lets it be critical. Pace is left
 out, and so are the power skills: a strong fighter may lead with the
-wrong attack.
+wrong attack. An attack with critical damage and no written damage
+does nothing when it lands and can still lead over a sword. One with
+no damage at all, as a net would have, never leads beside one that
+has any: the fighter moves for the other's distance, and on a body
+with a challenge for a second weapon it pays that handicap.
 
 **A23 (review), B13. Two ways to pick the best, and no way to
 choose.** The main attack is picked by learnt skill and ignores
@@ -446,7 +466,8 @@ such a body. The planned checks refuse only shares of 0 or less.
 - A step of 0 or less in the combat rules has movement worked out
   without end: no time passes (seen with a step of 0).
 - A closing pace of 0 lets nobody win their way closer and a backing
-  pace of 0 lets nobody back away.
+  pace of 0 lets nobody back away. With a pace below 0 in the speed
+  setting two who both want to close walk apart.
 - A default outer band of 0 is documented as turning that side off. It
   gives every attack endless reach, so everyone is always pressed and
   nobody outruns anybody: no one got away in 1,000 fights.
@@ -520,6 +541,18 @@ left of it. With no reuse set that is 0 after any use, which says
 little (review).
 
 ## 10. Looking and challenges, outside combat
+
+**The server rolls skills without holding the object (review, step
+57).** A skill roll writes to the object: it stores the use, trains
+and forgets, and removes effects that have run out. The engine's
+functions say the caller must hold write access. Nothing in `game/`
+that looks or detects does: `Filter`, `CheckWithDetails`, `emit`,
+`Detections` and `Observers` roll for a viewer they hold no lock on,
+and events and connections run side by side. Two goroutines that
+detect for one viewer at once stop the whole server with a
+concurrent map write (run by the reviewer). What such a roll trains
+is also saved only if something else later locks the object. To fix
+before anything else outside combat: it can take down a server today.
 
 **Looking is many uses of a skill, not one action (review).** Each
 hidden description is its own check. With a recharge on perception the

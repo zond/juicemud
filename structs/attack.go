@@ -896,12 +896,15 @@ func (a *Attack) wearWeapon(ctx Context, force float64, dealt map[string]float64
 }
 
 // severity is how critical a hit is that kept the given share of its force:
-// how far above the attack's critical share it came, from 0 to 1.
+// how far above the attack's critical share it came, from 0 to 1. A
+// critical share of 1 or more is never reached, and no hit is more
+// critical than 1: the sums of a blow's force can round to a hair above
+// all of it.
 func (a *Attack) severity(share float64) float64 {
-	if a.CriticalShare <= 0 || share <= a.CriticalShare {
+	if a.CriticalShare <= 0 || a.CriticalShare >= 1 || share <= a.CriticalShare {
 		return 0
 	}
-	return (share - a.CriticalShare) / (1 - a.CriticalShare)
+	return min(1, (share-a.CriticalShare)/(1-a.CriticalShare))
 }
 
 // Resolve works out one attack and applies its damage to the defender. The
@@ -932,9 +935,12 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 	if !a.Reaches(act, distance) {
 		// Nothing comes of the roll: it is made for the use and the
 		// training, as by a blow at their equal, who defends at the
-		// defence penalty.
-		level := attacker.EffectiveSkills(act, a.Skills)
-		attacker.Roll(act, a.Skills, defender.Unsafe.ID, level, level-rules.DefencePenalty, rng)
+		// defence penalty. Their equal is at the level they have in
+		// practice, whatever lowers or raises their roll right now.
+		// It is read first: reading the level to roll at stores what
+		// has been forgotten, and reading it after would forget twice.
+		equal := attacker.known(act, a.Skills) - rules.DefencePenalty
+		attacker.Roll(act, a.Skills, defender.Unsafe.ID, attacker.EffectiveSkills(act, a.Skills), equal, rng)
 		return AttackResult{OutOfReach: true}
 	}
 	// A missile presses nobody, and the time of the blow is the
