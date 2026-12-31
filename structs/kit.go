@@ -2,7 +2,6 @@ package structs
 
 import (
 	"maps"
-	"math"
 	"slices"
 )
 
@@ -284,7 +283,7 @@ func (o *Object) MainAttack(ctx Context, attacks map[string]Attack) (part string
 	for _, candidate := range slices.Sorted(maps.Keys(attacks)) {
 		attack := attacks[candidate]
 		level := o.known(ctx, attack.Skills) - attack.Penalty
-		if expected := (sum(attack.Damage) + sum(attack.CriticalDamage)) * math.Pow(10, level/10); expected > most {
+		if expected := (sum(attack.Damage) + sum(attack.CriticalDamage)) * ceiling(level); expected > most {
 			part, most, found = candidate, expected, true
 		}
 	}

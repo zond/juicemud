@@ -523,6 +523,8 @@ This enables:
 
 **Skill level 0**: Produces rolls in `Uniform(0, 10^0) = Uniform(0, 1)`. Still functional, just very weak.
 
+**Very high levels**: A roll is made at level `MaxLevel` (2900) at most, whatever the formulas here say. Above about 3080 `10^(level/10)` overflows, and two such rolls against each other would give no number; from 2990 the highest roll over `MinValue` overflows too.
+
 **Negative effective** (due to extreme recharge penalty or a [modifier](#skill-modifiers)): Possible if `rechargeCoeff` is very low or a modifier takes off more levels than the skill has. For example, `Practical = 10` and `rechargeCoeff = 0.001` gives `effective = 10 + 10*log10(0.001) = 10 - 30 = -20`. This produces rolls in `Uniform(0, 10^(-2)) = Uniform(0, 0.01)`. Very weak but still functional due to `MinValue` floor.
 
 ## Design Rationale

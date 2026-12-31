@@ -11,7 +11,7 @@ and simple and logical comes first.
 
 Few of them are decided: an entry says so when it is.
 
-The whole rule system was last reviewed on 2026-12-31, before step 54
+The whole rule system was last reviewed on 2026-12-31, before step 55
 was accepted. What the reviews found and was not fixed at once is
 below, marked (review).
 
@@ -126,6 +126,15 @@ an ally does not shield an ally, and nothing limits how many can reach
 one fighter, so "more attackers help less after three or four", which
 has evidence behind it, cannot be tested. It has no walls either:
 nobody can hold a doorway or be backed into a corner.
+
+**Attacks that hold instead of hurt (idea).** A wrestling attack, on
+a natural weapon or on a net or bolas, would lower how fast the one it
+lands on moves, for a time. One who flees through a ring of pursuers
+must pass within reach of such an attack, so being surrounded would
+trap them, which the behind penalty of step 55 does not do. One who
+is held also defends worse, at least against every attack but the one
+that holds them (decided). It needs an effect that changes speed, and
+belongs with grappling in the design doc's "Not designed yet".
 
 **Cover is not modelled (idea).** A missile holds nobody in place, so
 one under arrows just leaves. Something to stay behind would give a
@@ -339,6 +348,25 @@ Condition, too few hands, tiredness and handicaps each lower a
 different set of rolls, with no written reason. Wear and bleeding have
 gaps of the same kind. For load see A49.
 
+**What counts as doing something to stop a blow has two answers
+(review, step 55).** A dodge with a bonus and no skills, as a crate
+has, is not lowered by the behind penalty: the body does nothing a
+blow could get round. The opening after a parry, tiredness, a stance
+and the cost of protecting still lower that same bonus, though the
+design says such a defender gets the bonus alone. Proposed: one
+condition for all of them, that the phase has skills.
+
+**Critical damage ignores what armour did to its own damage type
+(review, step 55).** How critical a hit is comes from all the force
+left, and all the critical damage is then added whatever its type. A
+blade of 2 slashing and 8 fire with 10 critical slashing and a
+critical share of 0.7, against armour that stops all slashing, still
+does slashing damage in 98% of the hits that hurt one who does not
+dodge, and in 16% against a dodge as good as the attack. No weapon built in or simulated mixes types.
+Either each critical type goes by the share of that type that got
+through, or the design says critical damage gets past type
+protection.
+
 **A17, B40. Which rolls each thing lowers (review).**
 
 - Bad condition lowers attack, parry and block but not speed, power or
@@ -405,6 +433,16 @@ out.
 
 One pass should give each setting here a default or refuse it. Those
 that hang must be done before the server is wired.
+
+**A body whose parts add up to too little cannot be killed by blows
+alone (review, step 55).** A part takes damage down to minus its full
+health and the body loses no more than its parts do. If the health
+shares of the parts that can be hit add up to less than half, blows
+bring the body down to some health above 0 and no further. Only
+bleeding or the loss of a vital part then kills it: one part with a
+share of 0.4 and no bleeding took 1,000 blows and stayed unconscious
+at 2 health of 10. An item, which does not bleed, never breaks with
+such a body. The planned checks refuse only shares of 0 or less.
 
 **Settings that hang or break (review).**
 
@@ -509,19 +547,16 @@ share their random numbers. Nothing but a test can set a duration.
 To do when the server is wired, which comes last.
 
 **A32. What the caller of the engine must do is not written in one
-place (review).** Not stated anywhere: `Resolve` settles only the
-defender; how far round a blow comes from (`Defences.Side`, which the
-simulator takes from whom the defender moves for, or from the way one
-who has turned to run is going); which weapon sets `Footing.Reach` when the opponent holds
-several (the simulator takes the main attack, and for one who flees
-the furthest one aimed at them). The simulator also decides that an
-archer stands still, which the engine or the design should own. More
-the simulator does and a server must:
-work out the defender's kit as a blow lands, take away what fell with a
-severed part (the simulator leaves out the condition a worn item loses
-when it covers both sides of the cut), keep the action of a landing for the blow begun in the
-same instant, give up the blow of a part or weapon that can no longer
-attack, and finish the blow under way before the lead changes hands.
+place (review).** Each duty is said where it belongs: in the comments
+of `Kit`, `Attack.Begin`, `Footing` and `Defences.Side`, and in the
+design doc. No one place lists them. Not stated anywhere: `Resolve`
+settles only the defender; which weapon sets `Footing.Reach` when the
+opponent who does not flee holds several (the simulator takes the
+main attack); that the blow under way
+is finished before the lead changes hands. The simulator also decides
+that an archer stands still, which the engine or the design should
+own, and leaves out the condition a worn item loses when it covers
+both sides of a cut.
 
 **Healing is not worked out before a part is read.** A part's use and
 its skill modifiers are read from stored damage without first working

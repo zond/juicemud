@@ -33,7 +33,8 @@ Combat is built on the skill system. Read
    hand: each helps when done well and hurts when done badly.
 7. **Gear wears out.** Weapons and armour lose condition as they work.
 8. **No skill level can break the maths.** Skill results have no upper limit,
-   so combat maps them to bounded effects.
+   so combat maps them to bounded effects. A roll is made at level 2,900
+   at most: not far above that the numbers no longer fit.
 9. **It is cheap to run.** Values are worked out when needed instead of by
    timers, and no script runs while an attack is worked out.
 10. **Death belongs to the world.** The engine reports it. Scripts decide
@@ -98,8 +99,8 @@ Three things recur below.
   about, and is not averaged with anything. Distance, a weapon in too few
   hands or on [hurt legs](#hurt-legs), damaged gear, a stance, the defence penalty, what a weapon
   takes off the defences against it, moving before a shot, what effort,
-  handicaps, aiming and protecting cost, and the opening after a parry
-  are of this kind. The narrow kind is
+  handicaps, aiming and protecting cost, the opening after a parry and
+  a blow coming from the side or behind are of this kind. The narrow kind is
   used wherever a rule can say which actions it means: a hurt hand hampers
   the weapon it [holds](#holding), not swordsmanship.
 - **Quality.** Where a roll decides "how well", its score is squeezed into a
@@ -829,7 +830,9 @@ scripts. They wake when no vital part is disabled any more.
 Attackers do not stop when their target passes out. They stop when it dies.
 Whom to attack is the fighter's choice: in the simulation one whose
 target passes out turns to an opponent still standing, if there is one. A
-dead object cannot be attacked. What happens to the dead is for scripts: a
+dead object cannot be attacked. A blow already on its way when the
+target bleeds to death lands on a body that stops no more of it than
+one that is out. What happens to the dead is for scripts: a
 script that adds health to a dead body has brought it back. The dead
 lose and gain no health, so the time it was dead costs nothing. Their
 wounds go on closing.
@@ -1421,7 +1424,7 @@ line on what its simulation showed and what changed because of it, under
 | 52 | No distance at which a body has got away: one who flees out of reach runs on, and scripts say when they are gone | Does anything change in the simulation, which keeps 20 m of its own? | accepted |
 | 53 | Disengaging: one who flees is free to go a margin beyond the reach of every hand weapon aimed at them | Does anything change in the simulation? | accepted |
 | 54 | Fighters stand on a plane: several who fight one spread out around them, and one who flees takes the way that keeps them furthest from all who hold them | Does a duel stay exactly as it was? What changes for one against several? | accepted |
-| 55 | A blow from the side or behind is harder to parry, dodge and block: up to the behind penalty, 3 levels | How much worse does one against several do? Does fleeing from several get harder? | built |
+| 55 | A blow from the side or behind is harder to parry, dodge and block: up to the behind penalty, 3 levels | How much worse does one against several do? Does fleeing from several get harder? | accepted |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 

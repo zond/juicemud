@@ -115,21 +115,6 @@ Last updated: 2026-01-09
 
 ---
 
-### 8. structs/structs.go - Challenge.Check (~150 lines)
-**Priority: MEDIUM**
-
-**Issues:**
-- Complex skill calculation with decay and recharge
-- Side effects during checks (updates LastUsedAt, applies learning)
-- `CheckWithDetails` duplicates logic from `Check`
-
-**Suggested fix:**
-- Extract `SkillCalculator` type for formulas
-- Separate "compute" vs "apply" phases
-- Document mathematical model
-
----
-
 ### 9. game/wizcommands.go - remaining commands (~450 lines after stats extraction)
 **Priority: LOW**
 

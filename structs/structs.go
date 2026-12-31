@@ -33,6 +33,16 @@ var (
 // MinValue is the floor value for skill rolls to prevent -Inf and division by zero.
 const MinValue = 1e-9
 
+// MaxLevel is the highest level a roll is made at. A float holds
+// numbers up to about ten to the power of 308, and the highest roll
+// at this level over the lowest there is, MinValue, is still one.
+const MaxLevel = 2900
+
+// ceiling is the highest a roll at the level can come out.
+func ceiling(level float64) float64 {
+	return math.Pow(10, min(level, MaxLevel)/10)
+}
+
 // SkillsKey returns a canonical string key for a set of skills.
 // Skills are sorted alphabetically and comma-joined (e.g., "awareness,senses").
 // Used for looking up ChallengeDurations and seeding deterministic RNG.
@@ -357,7 +367,7 @@ func (e *Event) CreateKey() {
 
 // Check tests the challenger's skills against this challenge's difficulty.
 // Returns positive for success (score = 10 * log10(yourRoll / challengeRoll)), negative for failure.
-// Uses uniform roll comparison - both sides roll in [0, 10^(level/10)].
+// Uses uniform roll comparison - both sides roll in [0, 10^(level/10)], at MaxLevel at most.
 // If rng is nil, generates one internally using multiSkillRng.
 // If rng is provided, uses it (allows CheckWithDetails to continue the sequence for blame).
 // Updates skill state (LastUsedAt, LastBase) and applies learning if enabled.
@@ -379,7 +389,7 @@ func (c *Challenge) Check(ctx Context, challenger *Object, targetID string, rng 
 	yourRoll := challenger.roll(ctx, c.Skills, targetID, effective, float64(c.Level), 0, rng)
 
 	// Challenge roll from same RNG sequence
-	challengeMax := math.Pow(10, float64(c.Level)/10)
+	challengeMax := ceiling(float64(c.Level))
 	challengeRoll := math.Max(MinValue, rng.Float64()*challengeMax)
 
 	// Score: positive for success, negative for failure
@@ -636,7 +646,7 @@ func (o *Object) skillModifiers(ctx Context) map[string]float64 {
 }
 
 // Roll generates a uniform roll and handles side effects.
-// Returns a value in [MinValue, 10^(precomputedEffective/10)] for comparison.
+// Returns a value in [MinValue, 10^(precomputedEffective/10)] for comparison, at MaxLevel at most.
 // Updates LastUsedAt, LastBase for all skills and applies learning if object has Learning enabled.
 // If rng is nil, generates one internally using multiSkillRng.
 // If rng is provided, uses it (for static challenges needing multiple rolls from same sequence).
@@ -652,7 +662,7 @@ func (o *Object) roll(ctx Context, skills map[string]bool, target string, precom
 	}
 
 	at := Stamp(ctx.Now())
-	maxRoll := math.Pow(10, precomputedEffective/10)
+	maxRoll := ceiling(precomputedEffective)
 	roll := math.Max(MinValue, rng.Float64()*maxRoll)
 
 	// Update each skill's state and apply learning

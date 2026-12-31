@@ -904,8 +904,9 @@ func (a *Attack) severity(share float64) float64 {
 // body part picked by hit weight. The hit may cut the part off and open a
 // wound, and a clean enough hit is critical: it does extra damage. Armour on
 // the part takes its share of the force first, and may stop the attack.
-// A defender without a body type or health takes no damage. An unconscious
-// defender has only its dodge bonus and its armour, worn badly. Items named
+// A defender without a body type or health takes no damage. A defender who
+// is unconscious, or dead by the time the blow lands, has only its dodge
+// bonus and its armour, worn badly. Items named
 // as Gear lose condition, and a broken one does nothing.
 // blow is the blow that lands now, as Attack.Begin started it. The
 // attacker paid for it there. Warding it off is as much work for the
@@ -941,7 +942,9 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 	cfg, hasBody := defender.bodyConfig(act)
 	aim := a.Aim.on(defender, cfg)
 	defences.Protect = defences.Protect.on(defender, cfg)
-	awake := !defender.Unconscious(act)
+	// One who bled to death before the blow landed, which settling the
+	// body has just found, stops no more of it than one who is out.
+	awake := !defender.Unconscious(act) && !defender.Dead()
 	if !awake {
 		defences = Defences{Dodge: Defence{Bonus: defences.Dodge.Bonus}, Armour: defences.Armour}
 	}
