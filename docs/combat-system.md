@@ -1445,8 +1445,9 @@ A blow on its way is an event in the engine's event queue, at the time
 it lands. When it comes due, Go code locks both fighters and works out
 the blow. The other kind of event is a look at somebody's movement:
 when its time is up, when a target comes into reach of a free weapon,
-or when the time one who flees
-[keeps a pursuer](#fleeing) is up. After any event, every blow that can
+when the time one who flees [keeps a pursuer](#fleeing) is up, when a
+pursuer comes near enough to hold anew one who was [clear](#fleeing),
+and when somebody's [speed changes](#distance) at a time known ahead. After any event, every blow that can
 begin is begun and queued. Movement is worked out again only for the
 reasons given under [Distance](#distance).
 
@@ -1756,7 +1757,7 @@ line on what its simulation showed and what changed because of it, under
 | 58 | An attack that holds: warded off and dodged, slowing by how well it landed. A thrown net as the test | Does a net stop one who flees? Is it worth a hand in a duel? Does any fight without one change? | accepted |
 | 59 | A hand that grabs: whoever runs the fight names the attack a part makes, a hand that holds can hold on or let go, and a hold that takes firmly hurts. The built-in hold holds in place from half strength | Is a grab worth a hand? Does it keep one who flees? Does any fight without one change? | accepted |
 | 60 | One who is held strikes worse, and defends worse against everybody but the holder. The built-in grab hurts sooner and more | Is an equal wrestler a match for a boxer? Do two hands hold better than one? Does any fight without a hold change? | accepted |
-| 61 | Hurt legs take a share of the speed, as a hold does, and a body type says how many carrying parts it needs to move | Does a wound to a leg slow a fighter when it happens? Do fights between the unhurt stay as they were? | built |
+| 61 | Hurt legs take a share of the speed, as a hold does, and a body type says how many carrying parts it needs to move | Does a wound to a leg slow a fighter when it happens? Do fights between the unhurt stay as they were? | accepted |
 | 62 | Holds tuned to the [targets](combat-targets.md): one who is held is easier to hit for the holder too, holding exposes the holder to everybody else, a hold ends beyond its reach, and what a defender loses is one rule that never takes more than the skill gives | Do a wrestler and a boxer come out where the research says? Is holding among enemies a risk? Does any fight without a hold change? | built |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
@@ -4404,6 +4405,17 @@ Against the [targets](combat-targets.md): spear against sword, 70.0%,
 is at the low end of 70 to 75%. Sword against dagger, 83.0%, stays
 above 75 to 80%. The bow against a sword from 30 m, 73.8%, is now
 above 50 to 70%, and at 10 m, 50.1%, inside 40 to 55%.
+
+Three faults were left in this, and went when [the fight](#the-fight)
+was made to act on a change of speed where it happens and no longer
+looked at everybody's speed at every event. A healing leg had the
+movement worked out anew each time. One slowed and let go in a struggle
+lost the way they had won, where they now get there later. And a hold
+that held fast, or held one who flees, had footwork rolled again,
+where a struggle now stands until its time is up. That last cost one
+who flees from several, see
+[the issues](combat-issues.md#14-how-the-fight-is-run): from three
+swords with 5 better footwork, 36.3% got away and 29.9% do.
 
 The built-in `held` also lost the 6 levels it took off footwork. One
 held fast rolls no footwork, and taking the levels away changed 10

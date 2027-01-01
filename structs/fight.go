@@ -302,9 +302,8 @@ func (f *Fight) Join(id string) {
 // them lets go of them and has no target until the fight is settled.
 // One they held goes on by the speed that gives back, and what footwork
 // decided between them and anybody is over. One who is not in the
-// fight has nothing done. Caller must hold write
-// access to the fighter, to those they aimed at and to those who aimed
-// at them.
+// fight has nothing done. Caller must hold write access to the fighter,
+// to those they aimed at and to those who aimed at them.
 //
 // The one who leaves need not be given, or may be given without an
 // object: they may be deleted, or impossible to load, and the fight
@@ -345,8 +344,7 @@ func (f *Fight) Changed() {
 // is one they have walked to. What footwork decided between them and
 // anybody is over, and their movement and that of those who move for
 // them is worked out anew when the fight is next settled, as it then
-// must be.
-// One who is not in the fight has nothing done.
+// must be. One who is not in the fight has nothing done.
 func (f *Fight) Put(id string, at Point) {
 	remembered := f.members[id]
 	if remembered == nil {
@@ -1267,8 +1265,9 @@ func (p *pass) facing(ctx Context, x *combatant) Point {
 // the fight and the part attacked somebody when the fight was last
 // settled: nobody strikes one who has left, and in a fight that was
 // loaded and has not been settled since nobody strikes at all. The
-// fight is then to be settled again, see Settle. Caller must hold write access to both
-// fighters, and to what they hold and wear. rng must not be nil.
+// fight is then to be settled again, see Settle. Caller must hold write
+// access to both fighters, and to what they hold and wear. rng must not
+// be nil.
 func (f *Fight) Strike(ctx Context, fighters map[string]*Fighter, attacker, part string, rng *rand.Rand) []FightEvent {
 	p := f.pass(fighters)
 	if p.by[attacker] == nil {

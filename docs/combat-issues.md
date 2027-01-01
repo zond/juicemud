@@ -11,7 +11,7 @@ Every issue and every fix is held to the two tests in the
 and simple and logical comes first. Few of the issues are decided: an
 entry says so when it is.
 
-The whole rule system was last reviewed on 2027-01-01, before step 60
+The whole rule system was last reviewed on 2027-01-01, before step 61
 was accepted. What the reviews found and was not fixed at once is
 below, marked (review).
 
@@ -91,6 +91,18 @@ no longer gets in reach, while the archer's shots on the move do
 nothing. Neither gives up. Giving up is a choice for a script in a
 game, so the simulation is left as it is; see also B24. In the table
 these fights are the "no result" column less the "escaped" column.
+
+**A change of speed can shift what a struggle won (step 61).** A
+change of speed rolls no footwork, so when one of two in a struggle is
+slowed, stopped or quicker again, the other goes on as the footwork
+set them going until its time is up, at most 1.5 s. The one slowed
+still goes to where they were going, but may not be there when the
+time is up, and the distance then ends off what was won: a winner who
+closes on a loser who no longer gives ground ends nearer than they
+won, by what the loser would have gone. Also, the speed scaled is the
+one the fighter had, and a loser who gave ground slower than they
+could is slowed all the same. Outside a struggle neither holds: the
+movement is worked out again.
 
 ## 2. Whom a fighter has to do with
 
@@ -460,6 +472,13 @@ parry and block. At 1.5 levels it is most of what no feet cost a
 swordsman: 12% against an equal with it, 38% without. Should it lower
 power and aim?
 
+**A body's speed falls in a straight line with its legs (step 61).**
+A person on one foot keeps half their speed, which is generous for
+hopping. The number a body type needs to move can make it steeper, but
+then the second foot no longer matters: a person who needs one foot's
+worth stops when one is gone. A curve would say it better and is one
+more number per body type, so it is left until somebody misses it.
+
 **A31. The move penalty knows nothing of standing still (review).** It
 is per metre since the last attack. An archer who ran 10 m and then
 stood for 4 s pays for all 10 m. The metres are also cleared by the
@@ -557,34 +576,6 @@ config.
 
 **A34. A speed setting stored with only a pace rolls no skill
 (review).** It drops the built-in `running`, so everyone runs alike.
-
-**A change of speed can shift what a struggle won (step 61).** A
-change of speed rolls no footwork, so when one of two in a struggle is
-slowed, stopped or quicker again, the other goes on as the footwork
-set them going until its time is up, at most 1.5 s. The one slowed
-still goes to where they were going, but may not be there when the
-time is up, and the distance then ends off what was won: a winner who
-closes on a loser who no longer gives ground ends nearer than they
-won, by what the loser would have gone. Also, the speed scaled is the
-one the fighter had, and a loser who gave ground slower than they
-could is slowed all the same. Outside a struggle neither holds: the
-movement is worked out again.
-
-**Being held cuts accuracy where the research found fewer and weaker
-blows (step 60).** In the
-[figures](combat-targets.md#wrestling-and-unarmed-fighting) being
-held cuts the number and the power of a fighter's blows more than
-their accuracy. As built, one who is held strikes as often and as hard
-but less surely. Their harm done with each blow is down 56% with a
-fist, just short of the 60 to 80% measured, and it gets there another
-way.
-
-**A body's speed falls in a straight line with its legs (step 61).**
-A person on one foot keeps half their speed, which is generous for
-hopping. The number a body type needs to move can make it steeper, but
-then the second foot no longer matters: a person who needs one foot's
-worth stops when one is gone. A curve would say it better and is one
-more number per body type, so it is left until somebody misses it.
 
 **Reading a skill walks the whole body (review, step 51).** Every
 skill read of an object with a body checks each part for what it
@@ -811,7 +802,11 @@ is counted are in step 62 of the design document, the targets in
   from a sword alone.
 - One who is held does 56% less harm with each blow, for a target of
   60 to 80% less. The attack levels `held` takes, 6, were not tuned in
-  step 62: more would also move who wins, which is on target.
+  step 62: more would also move who wins, which is on target. It also
+  gets there another way than the research: there being held cuts the
+  number and the power of a fighter's blows more than their accuracy,
+  and as built one who is held strikes as often and as hard but less
+  surely.
 - A grab takes hold of one who knows no wrestling in 44% of tries on
   one who is free, for a target of 50 to 65%. On a trained defender it
   is 34%, for 35 to 40%.
@@ -832,8 +827,10 @@ is counted are in step 62 of the design document, the targets in
 - Both hands that grab lose to fists, 45.1%. No figure was found for
   it; the research only says that holding and striking together is
   what wins.
-- The bow against a sword from 30 m, 73.8%, is above 50 to 70% since
-  step 61, and sword against dagger is B14 above.
+- The bow from 30 m is above its targets since step 61: 73.8% against
+  a sword for 50 to 70%, 50.1% against sword and shield for 25 to
+  40%, and 57.0% against mail for 30 to 45%. Against plate it is below,
+  see B19. Sword against dagger is B14 above.
 
 `held` takes 9 levels off the defences and `holding` 6. The first was
 set so that a grab and a fist beats fists by what the research says.
@@ -884,8 +881,8 @@ has a damage multiplier: both are tested and never simulated.
 stand until the runner is nearer than 15 m and then back away. Others
 are not simulated.
 
-- Mixed teams are not simulated: a spear and a dagger against one
-  fighter.
+- Mixed teams are simulated for holds only since step 62. A spear and
+  a dagger against one fighter are not.
 - The time it takes to get into a stance is not simulated.
 - No simulated fight has a skill with a recharge time, other than for
   effort, named for both moving and fighting, so step 32 is tested by
@@ -945,11 +942,25 @@ oddities come with the rule:
   needed: not looked into.
 
 **Everything is made ready at every event.** Each time the fight is
-worked out, every fighter's kit is worked out by the simulator
-and again by the fight, every distance asked several times, and the
-next time found by going through every fighter and every attack. The
-fight knows what an event changed and could redo only that, and keep
-the times of blows and looks in a queue of its own.
+settled, every fighter's kit is worked out anew and every distance is
+asked several times, and the next time is found by going through every
+fighter and every attack. The fight knows what an event changed and
+could redo only that. A queue of its own for blows and looks was
+considered and dropped: the next time is read from what the fight
+remembers, which cannot go stale, and a fight is a handful of fighters.
+
+**Three things that happen at a known time are not worked out ahead.**
+The rule is that what changes smoothly with time is read when it is
+needed, and the moment it crosses a limit is worked out ahead and
+checked when it comes. The fight does so for a blow that lands, a
+target that comes into reach, an effect that slows running out, and
+one who cannot move getting the use of a part back. It does not for:
+
+- bleeding to death and passing out from wounds, see
+  [Server wiring](#11-server-wiring);
+- a hand whose hold no longer reaches, which lets go at the first
+  event after the two are that far apart, and not as they get there;
+- a body that needs several legs, below.
 
 **The order movement is worked out in is two loops with flags.**
 Pairs first, then each after the one they move for, with a second pass
