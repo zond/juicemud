@@ -1091,27 +1091,36 @@ func TestAChangeOfTheOpponentsReachWorksTheMovementOutAnew(t *testing.T) {
 
 // A distance a hair from the edge of a reach is taken for the edge, and
 // the footing's reach is then that distance. What a fighter wants must
-// not go by that number: it changes as soon as they move, and footwork
-// would be rolled again in the same step.
+// not go by that number: it changes as soon as they move, and their
+// movement would be worked out anew for nothing.
 func TestAHairAtTheEdgeOfAReachDoesNotWorkTheMovementOutAnew(t *testing.T) {
 	var reach float64
 	// Put there by hand, they crossed no edge that anything looked at.
 	b := arranged(t, scenario{A: with(person("A", 10), fleer), B: person("B", 10)}, func(b *battle) {
+		// The pursuer stands to strike, so no footwork decides for the
+		// two: what that decided would stand whatever they want.
+		cfg, _ := b.ctx.config.GetWeaponConfig("sword")
+		attack := cfg.Attacks[cfg.Default]
+		attack.MovePenalty = 5
+		cfg.Attacks = map[string]structs.Attack{cfg.Default: attack}
+		b.ctx.config.SetWeaponConfig("sword", cfg)
 		reach = b.weapon(b.teams[1][0]).Reach(b.ctx)
 		b.stand(b.teams[0][0], 0)
 		b.stand(b.teams[1][0], reach+5e-7)
 	})
 	a, pursuer := b.teams[0][0], b.teams[1][0]
 	was := b.place(a)
-	if want := b.ctx.now.Add(stride(b)); !b.contested(a) || !was.Contest.Equal(want) {
-		t.Fatalf("one who flees with the pursuer a hair past the edge of the reach: footwork decides %v, for %v, want footwork for a step", b.contested(a), was.Contest.Sub(b.ctx.now))
+	if b.contested(a) || !was.Until.After(b.ctx.now.Add(time.Nanosecond)) || b.place(pursuer).Velocity != (structs.Point{}) {
+		t.Fatalf("one who flees from one who stands a hair past the edge of their reach: footwork decides %v, and they are at %+v and %+v, want the one running and nothing rolled", b.contested(a), was, b.place(pursuer))
 	}
-	b.ctx.now = b.ctx.now.Add(time.Millisecond / 2)
-	b.stand(pursuer, reach-0.002)
-	moved := b.place(pursuer)
+	// Before the one who flees is out of the reach, which is looked at.
+	b.ctx.now = b.ctx.now.Add(was.Until.Sub(b.ctx.now) / 2)
+	// Walked there: one who is put has everything worked out anew.
+	moved := structs.Place{At: structs.Point{X: reach - 0.002}, Since: b.ctx.now}
+	b.fight.Plane[pursuer.id()] = moved
 	b.plan()
 	if got := b.place(a); got != was || b.place(pursuer) != moved {
-		t.Errorf("half a millisecond on, 2 mm inside the reach, the two are worked out anew: %+v and %+v, were %+v and %+v", got, b.place(pursuer), was, moved)
+		t.Errorf("a moment on, 2 mm inside the reach, the two are worked out anew: %+v and %+v, were %+v and %+v", got, b.place(pursuer), was, moved)
 	}
 }
 

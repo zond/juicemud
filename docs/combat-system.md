@@ -364,25 +364,52 @@ footwork and cannot flee. Whoever fights them picks the distance.
 
 A fighter's movement is worked out again when its time is up, when what
 they want changes, when the reach of the weapon they are up against
-changes, when they can move again, and when the one they move for was
-set moving anew. A blow that lands moves nobody.
+changes, and when the one they move for was set moving anew. A blow
+that lands moves nobody.
 
-A blow can slow somebody, though: a wound to a [leg](#hurt-legs), or a
-[hold](#holds) that takes or ends, changes the share of their speed a
-fighter has left. A change of speed rolls no footwork:
+Footwork is rolled in one case only: two who move for each other want
+the distance changed different ways, one of them is pressed, and no
+struggle between them stands. What it decided stands until its time is
+up, a step at the most, whatever either of the two wants meanwhile:
+one who turns to flee in the middle of it, or picks another opponent,
+moves for that when the time is up, and until then moves for and faces
+the one they struggle with. It ends sooner only if one of the two
+leaves the fight, passes out or is set down somewhere else: then both
+are worked out again. Everything else that is worked out again rolls a
+new pace at the most.
 
-- One whose speed changes on the way goes on as they were going from
-  where they are. Slower, they get less far in the time they had.
-  Quicker, they go for as much less time, so they get no further than
-  they were going, and stand there until their movement is worked out
-  again. One who can no longer move stops where they are.
-- If footwork decided how they move, that is all: what was rolled for
-  the step under way stands for both until its time is up. The other
-  goes on as they went, so the distance can end up to a step's worth
-  off what the footwork won.
+A blow can change how fast somebody is, though: a wound to a
+[leg](#hurt-legs), or a [hold](#holds) that takes or ends, changes the
+share of their speed a fighter has left at once. So does passing out
+or coming to. The fight acts on each when it happens, and rolls
+nothing for it:
+
+- One whose speed changes on the way goes on to where they were going
+  from where they are, and is there as much later or sooner. So one
+  who is slowed and then let go has lost time and no ground, and
+  nobody runs past the place they were going to. One who is held fast
+  is stopped on the way, and goes on when they can again.
+- If footwork decided how they move, that is all: the other goes on
+  as they went, and the struggle stands until its time is up. The
+  distance can then be up to a step's worth off what the footwork won.
 - If nothing was in their way, their movement is worked out again at
   once, and so is that of those who move for them, such as a pursuer.
-  That rolls a new pace and no footwork.
+  That rolls a new pace and no footwork, unless the two now struggle
+  and did not before.
+
+Speed that comes back by degrees, as a leg heals, is not acted on when
+it happens: it counts the next time the fighter's movement is worked
+out for another reason. Three things are known ahead, and the fight
+looks when they are due: an effect that slows ends, one who cannot
+move has the use of a part back by healing, and one who passed out
+comes to.
+
+A change the fight did not make and was not told of, such as an effect
+a script puts on, is seen the next time the fight is settled for any
+reason if it decides whether the fighter can move at all. Otherwise it
+is seen when the caller says that something has changed, or when the
+fighter's movement is next worked out, which is within a step for one
+who moves.
 
 Speed is one server setting: the skills rolled for it, `running` unless a
 wizard names others, and the metres per second of an even roll, 5.3,

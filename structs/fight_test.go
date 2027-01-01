@@ -173,7 +173,7 @@ func TestOneWhoIsClearIsReportedOnceAndStaysUntilTheyLeave(t *testing.T) {
 	if got := fight.Settle(ctx, cast, rng); got != nil || fight.Plane["b"] != before {
 		t.Errorf("settling a fight that was settled made %+v happen, and the pursuer goes %+v, was %+v", got, fight.Plane["b"], before)
 	}
-	fight.Leave(cast, "a")
+	fight.Leave(ctx, cast, "a")
 	if _, there := fight.Plane["a"]; there || !fight.Next(ctx, cast).Equal(ctx.now) {
 		t.Errorf("one who left is on the plane: %v, and the fight next needs attention at %v, want now", there, fight.Next(ctx, cast))
 	}
@@ -279,7 +279,7 @@ func TestOneWhoLeavesLetsGo(t *testing.T) {
 	fight.Put("b", Point{X: 0.5})
 	settled(t, ctx, fight, cast, fightRng())
 	b.Object.Unsafe.Effects = map[string]Effect{Held + "/a/rightHand": {ConfigID: Held, Strength: 0.3}}
-	fight.Leave(cast, "a")
+	fight.Leave(ctx, cast, "a")
 	if len(b.Object.Unsafe.Effects) != 0 {
 		t.Errorf("one who left the fight still holds: %+v", b.Object.Unsafe.Effects)
 	}
@@ -442,7 +442,7 @@ func TestOneWhoJoinsAgainHasDoneNothingInTheFight(t *testing.T) {
 	if got := fight.Settle(ctx, cast, rng); len(got) != 1 {
 		t.Fatalf("one who ran for a second and needs 1 m of room: %+v happened, want that they got clear", got)
 	}
-	fight.Leave(cast, "a")
+	fight.Leave(ctx, cast, "a")
 	fight.Join("a")
 	if now := fight.members["a"]; now.Moved != 0 || now.Wish != (wish{}) || !now.Look.IsZero() || !now.Keep.IsZero() || now.Turned || now.Fleeing || now.Lead != "" || now.At != (Point{}) || now.Clear {
 		t.Errorf("one who joined again is left with %+v from before", *now)
@@ -464,7 +464,7 @@ func TestOneWhoLeavesIsLetGoOfAtOnceAndNotWrittenToAgain(t *testing.T) {
 	settled(t, ctx, fight, cast, rng)
 	b.Object.Unsafe.Effects = map[string]Effect{Held + "/a/rightHand": {ConfigID: Held, Strength: 0.3}}
 	a.Object.Unsafe.Effects = map[string]Effect{"holding/rightHand/on/b": {ConfigID: Holding, Strength: 0.3, Spares: "b"}}
-	fight.Leave(cast, "b")
+	fight.Leave(ctx, cast, "b")
 	if len(b.Object.Unsafe.Effects) != 0 || len(a.Object.Unsafe.Effects) != 0 {
 		t.Errorf("after the one held left, they are under %+v and the holder under %+v", b.Object.Unsafe.Effects, a.Object.Unsafe.Effects)
 	}
@@ -494,7 +494,7 @@ func TestOnlyThoseInTheFightStrikeAndAreMeasured(t *testing.T) {
 	if got := fight.Strike(ctx, cast, "a", "leftHand", rng); got != nil {
 		t.Errorf("a blow with a part that does not attack gave %+v", got)
 	}
-	fight.Leave(cast, "a")
+	fight.Leave(ctx, cast, "a")
 	if got := fight.Strike(ctx, cast, "a", "rightHand", rng); got != nil {
 		t.Errorf("a blow by one who left gave %+v", got)
 	}
@@ -1004,7 +1004,7 @@ func TestAHandAimedAtOneWhoLeftHasNoTargetUntilTheFightIsSettled(t *testing.T) {
 	rng := fightRng()
 	fistsApart(fight)
 	settled(t, ctx, fight, cast, rng)
-	fight.Leave(cast, "b")
+	fight.Leave(ctx, cast, "b")
 	fight.Join("b")
 	health := b.Object.Unsafe.Health
 	if got := fight.Strike(ctx, cast, "a", "rightHand", rng); got != nil || b.Object.Unsafe.Health != health {
@@ -1029,7 +1029,7 @@ func TestOneWhoseObjectIsGoneCanLeave(t *testing.T) {
 		if gone != nil {
 			without["b"] = gone
 		}
-		fight.Leave(without, "b")
+		fight.Leave(ctx, without, "b")
 		if fight.members["b"] != nil || len(a.Object.Unsafe.Effects) != 0 || fight.members["a"].Targets["rightHand"] != "" {
 			t.Errorf("%s, the one held left: they are remembered: %v, and the holder has the effects %+v and aims at %q", name, fight.members["b"] != nil, a.Object.Unsafe.Effects, fight.members["a"].Targets["rightHand"])
 		}
@@ -1044,7 +1044,7 @@ func TestOneWhoseObjectIsGoneCanLeave(t *testing.T) {
 		if gone != nil {
 			without["a"] = gone
 		}
-		fight.Leave(without, "a")
+		fight.Leave(ctx, without, "a")
 		if fight.members["a"] != nil || len(b.Object.Unsafe.Effects) != 0 {
 			t.Errorf("%s, the holder left: they are remembered: %v, and the one held has the effects %+v", name, fight.members["a"] != nil, b.Object.Unsafe.Effects)
 		}

@@ -44,7 +44,7 @@ func (b *battle) strike(attacker *fighter, key string) {
 
 // kill takes a fighter out of the fight as one who died.
 func (b *battle) kill(f *fighter) {
-	b.fight.Leave(b.cast, f.id())
+	b.fight.Leave(b.ctx, b.cast, f.id())
 	b.bury(f)
 }
 

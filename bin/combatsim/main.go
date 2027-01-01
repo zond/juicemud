@@ -502,7 +502,7 @@ func (b *battle) tell(event structs.FightEvent) {
 		f := b.of[e.Fighter]
 		fmt.Fprintf(b.out, "%7.1fs  %s gets away with %.1f health left.\n", b.result.Duration.Seconds(), f.Name, f.Object.Unsafe.Health)
 		b.escaped[f.team]++
-		b.fight.Leave(b.cast, f.id())
+		b.fight.Leave(b.ctx, b.cast, f.id())
 		b.dismiss(f)
 	}
 }

@@ -780,7 +780,11 @@ func (o *Object) Speed(ctx Context, targetID string, effort Requirement, rng *ra
 // object without a body has no legs to lose.
 // until is the first time an effect that slows it ends, and no time if
 // none does: whoever moves the object looks at it again then, see
-// Plane.Slow, and Plane.Move if it could not move.
+// Plane.Slow.
+// What the parts give changes by degrees as they heal, so whoever keeps
+// the share does not compare it with what it is later to find a change:
+// a change that happens at once is found by asking before and after
+// what makes it.
 func (o *Object) Slowed(ctx Context) (left float64, until time.Time) {
 	left = 1
 	if cfg, ok := o.bodyConfig(ctx); ok {

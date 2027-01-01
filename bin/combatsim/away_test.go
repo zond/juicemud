@@ -160,33 +160,45 @@ func TestAWoundInAStruggleSlowsAndRollsNothing(t *testing.T) {
 		t.Errorf("after a wound in a struggle the fight needs attention %v from now, and needed it %v from now before", got.Sub(b.ctx.now), next.Sub(b.ctx.now))
 	}
 	got := b.fight.Plane[a.Object.Unsafe.ID]
-	if want := before.Velocity.X / 2; got.Since != b.ctx.now || math.Abs(got.Velocity.X-want) > 1e-9 || got.Until != before.Until || got.Contest != before.Contest {
-		t.Errorf("one who lost a foot in a struggle goes %+v, want at %v from now until %v, with footwork deciding until %v as before", got, want, before.Until, before.Contest)
+	// The rest of the way takes twice as long.
+	until := b.ctx.now.Add(2 * before.Until.Sub(b.ctx.now))
+	if want := before.Velocity.X / 2; got.Since != b.ctx.now || math.Abs(got.Velocity.X-want) > 1e-9 || got.Until != until || got.Contest != before.Contest {
+		t.Errorf("one who lost a foot in a struggle goes %+v, want at %v from now until %v, with footwork deciding until %v as before", got, want, until, before.Contest)
 	}
 	if now := b.fight.Plane[pursuer.Object.Unsafe.ID]; now != other || !slices.Equal(footworks(a, pursuer), rolled) {
 		t.Errorf("the struggle was worked out anew for a wound: the pursuer goes %+v, was %+v", now, other)
 	}
 }
 
-// One who is stopped in a struggle and can move again before it is
-// looked at is set moving then, and does not stand until its time.
-func TestOneWhoCanMoveAgainIsSetMovingAtOnce(t *testing.T) {
+// One who is stopped in a struggle and can move again before its time
+// is up goes on then to where the footwork had them going. The struggle
+// stands all the while: no footwork is rolled for being held or for
+// being let go.
+func TestOneWhoCanMoveAgainInAStruggleGoesOnWhereTheyWereGoing(t *testing.T) {
 	speared := func(s *side) { s.Holds = map[string]string{"rightHand": "spear"} }
 	b := mustered(t, scenario{A: person("A", 10), B: with(person("B", 10), speared), Start: 1.9})
-	a := b.teams[0][0]
-	look := b.place(a).Contest
-	if !b.contested(a) || b.place(a).Velocity == (structs.Point{}) {
-		t.Fatalf("footwork did not set the swordsman moving: %+v; the test shows nothing", b.fight.Plane[a.Object.Unsafe.ID])
+	a, other := b.teams[0][0], b.teams[1][0]
+	before, look, rolled := b.place(a), b.place(a).Contest, footworks(a, other)
+	if !b.contested(a) || before.Velocity == (structs.Point{}) {
+		t.Fatalf("footwork did not set the swordsman moving: %+v; the test shows nothing", before)
 	}
+	to := before.At.X + before.Velocity.X*before.Until.Sub(before.Since).Seconds()
 	until := b.hold(a, 1, look.Sub(b.ctx.now)/4)
 	b.plan()
-	if got := b.fight.Plane.Going(b.ctx, a.Object.Unsafe.ID); got != (structs.Point{}) || !b.place(a).Contest.Equal(look) {
+	if got := b.going(a); got != (structs.Point{}) || !b.place(a).Contest.Equal(look) {
 		t.Fatalf("held fast in a struggle, the swordsman goes %+v and footwork decides for %v more; want them stopped and the struggle left as it was, over in %v", got, b.place(a).Contest.Sub(b.ctx.now), look.Sub(b.ctx.now))
 	}
 	b.ctx.now = until
 	b.plan()
-	if got := b.fight.Plane[a.Object.Unsafe.ID]; got.Since != b.ctx.now || got.Velocity == (structs.Point{}) {
-		t.Errorf("free again before the struggle is looked at, the swordsman goes %+v, want set moving from now", got)
+	got := b.place(a)
+	if got.Since != b.ctx.now || got.Velocity != before.Velocity || !got.Contest.Equal(look) {
+		t.Errorf("free again before the time of the struggle is up, the swordsman goes %+v, want as the footwork had them going, %+v, from now, and the struggle left as it was", got, before.Velocity)
+	}
+	if end := got.At.X + got.Velocity.X*got.Until.Sub(got.Since).Seconds(); math.Abs(end-to) > 1e-6 {
+		t.Errorf("free again, the swordsman is on their way to %v, want to where the footwork had them going, %v", end, to)
+	}
+	if now := footworks(a, other); !slices.Equal(now, rolled) {
+		t.Errorf("footwork was rolled for a hold in a struggle: %+v, was %+v", now, rolled)
 	}
 }
 

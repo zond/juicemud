@@ -71,19 +71,26 @@ type memory struct {
 	Moved float64
 	At    Point
 	// Wish is what the fighter's movement was last worked out for, and
-	// Look when it is worked out again at the latest. Turned is whether
-	// they had turned to run then, see Footing.Turned. It is no part of
-	// the wish: Plane.Move looks again when getting out of a reach or
-	// into one changes how a fighter moves, and one who won their way
-	// out by footwork goes on to where they won before they turn. Of
-	// those who move for each other in a ring, see pass.steer, one may
-	// so read what another did before this working out. Keep is until
-	// when one who flees keeps the pursuer they run from, see
-	// Fight.Partner.
+	// Look when it is worked out again at the latest: now, for one
+	// whose speed has changed, see pass.pace. Turned is whether they
+	// had turned to run then, see Footing.Turned. It is no part of the
+	// wish: Plane.Move looks again when getting out of a reach or into
+	// one changes how a fighter moves, and one who won their way out by
+	// footwork goes on to where they won before they turn. Of those who
+	// move for each other in a ring, see pass.steer, one may so read
+	// what another did before this working out. Keep is until when one
+	// who flees keeps the pursuer they run from, see Fight.Partner.
 	Wish   wish
 	Look   time.Time
 	Turned bool
 	Keep   time.Time
+	// Mobile is whether the fighter could move when the Fight last acted
+	// on their speed. Slows is when the first effect that slows them
+	// ends, and Stirs when one who cannot move first has the use of a
+	// part back, see Object.stirs: no time if there is none, and both
+	// as of when the fight was last settled. See pass.thresholds.
+	Mobile       bool
+	Slows, Stirs time.Time
 	// Drew are the parts that have begun a blow, see Fighter.Drawn.
 	Drew map[string]bool
 	// Clear is whether the fighter was reported to be clear and has
@@ -153,11 +160,8 @@ type wish struct {
 	// Partner is the ID of the one the fighter moves for, empty for
 	// nobody.
 	Partner string
-	// Moves is whether the fighter moves for the partner. Mobile is
-	// whether they can: it is in the wish so that one who can move
-	// again is set moving at once, and not when their time for it
-	// comes.
-	Fleeing, Moves, Mobile bool
+	// Moves is whether the fighter moves for the partner.
+	Fleeing, Moves bool
 	// Distance is the best distance of the leading attack of one who
 	// does not flee, and Reach how far the partner's weapon reaches.
 	Distance, Reach float64
@@ -268,8 +272,8 @@ type Fight struct {
 	members map[string]*member
 	began   time.Time
 	// settled is whether nothing has happened since the fight was last
-	// settled.
-	settled bool
+	// settled, and told whether Changed was called since.
+	settled, told bool
 }
 
 // NewFight returns a fight that begins now, with nobody in it.
@@ -296,7 +300,9 @@ func (f *Fight) Join(id string) {
 // Leave takes a fighter out of the fight and off the plane, and forgets
 // them. Their hands let go of whom they held, and every hand aimed at
 // them lets go of them and has no target until the fight is settled.
-// One who is not in the fight has nothing done. Caller must hold write
+// One they held goes on by the speed that gives back, and what footwork
+// decided between them and anybody is over. One who is not in the
+// fight has nothing done. Caller must hold write
 // access to the fighter, to those they aimed at and to those who aimed
 // at them.
 //
@@ -307,7 +313,7 @@ func (f *Fight) Join(id string) {
 // the one held until its time is up, see Hold.Time, or until whoever
 // runs the fight takes the effect off. Everybody else in the fight is
 // given as for any call.
-func (f *Fight) Leave(fighters map[string]*Fighter, id string) {
+func (f *Fight) Leave(ctx Context, fighters map[string]*Fighter, id string) {
 	if f.members[id] == nil {
 		return
 	}
@@ -318,20 +324,28 @@ func (f *Fight) Leave(fighters map[string]*Fighter, id string) {
 		fighters[id] = &Fighter{Object: &Object{Unsafe: &ObjectDO{ID: id}}}
 	}
 	p := f.pass(fighters)
-	p.leave(p.by[id])
+	p.leave(ctx, p.by[id])
 }
 
 // Changed says that something the Fight was not told of has changed:
 // what a fighter wants, holds or wears, or their body. The fight is
-// then to be settled again, see Next.
+// then to be settled again, see Next. It is how the Fight learns of a
+// change of speed it did not make, see Object.Slowed: one who is on
+// their way then goes on by the speed they have. Without it such a
+// change counts when the fighter's movement is next worked out, or if
+// it is whether they can move at all, the next time the fight is
+// settled for any reason.
 func (f *Fight) Changed() {
-	f.settled = false
+	f.settled, f.told = false, true
 }
 
 // Put has a fighter of the fight stand at a place on the plane, as one
 // who was set down there: the way from where they were is not counted
 // as moved, see Attack.MovePenalty. A place written to Plane directly
-// is one they have walked to. The fight is then to be settled again.
+// is one they have walked to. What footwork decided between them and
+// anybody is over, and their movement and that of those who move for
+// them is worked out anew when the fight is next settled, as it then
+// must be.
 // One who is not in the fight has nothing done.
 func (f *Fight) Put(id string, at Point) {
 	remembered := f.members[id]
@@ -339,7 +353,23 @@ func (f *Fight) Put(id string, at Point) {
 		return
 	}
 	f.Plane[id], remembered.At = Place{At: at}, at
+	// The fight began no later than now, whenever that is.
+	f.part(id, f.began)
 	f.settled = false
+}
+
+// part ends what footwork decided between a fighter and anybody, and
+// has the fighter and those who move for them worked out anew from the
+// time at on. A struggle is between two who can both move for each
+// other where they are: it is over when one of them is set down
+// elsewhere, leaves, or passes out.
+func (f *Fight) part(id string, at time.Time) {
+	for other, remembered := range f.members {
+		if _, on := f.Plane[other]; on && (other == id || remembered.Wish.Partner == id) {
+			f.Plane.release(other)
+			remembered.Look = at
+		}
+	}
 }
 
 // combatant is one of the fight during one call: what the caller says of
@@ -395,18 +425,19 @@ func (x *combatant) rebind() {
 }
 
 // leave is Fight.Leave for one who is in the fight.
-func (p *pass) leave(x *combatant) {
+func (p *pass) leave(ctx Context, x *combatant) {
 	for part := range x.Targets {
-		p.letGo(x, part)
+		p.letGo(ctx, x, part)
 	}
 	for _, other := range p.fighters {
 		for part, target := range other.Targets {
 			if target == x.id {
-				p.letGo(other, part)
+				p.letGo(ctx, other, part)
 				other.Targets[part] = ""
 			}
 		}
 	}
+	p.part(x.id, ctx.Now())
 	delete(p.Plane, x.id)
 	delete(p.members, x.id)
 	delete(p.by, x.id)
@@ -550,16 +581,16 @@ func (p *pass) bleed(ctx Context) []FightEvent {
 	for _, x := range p.fighters {
 		x.Object.SettleBody(ctx)
 	}
-	return p.bury(true)
+	return p.bury(ctx, true)
 }
 
 // bury takes out and returns those who are dead, as having bled to
 // death or not.
-func (p *pass) bury(bled bool) []FightEvent {
+func (p *pass) bury(ctx Context, bled bool) []FightEvent {
 	var events []FightEvent
 	for _, x := range slices.Clone(p.fighters) {
 		if x.Object.Dead() {
-			p.leave(x)
+			p.leave(ctx, x)
 			events = append(events, Died{Fighter: x.id, Bled: bled})
 		}
 	}
@@ -620,7 +651,7 @@ func (p *pass) distance(ctx Context, x, y *combatant) float64 {
 }
 
 // letGo ends the hold a part has on its target, see Gear.LetGo.
-func (p *pass) letGo(x *combatant, part string) {
+func (p *pass) letGo(ctx Context, x *combatant, part string) {
 	old := p.by[x.Targets[part]]
 	if old == nil {
 		return
@@ -629,7 +660,10 @@ func (p *pass) letGo(x *combatant, part string) {
 	if gear.Item == nil {
 		gear.Part = part
 	}
+	holder, held := x.Object.going(ctx), old.Object.going(ctx)
 	gear.LetGo(x.Object, old.Object)
+	p.paced(ctx, x, holder)
+	p.paced(ctx, old, held)
 }
 
 // reach is how far the fighter's leading attack reaches, 0 without one.
@@ -695,9 +729,7 @@ func (x *combatant) footing(ctx Context, opponent *combatant, distance float64) 
 // is lost. A blow with a part that no longer attacks, attacks somebody
 // else or attacks with something else is given up.
 func (p *pass) ready(ctx Context, x *combatant) {
-	// One who cannot move cannot flee, and fights on where they are
-	// until they can again.
-	x.Fleeing = x.Flees && x.Object.Mobile(ctx)
+	x.Fleeing = x.flees(ctx)
 	aims := map[string]string{}
 	for part, target := range x.Aims {
 		if p.by[target] != nil {
@@ -714,7 +746,7 @@ func (p *pass) ready(ctx Context, x *combatant) {
 	}
 	for part, old := range x.Targets {
 		if _, attacks := x.Attacks[part]; !attacks || aims[part] != old {
-			p.letGo(x, part)
+			p.letGo(ctx, x, part)
 		}
 		// A new target costs the attack its tempo.
 		if aims[part] != old {
@@ -730,6 +762,37 @@ func (p *pass) ready(ctx Context, x *combatant) {
 		attack, found := x.Attacks[part]
 		return !found || !begun.Of(attack)
 	})
+}
+
+// flees is whether the fighter is getting out of the fight now. One who
+// cannot move cannot flee, and fights on where they are until they can
+// again.
+func (x *combatant) flees(ctx Context) bool {
+	return x.Flees && x.Object.Mobile(ctx)
+}
+
+// readied makes everybody ready, and again each whom that has changed
+// things for: a hand that lets go frees the one it held to flee,
+// whoever joined first, and one who flees lets go in turn. Letting go
+// takes nobody's freedom to move, so it comes to an end.
+func (p *pass) readied(ctx Context) {
+	for first := true; ; first = false {
+		again := false
+		for _, x := range p.fighters {
+			if first || x.flees(ctx) != x.Fleeing {
+				p.ready(ctx, x)
+				again = true
+			}
+		}
+		if !again {
+			break
+		}
+	}
+	for _, x := range p.fighters {
+		if target := p.contests(x); target != nil {
+			p.enter(ctx, x, target)
+		}
+	}
 }
 
 // pursuers are those who aim at a fighter, the nearest first: that is
@@ -805,6 +868,11 @@ func (f *Fight) Partner(ctx Context, fighters map[string]*Fighter, id string) st
 
 // partner is Partner for one who is in the fight.
 func (p *pass) partner(ctx Context, x *combatant) *combatant {
+	// While footwork decides, it is the one they struggle with, whatever
+	// they want next.
+	if p.Plane.Contested(ctx, x.id) {
+		return p.by[x.Wish.Partner]
+	}
 	if !x.Fleeing {
 		return p.contests(x)
 	}
@@ -831,7 +899,7 @@ func (p *pass) loosen(ctx Context) {
 				continue
 			}
 			if !attack.Reaches(ctx, p.distance(ctx, x, target)) {
-				p.letGo(x, part)
+				p.letGo(ctx, x, part)
 			}
 		}
 	}
@@ -839,16 +907,12 @@ func (p *pass) loosen(ctx Context) {
 
 // plan is Fight.Settle for a fight that is not settled.
 func (p *pass) plan(ctx Context, rng *rand.Rand) []FightEvent {
-	if dead := p.bury(false); len(dead) > 0 {
+	if dead := p.bury(ctx, false); len(dead) > 0 {
 		return dead
 	}
+	p.thresholds(ctx)
 	p.loosen(ctx)
-	for _, x := range p.fighters {
-		p.ready(ctx, x)
-		if target := p.contests(x); target != nil {
-			p.enter(ctx, x, target)
-		}
-	}
+	p.readied(ctx)
 	for _, x := range p.fighters {
 		was := x.Clear
 		x.Clear = x.Fleeing && len(p.holding(ctx, x)) == 0
@@ -858,6 +922,7 @@ func (p *pass) plan(ctx Context, rng *rand.Rand) []FightEvent {
 	}
 	p.steer(ctx, rng)
 	p.begin(ctx, rng)
+	p.wakes(ctx)
 	p.settled = true
 	return nil
 }
@@ -878,18 +943,25 @@ func (s steering) mutual(x *combatant) bool {
 
 // wishes works out what everybody wants now, and marks those whose
 // movement must be worked out anew: whose time for it has come, who
-// want something else than when it was last worked out, whose speed
-// has changed, or who move for one of these.
+// want something else than when it was last worked out, or who move
+// for one of these.
+//
+// One whose movement footwork decided wants what they wanted then until
+// its time is up, see Plane.Contested: only then is it worked out anew,
+// and that is the one place footwork can be rolled again between the
+// two. So footwork is rolled when two who move for each other want the
+// distance changed different ways, one of them is pressed, and no
+// struggle between them stands, see Plane.Move. Everything else that is
+// worked out anew rolls a pace at the most.
 func (p *pass) wishes(ctx Context) steering {
 	s := steering{map[*combatant]wish{}, map[*combatant]*combatant{}, map[*combatant]Footing{}, map[*combatant]bool{}}
-	var changed []*combatant
 	for _, x := range p.fighters {
-		if p.Plane.Slow(ctx, x.Object) {
-			changed = append(changed, x)
-		}
 		partner := p.partner(ctx, x)
-		w := wish{Fleeing: x.Fleeing, Mobile: x.Object.Mobile(ctx)}
-		x.Wish.Mobile = x.Wish.Mobile && w.Mobile
+		if p.Plane.Contested(ctx, x.id) {
+			s.wishes[x], s.partners[x] = x.Wish, partner
+			continue
+		}
+		w := wish{Fleeing: x.Fleeing}
 		if partner != nil {
 			w.Partner = partner.id
 			footing, moves := x.footing(ctx, partner, p.distance(ctx, x, partner))
@@ -903,16 +975,6 @@ func (p *pass) wishes(ctx Context) steering {
 		s.wishes[x], s.partners[x] = w, partner
 		s.due[x] = w != x.Wish || !x.Look.IsZero() && !ctx.Now().Before(x.Look)
 	}
-	// One whose speed has changed, and those who move for them, are
-	// worked out anew, unless footwork decided how they move: a blow
-	// that lands sets no footwork rolling.
-	for _, x := range changed {
-		for _, y := range p.fighters {
-			if (y == x || s.partners[y] == x) && !p.Plane.Contested(ctx, y.id) {
-				s.due[y] = true
-			}
-		}
-	}
 	for again := true; again; {
 		again = false
 		for _, x := range p.fighters {
@@ -922,6 +984,78 @@ func (p *pass) wishes(ctx Context) steering {
 		}
 	}
 	return s
+}
+
+// paced acts on the speed of a fighter who could go by the share was of
+// it before something happened to them, see Object.Slowed: a blow, or a
+// hold that was let go.
+func (p *pass) paced(ctx Context, x *combatant, was float64) {
+	if x.Object.going(ctx) != was {
+		p.pace(ctx, x)
+	}
+}
+
+// pace has a fighter whose speed has changed at once go on by the speed
+// they have now, see Plane.Slow, and has their movement and that of
+// those who move for them worked out anew when the fight is next
+// settled: but not of any of these whose movement footwork decided.
+// That stands, and nothing is rolled for it: one who is held fast in a
+// struggle is only stopped. One who has passed out struggles no more,
+// and the one they struggled with is worked out anew too.
+//
+// One who stands and can move as before has nothing to be worked out:
+// they are where they want to be, or cannot get there for something
+// else.
+func (p *pass) pace(ctx Context, x *combatant) {
+	could := x.Mobile
+	x.Mobile = x.Object.Mobile(ctx)
+	place, found := p.Plane[x.id]
+	if !found || !place.underWay(ctx.Now()) && x.Mobile == could {
+		return
+	}
+	if x.Object.Unconscious(ctx) {
+		p.part(x.id, ctx.Now())
+	}
+	p.Plane.Slow(ctx, x.Object)
+	for _, y := range p.fighters {
+		if (y == x || y.Wish.Partner == x.id) && !p.Plane.Contested(ctx, y.id) {
+			y.Look = ctx.Now()
+		}
+	}
+}
+
+// thresholds acts on the speed of those for whom it has changed at once
+// without the Fight doing it. One who can move and could not, or cannot
+// and could, is acted on whenever the fight is settled. One who is on
+// their way by another share of their speed than they have is acted on
+// when there is a reason to look: an effect that slowed them was to
+// run out now, or the caller said that something has changed. Speed
+// that changes by degrees with time, as a leg heals, is no reason: it
+// is read when a movement is worked out for another.
+func (p *pass) thresholds(ctx Context) {
+	for _, x := range p.fighters {
+		place := p.Plane[x.id]
+		look := p.told || !x.Slows.IsZero() && !ctx.Now().Before(x.Slows)
+		other := look && place.velocity(ctx.Now()) != (Point{}) && place.Left > 0 && place.Left != x.Object.going(ctx)
+		if other || x.Object.Mobile(ctx) != x.Mobile {
+			p.pace(ctx, x)
+		}
+	}
+	p.told = false
+}
+
+// wakes notes when the speed of each fighter next changes at once with
+// nothing else happening, for the fight to be looked at then, see
+// horizon and thresholds. It is done last when the fight is settled:
+// settling lets go of holds.
+func (p *pass) wakes(ctx Context) {
+	for _, x := range p.fighters {
+		_, x.Slows = x.Object.Slowed(ctx)
+		x.Stirs = time.Time{}
+		if !x.Object.Mobile(ctx) {
+			x.Stirs = x.Object.stirs(ctx)
+		}
+	}
 }
 
 // steer works out anew the movement of everybody for whom it must be,
@@ -965,6 +1099,12 @@ func (p *pass) move(ctx Context, x *combatant, s steering, paired bool, rng *ran
 		moved, theirs = append(moved, partner), &footing
 	}
 	for _, m := range moved {
+		// What footwork decided for two ends for both at once, see
+		// Fight.part. Were it to end for one, the other would be worked
+		// out here as wanting nothing.
+		if p.Plane.Contested(ctx, m.id) {
+			panic("structs: the movement of " + m.id + " is worked out anew while footwork decides it")
+		}
 		m.Turned = s.partners[m] != nil && s.footings[m].Turned(p.distance(ctx, m, s.partners[m]))
 	}
 	look := time.Time{}
@@ -1075,8 +1215,10 @@ func (p *pass) horizon(ctx Context) time.Time {
 		if x.Fleeing && ctx.Now().Before(x.Keep) {
 			sooner(x.Keep)
 		}
-		if _, until := x.Object.Slowed(ctx); !until.IsZero() {
-			sooner(until)
+		for _, wake := range []time.Time{x.Slows, x.Stirs} {
+			if !wake.IsZero() {
+				sooner(wake)
+			}
 		}
 		// One who is clear and has stayed is held anew when a pursuer
 		// comes nearer than they had to get away to. At that distance
@@ -1151,7 +1293,14 @@ func (p *pass) strike(ctx Context, attacker *combatant, part string, rng *rand.R
 	// open at this moment, so it is worked out as the blow lands.
 	_, defender.Defences = defender.Object.Kit(ctx, defender.Held, defender.Worn, nil, nil)
 	defender.Defences.Side = Side(p.facing(ctx, defender), p.Plane.Way(ctx, defender.id, attacker.id))
+	// Up to date first, so that what healing has given back since is not
+	// taken for what the blow did.
+	attacker.Object.SettleBody(ctx)
+	defender.Object.SettleBody(ctx)
+	struck, took := attacker.Object.going(ctx), defender.Object.going(ctx)
 	result := attack.Resolve(act, attacker.Object, defender.Object, defender.Defences, attacker.Blows[part].Blow, distance, rng)
+	p.paced(ctx, attacker, struck)
+	p.paced(ctx, defender, took)
 	delete(attacker.Blows, part)
 	attacker.landed[part] = landing{act, ctx.Now()}
 	attacker.Moved = 0
@@ -1161,7 +1310,7 @@ func (p *pass) strike(ctx Context, attacker *combatant, part string, rng *rand.R
 	}
 	switch {
 	case defender.Object.Dead():
-		p.leave(defender)
+		p.leave(ctx, defender)
 		events = append(events, Died{Fighter: defender.id, Helpless: wasOut})
 	case !wasOut && defender.Object.Unconscious(ctx):
 		events = append(events, PassedOut{Fighter: defender.id})
@@ -1176,7 +1325,7 @@ func (p *pass) shed(ctx Context, x *combatant, cut string) {
 	cfg, _ := x.Object.bodyConfig(ctx)
 	for part := range x.Targets {
 		if cfg.Under(part, cut) {
-			p.letGo(x, part)
+			p.letGo(ctx, x, part)
 		}
 	}
 }

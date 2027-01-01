@@ -73,11 +73,44 @@ func (o *Object) Dead() bool {
 // One that is not mobile stays where it is in a fight, see Plane.Move,
 // and cannot leave it.
 func (o *Object) Mobile(ctx Context) bool {
+	return o.going(ctx) > 0
+}
+
+// going is the share of its speed the object can move with right now:
+// what Object.Slowed leaves it, and none for one that is not Mobile.
+func (o *Object) going(ctx Context) float64 {
 	if _, ok := o.bodyConfig(ctx); !ok || o.Dead() || o.Unconscious(ctx) {
-		return false
+		return 0
 	}
 	left, _ := o.Slowed(ctx)
-	return left > 0
+	return left
+}
+
+// stirs is when the first part of the body that is of no use now has
+// some use again by healing, see SettleBody, and no time if none will:
+// a body that cannot move, or has passed out, can do neither before.
+// Whoever waits for it looks again then. It goes by the body as it was
+// last settled, and is a little late rather than early, so that the
+// body has healed that far when it is settled at that time.
+func (o *Object) stirs(ctx Context) time.Time {
+	cfg, ok := o.bodyConfig(ctx)
+	if !ok || o.Dead() || o.Unsafe.HealRate <= 0 || o.Unsafe.SettledAt == 0 {
+		return time.Time{}
+	}
+	first := math.Inf(1)
+	for partID, state := range o.Unsafe.BodyParts {
+		part, found := cfg.Parts[partID]
+		if !found || state.Severed || part.HealthFraction <= 0 {
+			continue
+		}
+		if left, full := o.partHealth(partID, part); left <= 0 {
+			first = min(first, (float64(state.Damage)-full)/(float64(o.Unsafe.HealRate)*part.HealthFraction))
+		}
+	}
+	if math.IsInf(first, 1) {
+		return time.Time{}
+	}
+	return Timestamp(o.Unsafe.SettledAt).Time().Add(time.Duration(first*float64(time.Second)) + time.Millisecond)
 }
 
 // Unconscious reports whether the object is alive with a vital part, or its

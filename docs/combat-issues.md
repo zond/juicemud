@@ -84,8 +84,9 @@ mail from a sword" with stamina, about 1% of fights reach the 30
 minute limit. The distance swings: the pursuer catches up to 1.2 m and
 gets a few blows in, and the runner breaks away again, as far as 7 to
 19 m, but never as far as the simulator lets them go. Why is not
-known. In "A bow that backs away, B sword, from 30 m" 18% of fights
-reach the limit since step 51: two arrows in a leg and the swordsman
+known. In "A bow that backs away, B sword, from 30 m" 7% of fights
+reach the limit, down from 18% since hurt legs take a share of the
+speed (step 61): two arrows in a leg and the swordsman
 no longer gets in reach, while the archer's shots on the move do
 nothing. Neither gives up. Giving up is a choice for a script in a
 game, so the simulation is left as it is; see also B24. In the table
@@ -560,12 +561,14 @@ config.
 **A change of speed can shift what a struggle won (step 61).** A
 change of speed rolls no footwork, so when one of two in a struggle is
 slowed, stopped or quicker again, the other goes on as the footwork
-set them going until its time is up, at most 1.5 s. The distance then
-ends off what was won: a winner who closes on a loser who no longer
-gives ground ends nearer than they won, by what the loser would have
-gone. Also, the speed scaled is the one the fighter had, and a loser
-who gave ground slower than they could is slowed all the same. Outside
-a struggle neither holds: the movement is worked out again.
+set them going until its time is up, at most 1.5 s. The one slowed
+still goes to where they were going, but may not be there when the
+time is up, and the distance then ends off what was won: a winner who
+closes on a loser who no longer gives ground ends nearer than they
+won, by what the loser would have gone. Also, the speed scaled is the
+one the fighter had, and a loser who gave ground slower than they
+could is slowed all the same. Outside a struggle neither holds: the
+movement is worked out again.
 
 **Being held cuts accuracy where the research found fewer and weaker
 blows (step 60).** In the
@@ -767,7 +770,7 @@ and shield but 9% against sword and shield.
 do**, because many light wounds now each slow the opponent. Not verified:
 it is the best explanation of the numbers.
 
-**B19. Plate stops nearly every arrow.** The archer wins 5% against
+**B19. Plate stops nearly every arrow.** The archer wins 6.5% against
 plate, for a guess of 10% to 15%, which counted on a sidearm.
 
 **B7. Aiming at what armour leaves bare pays only for a trained aimer.**
@@ -903,28 +906,43 @@ simulator did, with no change to any fight: the whole table came out
 the same. What was known to be wrong or clumsy was moved as it was,
 and is listed here.
 
-**A healing leg has movement worked out at every event (step 61).**
-The share of their speed a fighter has left changes all the time while
-a leg heals. Each time the fight is worked out it finds the share
-changed, and works out anew the movement of that fighter and of those
-who move for them, unless footwork decided theirs.
+**A change of speed the fight did not make is seen late.** The fight
+acts on a change of speed when it makes it: a blow, a hold let go, an
+effect that runs out. A script that slows a fighter, or heals a leg
+at one stroke, is not seen until the caller says that something has
+changed, or the fighter's movement is next worked out, at most a step
+later. Whether they can move at all is looked at each time the fight
+is settled, and not in between. When the caller does say so, a
+fighter with a healing leg is worked out anew once, since what healed
+cannot be told from what was changed.
 
-**A brief slowing cuts the way won short (step 61).** One who is
-slowed goes slower for the time they had, and one who gets their speed
-back goes quicker for less time. So after a slowing that came and went
-they stop short of where they were going, and stand until their
-movement is next worked out. They should keep the place they were
-going to.
+**A body that needs several legs is not waited for.** The fight knows
+when a useless part has some use again by healing, and looks then: so
+one who passed out comes to, and a person gets up. A body type that
+needs more than none of its carrying parts to move (a horse) moves
+again when the use of its legs adds up to enough, with no part coming
+back from nothing at that moment. That time is not worked out. Such a
+body is set moving the next time the fight is settled for another
+reason.
 
-**A firm hold rolls footwork again (step 61).** Whether a fighter can
-move is part of what they want, so being held fast, and being free
-again, each have the movement of the pair worked out anew, with a new
-footwork roll in the middle of a step.
+**What footwork decided stands against a change of mind, and it cost
+the runner among three.** A struggle is not worked out anew before its
+time is up, a step at the most, unless one of the two leaves, passes
+out or is set down elsewhere. That is what keeps a hold on one who
+flees from rolling footwork twice. Before, a runner among several
+pursuers had the footwork rolled again each time another pursuer
+became the nearest in the middle of a step, and one with better
+footwork gained by it. "Flee: from three swords, 5 better footwork"
+fell from 36.3% to 29.9% got away; allowing the change of pursuer
+again gives 35.2%. No other row moved by more than noise. Two
+oddities come with the rule:
 
-**Changes of speed are looked for, not told (step 61).** The fight
-asks the plane about everybody's speed each time it is worked out. A
-blow that wounds a leg, a hold that takes and an effect that ends are
-events the engine makes itself: it could act on each when it happens.
+- One who decides to flee stops attacking at once, but goes on as the
+  footwork had them going, which can be towards the opponent, until
+  the step is up.
+- The time for which one who flees keeps the pursuer they run from
+  (step 48) now only matters outside a struggle, and may no longer be
+  needed: not looked into.
 
 **Everything is made ready at every event.** Each time the fight is
 worked out, every fighter's kit is worked out by the simulator

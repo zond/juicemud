@@ -2,6 +2,7 @@ package structs
 
 import (
 	"math"
+	"slices"
 	"testing"
 	"time"
 )
@@ -661,5 +662,661 @@ func TestANewTurnAloneIsNoReasonToWorkOutMovementAnew(t *testing.T) {
 		if got := fight.Plane[id]; got != places[id] || !fight.members[id].Look.IsZero() {
 			t.Errorf("the movement of %s was worked out anew for a new turn alone: %+v, was %+v", id, got, places[id])
 		}
+	}
+}
+
+// ends is where a fighter is going: where they are when their movement
+// is over.
+func ends(ctx *testContext, fight *Fight, id string) Point {
+	later := *ctx
+	later.now = ctx.now.Add(time.Hour)
+	return fight.Plane.At(&later, id)
+}
+
+// quiet has a fight go on at a time at which nothing is to happen in
+// it, and settles it again.
+func quiet(t *testing.T, ctx *testContext, fight *Fight, cast map[string]*Fighter, at time.Time) {
+	t.Helper()
+	for id := range cast {
+		for part, blow := range fight.Blows(id) {
+			if !blow.Lands.After(at) {
+				t.Fatalf("the %s of %s lands %v before the time of the test: it shows nothing", part, id, at.Sub(blow.Lands))
+			}
+		}
+	}
+	ctx.now = at
+	if got := fight.Advance(ctx, cast, fightRng()); len(got) != 0 {
+		t.Fatalf("this happened with nothing due: %+v", got)
+	}
+	settled(t, ctx, fight, cast, fightRng())
+}
+
+// rolls is what each of some fighters has stored of each of some
+// skills: it changes when one of them is rolled.
+func rolls(cast map[string]*Fighter, skills ...string) []Skill {
+	var result []Skill
+	for _, id := range []string{"a", "b", "runner", "pursuer"} {
+		if x := cast[id]; x != nil {
+			for _, skill := range skills {
+				result = append(result, x.Object.Unsafe.Skills[skill])
+			}
+		}
+	}
+	return result
+}
+
+// held is an effect that holds somebody with a strength until a time.
+func held(strength float32, until time.Time) map[string]Effect {
+	return map[string]Effect{Held: {ConfigID: Held, Strength: strength, ExpiresAt: Stamp(until).Uint64()}}
+}
+
+// A leg that heals gives speed back by degrees, and that is no event:
+// one who walks on it is not worked out anew for it, and nothing is
+// rolled, however often the fight is looked at. What it gave back
+// counts when their movement is next worked out.
+func TestALegThatHealsSetsNothingToBeWorkedOut(t *testing.T) {
+	ctx, fight, cast := melee(t, []string{"a", "b"}, map[string]string{"a": "b", "b": "a"}, map[string]Point{"b": {X: 8}})
+	a := cast["a"].Object
+	cfg, _ := a.bodyConfig(ctx)
+	_, full := a.partHealth("leftFoot", cfg.Parts["leftFoot"])
+	a.Unsafe.BodyParts = map[string]BodyPartState{"leftFoot": {Damage: float32(full / 2)}}
+	a.Unsafe.HealRate, a.Unsafe.SettledAt = float32(full/2), Stamp(ctx.now).Uint64()
+	settled(t, ctx, fight, cast, fightRng())
+	start, lame := ctx.now, a.going(ctx)
+	places, looked, next, rolled := []Place{fight.Plane["a"], fight.Plane["b"]}, looks(fight, "a", "b"), fight.Next(ctx, cast), rolls(cast, "running", "footwork")
+	if lame <= 0 || lame >= 1 || places[0].Left != lame || fight.Plane.Going(ctx, "a") == (Point{}) || !next.After(start.Add(200*time.Millisecond)) {
+		t.Fatalf("one with a hurt foot has %v of their speed and goes %+v, with the fight to be looked at after %v: the test shows nothing", lame, places[0], next.Sub(start))
+	}
+	for i := range 4 {
+		quiet(t, ctx, fight, cast, start.Add(time.Duration(i+1)*50*time.Millisecond))
+	}
+	if got := a.going(ctx); got <= lame {
+		t.Fatalf("after 200 ms of healing the hurt one has %v of their speed, had %v: the test shows nothing", got, lame)
+	}
+	if got := []Place{fight.Plane["a"], fight.Plane["b"]}; got[0] != places[0] || got[1] != places[1] {
+		t.Errorf("while a leg healed the two were set moving anew: they go %+v, went %+v", got, places)
+	}
+	if got := looks(fight, "a", "b"); !got[0].Equal(looked[0]) || !got[1].Equal(looked[1]) || !fight.Next(ctx, cast).Equal(next) {
+		t.Errorf("while a leg healed the two are looked at again at %v, and the fight at %v; want as before, at %v and %v", got, fight.Next(ctx, cast), looked, next)
+	}
+	if got := rolls(cast, "running", "footwork"); !slices.Equal(got, rolled) {
+		t.Errorf("something was rolled for a leg that healed: %+v, was %+v", got, rolled)
+	}
+	// When its time comes the movement is worked out with what healed.
+	quiet(t, ctx, fight, cast, looked[0])
+	if got := fight.Plane["a"]; got.Left != a.going(ctx) || got.Left <= lame {
+		t.Errorf("worked out anew when its time came, the hurt one goes by %v of their speed, want by the %v they have now", got.Left, a.going(ctx))
+	}
+}
+
+// One who is slowed in a struggle and let go again before its time is
+// up has lost time and no ground: they get where the footwork had them
+// going, as much later as the slowing cost. The struggle stands all the
+// while, and the end of the hold is acted on when it comes.
+func TestOneWhoIsSlowedAndLetGoInAStruggleGetsWhereTheyWon(t *testing.T) {
+	ctx, fight, cast, _ := winningOut(t)
+	start, before, to := ctx.now, fight.Plane["runner"], ends(ctx, fight, "runner")
+	other, rolled := fight.Plane["pursuer"], rolls(cast, "footwork")
+	// Half their speed, for 40 ms from 20 ms into the struggle.
+	slowed, free := start.Add(20*time.Millisecond), start.Add(60*time.Millisecond)
+	if !before.Until.After(start.Add(200 * time.Millisecond)) {
+		t.Fatalf("the runner is on their way for %v: the test shows nothing", before.Until.Sub(start))
+	}
+	ctx.now = slowed
+	cast["runner"].Object.Unsafe.Effects = held(0.25, free)
+	fight.Changed()
+	settled(t, ctx, fight, cast, fightRng())
+	if got := fight.Plane.Going(ctx, "runner"); math.Abs(got.X-before.Velocity.X/2) > 1e-9 {
+		t.Fatalf("held so as to lose half their speed, the runner goes %+v, want at half of %+v", got, before.Velocity)
+	}
+	if got := fight.Next(ctx, cast); !got.Equal(free) {
+		t.Fatalf("with a hold to end after %v the fight needs attention after %v", free.Sub(start), got.Sub(start))
+	}
+	quiet(t, ctx, fight, cast, free)
+	got := fight.Plane["runner"]
+	if got.Velocity != before.Velocity || got.Left != 1 || got.Until.Sub(before.Until) != 20*time.Millisecond {
+		t.Errorf("let go again, the runner goes %+v, want at %+v again and there 20 ms later than %v", got, before.Velocity, before.Until.Sub(start))
+	}
+	if end := ends(ctx, fight, "runner"); math.Hypot(end.X-to.X, end.Y-to.Y) > 1e-6 {
+		t.Errorf("slowed and let go again, the runner is on their way to %+v, want to where the footwork had them going: %+v", end, to)
+	}
+	if !got.Contest.Equal(before.Contest) || fight.Plane["pursuer"] != other || !slices.Equal(rolls(cast, "footwork"), rolled) {
+		t.Errorf("the struggle was worked out anew: footwork decides until %v, was %v; the pursuer goes %+v, went %+v", got.Contest, before.Contest, fight.Plane["pursuer"], other)
+	}
+}
+
+// Being held fast in a struggle is no new struggle, and neither is
+// being let go: the one held stands on their way, the other goes on as
+// the footwork had them going, and the one held goes on when they can.
+// So it is for one who flees, who fights on where they are while they
+// cannot move, and for the one who holds them in reach.
+func TestAFirmHoldInAStruggleRollsNoFootwork(t *testing.T) {
+	for _, who := range []string{"runner", "pursuer"} {
+		ctx, fight, cast, _ := winningOut(t)
+		start := ctx.now
+		before := map[string]Place{"runner": fight.Plane["runner"], "pursuer": fight.Plane["pursuer"]}
+		to, looked, rolled := ends(ctx, fight, "runner"), looks(fight, "runner", "pursuer"), rolls(cast, "footwork")
+		fast, free := start.Add(20*time.Millisecond), start.Add(60*time.Millisecond)
+		other := map[string]string{"runner": "pursuer", "pursuer": "runner"}[who]
+
+		ctx.now = fast
+		cast[who].Object.Unsafe.Effects = held(1, free)
+		fight.Changed()
+		settled(t, ctx, fight, cast, fightRng())
+		if cast[who].Object.Mobile(ctx) || fight.Plane.Going(ctx, who) != (Point{}) {
+			t.Fatalf("the %s held fast can move: %v, and goes %+v; want them stopped", who, cast[who].Object.Mobile(ctx), fight.Plane.Going(ctx, who))
+		}
+		same := func(when string) {
+			t.Helper()
+			if got := looks(fight, "runner", "pursuer"); !got[0].Equal(looked[0]) || !got[1].Equal(looked[1]) {
+				t.Errorf("the %s %s: the two are looked at again at %v, want when the time of the struggle is up as before, at %v", who, when, got, looked)
+			}
+			if got := fight.Plane[other]; got != before[other] {
+				t.Errorf("the %s %s: the other goes %+v, want as the footwork had them going: %+v", who, when, got, before[other])
+			}
+			if got := fight.Plane[who].Contest; !got.Equal(before[who].Contest) {
+				t.Errorf("the %s %s: footwork decides for them until %v, was %v", who, when, got, before[who].Contest)
+			}
+			if got := rolls(cast, "footwork"); !slices.Equal(got, rolled) {
+				t.Errorf("the %s %s: footwork was rolled: %+v, was %+v", who, when, got, rolled)
+			}
+		}
+		same("held fast")
+		quiet(t, ctx, fight, cast, free)
+		same("let go again")
+		if got := fight.Plane[who]; got.Stopped || got.Velocity != before[who].Velocity {
+			t.Errorf("the %s let go again goes %+v, want as the footwork had them going: %+v", who, got, before[who].Velocity)
+		}
+		if end := ends(ctx, fight, "runner"); math.Hypot(end.X-to.X, end.Y-to.Y) > 1e-6 {
+			t.Errorf("with the %s held fast and let go, the runner is on their way to %+v, want to where the footwork had them going: %+v", who, end, to)
+		}
+	}
+}
+
+// What footwork decided stands until its time is up, whatever either of
+// the two wants meanwhile: one who gives up fleeing in the middle of it
+// goes on as it had them going, and is worked out anew for what they
+// want when its time comes.
+func TestWhatFootworkDecidedStandsThoughOneWantsSomethingElse(t *testing.T) {
+	ctx, fight, cast, _ := winningOut(t)
+	start, over := ctx.now, fight.Plane["runner"].Contest
+	before, rolled := []Place{fight.Plane["runner"], fight.Plane["pursuer"]}, rolls(cast, "footwork")
+	ctx.now = start.Add(20 * time.Millisecond)
+	cast["runner"].Flees = false
+	cast["runner"].Aims = map[string]string{"rightHand": "pursuer"}
+	fight.Changed()
+	settled(t, ctx, fight, cast, fightRng())
+	if got := []Place{fight.Plane["runner"], fight.Plane["pursuer"]}; got[0] != before[0] || got[1] != before[1] || !slices.Equal(rolls(cast, "footwork"), rolled) {
+		t.Errorf("the runner turned to fight in a struggle and the two go %+v, want as the footwork had them going: %+v", got, before)
+	}
+	if got := fight.Next(ctx, cast); got.After(over) {
+		t.Errorf("the fight needs attention after %v, want no later than when the time of the struggle is up, after %v", got.Sub(start), over.Sub(start))
+	}
+	ctx.now = over
+	fight.Changed()
+	settled(t, ctx, fight, cast, fightRng())
+	if got := fight.Plane["runner"]; got.Since != over || fight.Plane.Going(ctx, "runner").X <= 0 {
+		t.Errorf("when the time of the struggle is up, the one who turned to fight goes %+v, want worked out anew and towards the pursuer", got)
+	}
+}
+
+// A struggle with one who has left the fight is over: the one who is
+// still there is worked out anew at once.
+func TestAStruggleWithOneWhoLeavesIsOver(t *testing.T) {
+	ctx, fight, cast, _ := winningOut(t)
+	ctx.now = ctx.now.Add(20 * time.Millisecond)
+	fight.Leave(ctx, cast, "pursuer")
+	if fight.Plane.Contested(ctx, "runner") {
+		t.Errorf("footwork still decides how the runner moves, with the pursuer gone")
+	}
+	for events := fight.Settle(ctx, cast, fightRng()); len(events) > 0; events = fight.Settle(ctx, cast, fightRng()) {
+	}
+	if got := fight.Plane.Going(ctx, "runner"); got != (Point{}) {
+		t.Errorf("with nobody to run from the runner goes %+v, want them standing", got)
+	}
+}
+
+// One who stands because they cannot move is set moving when they can
+// again, and not when somebody's time to be looked at comes: they have
+// none. So it is when a hold runs out, and when the fight is told that
+// something has changed and finds them free.
+func TestOneWhoCanMoveAgainIsSetMovingAtOnce(t *testing.T) {
+	for name, lasts := range map[string]time.Duration{"a hold that runs out": 300 * time.Millisecond, "a hold that is taken off": 0} {
+		ctx, fight, cast := melee(t, []string{"a", "b"}, map[string]string{"a": "b"}, map[string]Point{"b": {X: 8}})
+		start := ctx.now
+		free := start.Add(300 * time.Millisecond)
+		cast["a"].Object.Unsafe.Effects = held(1, start.Add(lasts))
+		if lasts == 0 {
+			cast["a"].Object.Unsafe.Effects = map[string]Effect{Held: {ConfigID: Held, Strength: 1}}
+		}
+		settled(t, ctx, fight, cast, fightRng())
+		if got := fight.Plane.Going(ctx, "a"); got != (Point{}) {
+			t.Fatalf("%s: one held fast goes %+v, want them standing", name, got)
+		}
+		if lasts > 0 {
+			if got := fight.Next(ctx, cast); !got.Equal(free) {
+				t.Fatalf("%s: with one held fast for %v the fight needs attention after %v", name, free.Sub(start), got.Sub(start))
+			}
+			quiet(t, ctx, fight, cast, free)
+		} else {
+			if got := fight.Next(ctx, cast); !got.IsZero() {
+				t.Fatalf("%s: with one held fast and nobody moving the fight needs attention after %v, want never", name, got.Sub(start))
+			}
+			ctx.now = free
+			cast["a"].Object.Unsafe.Effects = nil
+			fight.Changed()
+			settled(t, ctx, fight, cast, fightRng())
+		}
+		if got := fight.Plane.Going(ctx, "a"); got.X <= 0 {
+			t.Errorf("%s: let go, the one who was held goes %+v, want on their way to the other", name, got)
+		}
+	}
+}
+
+// walkingHeld is a fight of three, settled: b walks up to c, who is far
+// off, and a stands beside b with a hand that grabs aimed at them.
+func walkingHeld(t *testing.T) (ctx *testContext, fight *Fight, cast map[string]*Fighter) {
+	t.Helper()
+	ctx, fight, cast = melee(t, []string{"a", "b", "c"}, map[string]string{"a": "b", "b": "c"}, map[string]Point{"a": {Y: 0.5}, "c": {X: 30}})
+	cast["a"].Uses = map[string]string{"rightHand": "grab"}
+	return ctx, fight, cast
+}
+
+// A blow that takes hold slows the one it lands on as it lands, and not
+// when their time to be looked at comes.
+func TestABlowThatSlowsIsActedOnAsItLands(t *testing.T) {
+	ctx, fight, cast := walkingHeld(t)
+	rng := fightRng()
+	settled(t, ctx, fight, cast, rng)
+	b := cast["b"].Object
+	for range 200 {
+		ctx.now = ctx.now.Add(time.Millisecond)
+		fight.Put("a", fight.Plane.At(ctx, "b").plus(Point{Y: 0.5}))
+		settled(t, ctx, fight, cast, rng)
+		before := fight.Plane["b"]
+		if before.Left != 1 || fight.Plane.Going(ctx, "b").X <= 0 || !fight.members["b"].Look.After(ctx.now) {
+			t.Fatalf("b goes %+v and is looked at at %v: want them on their way with all their speed; the test shows nothing", before, fight.members["b"].Look)
+		}
+		fight.Strike(ctx, cast, "a", "rightHand", rng)
+		left := b.going(ctx)
+		if left == 1 {
+			continue
+		}
+		got := fight.Plane["b"]
+		if got.Since != ctx.now || got.Left != left && !got.Stopped || math.Abs(fight.Plane.Going(ctx, "b").X-before.Velocity.X*left) > 1e-9 {
+			t.Errorf("held so as to keep %v of their speed, b goes %+v as the blow has landed, want at that share of %+v from now", left, got, before.Velocity)
+		}
+		if look := fight.members["b"].Look; !look.Equal(ctx.now) {
+			t.Errorf("after the blow b is looked at again at %v, want now, at %v", look, ctx.now)
+		}
+		return
+	}
+	t.Fatalf("no grab took hold in 200 tries: the test shows nothing")
+}
+
+// One who is let go has their speed back as they are let go: they go on
+// quicker from then, and are worked out anew.
+func TestOneWhoIsLetGoIsQuickerAtOnce(t *testing.T) {
+	ctx, fight, cast := walkingHeld(t)
+	b := cast["b"].Object
+	b.Unsafe.Effects = map[string]Effect{Held + "/a/rightHand": {ConfigID: Held, Strength: 0.2}}
+	settled(t, ctx, fight, cast, fightRng())
+	slow := fight.Plane["b"]
+	if slow.Left <= 0 || slow.Left >= 1 || fight.Plane.Going(ctx, "b").X <= 0 {
+		t.Fatalf("b, held loosely, goes %+v: want them on their way with a share of their speed; the test shows nothing", slow)
+	}
+	ctx.now = ctx.now.Add(10 * time.Millisecond)
+	fight.Leave(ctx, cast, "a")
+	if got := fight.Plane["b"]; got.Since != ctx.now || got.Left != 1 || math.Abs(got.Velocity.X-slow.Velocity.X/slow.Left) > 1e-9 {
+		t.Errorf("let go by one who left, b goes %+v, want with all their speed from now: %v", got, slow.Velocity.X/slow.Left)
+	}
+	if look := fight.members["b"].Look; !look.Equal(ctx.now) {
+		t.Errorf("let go, b is looked at again at %v, want now, at %v", look, ctx.now)
+	}
+}
+
+// atRest is a fight of two who aim at each other and stand at the best
+// distance of their fists, settled: nothing is to happen in it.
+func atRest(t *testing.T) (ctx *testContext, fight *Fight, cast map[string]*Fighter, best float64) {
+	t.Helper()
+	best = fist(t, kitContext()).Distance
+	ctx, fight, cast = melee(t, []string{"a", "b"}, map[string]string{"a": "b", "b": "a"}, map[string]Point{"b": {X: best}})
+	settled(t, ctx, fight, cast, fightRng())
+	if fight.Plane.Going(ctx, "a") != (Point{}) || fight.Plane.Going(ctx, "b") != (Point{}) {
+		t.Fatalf("two at their best distance move: the test shows nothing")
+	}
+	return ctx, fight, cast, best
+}
+
+// One who is set down elsewhere, and those who move for them, are
+// worked out anew: where somebody stands is no part of what they want,
+// so nothing else would have them move.
+func TestOneWhoIsPutElsewhereHasMovementWorkedOutAnew(t *testing.T) {
+	ctx, fight, cast, best := atRest(t)
+	fight.Put("b", Point{X: 20})
+	settled(t, ctx, fight, cast, fightRng())
+	if a, b := fight.Plane.Going(ctx, "a"), fight.Plane.Going(ctx, "b"); a.X <= 0 || b.X >= 0 {
+		t.Fatalf("with one set down 20 m off the two go %+v and %+v, want towards each other", a, b)
+	}
+	played(t, ctx, fight, cast, fightRng(), func(FightEvent) bool { return true })
+	_ = best
+}
+
+// One who is set down elsewhere in a struggle is out of it, and so is
+// the one they struggled with: both are worked out anew for where they
+// are, with the footing each has.
+func TestOneWhoIsPutElsewhereIsOutOfTheirStruggle(t *testing.T) {
+	ctx, fight, cast, _ := winningOut(t)
+	ctx.now = ctx.now.Add(20 * time.Millisecond)
+	cast["runner"].Flees = false
+	cast["runner"].Aims = map[string]string{"rightHand": "pursuer"}
+	fight.Put("runner", Point{X: 3})
+	for _, id := range []string{"runner", "pursuer"} {
+		if fight.Plane.Contested(ctx, id) {
+			t.Errorf("footwork still decides for the %s, with the runner set down elsewhere", id)
+		}
+	}
+	settled(t, ctx, fight, cast, fightRng())
+	best := fist(t, ctx).Distance
+	if got := []float64{fight.members["runner"].Wish.Distance, fight.members["pursuer"].Wish.Distance}; got[0] != best || got[1] != best {
+		t.Errorf("the two were worked out wanting each other at %v, want both at the best distance of a fist, %v", got, best)
+	}
+	if runner, pursuer := fight.Plane.Going(ctx, "runner"), fight.Plane.Going(ctx, "pursuer"); runner.X >= 0 || pursuer.X <= 0 {
+		t.Errorf("3 m apart and both wanting to fight, the two go %+v and %+v, want towards each other", runner, pursuer)
+	}
+	later := *ctx
+	later.now = ctx.now.Add(time.Hour)
+	if got := fight.Distance(&later, "runner", "pursuer"); got > 2.5 {
+		t.Errorf("the two are on their way to %v m apart, want nearer than they were set down", got)
+	}
+}
+
+// crippled has both feet of a fighter useless, and healing so that they
+// have some use again after lasts.
+func crippled(ctx *testContext, x *Fighter, lasts time.Duration) {
+	o := x.Object
+	cfg, _ := o.bodyConfig(ctx)
+	o.Unsafe.BodyParts = map[string]BodyPartState{}
+	for id, part := range cfg.Parts {
+		if part.Carries {
+			_, full := o.partHealth(id, part)
+			// A tenth of a part's health over what it has.
+			o.Unsafe.BodyParts[id] = BodyPartState{Damage: float32(full * 1.1)}
+			o.Unsafe.HealRate = float32(full * 0.1 / part.HealthFraction / lasts.Seconds())
+		}
+	}
+	o.Unsafe.SettledAt = Stamp(ctx.now).Uint64()
+}
+
+// One who cannot move until their legs have healed is looked at when
+// they have, though nothing else happens in the fight, and is set
+// moving then.
+func TestOneWhoseLegsHealIsSetMovingWhenTheyCanMove(t *testing.T) {
+	ctx, fight, cast := melee(t, []string{"a", "b"}, map[string]string{"a": "b"}, map[string]Point{"b": {X: 8}})
+	start := ctx.now
+	crippled(ctx, cast["a"], 2*time.Second)
+	settled(t, ctx, fight, cast, fightRng())
+	if cast["a"].Object.Mobile(ctx) || fight.Plane.Going(ctx, "a") != (Point{}) {
+		t.Fatalf("one with no use of their feet can move: the test shows nothing")
+	}
+	next := fight.Next(ctx, cast)
+	if next.Before(start.Add(2*time.Second)) || next.After(start.Add(2100*time.Millisecond)) {
+		t.Fatalf("with one whose feet have some use again after 2 s the fight needs attention after %v", next.Sub(start))
+	}
+	quiet(t, ctx, fight, cast, next)
+	if got := fight.Plane.Going(ctx, "a"); !cast["a"].Object.Mobile(ctx) || got.X <= 0 {
+		t.Errorf("after %v the one who healed can move: %v, and goes %+v; want them on their way", next.Sub(start), cast["a"].Object.Mobile(ctx), got)
+	}
+	if got := fight.members["a"].Stirs; !got.IsZero() {
+		t.Errorf("one who can move is still waited for, until %v", got.Sub(start))
+	}
+}
+
+// One who has passed out and comes to as they heal is looked at then.
+func TestOneWhoComesToIsLookedAtThen(t *testing.T) {
+	ctx, fight, cast := melee(t, []string{"a", "b"}, map[string]string{"a": "b"}, map[string]Point{"b": {X: 8}})
+	start, o := ctx.now, cast["a"].Object
+	cfg, _ := o.bodyConfig(ctx)
+	for id, part := range cfg.Parts {
+		if part.Parent == "" {
+			_, full := o.partHealth(id, part)
+			o.Unsafe.BodyParts = map[string]BodyPartState{id: {Damage: float32(full * 1.1)}}
+			o.Unsafe.HealRate, o.Unsafe.SettledAt = float32(full*0.1/part.HealthFraction), Stamp(ctx.now).Uint64()
+		}
+	}
+	settled(t, ctx, fight, cast, fightRng())
+	next := fight.Next(ctx, cast)
+	if !o.Unconscious(ctx) || next.Before(start.Add(time.Second)) || next.After(start.Add(1100*time.Millisecond)) {
+		t.Fatalf("one who is out: %v, to come to after 1 s, has the fight need attention after %v", o.Unconscious(ctx), next.Sub(start))
+	}
+	quiet(t, ctx, fight, cast, next)
+	if got := fight.Plane.Going(ctx, "a"); o.Unconscious(ctx) || got.X <= 0 {
+		t.Errorf("after %v the one who was out is still out: %v, and goes %+v; want them up and on their way", next.Sub(start), o.Unconscious(ctx), got)
+	}
+}
+
+// One who flees and is let go by the hand that held them fast is free
+// to flee in the same settling, whichever of the two joined first.
+func TestOneWhoIsLetGoFleesAtOnceWhoeverJoinedFirst(t *testing.T) {
+	for _, order := range [][]string{{"runner", "holder"}, {"holder", "runner"}} {
+		ctx, fight, cast := melee(t, order, map[string]string{"holder": "runner"}, map[string]Point{"holder": {X: 0.5}})
+		cast["holder"].Uses = map[string]string{"rightHand": "grab"}
+		cast["runner"].Flees, cast["runner"].Margin = true, 20
+		cast["runner"].Object.Unsafe.Effects = map[string]Effect{Held + "/holder/rightHand": {ConfigID: Held, Strength: 1}}
+		settled(t, ctx, fight, cast, fightRng())
+		if fight.members["runner"].Fleeing {
+			t.Fatalf("%v: one who is held fast flees: the test shows nothing", order)
+		}
+		ctx.now = ctx.now.Add(10 * time.Millisecond)
+		cast["holder"].Aims = map[string]string{}
+		fight.Changed()
+		events := fight.Settle(ctx, cast, fightRng())
+		if len(events) != 1 || events[0] != (GotClear{Fighter: "runner"}) || !fight.members["runner"].Fleeing {
+			t.Errorf("%v: the holder gave up and this happened: %+v, with the runner fleeing: %v; want the runner clear", order, events, fight.members["runner"].Fleeing)
+		}
+	}
+}
+
+// While footwork decides how somebody moves, the one they struggle
+// with is the one they move for and face, whatever they want next: a
+// blow from that one comes from in front.
+func TestOneInAStruggleFacesTheOneTheyStruggleWith(t *testing.T) {
+	reach := fist(t, kitContext()).Reach(kitContext())
+	ctx, fight, cast := melee(t, []string{"runner", "pursuer", "c"}, map[string]string{"pursuer": "runner"}, map[string]Point{"pursuer": {X: reach * 0.7}, "c": {X: -3}})
+	runner := cast["runner"]
+	runner.Flees, runner.Margin = true, 20
+	runner.Object.Unsafe.Skills["footwork"] = Skill{Name: "footwork", Practical: 60, Theoretical: 60}
+	settled(t, ctx, fight, cast, fightRng())
+	over := fight.Plane["runner"].Contest
+	if !fight.Plane.Contested(ctx, "runner") {
+		t.Fatalf("footwork did not decide between the two: the test shows nothing")
+	}
+	ctx.now = ctx.now.Add(10 * time.Millisecond)
+	runner.Flees, runner.Aims = false, map[string]string{"rightHand": "c"}
+	fight.Changed()
+	settled(t, ctx, fight, cast, fightRng())
+	if got := fight.Partner(ctx, cast, "runner"); got != "pursuer" {
+		t.Errorf("turned to another in a struggle, the runner moves for %q, want for the one they struggle with until its time is up", got)
+	}
+	if got, _ := sideOf(t, ctx, fight, cast, "pursuer"); math.Abs(got) > 1e-9 {
+		t.Errorf("a blow of the one they struggle with comes from %v round, want from in front", got)
+	}
+	ctx.now = over
+	fight.Changed()
+	settled(t, ctx, fight, cast, fightRng())
+	if got := fight.Partner(ctx, cast, "runner"); got != "c" {
+		t.Errorf("when the time of the struggle is up the runner moves for %q, want for the one they turned to", got)
+	}
+}
+
+// What footwork decided for two must end for both at once: working one
+// of them out anew while it stands for them is a fault in the Fight,
+// and is not passed over.
+func TestWorkingOutOneOfAStruggleAnewIsRefused(t *testing.T) {
+	ctx, fight, cast, _ := winningOut(t)
+	ctx.now = ctx.now.Add(20 * time.Millisecond)
+	fight.Plane.release("runner")
+	fight.members["runner"].Look = ctx.now
+	fight.Changed()
+	defer func() {
+		if recover() == nil {
+			t.Errorf("the pursuer was worked out anew as the runner's partner while footwork decided for them")
+		}
+	}()
+	fight.Settle(ctx, cast, fightRng())
+}
+
+// When a hold ends is told as it stands when the fight is settled: also
+// when settling itself let go of it, or it was changed for a longer or
+// a shorter one.
+func TestWhenAHoldEndsIsKeptTrue(t *testing.T) {
+	ctx, fight, cast := walkingHeld(t)
+	start, b := ctx.now, cast["b"].Object
+	hold := func(lasts time.Duration) {
+		b.Unsafe.Effects = map[string]Effect{Held + "/a/rightHand": {ConfigID: Held, Strength: 0.2, ExpiresAt: Stamp(start.Add(lasts)).Uint64()}}
+		fight.Changed()
+		settled(t, ctx, fight, cast, fightRng())
+	}
+	for _, lasts := range []time.Duration{300 * time.Millisecond, 900 * time.Millisecond, 100 * time.Millisecond} {
+		hold(lasts)
+		if got := fight.members["b"].Slows; !got.Equal(start.Add(lasts)) {
+			t.Errorf("held for %v, the fight has the hold end after %v", lasts, got.Sub(start))
+		}
+		if got := fight.Next(ctx, cast); got.After(start.Add(lasts)) {
+			t.Errorf("held for %v, the fight needs attention after %v, want no later than when the hold ends", lasts, got.Sub(start))
+		}
+	}
+	// The hand gives up, and settling lets go.
+	ctx.now = start.Add(10 * time.Millisecond)
+	cast["a"].Aims = map[string]string{}
+	fight.Changed()
+	settled(t, ctx, fight, cast, fightRng())
+	if got := fight.members["b"].Slows; len(b.Unsafe.Effects) != 0 || !got.IsZero() {
+		t.Errorf("let go as the fight was settled, b is under %+v and the fight has a hold end after %v, want none", b.Unsafe.Effects, got.Sub(start))
+	}
+}
+
+// One who passes out in a struggle is out of it: the other does not go
+// on giving ground to somebody helpless, and is worked out anew.
+func TestOneWhoPassesOutIsOutOfTheirStruggle(t *testing.T) {
+	ctx, fight, cast, _ := winningOut(t)
+	ctx.now = ctx.now.Add(20 * time.Millisecond)
+	o := cast["runner"].Object
+	cfg, _ := o.bodyConfig(ctx)
+	for id, part := range cfg.Parts {
+		if part.Parent == "" {
+			_, full := o.partHealth(id, part)
+			o.Unsafe.BodyParts = map[string]BodyPartState{id: {Damage: float32(full)}}
+		}
+	}
+	fight.Changed()
+	settled(t, ctx, fight, cast, fightRng())
+	if !o.Unconscious(ctx) {
+		t.Fatalf("the runner has not passed out: the test shows nothing")
+	}
+	for _, id := range []string{"runner", "pursuer"} {
+		if fight.Plane.Contested(ctx, id) {
+			t.Errorf("footwork still decides for the %s, with the runner passed out", id)
+		}
+	}
+	if got := fight.Plane.Going(ctx, "runner"); got != (Point{}) || fight.Plane["runner"].Stopped {
+		t.Errorf("the runner who passed out goes %+v, stopped on their way: %v; want them standing with nowhere to go", got, fight.Plane["runner"].Stopped)
+	}
+	if got := fight.Plane["pursuer"]; got.Since != ctx.now {
+		t.Errorf("the pursuer goes %+v, want worked out anew from now", got)
+	}
+}
+
+// The attacker's speed is acted on as their blow lands too, and so is
+// the holder's as they let go: a hold can slow the one who holds.
+func TestHoldingThatSlowsTheHolderIsActedOnAtOnce(t *testing.T) {
+	ctx, fight, cast := melee(t, []string{"a", "b", "c"}, map[string]string{"a": "c", "b": "c"}, map[string]Point{"b": {Y: 0.5}, "c": {X: 30}})
+	cast["a"].Uses = map[string]string{"leftHand": "grab"}
+	cast["a"].Aims["leftHand"] = "b"
+	cfg, _ := ctx.ServerConfig().GetEffect(Holding)
+	cfg.Slows = 1
+	ctx.config.SetEffect(Holding, cfg)
+	rng := fightRng()
+	settled(t, ctx, fight, cast, rng)
+	a := cast["a"].Object
+	for range 200 {
+		ctx.now = ctx.now.Add(time.Millisecond)
+		fight.Put("b", fight.Plane.At(ctx, "a").plus(Point{Y: 0.5}))
+		settled(t, ctx, fight, cast, rng)
+		before := fight.Plane["a"]
+		if before.Left != 1 || fight.Plane.Going(ctx, "a").X <= 0 {
+			t.Fatalf("a goes %+v, want on their way to c with all their speed: the test shows nothing", before)
+		}
+		fight.Strike(ctx, cast, "a", "leftHand", rng)
+		left := a.going(ctx)
+		if left == 1 {
+			continue
+		}
+		if got := fight.Plane["a"]; got.Since != ctx.now || got.Left != left && !got.Stopped {
+			t.Errorf("slowed to %v of their speed by their own hold, a goes %+v as the blow has landed, want by that share from now", left, got)
+		}
+		settled(t, ctx, fight, cast, rng)
+		ctx.now = ctx.now.Add(time.Millisecond)
+		fight.Leave(ctx, cast, "b")
+		if got := fight.Plane["a"]; a.going(ctx) != 1 || got.Since != ctx.now || got.Left != 1 || got.Stopped {
+			t.Errorf("with the one they held gone, a has %v of their speed and goes %+v, want with all of it from now", a.going(ctx), got)
+		}
+		return
+	}
+	t.Fatalf("no grab took hold in 200 tries: the test shows nothing")
+}
+
+// A blow landed from outside the fight's own times finds bodies that
+// were not brought up to date: what healing has given back by then is
+// not taken for something the blow did, and sets nothing to be worked
+// out.
+func TestABlowLandedByHandDoesNotTakeHealingForAChangeOfSpeed(t *testing.T) {
+	ctx, fight, cast := walkingHeld(t)
+	cast["a"].Uses = nil
+	for _, id := range []string{"a", "b"} {
+		o := cast[id].Object
+		cfg, _ := o.bodyConfig(ctx)
+		_, full := o.partHealth("leftFoot", cfg.Parts["leftFoot"])
+		o.Unsafe.BodyParts = map[string]BodyPartState{"leftFoot": {Damage: float32(full / 2)}}
+		o.Unsafe.HealRate, o.Unsafe.SettledAt = float32(full/cfg.Parts["leftFoot"].HealthFraction/100), Stamp(ctx.now).Uint64()
+	}
+	cast["a"].Aims["leftHand"] = "c"
+	rng := fightRng()
+	settled(t, ctx, fight, cast, rng)
+	for range 50 {
+		ctx.now = ctx.now.Add(time.Millisecond)
+		fight.Put("a", fight.Plane.At(ctx, "b").plus(Point{Y: 0.5}))
+		settled(t, ctx, fight, cast, rng)
+		looked := looks(fight, "a", "b")
+		ctx.now = ctx.now.Add(50 * time.Millisecond)
+		events := fight.Strike(ctx, cast, "a", "rightHand", rng)
+		struck, ok := events[0].(Struck)
+		if !ok {
+			t.Fatalf("the blow gave %+v", events)
+		}
+		if struck.Result.Part == "leftFoot" || struck.Result.Part == "rightFoot" || struck.Result.Part == "leftLeg" || struck.Result.Part == "rightLeg" {
+			continue
+		}
+		if got := looks(fight, "a", "b"); !got[0].Equal(looked[0]) || !got[1].Equal(looked[1]) {
+			t.Fatalf("a blow to the %q of one whose foot heals has the two looked at again at %v, was %v", struck.Result.Part, got, looked)
+		}
+	}
+}
+
+// One who stands where they want to be and is slowed, but can still
+// move, has nothing to be worked out: only one who is on their way, or
+// whose being able to move has changed, is looked at for it.
+func TestOneWhoStandsAndIsSlowedIsNotWorkedOutAnew(t *testing.T) {
+	ctx, fight, cast, _ := atRest(t)
+	cast["a"].Object.Unsafe.BodyParts = map[string]BodyPartState{"leftFoot": {Severed: true}}
+	p := fight.pass(cast)
+	p.pace(ctx, p.by["a"])
+	if got := looks(fight, "a", "b"); !got[0].IsZero() || !got[1].IsZero() {
+		t.Errorf("after one who stands lost a foot the two are looked at again at %v, want never", got)
+	}
+	cast["a"].Object.Unsafe.BodyParts["rightFoot"] = BodyPartState{Severed: true}
+	p.pace(ctx, p.by["a"])
+	if got := looks(fight, "a", "b"); !got[0].Equal(ctx.now) || !got[1].Equal(ctx.now) {
+		t.Errorf("after one who stands lost both feet the two are looked at again at %v, want now: they can no longer move", got)
 	}
 }
