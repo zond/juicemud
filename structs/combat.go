@@ -104,13 +104,45 @@ func (o *Object) stirs(ctx Context) time.Time {
 			continue
 		}
 		if left, full := o.partHealth(partID, part); left <= 0 {
-			first = min(first, (float64(state.Damage)-full)/(float64(o.Unsafe.HealRate)*part.HealthFraction))
+			// Damage is stored in 32 bits, and settling rounds twice, by
+			// up to half a step of it each time: healing of less than
+			// that is lost, see healParts. Two steps past full is the
+			// least that is sure to leave the part some use, and to be
+			// stored at all: one who wakes at less would wake for ever.
+			step := float64(math.Nextafter32(state.Damage, math.MaxFloat32)) - float64(state.Damage)
+			first = min(first, (float64(state.Damage)-full+2*step)/(float64(o.Unsafe.HealRate)*part.HealthFraction))
 		}
 	}
 	if math.IsInf(first, 1) {
 		return time.Time{}
 	}
 	return Timestamp(o.Unsafe.SettledAt).Time().Add(time.Duration(first*float64(time.Second)) + time.Millisecond)
+}
+
+// bleedsOut is when the wounds of the body will have drained the last of
+// its health, see SettleBody, and no time if they close first. Whoever
+// waits for it looks again then. It goes by the body as it was last
+// settled, and is a little late rather than early, so that a body
+// settled at that time is found dead. It is never before now: a body
+// that was last settled long ago may be dead already, and is then
+// looked at at once.
+func (o *Object) bleedsOut(ctx Context) time.Time {
+	from := o.Unsafe.SettledAt
+	if _, ok := o.bodyConfig(ctx); !ok || o.Dead() || from == 0 {
+		return time.Time{}
+	}
+	closed := from
+	for _, wound := range o.Unsafe.Wounds {
+		closed = max(closed, wound.ClosesAt)
+	}
+	_, after, lived := o.ebb(from, closed)
+	if lived {
+		return time.Time{}
+	}
+	if at := Timestamp(from).Time().Add(after + time.Millisecond); at.After(ctx.Now()) {
+		return at
+	}
+	return ctx.Now()
 }
 
 // Unconscious reports whether the object is alive with a vital part, or its
@@ -270,12 +302,23 @@ func (o *Object) SettleBody(ctx Context) {
 
 // drain applies bleeding and healing to body health over a stretch of time,
 // and reports whether the body lived through it.
+func (o *Object) drain(from, to uint64) bool {
+	health, _, lived := o.ebb(from, to)
+	if lived {
+		o.Unsafe.Health = float32(health)
+	}
+	return lived
+}
+
+// ebb works out what bleeding and healing do to body health over a
+// stretch of time: the health at the end of it, or for a body that does
+// not live through it, after how long the health was gone.
 //
 // Wounds only slow down, so the net change per second only rises: health
 // falls, turns once, and climbs. It is lowest at the turn, which may lie
 // between two moments anyone looked, so the end value alone cannot tell
 // whether the body bled out on the way.
-func (o *Object) drain(from, to uint64) bool {
+func (o *Object) ebb(from, to uint64) (left float64, gone time.Duration, lived bool) {
 	ends := []uint64{to}
 	for _, wound := range o.Unsafe.Wounds {
 		if wound.ClosesAt > from && wound.ClosesAt < to {
@@ -285,8 +328,10 @@ func (o *Object) drain(from, to uint64) bool {
 	slices.Sort(ends)
 
 	health, heal := float64(o.Unsafe.Health), float64(o.Unsafe.HealRate)
+	passed := time.Duration(0)
 	for _, end := range ends {
-		seconds := time.Duration(end - from).Seconds()
+		stretch := time.Duration(end - from)
+		seconds := stretch.Seconds()
 		before, after := heal-o.bleedRate(from), heal-o.bleedRate(end)
 		lowest, next := health, health+(before+after)/2*seconds
 		switch {
@@ -296,12 +341,25 @@ func (o *Object) drain(from, to uint64) bool {
 			lowest = health + before*seconds*(-before/(after-before))/2
 		}
 		if lowest <= 0 {
-			return false
+			return 0, passed + emptied(health, before, after, stretch), false
 		}
-		health, from = math.Min(next, float64(o.Unsafe.MaxHealth)), end
+		health, from, passed = math.Min(next, float64(o.Unsafe.MaxHealth)), end, passed+stretch
 	}
-	o.Unsafe.Health = float32(health)
-	return true
+	return health, 0, true
+}
+
+// emptied is how far into a stretch health is gone, when it changes by
+// before a second at first and by after a second at the end, evenly in
+// between, and is known to be gone within the stretch.
+func emptied(health, before, after float64, stretch time.Duration) time.Duration {
+	// health + before*s + bend*s*s is 0 first at the smaller root. Where
+	// rounding leaves none, it is at the turn.
+	bend := (after - before) / (2 * stretch.Seconds())
+	first := -health / before
+	if bend > 0 {
+		first = (-before - math.Sqrt(max(0, before*before-4*bend*health))) / (2 * bend)
+	}
+	return max(0, min(stretch, time.Duration(first*float64(time.Second))))
 }
 
 // healParts gives health back to every hurt part still on the body, each in

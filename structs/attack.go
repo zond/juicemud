@@ -1104,15 +1104,7 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 	// takes another kind of hold.
 	a.Weapon.release(attacker, defender, a.Hold.Effect)
 	if !a.Reaches(act, distance) {
-		// Nothing comes of the roll: it is made for the use and the
-		// training, as by a blow at their equal, who defends at the
-		// defence penalty. Their equal is at the level they have in
-		// practice, whatever lowers or raises their roll right now.
-		// It is read first: reading the level to roll at stores what
-		// has been forgotten, and reading it after would forget twice.
-		equal := attacker.known(act, a.Skills) - rules.DefencePenalty
-		attacker.Roll(act, a.Skills, defender.Unsafe.ID, attacker.EffectiveSkills(act, a.Skills), equal, rng)
-		return AttackResult{OutOfReach: true}
+		return a.short(act, attacker, defender, rules, rng)
 	}
 	// A missile presses nobody, and the time of the blow is the
 	// shooter's own to reload: warding it off is the work of a moment,
@@ -1137,56 +1129,8 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 	if !awake {
 		defences = Defences{Dodge: Defence{Bonus: defences.Dodge.Bonus}, Armour: defences.Armour}
 	}
-	// The defender's stance is rolled after the attacker's rolls, so it is
-	// set below and read by level only after that.
-	guard, protectCost := 0.5, 0.0
-	type phase struct {
-		name string
-		Defence
-	}
-	var phases []phase
-	if len(defences.Parry.Skills) > 0 && !defences.Parry.Broken() {
-		phases = append(phases, phase{ParryPhase, defences.Parry})
-	}
-	// A body that cannot dodge still gets its bonus: a crate is small or large.
-	phases = append(phases, phase{DodgePhase, defences.Dodge})
-	if len(defences.Block.Skills) > 0 && !defences.Block.Broken() {
-		phases = append(phases, phase{BlockPhase, defences.Block})
-	}
-	// Defending against one blow is one effort, however many defences it
-	// takes. It is set below, with the defender's other rolls.
-	tired, overworked := 0.0, 0.0
-	behind := rules.BehindPenalty * (1 - math.Cos(defences.Side)) / 2
-	hampered := defender.hampered(act, attacker.Unsafe.ID, func(effect string, cfg EffectConfig) float64 {
-		// A hold does not make itself easier to take again: if it
-		// did, holds of a type would feed themselves.
-		if holds && effect == a.Hold.Effect {
-			return 0
-		}
-		return cfg.Defence
-	})
-	level := func(p phase) float64 {
-		overworked += p.Overwork
-		fixed := p.Bonus + modifier(defences.Stance.defence(p.name), guard) - protectCost - rules.DefencePenalty - a.DefencePenalty[p.name] - p.worn()
-		// Everything that makes the defender do less against the blow
-		// takes from what they do, and together no more than their skill
-		// gives: what stops a blow without them, the size of the body and
-		// the shape of what they hold, is as good as it was. So a body
-		// that does nothing to stop the blow loses nothing. What has
-		// lowered the skill itself, as hurt legs do, is counted with
-		// the rest. Recovering from the last parry is not among them:
-		// a weapon that is elsewhere stops nothing by its shape either.
-		skill, modified := defender.modifiedSkills(act, p.Skills, p.Recovery)
-		lowered := max(0, -modified)
-		whole := skill + lowered
-		// What is held has an opening of its own, and a defence made
-		// with the body has the fighter's, see Opened.
-		open := defender.opening(act, Opened)
-		if on, mark := p.opened(defender); on != nil {
-			open = on.opening(act, mark)
-		}
-		return fixed + whole - min(hampered+behind+open+tired+lowered, max(0, whole))
-	}
+	phases := defences.phases()
+	g := a.guarded(act, attacker, defender, defences, rules)
 
 	// Later phases are levelled only when reached: a level that is not
 	// rolled would forget the skill without using it. The first phase is
@@ -1200,37 +1144,20 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 	// A stance that changes none of the defences the defender has is
 	// not rolled for the blow.
 	if slices.ContainsFunc(phases, func(p phase) bool { return defences.Stance.defence(p.name) != 0 }) {
-		guard = defences.Stance.hold(act, defender, attacker.Unsafe.ID, rng)
+		g.guard = defences.Stance.hold(act, defender, attacker.Unsafe.ID, rng)
 	}
 	var protected float64
-	protected, protectCost = defences.Protect.roll(act, defender, attacker.Unsafe.ID, 0, rng)
-	tired = defences.Effort.cost(act, defender, attacker.Unsafe.ID, rng)
+	protected, g.protectCost = defences.Protect.roll(act, defender, attacker.Unsafe.ID, 0, rng)
+	g.tired = defences.Effort.cost(act, defender, attacker.Unsafe.ID, rng)
 	shifts := map[string]float64{}
 	aim.shifts(shifts, aimed)
 	defences.Protect.shifts(shifts, -protected)
-	firstLevel := level(phases[0])
+	firstLevel := g.level(phases[0])
 	result := AttackResult{
 		Force:   attacker.Roll(act, a.Skills, defender.Unsafe.ID, attackLevel, firstLevel, rng),
 		Removed: map[string]float64{},
 	}
-
-	left := result.Force
-	for i, phase := range phases {
-		phaseLevel := firstLevel
-		if i > 0 {
-			phaseLevel = level(phase)
-		}
-		removed := math.Min(left, defender.roll(act, phase.Skills, attacker.Unsafe.ID, phaseLevel, attackLevel, phase.Recovery, rng))
-		result.Removed[phase.name] = removed
-		if phase.name == BlockPhase {
-			phase.wear(act, scaled(a.Damage, removed/result.Force), rng)
-		}
-		left -= removed
-		if left == 0 {
-			result.StoppedBy = phase.name
-			break
-		}
-	}
+	left := g.ward(phases, firstLevel, attackLevel, &result, rng)
 
 	switch {
 	case left <= 0:
@@ -1247,18 +1174,152 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 
 	// Defences in too few hands are more work, by as much of the time
 	// again as they say. Which of them the blow got to is known only now.
-	act.work(defender, defences.Effort.Challenge.Skills, warding, overworked)
-	// A parry opens the attacker by knocking the weapon they hold out of
-	// line, for as long as the blow took to make. A missile has left
-	// their hands.
-	if result.StoppedBy == ParryPhase && !a.missile() {
-		until := Stamp(act.Now().Add(blow.Took)).Uint64()
-		attacker.open(Opened, until)
-		if on, mark := a.Weapon.opened(attacker); on != nil {
-			on.open(mark, until)
-		}
+	act.work(defender, defences.Effort.Challenge.Skills, warding, g.overworked)
+	if result.StoppedBy == ParryPhase {
+		a.parried(act, attacker, blow)
 	}
 	return result
+}
+
+// short is the result of a blow that falls short. Nothing comes of the
+// roll: it is made for the use and the training, as by a blow at their
+// equal, who defends at the defence penalty. Their equal is at the
+// level they have in practice, whatever lowers or raises their roll
+// right now.
+func (a *Attack) short(act *Action, attacker, defender *Object, rules CombatRules, rng *rand.Rand) AttackResult {
+	// It is read first: reading the level to roll at stores what has
+	// been forgotten, and reading it after would forget twice.
+	equal := attacker.known(act, a.Skills) - rules.DefencePenalty
+	attacker.Roll(act, a.Skills, defender.Unsafe.ID, attacker.EffectiveSkills(act, a.Skills), equal, rng)
+	return AttackResult{OutOfReach: true}
+}
+
+// parried opens the attacker, whose blow was parried: it knocks the
+// weapon they hold out of line, for as long as the blow took to make.
+// A missile has left their hands.
+func (a *Attack) parried(act *Action, attacker *Object, blow Blow) {
+	if a.missile() {
+		return
+	}
+	until := Stamp(act.Now().Add(blow.Took)).Uint64()
+	attacker.open(Opened, until)
+	if on, mark := a.Weapon.opened(attacker); on != nil {
+		on.open(mark, until)
+	}
+}
+
+// phase is one of the defences a blow has to get past, by its name in
+// an AttackResult.
+type phase struct {
+	name string
+	Defence
+}
+
+// phases are the defences that are tried against a blow, in their
+// order: those the defender has and that are not broken.
+func (d Defences) phases() []phase {
+	var phases []phase
+	if len(d.Parry.Skills) > 0 && !d.Parry.Broken() {
+		phases = append(phases, phase{ParryPhase, d.Parry})
+	}
+	// A body that cannot dodge still gets its bonus: a crate is small or large.
+	phases = append(phases, phase{DodgePhase, d.Dodge})
+	if len(d.Block.Skills) > 0 && !d.Block.Broken() {
+		phases = append(phases, phase{BlockPhase, d.Block})
+	}
+	return phases
+}
+
+// guarding is how a defender stands against one blow: what the level of
+// each of their defences is worked out from.
+type guarding struct {
+	attack             *Attack
+	act                *Action
+	attacker, defender *Object
+	defences           Defences
+	rules              CombatRules
+	// guard is what the defender's stance roll gave, protectCost what
+	// protecting parts costs them and tired what their effort does.
+	// The defender's rolls are made after the attacker's, so these are
+	// set then, and a level is asked only after that. Defending against
+	// one blow is one effort, however many defences it takes.
+	guard, protectCost, tired float64
+	// behind is what the side the blow comes from takes, and hampered
+	// what the effects on the defender do.
+	behind, hampered float64
+	// overworked adds up the extra work of the defences that were
+	// levelled, see Defence.Overwork.
+	overworked float64
+}
+
+// guarded is how the defender stands against the attack, before any
+// roll of theirs.
+func (a *Attack) guarded(act *Action, attacker, defender *Object, defences Defences, rules CombatRules) *guarding {
+	return &guarding{
+		attack: a, act: act, attacker: attacker, defender: defender, defences: defences, rules: rules,
+		guard:  0.5,
+		behind: rules.BehindPenalty * (1 - math.Cos(defences.Side)) / 2,
+		hampered: defender.hampered(act, attacker.Unsafe.ID, func(effect string, cfg EffectConfig) float64 {
+			// A hold does not make itself easier to take again: if it
+			// did, holds of a type would feed themselves.
+			if a.Hold.Effect != "" && effect == a.Hold.Effect {
+				return 0
+			}
+			return cfg.Defence
+		}),
+	}
+}
+
+// level is the level a defence is rolled at against the blow. It is
+// asked once for each defence the blow reaches, and only then: it adds
+// the defence to what the defender is overworked by, and reading the
+// skills forgets them as a use does, so roll must follow.
+func (g *guarding) level(p phase) float64 {
+	g.overworked += p.Overwork
+	fixed := p.Bonus + modifier(g.defences.Stance.defence(p.name), g.guard) - g.protectCost - g.rules.DefencePenalty - g.attack.DefencePenalty[p.name] - p.worn()
+	// Everything that makes the defender do less against the blow
+	// takes from what they do, and together no more than their skill
+	// gives: what stops a blow without them, the size of the body and
+	// the shape of what they hold, is as good as it was. So a body
+	// that does nothing to stop the blow loses nothing. What has
+	// lowered the skill itself, as hurt legs do, is counted with
+	// the rest. Recovering from the last parry is not among them:
+	// a weapon that is elsewhere stops nothing by its shape either.
+	skill, modified := g.defender.modifiedSkills(g.act, p.Skills, p.Recovery)
+	lowered := max(0, -modified)
+	whole := skill + lowered
+	// What is held has an opening of its own, and a defence made
+	// with the body has the fighter's, see Opened.
+	open := g.defender.opening(g.act, Opened)
+	if on, mark := p.opened(g.defender); on != nil {
+		open = on.opening(g.act, mark)
+	}
+	return fixed + whole - min(g.hampered+g.behind+open+g.tired+lowered, max(0, whole))
+}
+
+// ward has the defences wear down the force of a blow in turn, writes
+// what each removed to the result, and returns the force that is left.
+// The first is rolled at firstLevel, which the attack was rolled
+// against.
+func (g *guarding) ward(phases []phase, firstLevel, attackLevel float64, result *AttackResult, rng *rand.Rand) float64 {
+	left := result.Force
+	for i, p := range phases {
+		level := firstLevel
+		if i > 0 {
+			level = g.level(p)
+		}
+		removed := math.Min(left, g.defender.roll(g.act, p.Skills, g.attacker.Unsafe.ID, level, attackLevel, p.Recovery, rng))
+		result.Removed[p.name] = removed
+		if p.name == BlockPhase {
+			p.wear(g.act, scaled(g.attack.Damage, removed/result.Force), rng)
+		}
+		left -= removed
+		if left == 0 {
+			result.StoppedBy = p.name
+			break
+		}
+	}
+	return left
 }
 
 // hold puts the attack's hold on the defender at a strength, and
@@ -1355,6 +1416,17 @@ func (g Gear) holding(held *Object) string {
 // must hold write access to both.
 func (g Gear) LetGo(holder, held *Object) {
 	g.release(holder, held, "")
+}
+
+// holds says the holder has a hold on held with the gear, of whatever
+// effect type.
+func (g Gear) holds(holder, held *Object) bool {
+	for id, effect := range held.Unsafe.Effects {
+		if effect.ConfigID != "" && id == g.grip(effect.ConfigID, holder) {
+			return true
+		}
+	}
+	return false
 }
 
 // release ends the holds the holder has on held with the gear, but for

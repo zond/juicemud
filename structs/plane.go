@@ -458,10 +458,8 @@ func crossing(look, now time.Time, gap, velocity Point, limit float64) time.Time
 //
 // other is the other's footing if each is the one the other moves for.
 // Then both are set moving here, and the time returned holds for both.
-// Otherwise it is nil, and the other keeps moving as they were: the
-// fighter follows them at their own speed, footwork is not rolled, and
-// Footing.Reach only says whether one who flees has turned, see
-// Footing.Turned.
+// Otherwise it is nil, and the other keeps moving as they were, see
+// pairing.trail.
 //
 // One who cannot move, see Object.Mobile, stands and rolls nothing, and
 // the other of a pair then moves as if alone.
@@ -470,26 +468,11 @@ func crossing(look, now time.Time, gap, velocity Point, limit float64) time.Time
 // two, as if nobody else were there.
 //
 // When both are where they want to be, nothing is rolled and nobody
-// moves.
-//
-// If the two do not want to go the same way and either is pressed, see
-// Footing.Reach, footwork decides. The weapon of one who flees, see
-// Footing.Flees, presses nobody. Both roll, and the winner goes towards
-// the distance they want: not at all on an even result, all the way on a
-// far better one. Nobody wins more than their stride so, see
-// Footing.Stride, however far they want to go: out of a reach is got a
-// stride at a time. Moving closer inside the reach of a weapon gets less
-// far, by CombatRules.ClosingPace. The loser gives ground against the
-// winner until the distance is what the winner won, or the time is up.
-// That holds for CombatRules.Step, so footwork between the two is
-// rolled no more often than that, unless the winner gets out of the
-// reach of both before: when they are as far as they won, footwork
-// decides no longer, and that is the time to look again. Nobody gets
-// round the other meanwhile.
-//
-// Otherwise nothing is in anybody's way and each moves at their speed,
-// see Object.Speed, straight for the place they want: at their distance
-// from the other, and Footing.Turn round them.
+// moves. If the two do not want to go the same way and either is
+// pressed, see Footing.Reach, footwork decides, see pairing.contend.
+// The weapon of one who flees, see Footing.Flees, presses nobody.
+// Otherwise nothing is in anybody's way, see pairing.approach. Nothing
+// stops two from walking through each other.
 //
 // One who flees and is short of the distance they want has one way to
 // go, in reach and out of it: Footing.Turn round from straight away.
@@ -499,13 +482,6 @@ func crossing(look, now time.Time, gap, velocity Point, limit float64) time.Time
 // are quick enough. If they lose the struggle they give ground
 // straight back, and the other, who spends their pace on closing, does
 // not go beside them.
-//
-// One who is where they want to be stays there
-// as far as they are quick enough: along the axis only if the other
-// moves for them, and with the other all the way if not. They move
-// until the first of them gets what they want or one of them comes to
-// the edge of a reach, and no longer than CombatRules.Step. Nothing
-// stops two from walking through each other.
 //
 // Moving and struggling are work for as long as they last: each fighter
 // who does either rolls their effort, and what it costs comes off their
@@ -537,105 +513,176 @@ func (p Plane) Move(act *Action, a, b *Object, mine Footing, other *Footing, rng
 		}
 		return p.Move(act, b, a, *other, nil, rng)
 	}
-	now := act.Now()
-	pa, pb := p.settle(now, a.Unsafe.ID), p.settle(now, b.Unsafe.ID)
-	// going is how the other goes on. One who is stopped on their way
-	// stands, see Place.Stopped.
-	going := pb.Velocity
-	if pb.Stopped {
-		going = Point{}
-	}
-	pa.Stopped = false
-	if other != nil {
-		pb.Stopped = false
-	}
-	gap := pa.At.minus(pb.At)
-	distance := gap.length()
-	// Two at one place have no way from one to the other, and any will do.
-	axis := Point{X: 1}
-	if distance > 0 {
-		axis = Point{gap.X / distance, gap.Y / distance}
-	}
-	paired := other != nil
-	var theirs Footing
-	if paired {
-		theirs = *other
-	}
-	alike(distance, &mine, &theirs)
-	// A weapon is in the way of those its holder keeps off, and one who
-	// flees keeps nobody off.
-	if mine.Flees {
-		theirs.Reach = 0
-	}
-	if theirs.Flees {
-		mine.Reach = 0
-	}
-	ma, mb := seat(a, b, mine, 1, axis, distance), seat(b, a, theirs, -1, axis, distance)
-	step := act.ServerConfig().GetCombatRules().Step.Duration()
-	look := now.Add(step)
-	limits := []float64{mine.Distance, theirs.Distance, mine.edge(distance), theirs.edge(distance)}
-
+	s := p.pair(act, a, b, mine, other, rng)
+	limits := []float64{s.mine.Distance, s.theirs.Distance, s.mine.edge(s.distance), s.theirs.edge(s.distance)}
 	switch {
-	case !paired:
-		if going != (Point{}) && pb.Until.Before(look) {
-			look = pb.Until
-		}
-		ma.speed = ma.follow(act, distance, going.dot(axis), rng)
-		ma.stay(act, across(going, axis), rng)
-		limits = []float64{mine.Distance}
-		if mine.Flees {
-			limits = append(limits, mine.edge(distance))
-		}
-	case ma.placed(distance) && mb.placed(distance):
-	case mine.Distance == distance && theirs.Distance == distance:
-		ma.speed, mb.speed = ma.follow(act, distance, 0, rng), mb.follow(act, distance, 0, rng)
+	case !s.paired:
+		limits = s.trail()
+	case s.ma.placed(s.distance) && s.mb.placed(s.distance):
+	case s.mine.Distance == s.distance && s.theirs.Distance == s.distance:
+		s.ma.speed, s.mb.speed = s.ma.follow(act, s.distance, 0, rng), s.mb.follow(act, s.distance, 0, rng)
 	// By sign and not by product: one who flees from a reach without end
 	// wants a distance without end.
-	case cmp.Compare(mine.Distance, distance)*cmp.Compare(theirs.Distance, distance) <= 0 && (mine.pressed(distance) || theirs.pressed(distance)):
-		ma.round, mb.round = Point{}, Point{}
-		until, again := struggle(act, ma, mb, axis, distance, now, look, rng)
-		act.work(a, mine.Effort.Challenge.Skills, again.Sub(now), 0)
-		act.work(b, theirs.Effort.Challenge.Skills, again.Sub(now), 0)
-		pa.Velocity, pb.Velocity, pa.Until, pb.Until = ma.course(axis), mb.course(axis), until, until
-		pa.Left, _ = a.Slowed(act)
-		pb.Left, _ = b.Slowed(act)
-		pa.Contest, pb.Contest = again, again
-		p[a.Unsafe.ID], p[b.Unsafe.ID] = pa, pb
-		return again
+	case cmp.Compare(s.mine.Distance, s.distance)*cmp.Compare(s.theirs.Distance, s.distance) <= 0 && (s.mine.pressed(s.distance) || s.theirs.pressed(s.distance)):
+		return s.contend()
 	default:
-		placed := ma.placed(distance)
-		if !placed {
-			ma.speed = ma.velocity(act, distance, mine.Distance, rng)
-		}
-		mb.speed = mb.follow(act, distance, ma.course(axis).dot(axis), rng)
-		if placed {
-			ma.speed = ma.follow(act, distance, mb.course(axis).dot(axis), rng)
-		}
+		s.approach()
 	}
-	pa.Velocity = ma.course(axis)
-	if paired {
-		pb.Velocity = mb.course(axis)
-		going = pb.Velocity
+	return s.set(limits)
+}
+
+// pairing is the working out of how two on a plane move, see
+// Plane.Move: a for b, and b for a if they are paired.
+type pairing struct {
+	plane Plane
+	act   *Action
+	rng   *rand.Rand
+	a, b  *Object
+	// pa and pb are the places of the two as of now, and ma and mb how
+	// they are to move, with the footings mine and theirs.
+	pa, pb       Place
+	ma, mb       *mover
+	mine, theirs Footing
+	paired       bool
+	// going is how b goes: as they were going, and once a pair is set
+	// moving, as they were set.
+	going Point
+	// gap is the way from b to a, distance its length and axis its
+	// direction.
+	gap, axis Point
+	distance  float64
+	// look is when the movement is to be worked out again at the latest.
+	now, look time.Time
+}
+
+// pair is the pairing of two who can both be moved, as they are now.
+func (p Plane) pair(act *Action, a, b *Object, mine Footing, other *Footing, rng *rand.Rand) *pairing {
+	now := act.Now()
+	s := &pairing{plane: p, act: act, rng: rng, a: a, b: b, mine: mine, paired: other != nil, now: now}
+	s.pa, s.pb = p.settle(now, a.Unsafe.ID), p.settle(now, b.Unsafe.ID)
+	// One who is stopped on their way stands, see Place.Stopped.
+	s.going = s.pb.Velocity
+	if s.pb.Stopped {
+		s.going = Point{}
 	}
+	s.pa.Stopped = false
+	if s.paired {
+		s.pb.Stopped = false
+		s.theirs = *other
+	}
+	s.gap = s.pa.At.minus(s.pb.At)
+	s.distance = s.gap.length()
+	// Two at one place have no way from one to the other, and any will do.
+	s.axis = Point{X: 1}
+	if s.distance > 0 {
+		s.axis = Point{s.gap.X / s.distance, s.gap.Y / s.distance}
+	}
+	alike(s.distance, &s.mine, &s.theirs)
+	// A weapon is in the way of those its holder keeps off, and one who
+	// flees keeps nobody off.
+	if s.mine.Flees {
+		s.theirs.Reach = 0
+	}
+	if s.theirs.Flees {
+		s.mine.Reach = 0
+	}
+	s.ma, s.mb = seat(a, b, s.mine, 1, s.axis, s.distance), seat(b, a, s.theirs, -1, s.axis, s.distance)
+	s.look = now.Add(act.ServerConfig().GetCombatRules().Step.Duration())
+	return s
+}
+
+// trail sets how a goes when b does not move for them: b keeps moving
+// as they were, a follows them at their own speed, footwork is not
+// rolled, and Footing.Reach only says whether one who flees has turned,
+// see Footing.Turned. One who is where they want to be stays with the
+// other all the way, as far as they are quick enough. It returns the
+// distances at which the movement is to be looked at again.
+func (s *pairing) trail() []float64 {
+	if s.going != (Point{}) && s.pb.Until.Before(s.look) {
+		s.look = s.pb.Until
+	}
+	s.ma.speed = s.ma.follow(s.act, s.distance, s.going.dot(s.axis), s.rng)
+	s.ma.stay(s.act, across(s.going, s.axis), s.rng)
+	limits := []float64{s.mine.Distance}
+	if s.mine.Flees {
+		limits = append(limits, s.mine.edge(s.distance))
+	}
+	return limits
+}
+
+// contend has footwork decide between the two, sets them moving by it
+// and returns when it is to be worked out again.
+//
+// Both roll, and the winner goes towards the distance they want: not at
+// all on an even result, all the way on a far better one. Nobody wins
+// more than their stride so, see Footing.Stride, however far they want
+// to go: out of a reach is got a stride at a time. Moving closer inside
+// the reach of a weapon gets less far, by CombatRules.ClosingPace. The
+// loser gives ground against the winner until the distance is what the
+// winner won, or the time is up. That holds for CombatRules.Step, so
+// footwork between the two is rolled no more often than that, unless
+// the winner gets out of the reach of both before: when they are as far
+// as they won, footwork decides no longer, and that is the time to look
+// again. Nobody gets round the other meanwhile.
+func (s *pairing) contend() time.Time {
+	s.ma.round, s.mb.round = Point{}, Point{}
+	until, again := struggle(s.act, s.ma, s.mb, s.axis, s.distance, s.now, s.look, s.rng)
+	s.act.work(s.a, s.mine.Effort.Challenge.Skills, again.Sub(s.now), 0)
+	s.act.work(s.b, s.theirs.Effort.Challenge.Skills, again.Sub(s.now), 0)
+	s.pa.Velocity, s.pb.Velocity, s.pa.Until, s.pb.Until = s.ma.course(s.axis), s.mb.course(s.axis), until, until
+	s.pa.Left, _ = s.a.Slowed(s.act)
+	s.pb.Left, _ = s.b.Slowed(s.act)
+	s.pa.Contest, s.pb.Contest = again, again
+	s.plane[s.a.Unsafe.ID], s.plane[s.b.Unsafe.ID] = s.pa, s.pb
+	return again
+}
+
+// approach sets how two move for each other with nothing in anybody's
+// way: each at their speed, see Object.Speed, straight for the place
+// they want, at their distance from the other and Footing.Turn round
+// them. One who is where they want to be stays there as far as they
+// are quick enough, along the axis only.
+func (s *pairing) approach() {
+	placed := s.ma.placed(s.distance)
+	if !placed {
+		s.ma.speed = s.ma.velocity(s.act, s.distance, s.mine.Distance, s.rng)
+	}
+	s.mb.speed = s.mb.follow(s.act, s.distance, s.ma.course(s.axis).dot(s.axis), s.rng)
+	if placed {
+		s.ma.speed = s.ma.follow(s.act, s.distance, s.mb.course(s.axis).dot(s.axis), s.rng)
+	}
+}
+
+// set has the two move as was worked out with no footwork, and returns
+// when to look again: they move until the first of them is at one of
+// limits from the other, which is when one gets what they want or comes
+// to the edge of a reach, and no longer than CombatRules.Step.
+func (s *pairing) set(limits []float64) time.Time {
+	s.pa.Velocity = s.ma.course(s.axis)
+	if s.paired {
+		s.pb.Velocity = s.mb.course(s.axis)
+		s.going = s.pb.Velocity
+	}
+	look := s.look
 	for _, limit := range limits {
-		look = crossing(look, now, gap, pa.Velocity.minus(going), limit)
+		look = crossing(look, s.now, s.gap, s.pa.Velocity.minus(s.going), limit)
 	}
-	if pa.Velocity == (Point{}) && going == (Point{}) {
+	if s.pa.Velocity == (Point{}) && s.going == (Point{}) {
 		look = time.Time{}
 	}
-	pa.Until = look
-	pa.Left, _ = a.Slowed(act)
-	if pa.Velocity != (Point{}) {
-		act.work(a, mine.Effort.Challenge.Skills, look.Sub(now), 0)
+	s.pa.Until = look
+	s.pa.Left, _ = s.a.Slowed(s.act)
+	if s.pa.Velocity != (Point{}) {
+		s.act.work(s.a, s.mine.Effort.Challenge.Skills, look.Sub(s.now), 0)
 	}
-	if paired {
-		pb.Until = look
-		pb.Left, _ = b.Slowed(act)
-		if pb.Velocity != (Point{}) {
-			act.work(b, theirs.Effort.Challenge.Skills, look.Sub(now), 0)
+	if s.paired {
+		s.pb.Until = look
+		s.pb.Left, _ = s.b.Slowed(s.act)
+		if s.pb.Velocity != (Point{}) {
+			s.act.work(s.b, s.theirs.Effort.Challenge.Skills, look.Sub(s.now), 0)
 		}
 	}
-	p[a.Unsafe.ID], p[b.Unsafe.ID] = pa, pb
+	s.plane[s.a.Unsafe.ID], s.plane[s.b.Unsafe.ID] = s.pa, s.pb
 	return look
 }
 

@@ -782,9 +782,9 @@ who holds.
   its holder has passed out, turned to run, died or left. It lets go
   of one who has died or left the fight, at that moment: nothing is
   written to them afterwards. It also lets go for a hand whose hold
-  no longer reaches: nobody walks off with a grip on somebody who
-  stays. This is done when the fight is worked out, so at the first
-  event after the two are out of reach. What was thrown is in no hand
+  no longer reaches, whatever the hand does now: nobody walks off with
+  a grip on somebody who stays. The fight is looked at as the two get that far apart. What
+  was thrown is in no hand
   and holds however far off its thrower is.
 - The hold of a bare hand is stored under the hand, and that of an
   item under the item. It is not ended by a blow with what the hand
@@ -1281,7 +1281,9 @@ things:
   have it go on. That is one entry in an event queue. Whatever leaves
   the fight to be settled can make the time earlier: the caller then
   settles it, asks again and drops the entry they had. The answer can
-  be never, when nobody moves and no blow is under way.
+  be never, when no blow is under way and the fight has none of the
+  other reasons to be looked at, which are listed under
+  [Attacks in the queue](#attacks-in-the-queue).
 
 A fight is not safe to use from two places at once. Asking for the
 time reads the fighters and what they hold and wear. Settling and
@@ -1300,8 +1302,10 @@ settled does nothing.
 
 Going on has the next thing happen: bodies are brought up to date,
 and the blow that is due lands. It does nothing in a fight that is
-not settled. Bleeding is only looked at here: the fight does not yet
-[say when somebody will bleed to death](combat-issues.md#11-server-wiring).
+not settled. Bleeding is only looked at here, so the fight asks for
+attention at the time somebody's wounds will have killed them. Nobody
+passes out from bleeding: wounds drain the body's health, and one is
+out when a vital part is of no use, which only a blow makes it.
 
 Both return what happened as plain records that name fighters by ID:
 a blow that landed or fell short with all that came of it, a death by
@@ -1320,7 +1324,10 @@ aiming at somebody, or somebody at them. Where is for the caller: they
 put the fighter there before, or give the fight a function that does
 so when the time comes. Otherwise, and when that function places
 nobody, it is the starting distance of the [combat rules](#distance)
-from the one they are to fight.
+from the one they are to fight. Fighters are placed in the order they
+joined: first each toward the one their leading attack is aimed at,
+then those that somebody leads at, and last those whom only a second
+weapon is aimed at.
 
 A caller can also ask the fight who a fighter moves for, who holds one
 who flees, what blows somebody has under way, how far apart two are,
@@ -1447,7 +1454,12 @@ the blow. The other kind of event is a look at somebody's movement:
 when its time is up, when a target comes into reach of a free weapon,
 when the time one who flees [keeps a pursuer](#fleeing) is up, when a
 pursuer comes near enough to hold anew one who was [clear](#fleeing),
-and when somebody's [speed changes](#distance) at a time known ahead. After any event, every blow that can
+when the target of one who backs away to shoot comes to the
+[best distance](#distance) of their attack, when somebody's [speed changes](#distance) at a time known ahead,
+when one who cannot move or has passed out will have healed enough to,
+when a hand's [hold](#holds) no longer reaches, and when somebody's
+[wounds](#bleeding) will have killed them. These are all the reasons
+there are. After any event, every blow that can
 begin is begun and queued. Movement is worked out again only for the
 reasons given under [Distance](#distance).
 
@@ -1758,7 +1770,7 @@ line on what its simulation showed and what changed because of it, under
 | 59 | A hand that grabs: whoever runs the fight names the attack a part makes, a hand that holds can hold on or let go, and a hold that takes firmly hurts. The built-in hold holds in place from half strength | Is a grab worth a hand? Does it keep one who flees? Does any fight without one change? | accepted |
 | 60 | One who is held strikes worse, and defends worse against everybody but the holder. The built-in grab hurts sooner and more | Is an equal wrestler a match for a boxer? Do two hands hold better than one? Does any fight without a hold change? | accepted |
 | 61 | Hurt legs take a share of the speed, as a hold does, and a body type says how many carrying parts it needs to move | Does a wound to a leg slow a fighter when it happens? Do fights between the unhurt stay as they were? | accepted |
-| 62 | Holds tuned to the [targets](combat-targets.md): one who is held is easier to hit for the holder too, holding exposes the holder to everybody else, a hold ends beyond its reach, and what a defender loses is one rule that never takes more than the skill gives | Do a wrestler and a boxer come out where the research says? Is holding among enemies a risk? Does any fight without a hold change? | built |
+| 62 | Holds tuned to the [targets](combat-targets.md): one who is held is easier to hit for the holder too, holding exposes the holder to everybody else, a hold ends beyond its reach, and what a defender loses is one rule that never takes more than the skill gives | Do a wrestler and a boxer come out where the research says? Is holding among enemies a risk? Does any fight without a hold change? | accepted |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -1791,7 +1803,8 @@ line on what its simulation showed and what changed because of it, under
   brings fighters onto it and takes them off, decides who contests a
   distance and which way each wants to get round an opponent or run
   from several, has each fighter's movement worked out when it is
-  time, and begins and lands the blows.
+  time, and begins and lands the blows. The movement is in
+  `structs/fight_move.go` and the blows in `structs/fight_blow.go`.
 - Body types name the skills for footwork, and the stride. The fight
   says when one who flees is clear of everyone who aims at them. It
   also tells each working out of movement how far the other's weapon

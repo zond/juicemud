@@ -647,20 +647,6 @@ at each event. Either a server does the same, or the engine settles a
 body whenever it reads it, which needs write access for what is now a
 read.
 
-**Bleeding to death is not an event.** The engine cannot say when a
-body will bleed out or pass out from its wounds, so the fight only
-finds out when something else happens, see `Fight.Next`. With nobody
-moving and no blow under way the fight says it never needs attention
-again, and one at no health is never reported dead. In the simulator
-two who cannot move and cannot reach each other end with no result,
-though one may be bleeding to death. Passing out is reported only for
-a blow. The fix is the rule for all such things: health is a smooth
-function of time, so the time it reaches nothing, or a vital part
-does, is worked out ahead, given by `Fight.Next`, and checked again
-when it comes. It belongs with stage 2 of the fight, see
-[How the fight is run](#14-how-the-fight-is-run), or the server
-wiring at the latest.
-
 **A12. Set values and filled-in values share one struct (review).** An
 attack holds what a wizard writes next to what the kit overwrites for the
 fighter, and the comments that say which is which are incomplete. A stance
@@ -913,14 +899,32 @@ is settled, and not in between. When the caller does say so, a
 fighter with a healing leg is worked out anew once, since what healed
 cannot be told from what was changed.
 
-**A body that needs several legs is not waited for.** The fight knows
-when a useless part has some use again by healing, and looks then: so
-one who passed out comes to, and a person gets up. A body type that
-needs more than none of its carrying parts to move (a horse) moves
-again when the use of its legs adds up to enough, with no part coming
-back from nothing at that moment. That time is not worked out. Such a
-body is set moving the next time the fight is settled for another
+**A body that needs several legs is not waited for.** The rule is
+that what changes smoothly with time is read when it is needed, and
+the moment it crosses a limit is worked out ahead and checked when it
+comes. The fight does so for a blow that lands, a target that comes
+into reach, a hold that no longer reaches, an effect that slows
+running out, wounds that kill, and one who cannot move getting the use
+of a part back: so one who passed out comes to, and a person gets up.
+One limit is left out. A body type that needs more than none of its
+carrying parts to move (a horse) moves again when the use of its legs
+adds up to enough, with no part coming back from nothing at that
+moment. The use of a part is the least of its own and of what it
+hangs on, so that time is not one sum, and it is not worked out. Such
+a body is set moving the next time the fight is settled for another
 reason.
+
+**Healing of less than the stored number can show is lost.** The
+damage of a part and the health of a body are stored in 32 bits. A
+body that is settled twice with very little time between heals by less
+than the last digit of the number, and that is rounded away, while the
+time counts as healed. A part with 30 damage that heals 0.0005 a second
+loses what it heals in any look a millisecond or less after the one
+before. In a fight, looks are far enough apart that this is well below
+noise, and the time one who is out comes to is aimed two digits past
+the limit so that it cannot stall. But how much a body heals does go,
+a little, by how often it is looked at. Storing the numbers in 64
+bits would end it, and is a change to the stored format.
 
 **What footwork decided stands against a change of mind, and it cost
 the runner among three.** A struggle is not worked out anew before its
@@ -949,40 +953,22 @@ could redo only that. A queue of its own for blows and looks was
 considered and dropped: the next time is read from what the fight
 remembers, which cannot go stale, and a fight is a handful of fighters.
 
-**Three things that happen at a known time are not worked out ahead.**
-The rule is that what changes smoothly with time is read when it is
-needed, and the moment it crosses a limit is worked out ahead and
-checked when it comes. The fight does so for a blow that lands, a
-target that comes into reach, an effect that slows running out, and
-one who cannot move getting the use of a part back. It does not for:
-
-- bleeding to death and passing out from wounds, see
-  [Server wiring](#11-server-wiring);
-- a hand whose hold no longer reaches, which lets go at the first
-  event after the two are that far apart, and not as they get there;
-- a body that needs several legs, below.
-
 **The order movement is worked out in is two loops with flags.**
 Pairs first, then each after the one they move for, with a second pass
 for those in a ring. It works and is hard to follow.
 
-**A fighter comes onto the plane when they are first measured.**
-Asking the fight how far apart two are no longer moves anybody. Inside
-the fight it still does: a fighter who is not on the plane comes onto
-it the first time the fight measures the distance to them, in the
-middle of working something else out. Coming onto the plane should be
-a step of its own when the fight is settled. Where they come in is
-asked of a function the caller gives, `Fight.Enter`, because it goes
-by whom they are to fight and who is there already, which is known
-only then. A record that says who is about to come in, returned from
-settling like one who got clear, would do the same with plain data.
+**Where a newcomer stands is asked of a function.** A fighter comes
+onto the plane when the fight is settled with them aiming at somebody,
+or somebody at them. Where they come in is asked of a function the
+caller gives, `Fight.Enter`, because it goes by whom they are to fight
+and who is there already, which is known only then. It is the one
+thing in a fight that is not plain data. A record that says who is
+about to come in, returned from settling like one who got clear, would
+do the same with plain data.
 
 **Holds are found by text (step 62).** The ID of a hold is built from
 its type, holder and hand or item in three places, and the fight reads
 which it is from what the hand holds at the time it lets go.
-
-**`Plane.Move` and `Attack.Resolve` are too long.** Each does several
-things that could be named and tested apart.
 
 **Distances are compared exactly.** Two distances a rounding error
 apart are told apart in some places and taken for the same in others,
@@ -1004,12 +990,6 @@ the instant the server stopped does not lend its action to the next
 blow with that weapon. And a hand that holds somebody who is out of
 its reach lets go one event late, because letting go reads the attacks
 that were worked out the time before.
-
-**`fight.go` is one long file, and making ready one long function.**
-The file holds the types and calls, the movement and the blows. It
-should be split by those three subjects, as a move of code and nothing
-else. `ready`, which works out what a fighter attacks with and whom,
-does several things in a row and should be split with it.
 
 **One who leaves without their object keeps their item holds.** A
 fighter whose object is gone can be taken out of the fight, but a hold

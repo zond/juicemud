@@ -74,7 +74,7 @@ func TestTheFootingOfOneWhoFightsHasTheStrideOfTheirBody(t *testing.T) {
 	settled(t, ctx, fight, cast, fightRng())
 	p := fight.pass(cast)
 	x, y := p.by["a"], p.by["b"]
-	footing, _ := x.footing(ctx, y, p.distance(ctx, x, y))
+	footing, _ := x.footing(ctx, y, p.Plane.Distance(ctx, "a", "b"))
 	if reach := y.reach(ctx); reach <= 0 || footing.Stride != 5 || footing.Reach != reach || footing.Distance != x.Attacks[x.Lead].Distance {
 		t.Errorf("one who fights has the footing %+v, want the body's stride of 5, the opponent's reach of %v and the best distance of their attack", footing, reach)
 	}

@@ -1,7 +1,6 @@
 package structs
 
 import (
-	"cmp"
 	"maps"
 	"math"
 	"math/rand/v2"
@@ -187,17 +186,19 @@ type Struck struct {
 	Result   AttackResult
 }
 
-// Died is a fighter who died, of a blow or, if Bled, of their wounds.
-// The Fight has taken them out. Helpless is whether one who died of a
+// Died is a fighter who died, of a blow or, if Bled, of their wounds:
+// the Fight has itself looked at when their wounds have killed them,
+// see Next. The Fight has taken them out. Helpless is whether one who died of a
 // blow had passed out before it.
 type Died struct {
 	Fighter        string
 	Bled, Helpless bool
 }
 
-// PassedOut is a fighter who passed out from a blow. One who passes out
-// from their wounds between two blows is not reported: what they attack
-// with is only worked out anew when the fight is next settled.
+// PassedOut is a fighter who passed out from a blow. Nothing else puts a
+// fighter out: wounds drain the health of the body, which kills, and
+// one is out for a vital part that is of no use, which only a blow
+// makes it.
 type PassedOut struct {
 	Fighter string
 }
@@ -448,13 +449,15 @@ func (p *pass) leave(ctx Context, x *combatant) {
 // settled, see Settle, and else when Advance is due, which is when the
 // next blow lands or somebody's movement must be looked at.
 //
-// No time means the Fight has nothing to do: nobody moves and no blow
-// is under way. Next is asked again after Join, Leave or Changed.
+// No time means nothing in the Fight happens by itself: no blow is
+// under way, and it has none of the other reasons to be looked at,
+// which pass.horizon lists. Next is asked again after Join, Leave or
+// Changed.
+//
 // Bodies go on all the same: wounds bleed and heal by the clock, and
-// the Fight brings bodies up to date only in Advance. So one who bleeds
-// to death or passes out from their wounds while nothing else happens
-// is not reported, and whoever runs the fight looks after them, see
-// Object.SettleBody.
+// the Fight brings bodies up to date only in Advance. So it asks for
+// attention when somebody's wounds will have killed them, see Died, and
+// when one who is out will have come to.
 //
 // Caller must hold read access to every fighter, and to what they hold
 // and wear.
@@ -530,12 +533,6 @@ func (f *Fight) Advance(ctx Context, fighters map[string]*Fighter, rng *rand.Ran
 	return events
 }
 
-// due is a blow about to land.
-type due struct {
-	fighter *combatant
-	part    string
-}
-
 // Blows are the blows a fighter has begun and that have not landed, by
 // the part that attacks: none for one who is not in the fight. A blow
 // that is given up when the fight is next settled is still among them.
@@ -544,87 +541,6 @@ func (f *Fight) Blows(id string) map[string]Swing {
 		return maps.Clone(remembered.Blows)
 	}
 	return nil
-}
-
-// landing returns the blows that land first, one of each fighter at
-// the most, and when.
-func (p *pass) landing() (tied []due, at time.Time) {
-	for _, x := range p.fighters {
-		part, lands, found := x.nextBlow()
-		switch {
-		case !found:
-		case len(tied) == 0 || lands.Before(at):
-			tied, at = []due{{x, part}}, lands
-		case lands.Equal(at):
-			tied = append(tied, due{x, part})
-		}
-	}
-	return tied, at
-}
-
-// nextBlow returns the part and landing time of the fighter's earliest
-// blow.
-func (x *combatant) nextBlow() (part string, at time.Time, found bool) {
-	for _, candidate := range slices.Sorted(maps.Keys(x.Blows)) {
-		if !found || x.Blows[candidate].Lands.Before(at) {
-			part, at, found = candidate, x.Blows[candidate].Lands, true
-		}
-	}
-	return part, at, found
-}
-
-// bleed brings every body up to date, and takes out and returns those
-// who bled to death.
-func (p *pass) bleed(ctx Context) []FightEvent {
-	for _, x := range p.fighters {
-		x.Object.SettleBody(ctx)
-	}
-	return p.bury(ctx, true)
-}
-
-// bury takes out and returns those who are dead, as having bled to
-// death or not.
-func (p *pass) bury(ctx Context, bled bool) []FightEvent {
-	var events []FightEvent
-	for _, x := range slices.Clone(p.fighters) {
-		if x.Object.Dead() {
-			p.leave(ctx, x)
-			events = append(events, Died{Fighter: x.id, Bled: bled})
-		}
-	}
-	return events
-}
-
-// walked adds how far everybody has moved since they were last seen to
-// the metres they have moved since their last attack. Nobody turns
-// between two events, so what lies between two places is the way gone.
-func (p *pass) walked(ctx Context) {
-	for _, x := range p.fighters {
-		if _, found := p.Plane[x.id]; found {
-			at := p.Plane.At(ctx, x.id)
-			x.Moved, x.At = x.Moved+math.Hypot(at.X-x.At.X, at.Y-x.At.Y), at
-		}
-	}
-}
-
-// enter brings a fighter who is not on the plane onto it, to fight
-// toward.
-func (p *pass) enter(ctx Context, who, toward *combatant) {
-	if _, found := p.Plane[who.id]; found {
-		return
-	}
-	if p.Enter != nil {
-		p.Enter(ctx, who.id, toward.id)
-	}
-	if _, found := p.Plane[who.id]; !found {
-		if _, found := p.Plane[toward.id]; !found {
-			p.Plane[toward.id] = Place{}
-		}
-		at := p.Plane.At(ctx, toward.id)
-		at.X += ctx.ServerConfig().GetCombatRules().Start
-		p.Plane[who.id] = Place{At: at}
-	}
-	who.At = p.Plane.At(ctx, who.id)
 }
 
 // Distance is how far apart two fighters are. It is without end to one
@@ -638,177 +554,6 @@ func (f *Fight) Distance(ctx Context, x, y string) float64 {
 		}
 	}
 	return f.Plane.Distance(ctx, x, y)
-}
-
-// distance is how far apart two of the fight are. One who is not yet on
-// the plane comes onto it.
-func (p *pass) distance(ctx Context, x, y *combatant) float64 {
-	p.enter(ctx, x, y)
-	p.enter(ctx, y, x)
-	return p.Plane.Distance(ctx, x.id, y.id)
-}
-
-// letGo ends the hold a part has on its target, see Gear.LetGo.
-func (p *pass) letGo(ctx Context, x *combatant, part string) {
-	old := p.by[x.Targets[part]]
-	if old == nil {
-		return
-	}
-	gear := Gear{Item: x.Held[part]}
-	if gear.Item == nil {
-		gear.Part = part
-	}
-	holder, held := x.Object.going(ctx), old.Object.going(ctx)
-	gear.LetGo(x.Object, old.Object)
-	p.paced(ctx, x, holder)
-	p.paced(ctx, old, held)
-}
-
-// reach is how far the fighter's leading attack reaches, 0 without one.
-func (x *combatant) reach(ctx Context) float64 {
-	if attack, armed := x.Attacks[x.Lead]; armed {
-		return attack.Reach(ctx)
-	}
-	return 0
-}
-
-// contests is the one opponent the fighter contests distance with: the
-// target of their leading attack.
-func (p *pass) contests(x *combatant) *combatant {
-	return p.by[x.Targets[x.Lead]]
-}
-
-// holds is how far the fighter's attacks aimed at one who flees are in
-// their way, 0 if none is.
-func (x *combatant) holds(ctx Context, fleer *combatant) float64 {
-	furthest := 0.0
-	for part, attack := range x.Attacks {
-		if x.Targets[part] == fleer.id {
-			furthest = max(furthest, attack.Reach(ctx))
-		}
-	}
-	return furthest
-}
-
-// faces is how far the weapon of an opponent is in the fighter's way:
-// their leading attack, or for one who flees whatever is aimed at them.
-func (x *combatant) faces(ctx Context, opponent *combatant) float64 {
-	if x.Fleeing {
-		return opponent.holds(ctx, x)
-	}
-	return opponent.reach(ctx)
-}
-
-// footing is what the fighter wants of the distance to an opponent now
-// at distance: the best distance of their leading attack, or to get
-// further away if they flee. moves is whether they move for the
-// opponent at all.
-func (x *combatant) footing(ctx Context, opponent *combatant, distance float64) (footing Footing, moves bool) {
-	footing.Reach = x.faces(ctx, opponent)
-	if x.Fleeing {
-		footing, moves = x.Object.Retreating(ctx, distance, footing.Reach, x.Margin), true
-	} else if attack, found := x.Attacks[x.Lead]; found {
-		reach := footing.Reach
-		footing = x.Object.Footing(ctx, attack.Distance)
-		footing.Reach = reach
-		// One whose attack is spoilt by moving stands still while the
-		// target is in reach, and so lets the opponent pick the distance.
-		// One who kites stands only until the target is nearer than the
-		// attack's best distance, and then backs away.
-		moves = attack.MovePenalty <= 0 || !attack.Reaches(ctx, distance) || x.Kites && distance < Within(attack.Distance, distance)
-	}
-	footing.Effort = x.Defences.Effort
-	return footing, moves
-}
-
-// ready works out what the fighter attacks with right now, and whom. A
-// part that no longer attacks, or has turned to somebody else, lets go
-// of whom it held: its fighter has passed out or turned to run, or it
-// is lost. A blow with a part that no longer attacks, attacks somebody
-// else or attacks with something else is given up.
-func (p *pass) ready(ctx Context, x *combatant) {
-	x.Fleeing = x.flees(ctx)
-	aims := map[string]string{}
-	for part, target := range x.Aims {
-		if p.by[target] != nil {
-			aims[part] = target
-		}
-	}
-	x.Attacks = map[string]Attack{}
-	if !x.Object.Unconscious(ctx) {
-		attacks, defences := x.Object.Kit(ctx, x.Held, x.Worn, aims, x.Uses)
-		x.Defences = defences
-		if !x.Fleeing {
-			x.Attacks = attacks
-		}
-	}
-	for part, old := range x.Targets {
-		if _, attacks := x.Attacks[part]; !attacks || aims[part] != old {
-			p.letGo(ctx, x, part)
-		}
-		// A new target costs the attack its tempo.
-		if aims[part] != old {
-			delete(x.Blows, part)
-		}
-	}
-	x.Targets = map[string]string{}
-	for part := range x.Attacks {
-		x.Targets[part] = aims[part]
-	}
-	x.Lead, _ = x.Object.MainAttack(ctx, x.Attacks)
-	maps.DeleteFunc(x.Blows, func(part string, begun Swing) bool {
-		attack, found := x.Attacks[part]
-		return !found || !begun.Of(attack)
-	})
-}
-
-// flees is whether the fighter is getting out of the fight now. One who
-// cannot move cannot flee, and fights on where they are until they can
-// again.
-func (x *combatant) flees(ctx Context) bool {
-	return x.Flees && x.Object.Mobile(ctx)
-}
-
-// readied makes everybody ready, and again each whom that has changed
-// things for: a hand that lets go frees the one it held to flee,
-// whoever joined first, and one who flees lets go in turn. Letting go
-// takes nobody's freedom to move, so it comes to an end.
-func (p *pass) readied(ctx Context) {
-	for first := true; ; first = false {
-		again := false
-		for _, x := range p.fighters {
-			if first || x.flees(ctx) != x.Fleeing {
-				p.ready(ctx, x)
-				again = true
-			}
-		}
-		if !again {
-			break
-		}
-	}
-	for _, x := range p.fighters {
-		if target := p.contests(x); target != nil {
-			p.enter(ctx, x, target)
-		}
-	}
-}
-
-// pursuers are those who aim at a fighter, the nearest first: that is
-// the one they run from if they flee.
-func (p *pass) pursuers(ctx Context, x *combatant) []*combatant {
-	var pursuers []*combatant
-	for _, enemy := range p.fighters {
-		for part := range enemy.Attacks {
-			if enemy.Targets[part] == x.id {
-				pursuers = append(pursuers, enemy)
-				break
-			}
-		}
-	}
-	slices.SortStableFunc(pursuers, func(a, b *combatant) int {
-		return cmp.Compare(Within(p.distance(ctx, x, a), p.distance(ctx, x, b)), p.distance(ctx, x, b))
-	})
-	return pursuers
 }
 
 // Holding lists the IDs of those who aim at a fighter who flees and
@@ -835,13 +580,6 @@ func named(fighters []*combatant) []string {
 	return result
 }
 
-// holding is Holding for one who is in the fight.
-func (p *pass) holding(ctx Context, x *combatant) []*combatant {
-	return slices.DeleteFunc(p.pursuers(ctx, x), func(enemy *combatant) bool {
-		return Clear(p.distance(ctx, x, enemy), enemy.holds(ctx, x), x.Margin)
-	})
-}
-
 // Partner is the ID of the one opponent a fighter moves for, and faces:
 // the target of their leading attack, or for one who flees the nearest
 // of those Holding them. It is empty for one who moves for nobody, or
@@ -864,45 +602,6 @@ func (f *Fight) Partner(ctx Context, fighters map[string]*Fighter, id string) st
 	return ""
 }
 
-// partner is Partner for one who is in the fight.
-func (p *pass) partner(ctx Context, x *combatant) *combatant {
-	// While footwork decides, it is the one they struggle with, whatever
-	// they want next.
-	if p.Plane.Contested(ctx, x.id) {
-		return p.by[x.Wish.Partner]
-	}
-	if !x.Fleeing {
-		return p.contests(x)
-	}
-	pursuers := p.holding(ctx, x)
-	if kept := p.by[x.Wish.Partner]; ctx.Now().Before(x.Keep) && x.Wish.Fleeing && slices.Contains(pursuers, kept) {
-		return kept
-	}
-	if len(pursuers) > 0 {
-		return pursuers[0]
-	}
-	return nil
-}
-
-// loosen has every hand let go of one it holds who is further off than
-// its hold reaches, see Gear.LetGo: nobody walks off with a grip on
-// somebody who stays. What was thrown is in no hand. It is done when
-// the fight is settled, so a hold ends at the first event after the
-// two are out of reach and not as they get there.
-func (p *pass) loosen(ctx Context) {
-	for _, x := range p.fighters {
-		for part, attack := range x.Attacks {
-			target := p.by[x.Targets[part]]
-			if attack.Hold.Effect == "" || attack.Missile || attack.Thrown || target == nil {
-				continue
-			}
-			if !attack.Reaches(ctx, p.distance(ctx, x, target)) {
-				p.letGo(ctx, x, part)
-			}
-		}
-	}
-}
-
 // plan is Fight.Settle for a fight that is not settled.
 func (p *pass) plan(ctx Context, rng *rand.Rand) []FightEvent {
 	if dead := p.bury(ctx, false); len(dead) > 0 {
@@ -911,6 +610,7 @@ func (p *pass) plan(ctx Context, rng *rand.Rand) []FightEvent {
 	p.thresholds(ctx)
 	p.loosen(ctx)
 	p.readied(ctx)
+	p.arrive(ctx)
 	for _, x := range p.fighters {
 		was := x.Clear
 		x.Clear = x.Fleeing && len(p.holding(ctx, x)) == 0
@@ -923,338 +623,6 @@ func (p *pass) plan(ctx Context, rng *rand.Rand) []FightEvent {
 	p.wakes(ctx)
 	p.settled = true
 	return nil
-}
-
-// steering is the working out of everybody's movement at one time.
-type steering struct {
-	wishes   map[*combatant]wish
-	partners map[*combatant]*combatant
-	footings map[*combatant]Footing
-	due      map[*combatant]bool
-}
-
-// mutual says a fighter and their partner move for each other.
-func (s steering) mutual(x *combatant) bool {
-	partner := s.partners[x]
-	return partner != nil && s.partners[partner] == x && s.wishes[x].Moves && s.wishes[partner].Moves
-}
-
-// wishes works out what everybody wants now, and marks those whose
-// movement must be worked out anew: whose time for it has come, who
-// want something else than when it was last worked out, or who move
-// for one of these.
-//
-// One whose movement footwork decided wants what they wanted then until
-// its time is up, see Plane.Contested: only then is it worked out anew,
-// and that is the one place footwork can be rolled again between the
-// two. So footwork is rolled when two who move for each other want the
-// distance changed different ways, one of them is pressed, and no
-// struggle between them stands, see Plane.Move. Everything else that is
-// worked out anew rolls a pace at the most.
-func (p *pass) wishes(ctx Context) steering {
-	s := steering{map[*combatant]wish{}, map[*combatant]*combatant{}, map[*combatant]Footing{}, map[*combatant]bool{}}
-	for _, x := range p.fighters {
-		partner := p.partner(ctx, x)
-		if p.Plane.Contested(ctx, x.id) {
-			s.wishes[x], s.partners[x] = x.Wish, partner
-			continue
-		}
-		w := wish{Fleeing: x.Fleeing}
-		if partner != nil {
-			w.Partner = partner.id
-			footing, moves := x.footing(ctx, partner, p.distance(ctx, x, partner))
-			// Not the reach of the footing: that is the distance itself
-			// when the two are a hair from the edge, see alike.
-			s.footings[x], w.Moves, w.Reach = footing, moves, x.faces(ctx, partner)
-			if !x.Fleeing {
-				w.Distance = x.Attacks[x.Lead].Distance
-			}
-		}
-		s.wishes[x], s.partners[x] = w, partner
-		s.due[x] = w != x.Wish || !x.Look.IsZero() && !ctx.Now().Before(x.Look)
-	}
-	for again := true; again; {
-		again = false
-		for _, x := range p.fighters {
-			if partner := s.partners[x]; !s.due[x] && partner != nil && s.due[partner] {
-				s.due[x], again = true, true
-			}
-		}
-	}
-	return s
-}
-
-// paced acts on the speed of a fighter who could go by the share was of
-// it before something happened to them, see Object.Slowed: a blow, or a
-// hold that was let go.
-func (p *pass) paced(ctx Context, x *combatant, was float64) {
-	if x.Object.going(ctx) != was {
-		p.pace(ctx, x)
-	}
-}
-
-// pace has a fighter whose speed has changed at once go on by the speed
-// they have now, see Plane.Slow, and has their movement and that of
-// those who move for them worked out anew when the fight is next
-// settled: but not of any of these whose movement footwork decided.
-// That stands, and nothing is rolled for it: one who is held fast in a
-// struggle is only stopped. One who has passed out struggles no more,
-// and the one they struggled with is worked out anew too.
-//
-// One who stands and can move as before has nothing to be worked out:
-// they are where they want to be, or cannot get there for something
-// else.
-func (p *pass) pace(ctx Context, x *combatant) {
-	could := x.Mobile
-	x.Mobile = x.Object.Mobile(ctx)
-	place, found := p.Plane[x.id]
-	if !found || !place.underWay(ctx.Now()) && x.Mobile == could {
-		return
-	}
-	if x.Object.Unconscious(ctx) {
-		p.part(x.id, ctx.Now())
-	}
-	p.Plane.Slow(ctx, x.Object)
-	for _, y := range p.fighters {
-		if (y == x || y.Wish.Partner == x.id) && !p.Plane.Contested(ctx, y.id) {
-			y.Look = ctx.Now()
-		}
-	}
-}
-
-// thresholds acts on the speed of those for whom it has changed at once
-// without the Fight doing it. One who can move and could not, or cannot
-// and could, is acted on whenever the fight is settled. One who is on
-// their way by another share of their speed than they have is acted on
-// when there is a reason to look: an effect that slowed them was to
-// run out now, or the caller said that something has changed. Speed
-// that changes by degrees with time, as a leg heals, is no reason: it
-// is read when a movement is worked out for another.
-func (p *pass) thresholds(ctx Context) {
-	for _, x := range p.fighters {
-		place := p.Plane[x.id]
-		look := p.told || !x.Slows.IsZero() && !ctx.Now().Before(x.Slows)
-		other := look && place.velocity(ctx.Now()) != (Point{}) && place.Left > 0 && place.Left != x.Object.going(ctx)
-		if other || x.Object.Mobile(ctx) != x.Mobile {
-			p.pace(ctx, x)
-		}
-	}
-	p.told = false
-}
-
-// wakes notes when the speed of each fighter next changes at once with
-// nothing else happening, for the fight to be looked at then, see
-// horizon and thresholds. It is done last when the fight is settled:
-// settling lets go of holds.
-func (p *pass) wakes(ctx Context) {
-	for _, x := range p.fighters {
-		_, x.Slows = x.Object.Slowed(ctx)
-		x.Stirs = time.Time{}
-		if !x.Object.Mobile(ctx) {
-			x.Stirs = x.Object.stirs(ctx)
-		}
-	}
-}
-
-// steer works out anew the movement of everybody for whom it must be,
-// see wishes. Two who move for each other are worked out together.
-func (p *pass) steer(ctx Context, rng *rand.Rand) {
-	s := p.wishes(ctx)
-	// Pairs first, and then each after the one they move for, so that
-	// everybody finds their partner moving as they will. Those who move
-	// for each other in a ring have no such order, and are taken as
-	// they come. One who stands waits for nobody.
-	for _, paired := range []bool{true, false} {
-		for waited := false; ; {
-			progress, waiting := false, false
-			for _, x := range p.fighters {
-				if !s.due[x] || s.mutual(x) != paired {
-					continue
-				}
-				if !paired && !waited && s.wishes[x].Moves && s.due[s.partners[x]] {
-					waiting = true
-					continue
-				}
-				progress = true
-				p.move(ctx, x, s, paired, rng)
-			}
-			if !waiting {
-				break
-			}
-			waited = !progress
-		}
-	}
-}
-
-// move works out anew the movement of one fighter, and of their partner
-// with them if the two are a pair.
-func (p *pass) move(ctx Context, x *combatant, s steering, paired bool, rng *rand.Rand) {
-	w, partner := s.wishes[x], s.partners[x]
-	moved := []*combatant{x}
-	var theirs *Footing
-	if paired {
-		footing := s.footings[partner]
-		moved, theirs = append(moved, partner), &footing
-	}
-	for _, m := range moved {
-		// What footwork decided for two ends for both at once, see
-		// Fight.part. Were it to end for one, the other would be worked
-		// out here as wanting nothing.
-		if p.Plane.Contested(ctx, m.id) {
-			panic("structs: the movement of " + m.id + " is worked out anew while footwork decides it")
-		}
-		m.Turned = s.partners[m] != nil && s.footings[m].Turned(p.distance(ctx, m, s.partners[m]))
-	}
-	look := time.Time{}
-	if w.Moves {
-		mine := s.footings[x]
-		mine.Turn = p.turn(ctx, x, s.partners)
-		if paired {
-			theirs.Turn = p.turn(ctx, partner, s.partners)
-		}
-		look = p.Plane.Move(Act(ctx), x.Object, partner.Object, mine, theirs, rng)
-	} else {
-		p.Plane.Stand(ctx, x.id)
-	}
-	for _, m := range moved {
-		if s.wishes[m].Partner != m.Wish.Partner || s.wishes[m].Fleeing != m.Wish.Fleeing || !ctx.Now().Before(m.Keep) {
-			m.Keep = ctx.Now().Add(ctx.ServerConfig().GetCombatRules().Step.Duration())
-		}
-		s.due[m], m.Wish, m.Look = false, s.wishes[m], look
-	}
-}
-
-// turn is the Footing.Turn of a fighter who moves for a partner, with
-// partners saying whom everybody moves for. One who flees goes the way
-// that keeps them furthest from all who hold them. Any other spreads
-// out around the partner with the others who move for the same one and
-// do not flee, unless the partner has turned to run: there is no
-// getting round a runner, only after them. In front is the one the
-// partner moves for, whoever that is, or else the first of the others.
-// It is no part of the wish: who stands where changes all the time, and
-// the movement of everybody would be worked out anew at every event.
-func (p *pass) turn(ctx Context, x *combatant, partners map[*combatant]*combatant) float64 {
-	partner := partners[x]
-	ways := func(from *combatant, to []*combatant) []Point {
-		result := []Point{}
-		for _, other := range to {
-			result = append(result, p.Plane.Way(ctx, from.id, other.id))
-		}
-		return result
-	}
-	if x.Fleeing {
-		rest := slices.DeleteFunc(p.holding(ctx, x), func(holder *combatant) bool { return holder == partner })
-		return Escape(ways(x, []*combatant{partner})[0], ways(x, rest))
-	}
-	if partner.Turned {
-		return 0
-	}
-	var ring []*combatant
-	if faced := partners[partner]; faced != nil {
-		ring = append(ring, faced)
-	}
-	for _, mate := range p.fighters {
-		if !mate.Fleeing && partners[mate] == partner && !slices.Contains(ring, mate) {
-			ring = append(ring, mate)
-		}
-	}
-	own := slices.Index(ring, x)
-	around := ways(partner, ring)
-	return Flank(around[0], around[own], slices.Delete(slices.Clone(around), own, own+1))
-}
-
-// begin starts every blow whose weapon is free and whose target is in
-// reach.
-func (p *pass) begin(ctx Context, rng *rand.Rand) {
-	for _, x := range p.fighters {
-		for _, part := range slices.Sorted(maps.Keys(x.Attacks)) {
-			attack, target := x.Attacks[part], p.by[x.Targets[part]]
-			if _, busy := x.Blows[part]; busy || !attack.Reaches(ctx, p.distance(ctx, x, target)) {
-				continue
-			}
-			// A blow that begins later than the last one landed is an
-			// action of its own.
-			act := Act(ctx)
-			if last, found := x.landed[part]; found && last.at.Equal(ctx.Now()) {
-				act = last.act
-			}
-			// What was ready before the fight takes no time and no work.
-			var begun Blow
-			if !x.Drawn || !ctx.Now().Equal(p.began) || x.Drew[part] {
-				begun = attack.Begin(act, x.Object, target.id, rng)
-			}
-			x.Blows[part], x.Drew[part] = Swing{Blow: begun, Lands: ctx.Now().Add(begun.Took), With: itemID(attack.Weapon.Item)}, true
-		}
-		clear(x.landed)
-	}
-}
-
-// horizon is when movement next needs looking at: when somebody's time
-// for it comes, or when two who are moving come to a distance at which
-// something changes. No time means never.
-func (p *pass) horizon(ctx Context) time.Time {
-	var at time.Time
-	sooner := func(t time.Time) {
-		if at.IsZero() || t.Before(at) {
-			at = t
-		}
-	}
-	when := func(x *combatant, other string, distance float64) {
-		if t, found := p.Plane.When(ctx, x.id, other, distance); found {
-			sooner(t)
-		}
-	}
-	for _, x := range p.fighters {
-		if !x.Look.IsZero() {
-			sooner(x.Look)
-		}
-		// One who flees picks whom to run from anew when the time they
-		// keep a pursuer for is up.
-		if x.Fleeing && ctx.Now().Before(x.Keep) {
-			sooner(x.Keep)
-		}
-		for _, wake := range []time.Time{x.Slows, x.Stirs} {
-			if !wake.IsZero() {
-				sooner(wake)
-			}
-		}
-		// One who is clear and has stayed is held anew when a pursuer
-		// comes nearer than they had to get away to. At that distance
-		// itself they are still clear, see Clear, so it is the first
-		// distance that is not taken for it, see Within.
-		if x.Clear {
-			for _, pursuer := range p.pursuers(ctx, x) {
-				if holds := pursuer.holds(ctx, x); holds > 0 {
-					when(x, pursuer.id, holds+x.Margin-2*hair)
-				}
-			}
-		}
-		for part, attack := range x.Attacks {
-			// A free weapon begins a blow when its target comes into
-			// reach. One who stands to shoot does so from there, and one
-			// who kites backs away from their best distance.
-			if _, busy := x.Blows[part]; !busy || attack.MovePenalty > 0 {
-				when(x, x.Targets[part], attack.Range(ctx))
-			}
-			if x.Kites && attack.MovePenalty > 0 {
-				when(x, x.Targets[part], attack.Distance)
-			}
-		}
-	}
-	return at
-}
-
-// facing is the way a fighter faces: the way they go if they have
-// turned to run, and else towards the one they move for. It is no way
-// for one who moves for nobody.
-func (p *pass) facing(ctx Context, x *combatant) Point {
-	if x.Turned {
-		return p.Plane.Going(ctx, x.id)
-	}
-	if faced := p.partner(ctx, x); faced != nil {
-		return p.Plane.Way(ctx, x.id, faced.id)
-	}
-	return Point{}
 }
 
 // Strike lands the blow of one part of a fighter now, on the one it is
@@ -1274,57 +642,4 @@ func (f *Fight) Strike(ctx Context, fighters map[string]*Fighter, attacker, part
 		return nil
 	}
 	return p.strike(ctx, p.by[attacker], part, rng)
-}
-
-// strike is Strike for an attacker who is in the fight.
-func (p *pass) strike(ctx Context, attacker *combatant, part string, rng *rand.Rand) []FightEvent {
-	defender := p.by[attacker.Targets[part]]
-	attack, armed := attacker.Attacks[part]
-	if defender == nil || !armed {
-		return nil
-	}
-	p.settled = false
-	wasOut := defender.Object.Unconscious(ctx)
-	act := Act(ctx)
-	distance := p.distance(ctx, attacker, defender)
-	attack.Moved = attacker.Moved
-	// What a fighter parries with depends on which of their weapons is
-	// open at this moment, so it is worked out as the blow lands.
-	_, defender.Defences = defender.Object.Kit(ctx, defender.Held, defender.Worn, nil, nil)
-	defender.Defences.Side = Side(p.facing(ctx, defender), p.Plane.Way(ctx, defender.id, attacker.id))
-	// Up to date first, so that what healing has given back since is not
-	// taken for what the blow did.
-	attacker.Object.SettleBody(ctx)
-	defender.Object.SettleBody(ctx)
-	struck, took := attacker.Object.going(ctx), defender.Object.going(ctx)
-	result := attack.Resolve(act, attacker.Object, defender.Object, defender.Defences, attacker.Blows[part].Blow, distance, rng)
-	p.paced(ctx, attacker, struck)
-	p.paced(ctx, defender, took)
-	delete(attacker.Blows, part)
-	attacker.landed[part] = landing{act, ctx.Now()}
-	attacker.Moved = 0
-	events := []FightEvent{Struck{Attacker: attacker.id, Defender: defender.id, Part: part, Attack: attack, Distance: distance, Result: result}}
-	if result.Severed {
-		p.shed(ctx, defender, result.Part)
-	}
-	switch {
-	case defender.Object.Dead():
-		p.leave(ctx, defender)
-		events = append(events, Died{Fighter: defender.id, Helpless: wasOut})
-	case !wasOut && defender.Object.Unconscious(ctx):
-		events = append(events, PassedOut{Fighter: defender.id})
-	}
-	return events
-}
-
-// shed has a fighter let go of whom they held with a part that was cut
-// off, and with the parts below it, while what was in them is still
-// known.
-func (p *pass) shed(ctx Context, x *combatant, cut string) {
-	cfg, _ := x.Object.bodyConfig(ctx)
-	for part := range x.Targets {
-		if cfg.Under(part, cut) {
-			p.letGo(ctx, x, part)
-		}
-	}
 }
