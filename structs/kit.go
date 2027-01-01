@@ -75,21 +75,41 @@ func (o *Object) working(cfg BodyConfig, partID string) float64 {
 	return share
 }
 
-// lame is the share of their use that the parts carrying the body have
-// lost, from 0 to 1. A body with no such part has lost nothing: it never
-// had the use.
-func (o *Object) lame(cfg BodyConfig) float64 {
-	parts, lost := 0, 0.0
+// carried is the share of its moving about that the parts carrying the
+// body leave it, from 0 to 1: the use they give beyond what the body
+// needs to move at all, see BodyConfig.NeedsCarrying, as a share of that
+// use in a whole body. moves is whether a whole body of the type moves
+// at all: it has such parts, and more of them than it needs.
+func (o *Object) carried(cfg BodyConfig) (left float64, moves bool) {
+	var uses []float64
 	for partID, part := range cfg.Parts {
 		if part.Carries {
-			parts++
-			lost += 1 - o.working(cfg, partID)
+			uses = append(uses, o.working(cfg, partID))
 		}
 	}
-	if parts == 0 {
+	needs := max(0, cfg.NeedsCarrying)
+	if float64(len(uses)) <= needs {
+		return 0, false
+	}
+	// In sorted order: the last digit of a sum depends on the order, and
+	// a caller of Object.Slowed compares what it gets with what it got.
+	slices.Sort(uses)
+	use := 0.0
+	for _, share := range uses {
+		use += share
+	}
+	return max(0, (use-needs)/(float64(len(uses))-needs)), true
+}
+
+// lame is the share of its moving about that a body has lost with the
+// parts that carry it, from 0 to 1, see carried. A body that never
+// moved has lost nothing: it never had the use.
+func (o *Object) lame(cfg BodyConfig) float64 {
+	left, moves := o.carried(cfg)
+	if !moves {
 		return 0
 	}
-	return lost / float64(parts)
+	return 1 - left
 }
 
 // weaponSources lists what the fighter can fight with: each weapon held in

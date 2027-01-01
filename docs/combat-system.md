@@ -54,6 +54,8 @@ does not belong.
 the others is less likely to break something nobody wrote down.
 
 Open questions are listed in [combat-issues.md](combat-issues.md).
+What the numbers are tuned towards, and the research behind it, is in
+[combat-targets.md](combat-targets.md).
 
 Three rules follow from the goals and apply to every part of the design.
 
@@ -99,8 +101,9 @@ Three things recur below.
   about, and is not averaged with anything. Distance, a weapon in too few
   hands or on [hurt legs](#hurt-legs), damaged gear, a stance, the defence penalty, what a weapon
   takes off the defences against it, moving before a shot, what effort,
-  handicaps, aiming and protecting cost, the opening after a parry and
-  a blow coming from the side or behind are of this kind. The narrow kind is
+  handicaps, aiming and protecting cost, the opening after a parry, a
+  blow coming from the side or behind and being [held](#holds) are of
+  this kind. The narrow kind is
   used wherever a rule can say which actions it means: a hurt hand hampers
   the weapon it [holds](#holding), not swordsmanship.
 - **Quality.** Where a roll decides "how well", its score is squeezed into a
@@ -348,20 +351,34 @@ Working out a fighter's movement rolls how they move from now on:
 - A body with no footwork skills moves like any other, and rolls its
   footwork at level 0.
 
-A body moves on the parts that carry it. A person's feet do. One whose
-carrying parts are all disabled or gone cannot move, and neither can
-one who is unconscious, one [held](#holds) so fast that no speed is
-left, or a body type with no such part: a crate, a plant. One who cannot move stands where they are, rolls no footwork and
-cannot flee. Whoever fights them picks the distance. Until the last
-foot is lost, each lost foot only costs levels, see
-[hurt legs](#hurt-legs).
+A body moves on the parts that carry it. A person's feet do. One with
+no speed left cannot move: [hurt legs](#hurt-legs) and being
+[held](#holds) each take a share of it, and a body type with no such
+part, a crate or a plant, has none. Neither can one who is
+unconscious. One who cannot move stands where they are, rolls no
+footwork and cannot flee. Whoever fights them picks the distance.
 
 A fighter's movement is worked out again when its time is up, when what
 they want changes, when the reach of the weapon they are up against
-changes, when they can no longer move or can again, when a
-[hold](#holds) on them starts, changes or ends, and when the one they
-move for was set moving anew.
-Nothing else touches it: a blow that lands moves nobody.
+changes, when they can move again, and when the one they move for was
+set moving anew. A blow that lands moves nobody.
+
+A blow can slow somebody, though: a wound to a [leg](#hurt-legs), or a
+[hold](#holds) that takes or ends, changes the share of their speed a
+fighter has left. A change of speed rolls no footwork:
+
+- One whose speed changes on the way goes on as they were going from
+  where they are. Slower, they get less far in the time they had.
+  Quicker, they go for as much less time, so they get no further than
+  they were going, and stand there until their movement is worked out
+  again. One who can no longer move stops where they are.
+- If footwork decided how they move, that is all: what was rolled for
+  the step under way stands for both until its time is up. The other
+  goes on as they went, so the distance can end up to a step's worth
+  off what the footwork won.
+- If nothing was in their way, their movement is worked out again at
+  once, and so is that of those who move for them, such as a pursuer.
+  That rolls a new pace and no footwork.
 
 Speed is one server setting: the skills rolled for it, `running` unless a
 wizard names others, and the metres per second of an even roll, 5.3,
@@ -370,7 +387,9 @@ a worse one slower, by the [stretch](#rolls) rule. Backing away goes at
 70% of it, as running backwards was measured to. The speed is rolled
 each time a fighter's movement is worked out, and holds until the next
 time. Hurrying is work: each fighter who moves rolls their
-[effort](#effort), and what it costs comes off the speed roll. After
+[effort](#effort), and what it costs comes off the speed roll.
+[Hurt legs](#hurt-legs) and a [hold](#holds) take their share off the
+speed that was rolled. After
 footwork it has come off the footwork roll, and is not taken again. Scripts
 are planned to get the same roll, for travel or sprinting.
 
@@ -547,8 +566,8 @@ For parry, dodge and block the amount is a roll of the defender's skill.
   sword 98% of the time.
 - A blow from the side or behind lowers them by up to the
   [behind penalty](#surrounding).
-- One who is [held](#holds) by somebody else than the attacker rolls
-  them lower, down to what no skill at all would give.
+- One who is [held](#holds) rolls them lower, down to what no skill
+  at all would give, except against the one who holds them.
 - Every one of these rolls is then lowered by the *defence penalty*, 3
   levels. Stopping a blow is harder than striking one. Without the penalty
   a fighter with several defences is almost never hit; see
@@ -744,24 +763,25 @@ at full strength. A hold at half strength does half of it.
   thrower too. Of the holds of several, the strongest that is not the
   attacker's own counts against the attacker. The levels come off the
   skill of the defence and never take more than the skill gives:
-  armour is as good as it was, and so is what a body stops by its size
-  alone.
+  armour is as good as it was, and so are what a body stops by its
+  size alone and what a weapon or shield adds to a parry or block.
 
 The last two are losses: a number below 0 is read as 0, as for the
 speed. The skills are changes, so there a loss is written below 0.
 
 The built-in type `held` takes twice all of the speed, so it slows at
 a strength below a half and holds in place from there up. It takes 6
-levels from footwork, which is what a body
-[with no working foot](#hurt-legs) loses, 6 from the attacks and 6
-from the defences.
+levels from the attacks and 6 from the defences, which is what a body
+[with no working foot](#hurt-legs) loses of its dodge. It changes no
+skill: one held fast rolls no footwork, and a looser hold costs speed.
 It is built in: a server that has no effect type of that name gets
 this one, and one that has uses its own. No effect is read as stronger
 than 1, and none takes more than all of the speed.
 
 One with no speed left [cannot move](#distance), like one with no foot
-to stand on, until an effect ends. They can still be fought, and still
-fight whoever is in reach.
+to stand on, until an effect ends. What an effect leaves of the speed
+and what [hurt legs](#hurt-legs) leave of it are multiplied. They can
+still be fought, and still fight whoever is in reach.
 
 The built-in `fist` can `grab` as well as `punch`, see
 [Weapons](#weapons): a hold of the `held` type for 3 seconds, made and
@@ -840,14 +860,15 @@ A body type has parts, held in a map keyed by part ID. Each part has:
 | Bleed multiplier | 0 means it does not bleed. |
 | Can hold | Whether it can hold things. |
 | Natural attack | A weapon type for attacking with the bare part, if any. |
-| Carries | The body moves on this part: a foot, a snake's belly. See [who cannot move](#distance). |
+| Carries | The body moves on this part: a foot, a snake's belly. See [hurt legs](#hurt-legs). |
 | Impairs | Skills that change as the part is hurt, and by how many levels each when it gives [no use](#holding) at all. See [skill modifiers](skill-system.md#skill-modifiers). |
 
 The body type itself has its dodge skills and dodge bonus, an [effort](#effort) challenge and
 penalty, a healing challenge, the numbers for
 [bleeding](#bleeding), and a challenge and penalty each for
 [multi wielding and multi targeting](#targets). It also names the skills
-for footwork, the stride a won footwork struggle is measured by, and the challenge
+for footwork, the stride a won footwork struggle is measured by, how many
+carrying parts it [needs to move](#hurt-legs), and the challenge
 and cost for [protecting parts](#aiming-and-protecting).
 
 Health shares need not add up to 1. Body health and part health are separate
@@ -861,28 +882,43 @@ one part and does not bleed, heal or dodge. See
 ### Hurt legs
 
 A body moves on the parts that [carry](#distance) it, and loses by how
-much of their use is gone. The *share lost* is the mean over those
-parts of the use each has lost, where [use](#holding) is counted as for
-a hand: a person with one useless foot of two has lost half, and one
-with a foot at half its health a quarter. A leg cut off takes its foot
-with it. A body carried by its root part, which cannot be disabled
-while the body is awake, is never lame.
+much of their use is gone. [Use](#holding) is counted as for a hand: a
+useless foot gives none, and one at half its health gives half. A leg
+cut off takes its foot with it.
 
-Two things are lowered by that share:
+A body type says how many carrying parts it *needs* before it moves at
+all, and the *share left* is the use its parts give beyond that, as a
+share of what they give in a whole body:
 
+| Body | Needs | Whole | One lost | Two lost | Three lost |
+|---|---|---|---|---|---|
+| Two feet | 0 | 1 | 0.5 | 0 | |
+| Four legs | 0 | 1 | 0.75 | 0.5 | 0.25 |
+| Four legs | 2 | 1 | 0.5 | 0 | 0 |
+
+The number is 0 unless a wizard sets it, so any use moves the body. The
+built-in `humanoid` keeps 0: a person on one foot hops or crawls at
+half speed. A horse wants 2, or it would still walk on one leg. A body
+that needs as many as it has never moves, and like a crate it has
+nothing to lose here. A body carried by its root part, which cannot
+be disabled while the body is awake, is never lame.
+
+Three things go by the share left:
+
+- **Speed.** The [speed](#distance) of the body is multiplied by it,
+  whatever skills the server rolls speed with. With nothing left the
+  body [cannot move](#distance).
 - **Movement skills.** One server setting lists the skills that need
-  moving about, each with the levels it loses when all is lost. The
-  built-in list is footwork 6, dodge 6 and running 60. Three levels
-  halve a roll, so one useless foot halves a person's footwork and
-  dodge. Speed is [stretched](#distance) over more levels, so running
-  needs the larger number for the same foot to halve it. The lowering
-  is a [skill modifier](skill-system.md#skill-modifiers), so it holds
-  outside fights too: with sneaking or climbing on the list a lame
-  character is worse at them wherever they are rolled. No script
+  moving about, each with the levels it loses when nothing is left.
+  The built-in list is footwork 6 and dodge 6. Three levels halve a
+  roll, so one useless foot halves a person's footwork and dodge. The
+  lowering is a [skill modifier](skill-system.md#skill-modifiers), so
+  it holds outside fights too: with sneaking or climbing on the list a
+  lame character is worse at them wherever they are rolled. No script
   function for the list is planned yet, see A28 in the
   [issues](combat-issues.md).
 - **Weapons.** A weapon type has a penalty for hurt legs, in levels
-  when all is lost. Every roll with the weapon loses it, like the
+  when nothing is left. Every roll with the weapon loses it, like the
   penalty for a [missing hand](#holding). A dagger, which is all
   stepping in and out, has more of it than a bow. The built-in fist
   has 2.25. An attack that also names a movement skill loses by both.
@@ -890,10 +926,8 @@ Two things are lowered by that share:
 The list is one setting for all bodies, so that a wizard does not
 write it on each part that carries one. A skill bound to one part, as
 flying is to a wing, goes on that part's own list instead, see
-[body types](#body-types). A body type with no carrying part loses
-nothing here.
-
-When the last carrying part is useless the body cannot move at all.
+[body types](#body-types). A body type that never moves, with no
+carrying part or fewer than it needs, loses no skill levels here.
 
 ### What an object stores
 
@@ -1464,8 +1498,8 @@ unconscious fighter protects nothing.
 
 Each of these gets its own short design round when its turn comes:
 changing weapons in a fight, chasing someone who has got away, effects
-that do more than change skills and speed, cover, grappling beyond a [hold](#holds), guarding
-and terrain.
+that do more than [an effect type can say](#holds), cover, grappling
+beyond a [hold](#holds), guarding and terrain.
 
 Changing weapons has a direction already: a fighter drops or stows what
 they hold and wields something else. How long that takes is rolled from a
@@ -1573,8 +1607,9 @@ line on what its simulation showed and what changed because of it, under
 | 56 | Getting away by one rule: nobody wins more than a stride in a struggle, one who flees rolls footwork like anybody and has one way to go in reach and out of it | Does any fight without an archer or a runner change? Is the bow that backs away worse off? | accepted |
 | 57 | The simulation no longer looks at every event whether one who flees is out of reach: the look the engine asked for says when | How many more get away? Does anything but fleeing change? | accepted |
 | 58 | An attack that holds: warded off and dodged, slowing by how well it landed. A thrown net as the test | Does a net stop one who flees? Is it worth a hand in a duel? Does any fight without one change? | accepted |
-| 59 | A hand that grabs: whoever runs the fight names the attack a part makes, a hand that holds can hold on or let go, and a hold that takes firmly hurts. The built-in hold holds in place from half strength | Is a grab worth a hand? Does it keep one who flees? Does any fight without one change? | built |
-| 60 | One who is held strikes worse, and defends worse against everybody but the holder. The built-in grab hurts sooner and more | Is an equal wrestler a match for a boxer? Do two hands hold better than one? Does any fight without a hold change? | built |
+| 59 | A hand that grabs: whoever runs the fight names the attack a part makes, a hand that holds can hold on or let go, and a hold that takes firmly hurts. The built-in hold holds in place from half strength | Is a grab worth a hand? Does it keep one who flees? Does any fight without one change? | accepted |
+| 60 | One who is held strikes worse, and defends worse against everybody but the holder. The built-in grab hurts sooner and more | Is an equal wrestler a match for a boxer? Do two hands hold better than one? Does any fight without a hold change? | accepted |
+| 61 | Hurt legs take a share of the speed, as a hold does, and a body type says how many carrying parts it needs to move | Does a wound to a leg slow a fighter when it happens? Do fights between the unhurt stay as they were? | built |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -3175,7 +3210,8 @@ it gives another. 2,000 fights each; 32 moved by more than 3 points.
   without one.
 - Equal fights stay even, and fights that name their own start
   distance, as the bow fights do, did not change.
-- Spear against sword is at the top of what the research on reach
+- Spear against sword is at the top of what the
+  [research on reach](combat-targets.md#reach-spear-sword-dagger)
   suggested. The spear's numbers may want a trim.
 - Accepted.
 
@@ -4140,3 +4176,83 @@ in brackets.
 
 Every simulated fight goes on to the death, so nothing here says
 whether one who is held would give up.
+
+### Step 61: hurt legs take a share of the speed
+
+The rule is in [hurt legs](#hurt-legs). Before it, useless feet took 60
+levels off a skill named `running`, and a rule of its own stopped a
+body with no working foot.
+
+Speed left with two feet, before and now:
+
+| Use of the feet lost | Before | Now |
+|---|---|---|
+| A quarter | 0.71 | 0.75 |
+| Half | 0.50 | 0.50 |
+| Three quarters | 0.35 | 0.25 |
+| All but a hundredth | 0.25 | 0.01 |
+
+The step also mends a fault. A fighter wounded in a leg on the way kept
+the speed they set out with until their movement was next worked out,
+for up to a step, 1.5 seconds. Now a change of speed counts from that
+moment, see [distance](#distance). It is one rule for legs and holds,
+and it rolls no footwork.
+
+The first build did roll: it worked the movement out anew at each leg
+wound, as was done for a hold. That gave long weapons 2 to 4 points,
+and the review traced them to the footwork being rolled again and not
+to anybody being slower. Mean of seeds 1 to 3 at 8,000 fights each,
+so a figure is good to about 0.3 points either way:
+
+| Fight | Step 60 | Old curve, worked out anew at a wound | New curve, wound not seen | Slowed where they are, nothing worked out anew |
+|---|---|---|---|---|
+| A bow that backs away against a sword, from 30 m | 39.3% | 48.9% | 39.7% | 48.9% |
+| Spear against sword, both in plate | 77.9% | 80.7% | 77.8% | 77.8% |
+| Spear against sword, both in mail | 77.7% | 80.3% | 77.6% | 77.7% |
+| Spear against dagger | 71.9% | 74.3% | 71.9% | 71.8% |
+| Stamina: dagger against short spear and shield | 39.7% | 36.3% | 39.8% | 39.8% |
+
+Working the movement out anew when only an arm was wounded gave the
+same gain to reach. So the gain was a broken rule, that a blow that
+lands moves nobody, and not the legs.
+
+Slowing alone had a fault of its own, found by the second review. One
+who got their speed back, as when a weak hold ended, went on at the
+new speed for all of the old time: a swordsman 4 m from an opponent
+who could not move, held for 0.2 seconds, ended 1.6 to 3.9 m on the
+far side of them. And a pursuer ran on to where a runner would have
+been, 3.3 to 4.8 m past one who was held. As built, one who is
+quicker again goes for as much less time, and outside a struggle the
+movement of the one whose speed changed and of those who move for
+them is worked out again, which rolls no footwork. In the same four
+fights the swordsman now stops at the 1.2 m he wants, and the pursuer
+1.3 to 1.8 m short of the runner.
+
+The table at 2,000 fights, against step 60:
+
+- 36 of 261 fights are the same to the last digit. Legs are wounded in
+  ordinary fights, so most fights have some that now go differently.
+- Five fights moved by more than 2 points in who wins, all with a
+  bow: the bow that backs away from 39.1% to 49.9%, with fights that
+  have no result down from 17.4% to 7.2%, the bow that stands at 30 m
+  from 71.3% to 73.8%, against mail from 54.8% to 57.0%, against a
+  shield from 48.0% to 50.1%, and at 10 m from 48.0% to 50.1%. A
+  swordsman on one foot goes at about 2.65 m/s and an archer backing
+  away at about 3.7, so he should not catch her.
+- Spear against sword is 70.0%, in mail 78.9% and in plate 75.8%, and
+  spear against dagger 74.0%: where they were.
+- The fights that start with a foot lost barely moved: one useless foot
+  of two is half the speed by both rules.
+- The fights with a hold moved by chance only, though a hold no longer
+  sets footwork rolling: the most was those who get away from a sword
+  and a net, 36.3% to 37.5%. Every fight between a
+  wrestler and a boxer is the same to the last digit.
+
+Against the [targets](combat-targets.md): spear against sword, 70.0%,
+is at the low end of 70 to 75%. Sword against dagger, 83.0%, stays
+above 75 to 80%. The bow against a sword from 30 m, 73.8%, is now
+above 50 to 70%, and at 10 m, 50.1%, inside 40 to 55%.
+
+The built-in `held` also lost the 6 levels it took off footwork. One
+held fast rolls no footwork, and taking the levels away changed 10
+fights, all with a hold, and none by more than chance.

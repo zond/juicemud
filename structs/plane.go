@@ -36,6 +36,14 @@ type Place struct {
 	// any time takes no event to keep up to date.
 	Velocity     Point
 	Since, Until time.Time
+	// Left is the share of their speed the fighter had left when
+	// Velocity was set, see Object.Slowed and Plane.Slow. Whoever sets a
+	// Velocity by hand sets it too: one moving with none is never slowed
+	// by degrees, only stopped.
+	Left float64
+	// Contest is until when footwork has decided how the fighter moves,
+	// see Plane.Contested. No time if it did not.
+	Contest time.Time
 }
 
 // at is where the fighter is at a time.
@@ -106,6 +114,69 @@ func (p Plane) Stand(ctx Context, id string) {
 	place := p.settle(ctx.Now(), id)
 	place.Velocity, place.Until = Point{}, time.Time{}
 	p[id] = place
+}
+
+// Contested says footwork has decided how a fighter moves for now, see
+// Plane.Move: it was rolled for the step under way, and is not rolled
+// again before the time Move returned for it.
+func (p Plane) Contested(ctx Context, id string) bool {
+	return ctx.Now().Before(p[id].Contest)
+}
+
+// uncontest ends what footwork decided for a fighter, whose movement is
+// being worked out anew.
+func (p Plane) uncontest(id string) {
+	place := p[id]
+	place.Contest = time.Time{}
+	p[id] = place
+}
+
+// Slow has a fighter on the plane go on as they were going, by the
+// share of their speed they have left now, see Object.Slowed, and
+// reports whether that share has changed since their movement was set.
+// A change of speed rolls no footwork: a wound to a leg, or a hold that
+// takes or ends, is no new struggle.
+//
+// One who has less of their speed left goes slower from where they are,
+// and gets less far in the time they had. One who has more goes quicker
+// for as much less time, so a change of speed takes nobody further than
+// their movement was to take them, past the edge of a reach or the
+// place they were going to: they are there sooner, and stand until
+// their movement is worked out anew. One who can no longer move, see
+// Object.Mobile, stops where they are. One who stood is not set moving:
+// that is for Plane.Move. Nobody else is touched.
+//
+// The speed scaled is the one they had, also when that was less than
+// they could do, to go with a slower opponent.
+//
+// Whoever runs the fight calls it for everybody when speeds may have
+// changed. For one it reports, they then have Plane.Move work out anew
+// the movement of that fighter and of those who move for them, but not
+// of any of these whose movement is Contested: what footwork decided
+// stands until its time is up, though one of the two no longer moves as
+// they did then.
+func (p Plane) Slow(ctx Context, o *Object) bool {
+	place, on := p[o.Unsafe.ID]
+	if !on || place.velocity(ctx.Now()) == (Point{}) {
+		return false
+	}
+	if !o.Mobile(ctx) {
+		p.Stand(ctx, o.Unsafe.ID)
+		return true
+	}
+	left, _ := o.Slowed(ctx)
+	if left == place.Left || place.Left <= 0 {
+		return false
+	}
+	now := ctx.Now()
+	place = p.settle(now, o.Unsafe.ID)
+	factor := left / place.Left
+	place.Velocity, place.Left = place.Velocity.times(factor), left
+	if factor > 1 {
+		place.Until = now.Add(time.Duration(float64(place.Until.Sub(now)) / factor))
+	}
+	p[o.Unsafe.ID] = place
+	return true
 }
 
 // bearing is which way a way leads, in radians anticlockwise from the X
@@ -432,16 +503,19 @@ func crossing(look, now time.Time, gap, velocity Point, limit float64) time.Time
 //
 // Whoever runs the fight calls this for a fighter when the time it
 // returned has come, when what the fighter wants has changed, when the
-// reach of a weapon they are up against has, when the fighter can no
-// longer move or can again, when an effect makes them slower or
-// quicker or stops doing so, see Object.Slowed, and when the one they
-// move for was set moving anew by someone else. A new Footing.Turn alone is
-// no reason to: it is read when the movement is worked out anyway. They
+// reach of a weapon they are up against has, when the fighter can move
+// again, when the one they move for was set moving anew by someone
+// else, and when Plane.Slow says so. A new Footing.Turn alone is no
+// reason to: it is read when the movement is worked out anyway. They
 // should not let a fighter switch opponents in the middle of a step
 // without need: each call can roll footwork.
 // Both must be on the plane. Caller must hold write access to both
 // objects. rng must not be nil.
 func (p Plane) Move(act *Action, a, b *Object, mine Footing, other *Footing, rng *rand.Rand) time.Time {
+	p.uncontest(a.Unsafe.ID)
+	if other != nil {
+		p.uncontest(b.Unsafe.ID)
+	}
 	if other != nil && !b.Mobile(act) {
 		p.Stand(act, b.Unsafe.ID)
 		other = nil
@@ -503,6 +577,9 @@ func (p Plane) Move(act *Action, a, b *Object, mine Footing, other *Footing, rng
 		act.work(a, mine.Effort.Challenge.Skills, again.Sub(now), 0)
 		act.work(b, theirs.Effort.Challenge.Skills, again.Sub(now), 0)
 		pa.Velocity, pb.Velocity, pa.Until, pb.Until = ma.course(axis), mb.course(axis), until, until
+		pa.Left, _ = a.Slowed(act)
+		pb.Left, _ = b.Slowed(act)
+		pa.Contest, pb.Contest = again, again
 		p[a.Unsafe.ID], p[b.Unsafe.ID] = pa, pb
 		return again
 	default:
@@ -526,11 +603,13 @@ func (p Plane) Move(act *Action, a, b *Object, mine Footing, other *Footing, rng
 		look = time.Time{}
 	}
 	pa.Until = look
+	pa.Left, _ = a.Slowed(act)
 	if pa.Velocity != (Point{}) {
 		act.work(a, mine.Effort.Challenge.Skills, look.Sub(now), 0)
 	}
 	if paired {
 		pb.Until = look
+		pb.Left, _ = b.Slowed(act)
 		if pb.Velocity != (Point{}) {
 			act.work(b, theirs.Effort.Challenge.Skills, look.Sub(now), 0)
 		}

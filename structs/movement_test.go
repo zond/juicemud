@@ -158,27 +158,114 @@ func TestRunningTakesEffortOfBoth(t *testing.T) {
 	}
 }
 
-func TestUselessFeetSlowAPersonsRunning(t *testing.T) {
+// A body moves by the use its feet still give, whatever skills the
+// server rolls speed with, and stands still when they give none.
+func TestHurtFeetTakeTheirShareOfAPersonsSpeed(t *testing.T) {
+	for _, skill := range []string{"running", "sprinting"} {
+		ctx := kitContext()
+		speed := DefaultSpeed()
+		speed.Skills = map[string]bool{skill: true}
+		ctx.ServerConfig().SetSpeed(speed)
+		for _, c := range []struct {
+			name  string
+			parts map[string]BodyPartState
+			left  float64
+		}{
+			{"whole", nil, 1},
+			{"with a useless hand", map[string]BodyPartState{"leftHand": {Damage: 10}}, 1},
+			{"with a foot at half health", map[string]BodyPartState{"leftFoot": {Damage: 5}}, 0.75},
+			{"with a useless foot", map[string]BodyPartState{"leftFoot": {Damage: 10}}, 0.5},
+			{"with a leg cut off", map[string]BodyPartState{"rightLeg": {Severed: true}}, 0.5},
+			{"with a useless foot and the other at half health", map[string]BodyPartState{"leftFoot": {Damage: 10}, "rightFoot": {Damage: 5}}, 0.25},
+			{"with both feet useless", map[string]BodyPartState{"leftFoot": {Damage: 10}, "rightFoot": {Damage: 10}}, 0},
+		} {
+			who := human()
+			who.Unsafe.Skills[skill] = Skill{Name: skill, Practical: 10, Theoretical: 10}
+			who.Unsafe.BodyParts = c.parts
+			if got, want := who.Speed(ctx, "d", Requirement{}, fixedRng(t, 0.5, 0.5)), speed.Pace*c.left; !near(got, want) {
+				t.Errorf("%s a person goes by %s at %v m/s, want %v", c.name, skill, got, want)
+			}
+			if got, _ := who.Slowed(ctx); !near(got, c.left) {
+				t.Errorf("%s a person has %v of their speed left, want %v", c.name, got, c.left)
+			}
+			if got := who.Mobile(ctx); got != (c.left > 0) {
+				t.Errorf("%s a person can move: %v, with %v of their speed left", c.name, got, c.left)
+			}
+		}
+	}
+}
+
+// horse is a body on four legs that needs so many of them to move.
+func horse(ctx Context, needs float64, lost ...string) *Object {
+	leg := BodyPartConfig{Parent: "body", HealthFraction: 0.2, HitWeight: 1, Carries: true}
+	ctx.ServerConfig().SetBodyConfig("horse", BodyConfig{NeedsCarrying: needs, Parts: map[string]BodyPartConfig{
+		"body": {HealthFraction: 1, HitWeight: 1}, "a": leg, "b": leg, "c": leg, "d": leg,
+	}})
+	who := fighter("horse", 100, map[string]float32{"footwork": 20})
+	who.Unsafe.BodyConfigID, who.Unsafe.BodyParts = "horse", map[string]BodyPartState{}
+	for _, part := range lost {
+		who.Unsafe.BodyParts[part] = BodyPartState{Severed: true}
+	}
+	return who
+}
+
+// A body type says how many of the parts that carry it it needs before
+// it moves at all, and moves by what they give beyond that. The skills
+// that need moving about go by the same share.
+func TestABodyMovesByWhatItsLegsGiveBeyondWhatItNeeds(t *testing.T) {
 	ctx := kitContext()
-	ctx.ServerConfig().SetSpeed(DefaultSpeed())
-	pace := DefaultSpeed().Pace
 	for _, c := range []struct {
 		name  string
-		parts map[string]BodyPartState
-		lost  float64
+		needs float64
+		lost  []string
+		left  float64
 	}{
-		{"whole", nil, 0},
-		{"with a foot at half health", map[string]BodyPartState{"leftFoot": {Damage: 5}}, 15},
-		{"with a useless foot", map[string]BodyPartState{"leftFoot": {Damage: 10}}, 30},
-		{"with a leg cut off", map[string]BodyPartState{"rightLeg": {Severed: true}}, 30},
+		{"a whole horse that needs two legs", 2, nil, 1},
+		{"a horse that needs two legs, on three", 2, []string{"a"}, 0.5},
+		{"a horse that needs two legs, on two", 2, []string{"a", "b"}, 0},
+		{"a horse that needs two legs, on one", 2, []string{"a", "b", "c"}, 0},
+		{"a horse that needs none, on three", 0, []string{"a"}, 0.75},
+		{"a horse that needs none, on one", 0, []string{"a", "b", "c"}, 0.25},
+		// Below 0 is read as 0.
+		{"a horse that needs less than none, on three", -2, []string{"a"}, 0.75},
 	} {
-		who := human()
-		who.Unsafe.Skills["running"] = Skill{Name: "running", Practical: 10, Theoretical: 10}
-		who.Unsafe.BodyParts = c.parts
-		want := pace * math.Pow(10, -c.lost/ctx.ServerConfig().GetCombatRules().Stretch)
-		if got := who.Speed(ctx, "d", Requirement{}, fixedRng(t, 0.5, 0.5)); !near(got, want) {
-			t.Errorf("%s a person runs at %v m/s, want %v: %v levels off running", c.name, got, want, c.lost)
+		who := horse(ctx, c.needs, c.lost...)
+		if got, _ := who.Slowed(ctx); !near(got, c.left) {
+			t.Errorf("%s has %v of its speed left, want %v", c.name, got, c.left)
 		}
+		if got := who.Mobile(ctx); got != (c.left > 0) {
+			t.Errorf("%s can move: %v, with %v of its speed left", c.name, got, c.left)
+		}
+		if got, want := level(ctx, who, "footwork"), 20-6*(1-c.left); !near(got, want) {
+			t.Errorf("%s has footwork at %v, want %v", c.name, got, want)
+		}
+	}
+	// One that needs all it has, or more, never moves, and has nothing
+	// to be lame in: like a crate.
+	for _, needs := range []float64{4, 5} {
+		who := horse(ctx, needs)
+		if left, _ := who.Slowed(ctx); left != 0 || who.Mobile(ctx) || !near(level(ctx, who, "footwork"), 20) {
+			t.Errorf("a whole horse that needs %v legs has %v of its speed left, can move: %v, and footwork at %v; want none, no and 20", needs, left, who.Mobile(ctx), level(ctx, who, "footwork"))
+		}
+	}
+	// A wounded leg counts for the share of its use it still gives.
+	who := horse(ctx, 2)
+	who.Unsafe.BodyParts["a"] = BodyPartState{Damage: 10}
+	if got, _ := who.Slowed(ctx); !near(got, 0.75) {
+		t.Errorf("a horse that needs two legs, with one at half health, has %v of its speed left, want 0.75", got)
+	}
+}
+
+// What hurt legs leave of a body's speed and what an effect leaves of it
+// are one product.
+func TestHurtLegsAndEffectsThatSlowTakeTheirSharesOffEachOther(t *testing.T) {
+	ctx := kitContext()
+	ctx.ServerConfig().SetEffect("mud", EffectConfig{Slows: 0.5})
+	who := human()
+	who.Unsafe.BodyParts = map[string]BodyPartState{"leftFoot": {Damage: 10}}
+	who.Unsafe.Effects = map[string]Effect{"mud": {ConfigID: "mud", Strength: 1}}
+	if got, _ := who.Slowed(ctx); !near(got, 0.25) {
+		t.Errorf("on one foot and in mud that halves speed, %v of it is left, want 0.25", got)
 	}
 }
 
@@ -231,5 +318,47 @@ func TestBuiltInPacesAreForAnEvenRoll(t *testing.T) {
 	}
 	if got := DefaultCombatRules().Step; got != 1.5 {
 		t.Errorf("footwork is rolled again after %v s, want 1.5", got)
+	}
+}
+
+// What hurt legs leave of the speed comes out the same every time,
+// whatever order the legs are read in: whoever moves the object
+// compares what it gets with what it got.
+func TestWhatHurtLegsLeaveOfTheSpeedIsTheSameEveryTime(t *testing.T) {
+	ctx := kitContext()
+	who := horse(ctx, 0.3)
+	// Wounds with no short binary form, so that their sum has a last
+	// digit to lose.
+	for part, damage := range map[string]float32{"a": 0.1, "b": 0.7, "c": 3.3, "d": 11.9} {
+		who.Unsafe.BodyParts[part] = BodyPartState{Damage: damage}
+	}
+	first, _ := who.Slowed(ctx)
+	for range 200 {
+		if got, _ := who.Slowed(ctx); got != first {
+			t.Fatalf("the horse has %v of its speed left and then %v with the same legs hurt", first, got)
+		}
+	}
+}
+
+// An object without a body has no legs to lose, and an effect of no
+// strength slows nothing: its end is no time to look at.
+func TestWhatSlowsNothingLeavesAllTheSpeedAndNoTimeToLookAt(t *testing.T) {
+	now := time.Unix(1000, 0)
+	config := testConfig()
+	config.SetEffect("mud", EffectConfig{Slows: 0.5})
+	ctx := newTestContext(config, now)
+	bodiless := fighter("x", 100, nil)
+	bodiless.Unsafe.BodyConfigID = ""
+	if left, until := bodiless.Slowed(ctx); left != 1 || !until.IsZero() {
+		t.Errorf("an object without a body has %v of its speed left until %v, want all of it and no time", left, until)
+	}
+	who := human()
+	who.Unsafe.Effects = map[string]Effect{"mud": {ConfigID: "mud", ExpiresAt: Stamp(now.Add(time.Minute)).Uint64()}}
+	if left, until := who.Slowed(ctx); left != 1 || !until.IsZero() {
+		t.Errorf("under an effect of no strength %v of the speed is left until %v, want all of it and no time", left, until)
+	}
+	who.Unsafe.Effects["mud"] = Effect{ConfigID: "mud", ExpiresAt: Stamp(now.Add(time.Minute)).Uint64(), Strength: 0.5}
+	if left, until := who.Slowed(ctx); !near(left, 0.75) || !until.Equal(now.Add(time.Minute)) {
+		t.Errorf("under the effect at half strength %v of the speed is left until %v, want 0.75 and a minute on", left, until)
 	}
 }

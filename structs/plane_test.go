@@ -1117,3 +1117,149 @@ func TestOneWhoCanNoLongerMoveIsStoppedWhereTheyAre(t *testing.T) {
 		}
 	}
 }
+
+// One who is slowed on the way goes on slower from where they are, and
+// gets less far in the time they had. Nothing is rolled for it and
+// nobody else is touched.
+func TestOneWhoIsSlowedOnTheWayGoesOnByTheSpeedTheyHaveLeft(t *testing.T) {
+	f := face(t, 10)
+	f.config.SetEffect("mud", EffectConfig{Slows: 0.5})
+	// They close at 8 m/s each, to be looked at after half a second.
+	look := f.move(0, wanting(1), wanting(2))
+	other := f.plane["d"]
+	f.a.Unsafe.Effects = map[string]Effect{"mud": {ConfigID: "mud", Strength: 1}}
+	for i, changed := range []bool{true, false} {
+		if got := f.plane.Slow(f.ctx(250*ms), f.a); got != changed {
+			t.Errorf("call %d said the speed had changed: %v, want %v", i, got, changed)
+		}
+		if got, want := f.plane["a"], (Place{At: Point{X: 8}, Velocity: Point{X: -4}, Since: then.Add(250 * ms), Until: look, Left: 0.5}); got != want {
+			t.Fatalf("slowed to half after a quarter of a second, a goes %+v, want %+v", got, want)
+		}
+	}
+	if got := f.plane["d"]; got != other {
+		t.Errorf("the other goes %+v, want them left as they were: %+v", got, other)
+	}
+}
+
+// One who gets their speed back on the way goes quicker for as much
+// less time: they get no further than the movement under way was to
+// take them, however much quicker they are.
+func TestOneWhoIsQuickerAgainGetsNoFurtherThanTheyWereGoing(t *testing.T) {
+	for _, slows := range []float64{0.5, 0.98} {
+		f := face(t, 10)
+		f.config.SetEffect("mud", EffectConfig{Slows: slows})
+		f.a.Unsafe.Effects = map[string]Effect{"mud": {ConfigID: "mud", Strength: 1}}
+		// a closes at what the mud leaves of 8 m/s, to be looked at
+		// when they have d at 1 m or the step is up.
+		look := f.move(0, wanting(1), Footing{})
+		to := along(t, f.plane.At(f.ctx(time.Minute), "a"))
+		f.a.Unsafe.Effects = nil
+		if !f.plane.Slow(f.ctx(250*ms), f.a) {
+			t.Errorf("out of mud that took %v, the speed was not said to have changed", slows)
+		}
+		got := f.plane["a"]
+		if want := -8.0; !near(along(t, got.Velocity), want) || got.Left != 1 {
+			t.Errorf("out of mud that took %v, a goes %+v, want at %v with all their speed", slows, got, want)
+		}
+		if !got.Until.Before(look) {
+			t.Errorf("out of mud that took %v, a goes on until %v, want sooner than the %v they had", slows, got.Until.Sub(then), look.Sub(then))
+		}
+		if at := along(t, f.plane.At(f.ctx(time.Minute), "a")); !near(at, to) {
+			t.Errorf("out of mud that took %v, a ends at %v, want where they were going: %v", slows, at, to)
+		}
+	}
+}
+
+// Whichever of two it is, and whether footwork decided their movement
+// or not, they are slowed by what has changed since it was set. What
+// footwork decided is marked as such until it is looked at again, and
+// what it did not is not.
+func TestEitherOfTwoIsSlowedInAndOutOfAStruggle(t *testing.T) {
+	for _, c := range []struct {
+		name         string
+		apart        float64
+		mine, theirs Footing
+		rolls        []float64
+		contested    bool
+	}{
+		{"free", 10, wanting(1), wanting(2), nil, false},
+		{"struggle", 1.5, pressedWanting(0.5), pressedWanting(2.5), []float64{0.6, 0.2}, true},
+	} {
+		for _, who := range []string{"a", "d"} {
+			f := face(t, c.apart)
+			f.config.SetEffect("mud", EffectConfig{Slows: 0.5})
+			o := map[string]*Object{"a": f.a, "d": f.d}[who]
+			o.Unsafe.Effects = map[string]Effect{"mud": {ConfigID: "mud", Strength: 1}}
+			look := f.move(0, c.mine, c.theirs, c.rolls...)
+			before := f.plane[who]
+			for _, id := range []string{"a", "d"} {
+				if got := f.plane.Contested(f.ctx(10*ms), id); got != c.contested {
+					t.Errorf("%s: footwork decided how %s moves: %v, want %v", c.name, id, got, c.contested)
+				}
+				if f.plane.Contested(f.ctx(look.Sub(then)), id) {
+					t.Errorf("%s: footwork still decides how %s moves when it is time to look again", c.name, id)
+				}
+			}
+			if before.Velocity == (Point{}) {
+				t.Fatalf("%s: %s stands: the test shows nothing", c.name, who)
+			}
+			o.Unsafe.Effects = nil
+			f.plane.Slow(f.ctx(10*ms), o)
+			if got, want := along(t, f.plane[who].Velocity), 2*along(t, before.Velocity); !near(got, want) {
+				t.Errorf("%s: out of the mud %s goes at %v, want twice the %v they went in it", c.name, who, got, along(t, before.Velocity))
+			}
+		}
+	}
+}
+
+// One who is knocked out on the way stops where they are, with all of
+// their speed left.
+func TestOneWhoPassesOutOnTheWayStops(t *testing.T) {
+	f := face(t, 10)
+	f.move(0, wanting(1), wanting(2))
+	f.a.Unsafe.Health = 0
+	if !f.plane.Slow(f.ctx(250*ms), f.a) {
+		t.Errorf("one who dropped was not said to have changed speed")
+	}
+	if got := along(t, f.plane.At(f.ctx(time.Minute), "a")); !near(got, 8) {
+		t.Errorf("one who dropped a quarter of a second in is at %v a minute on, want where they fell, 8", got)
+	}
+}
+
+// Working a fighter's movement out anew ends what footwork had decided
+// for them.
+func TestWorkingMovementOutAnewEndsWhatFootworkDecided(t *testing.T) {
+	f := face(t, 1.5)
+	f.move(0, pressedWanting(0.5), pressedWanting(2.5), 0.6, 0.2)
+	f.move(10*ms, wanting(0.5), Footing{})
+	if f.plane.Contested(f.ctx(10*ms), "a") || !f.plane.Contested(f.ctx(10*ms), "d") {
+		t.Errorf("after a's movement alone was worked out anew, footwork decides for a: %v and for d: %v; want only for d", f.plane.Contested(f.ctx(10*ms), "a"), f.plane.Contested(f.ctx(10*ms), "d"))
+	}
+}
+
+// One who can no longer move is stopped where they are by the same
+// call, and it sets nobody moving and puts nobody on the plane.
+func TestOneWhoCanNoLongerMoveIsStoppedWithNothingRolled(t *testing.T) {
+	f := face(t, 10)
+	look := f.move(0, wanting(1), wanting(2))
+	f.rooted(f.a)
+	f.plane.Slow(f.ctx(250*ms), f.a)
+	if got := along(t, f.plane.At(f.ctx(time.Minute), "a")); !near(got, 8) {
+		t.Errorf("one who can no longer move is at %v a minute on, want where they were stopped, 8", got)
+	}
+	// Once they stand the call leaves them alone, also when they can
+	// move again: that is for Move.
+	stood := f.plane["a"]
+	f.a.Unsafe.BodyConfigID = f.d.Unsafe.BodyConfigID
+	f.plane.Slow(f.ctx(300*ms), f.a)
+	if got := f.plane["a"]; got != stood {
+		t.Errorf("one who stood is at %+v after the call, want them left at %+v", got, stood)
+	}
+	f.plane.Slow(f.ctx(300*ms), fighter("x", 100, nil))
+	if _, on := f.plane["x"]; on || len(f.plane) != 2 {
+		t.Errorf("one who is not in the fight was put on the plane: %+v", f.plane)
+	}
+	if got := f.plane["d"].Until; !got.Equal(look) {
+		t.Errorf("the other is looked at again at %v, want as before at %v", got, look)
+	}
+}

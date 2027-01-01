@@ -36,7 +36,9 @@ func TestTheSkillsThatNeedMovingLoseTheShareOfCarryingUseLost(t *testing.T) {
 	} {
 		who := skilled("dodge", "footwork", "running", "sword")
 		who.Unsafe.BodyParts = c.parts
-		for skill, levels := range map[string]float64{"dodge": 6, "footwork": 6, "running": 60, "sword": 0} {
+		// Running is not in the list: speed goes by the same share, but
+		// not through a skill, see TestHurtFeetTakeTheirShareOfAPersonsSpeed.
+		for skill, levels := range map[string]float64{"dodge": 6, "footwork": 6, "running": 0, "sword": 0} {
 			if got, want := level(ctx, who, skill), 20-levels*c.share; !near(got, want) {
 				t.Errorf("%s: %s at %v, want %v", c.name, skill, got, want)
 			}
@@ -70,7 +72,7 @@ func TestABodyThatNothingCarriesOrThatItsRootCarriesIsNeverLame(t *testing.T) {
 func TestLamenessIsASettingOfTheServer(t *testing.T) {
 	config := kitContext().ServerConfig()
 	ctx := newTestContext(config, kitContext().Now())
-	if got, want := config.GetLameness().Skills, (map[string]float64{"footwork": 6, "dodge": 6, "running": 60}); !maps.Equal(got, want) {
+	if got, want := config.GetLameness().Skills, (map[string]float64{"footwork": 6, "dodge": 6}); !maps.Equal(got, want) {
 		t.Fatalf("lameness of a server that set none lowers %v, want %v", got, want)
 	}
 	if data, err := config.MarshalJSON(); err != nil || strings.Contains(string(data), "Lameness") {

@@ -2,7 +2,8 @@
 
 Open questions about the [combat system](combat-system.md), to be settled
 one at a time. An issue is removed from this file when it is settled: the
-decision goes into the design, not here. A few entries are decisions
+decision goes into the design, not here. What the numbers are tuned
+towards is in [combat-targets.md](combat-targets.md). A few entries are decisions
 that may play wrong, kept to be looked at again; they say so.
 
 Every issue and every fix is held to the two tests in the
@@ -10,7 +11,7 @@ Every issue and every fix is held to the two tests in the
 and simple and logical comes first. Few of the issues are decided: an
 entry says so when it is.
 
-The whole rule system was last reviewed on 2027-01-01, before step 58
+The whole rule system was last reviewed on 2027-01-01, before step 60
 was accepted. What the reviews found and was not fixed at once is
 below, marked (review).
 
@@ -29,9 +30,9 @@ Three questions run through most of what is open in the rules:
   for one opponent, faces that one, and has their weapon in that one's
   way only.
 - **What lowers which roll?** Sections 4 to 8. Hurt parts, tiredness,
-  wear, missing hands and the opening each lower their own set of
-  rolls, and work is paid for and trained by rules with edges of their
-  own.
+  wear, missing hands, the opening, a blow from behind and being held
+  each lower their own set of rolls, and work is paid for and trained
+  by rules with edges of their own.
 
 The rest is settings, the server wiring, tuning and what is not
 tested.
@@ -186,10 +187,14 @@ decide:
   levels the defences lose close it only at about 20, which is not a
   reasonable number, see step 60. The simulator cannot run the team
   the rule is meant for, one who holds beside one who strikes.
-- One who flees and is held in place fights back. Since step 60 they
-  strike worse, and no longer do better for it than one who is only
-  slowed. Whether they should strike at all belongs with "a runner who
-  may still strike". For the user.
+- One who flees and is held in place turns and fights back; one who
+  is only slowed still counts as fleeing and does not. Since step 59
+  the built-in hold holds in place from half strength, so the step
+  between the two is at a hold of a half: 63% of the nets that took
+  hold in the runs of step 59 held in place. Since step 60 the one
+  held strikes worse, and no longer does better for it than one who is
+  only slowed. Whether they should strike at all belongs with "one who
+  flees may still want to strike". For the user.
 - There is no breaking free. A loose grab taken again keeps a firm
   hold at its full strength for the whole time of the new one, a grab
   that fails costs the hold nothing, and the one held is free only
@@ -197,10 +202,6 @@ decide:
   taken again and warded off should break the hold, breaking free by
   warding, is for the user.
 - A hand that holds somebody still parries with its fist.
-- A hold never leads: the main attack is picked by damage, and a hold
-  counts as none. So a grab beside a fist or a sword always pays the
-  handicap for a second weapon and is made at the other's distance.
-  Belongs with A21 and with letting a fighter choose their lead.
 - Whoever runs the fight must let go for a hand, see Holds in the
   design document. A hold whose holder is dead or gone stays until its
   time is up if they forget. A hold says who holds since step 60, so
@@ -211,12 +212,6 @@ decide:
 - "Nobody manoeuvres while wrestling": the holder is free to walk
   off. Giving the holder the same effect was tried and made holding a
   loss, because they then defend worse too.
-- One who flees and is slowed, but not held in place, still counts as
-  fleeing and does not strike back. Held in place they turn and fight.
-  Since step 59 the built-in hold holds in place from half strength,
-  so the step between the two is at a hold of a half and no longer at
-  a freak one: 63% of the nets that took hold in the runs of step 59
-  held in place.
 - One who has turned to run and is held quite still faces no way, so
   no blow comes from behind them.
 - A shield does not stop a net.
@@ -240,25 +235,6 @@ part, power, how critical it was and wear are all skipped.
 **What an effect on a fighter cannot say (review, step 57).** Nothing
 says when an effect that does not slow ends, so a caller cannot make
 an event of it.
-
-**Losing speed is done in two ways (review, step 58).** A hold takes
-a share off the speed itself, whatever skills the server rolls for
-speed. Hurt legs take 60 levels off a skill named `running`, and a
-separate rule stops the body when no carrying part works. The older
-way is behind A34 and behind "one useless foot halves the speed, and
-the second stops it": with one and a half feet lost a body still has
-0.36 of its speed, and with all but a hundredth lost 0.25. Taking the
-share the legs have lost off the speed would close both, drop the 60,
-and make "no speed left cannot move" one rule. The numbers move, so it
-needs a simulation.
-
-**Held and lame charge twice for the same thing (review, step 58).**
-`held` takes 6 levels off footwork because that is what useless feet
-cost, and the two add up: one with no working foot who is also held
-fast is 12 levels worse at footwork. Since step 60 the hold takes
-nothing off the dodge skill, so the dodge is charged twice only
-against others than the holder. Either the worse of the two should
-count, or it should be written down why they add.
 
 **An effect makes attacks and defences worse in two ways (step 60).**
 An effect type can list skills to lower, and since step 60 it has a
@@ -394,9 +370,11 @@ with 6, even with a share that never lets it be critical. Pace is left
 out, and so are the power skills: a strong fighter may lead with the
 wrong attack. An attack with critical damage and no written damage
 does nothing when it lands and can still lead over a sword. One with
-no damage at all, as a net would have, never leads beside one that
-has any: the fighter moves for the other's distance, and on a body
-with a challenge for a second weapon it pays that handicap.
+no damage at all never leads beside one that has any, and a hold
+counts as none: a grab or a net beside a fist or a sword is made at
+the other's distance, and on a body with a challenge for a second
+weapon it always pays that handicap. Belongs with letting a fighter
+choose their lead, see A23.
 
 **A23 (review), B13. Two ways to pick the best, and no way to
 choose.** The main attack is picked by learnt skill and ignores
@@ -423,13 +401,23 @@ Condition, too few hands, tiredness and handicaps each lower a
 different set of rolls, with no written reason. Wear and bleeding have
 gaps of the same kind. For load see A49.
 
-**What counts as doing something to stop a blow has two answers
-(review, step 55).** A dodge with a bonus and no skills, as a crate
-has, is not lowered by the behind penalty: the body does nothing a
-blow could get round. The opening after a parry, tiredness, a stance
-and the cost of protecting still lower that same bonus, though the
-design says such a defender gets the bonus alone. Proposed: one
-condition for all of them, that the phase has skills.
+**What a defender loses has three rules (review, steps 55 and 60).**
+Being held takes at most what the skill of the defence gives. A blow
+from behind takes its penalty in full, but only if the phase has
+skills: a dodge with a bonus and no skills, as a crate has, loses
+nothing. The opening after a parry, tiredness, a stance, the cost of
+protecting and lameness always take theirs, also off a bonus alone,
+though the design says such a defender gets the bonus alone. The
+level a dodge is rolled at, by dodge skill and size bonus:
+
+| Skill / bonus | Free | Held | Behind | Lame | Lame and held |
+|---|---|---|---|---|---|
+| 0 / 11 | 11 | 11 | 8 | 5 | 5 |
+| 3 / 11 | 14 | 11 | 11 | 8 | 8 |
+| 10 / 0 | 10 | 4 | 7 | 4 | 0 |
+
+Candidate: add up every loss that is about what the defender does,
+and take at most what the skill gives. To be trialled as step 62.
 
 **Critical damage ignores what armour did to its own damage type
 (review, step 55).** How critical a hit is comes from all the force
@@ -453,6 +441,10 @@ protection.
   though it is now rolled when the blow begins, beside its time.
 - What the handicaps cost lowers the attack and its time, not its
   power.
+- Being held lowers attack, parry, block, dodge and the warding off
+  of a hold, but not speed of the blow, power or aim. A blow from
+  behind lowers parry, block and dodge. No reason is written for
+  what either leaves out.
 
 **The rules for hurt parts do not share a shape (review, step 51).**
 Four rules lower rolls for a hurt body, each its own way:
@@ -460,8 +452,8 @@ Four rules lower rolls for a hurt body, each its own way:
 | Rule | Counts | Its levels are | A loss is written | Extra work |
 |---|---|---|---|---|
 | Hand penalty of a weapon | missing hands, summed | for each hand | positive | yes |
-| Hurt-legs penalty of a weapon | mean over carrying parts | for all lost | positive | no |
-| Movement skills of the server | mean over carrying parts | for all lost | positive | no |
+| Hurt-legs penalty of a weapon | share of moving about lost | for all lost | positive | no |
+| Movement skills of the server | share of moving about lost | for all lost | positive | no |
 | Skills a part impairs | the parts, summed | for each part | negative | no |
 
 - A wizard who copies a number from the movement skills to a part's
@@ -566,7 +558,7 @@ config.
   which is most of what no feet cost (section 8).
 - A stored list of movement skills replaces the built-in one whole,
   where stored combat rules are laid over the defaults: storing only
-  climbing drops footwork, dodge and running.
+  climbing drops footwork and dodge.
 - An unset handling level makes speed and aim easy and spares the
   weapon. An unset load is free.
 - An effort challenge whose skill has no recharge time costs levels
@@ -578,27 +570,41 @@ config.
   stand 3 m apart for the whole fight. Nothing warns. A check when the
   setting is stored could refuse footwork skills without such a part.
 
-**A34. Hurt legs slow running by skill name (review).** The movement
-skills list `running`. If a wizard names other skills in the speed
-setting and does not list them, lame fighters run at full speed. A
-stored speed setting with only a pace also drops the built-in skill, so
-everyone runs alike.
+**A34. A speed setting stored with only a pace rolls no skill
+(review).** It drops the built-in `running`, so everyone runs alike.
 
-**One useless foot halves the speed, and the second stops it (step
-51).** Running loses 60 levels with no feet, so a body on no feet
-would run at a quarter of its speed, but it [cannot move](combat-system.md#hurt-legs)
-at all. The step from half speed to none is sudden.
+**A change of speed can shift what a struggle won (step 61).** A
+change of speed rolls no footwork, so when one of two in a struggle is
+slowed, stopped or quicker again, the other goes on as the footwork
+set them going until its time is up, at most 1.5 s. The distance then
+ends off what was won: a winner who closes on a loser who no longer
+gives ground ends nearer than they won, by what the loser would have
+gone. Also, the speed scaled is the one the fighter had, and a loser
+who gave ground slower than they could is slowed all the same. Outside
+a struggle neither holds: the movement is worked out again.
+
+**Being held is not what the research on wrestling found (step 60).**
+In the [figures](combat-targets.md#wrestling-and-unarmed-fighting)
+being held cuts the number and the power of a fighter's blows more
+than their accuracy, and the holder's own blows land more easily on
+the one they hold. As built, one who is held strikes as often and as
+hard but less surely, and the holder's blows gain nothing.
+
+**A body's speed falls in a straight line with its legs (step 61).**
+A person on one foot keeps half their speed, which is generous for
+hopping. The number a body type needs to move can make it steeper, but
+then the second foot no longer matters: a person who needs one foot's
+worth stops when one is gone. A curve would say it better and is one
+more number per body type, so it is left until somebody misses it.
 
 **Reading a skill walks the whole body (review, step 51).** Every
 skill read of an object with a body checks each part for what it
-impairs and each carrying part for lameness, hurt or not: about 600 ns
-against 150 ns for an object without a body. Looking pays it too. A
-shortcut for "nothing hurt" is not safe as is, since a part with a
-missing parent gives no use with nothing recorded. These sums, and
-those over effects and over the skills of a roll, are also added in
-map order, so the last bit of a result can differ between two
-identical reads when three or more things add to one skill. Walking
-the parts in sorted order fixes that for twice the time.
+impairs and each carrying part for lameness, hurt or not, in sorted
+order so that two identical reads give the same last digit: about
+1,100 ns for a person. Looking pays it too. A shortcut for "nothing
+hurt" is not safe as is, since a part with a missing parent gives no
+use with nothing recorded. The sum over the skills of one roll is
+still added in map order.
 
 **Limits.** Movement speed has no top below ten times the pace: 90
 levels better than the challenge runs at 42 m/s. Two attacks of one
@@ -644,6 +650,13 @@ weapon itself is thrown, and whoever runs the fight must then take it
 out of the hand. Where the item goes is not decided: on the ground,
 or on the one it holds. Picking a net up again, and whether one in a
 net carries it away, belong here too.
+
+**Telling the plane of a change of speed (step 61).** Whoever runs
+the fight calls `Plane.Slow` for everybody when speeds may have
+changed, and works out the movement again for those it names and
+those who move for them, unless footwork decided theirs. The simulator
+does it after every event. A server has to do the same after each blow
+and when an effect that slows ends.
 
 **A32. What the caller of the engine must do is not written in one
 place (review).** Each duty is said where it belongs: in the comments
@@ -732,7 +745,12 @@ existing server: its person has no dodge, no effort and no part that
 carries it, so it gets no lameness and no weapon penalty for hurt
 legs, and its feet still list footwork and running. A person stored
 after step 50 has both, and loses twice. Only the test setup is such a
-server today. Stored settings
+server today. The built-in types reach a server in three ways:
+effect types are looked up when a server has none of the name, body
+and damage types are copied into storage at the first start, and
+weapon types are neither. A fresh server config finds `held` but not
+`fist`, `humanoid` or `slashing`. To come: all four by the lookup
+that effect types have. Stored settings
 with the old reach and penalties per metre are ignored when read; no
 server has any yet.
 
@@ -817,7 +835,7 @@ the sword's reach is a guess either way.
 - The test bow: every number, and the arrow's penalties above all. It
   gained 11 to 13 points from 30 m in step 51.
 - The penalties for hurt legs, 1.5 for a sword and the rest by guess,
-  and the movement skills' 6, 6 and 60.
+  and the movement skills' 6 and 6.
 - How well plate protects.
 - Damage, critical damage and critical share of weapons were set for
   unarmoured fighters.

@@ -132,8 +132,9 @@ func TestAGripHasAHolderAndANetHasNone(t *testing.T) {
 	now := time.Unix(1000, 0)
 	config := testConfig()
 	config.SetEffect(Held, EffectConfig{Defence: 6})
-	bare := *testNet()
+	bare, flung := *testNet(), *testNet()
 	bare.Missile = false
+	flung.Missile, flung.Thrown = false, true
 	for name, c := range map[string]struct {
 		hold       *Attack
 		by         string
@@ -141,6 +142,8 @@ func TestAGripHasAHolderAndANetHasNone(t *testing.T) {
 	}{
 		"a grip": {&bare, "b", 5},
 		"a net":  {testNet(), "", rolled(4)},
+		// The weapon itself, thrown from the hand.
+		"a thrown net": {&flung, "", rolled(4)},
 	} {
 		dodged := func(attackerID string) float64 {
 			t.Helper()
@@ -220,6 +223,31 @@ func TestTheSkillsUnderSeveralEffectsAreTheSameEveryTime(t *testing.T) {
 	for range 200 {
 		if got := level(); got != first {
 			t.Fatalf("the sword is at %v and then at %v under the same effects", first, got)
+		}
+	}
+}
+
+// The levels several effect types take off an attack come out the same
+// every time, whatever order the effects are read in.
+func TestTheAttackUnderSeveralEffectsIsTheSameEveryTime(t *testing.T) {
+	config := testConfig()
+	effects := map[string]Effect{}
+	for name, levels := range map[string]float64{"one": 0.1, "two": 0.2, "three": 0.3, "four": 0.7, "five": 1.1} {
+		config.SetEffect(name, EffectConfig{Attack: levels})
+		effects[name] = Effect{ConfigID: name, Strength: 1}
+	}
+	ctx := newTestContext(config, time.Unix(1000, 0))
+	force := func() float64 {
+		// With no skill of their own, so that nothing rounds the sum of
+		// the effects away.
+		attacker := fighter("a", 100, nil)
+		attacker.Unsafe.Effects = effects
+		return testSword.Resolve(Act(ctx), attacker, fighter("d", 100, nil), Defences{}, paced(testSword), 0, fixedRng(t, 0.5, 0.5, 0.5, 0.5)).Force
+	}
+	first := force()
+	for range 200 {
+		if got := force(); got != first {
+			t.Fatalf("the blow has a force of %v and then of %v under the same effects", first, got)
 		}
 	}
 }

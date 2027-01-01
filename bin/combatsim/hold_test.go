@@ -44,14 +44,14 @@ func thrown(t *testing.T, b *battle) (*fighter, string, int) {
 	return nil, "", 0
 }
 
-// A thrown net that lands is on the one it was thrown at, and their
-// movement is worked out for it at once.
+// A thrown net that lands is on the one it was thrown at, and they go
+// on by the speed it leaves them at once.
 func TestAThrownNetHoldsTheOneItLandsOn(t *testing.T) {
 	sure := func(s *side) { s.Skills["throwing"] = 60 }
 	b := mustered(t, scenario{A: with(person("A", 10), fleer), B: with(with(person("B", 10), netted), sure)})
 	a := b.teams[0][0]
-	if a.wish.slowed != 1 || b.plane[a.object.Unsafe.ID].Velocity == (structs.Point{}) {
-		t.Fatalf("before the net is thrown the runner has %v of their speed and goes %+v, want all of it and on their way", a.wish.slowed, b.plane[a.object.Unsafe.ID].Velocity)
+	if got := b.plane[a.object.Unsafe.ID]; got.Left != 1 || got.Velocity == (structs.Point{}) {
+		t.Fatalf("before the net is thrown the runner has %v of their speed and goes %+v, want all of it and on their way", got.Left, got.Velocity)
 	}
 
 	_, _, landed := thrown(t, b)
@@ -60,8 +60,9 @@ func TestAThrownNetHoldsTheOneItLandsOn(t *testing.T) {
 	if len(a.object.Unsafe.Effects) != 1 || left >= 1 || landed != 1 || a.object.Unsafe.Health != a.Health {
 		t.Fatalf("after the throw the runner has the effects %+v and %v of their speed, with %d blows landed and health %v; want one hold, one landed and nobody hurt", a.object.Unsafe.Effects, left, landed, a.object.Unsafe.Health)
 	}
-	if a.wish.slowed != left {
-		t.Errorf("the runner was worked out for %v of their speed, want the %v the hold leaves", a.wish.slowed, left)
+	// Held fast they stand, and otherwise they go on by what is left.
+	if got := b.plane.Going(b.ctx, a.object.Unsafe.ID); (got != structs.Point{}) != (left > 0) || left > 0 && b.plane[a.object.Unsafe.ID].Left != left {
+		t.Errorf("the runner goes %+v by %v of their speed, want by the %v the hold leaves", got, b.plane[a.object.Unsafe.ID].Left, left)
 	}
 }
 

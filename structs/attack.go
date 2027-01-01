@@ -751,9 +751,9 @@ func DefaultSpeed() Speed {
 // Speed rolls how fast the object moves right now, in metres per second.
 // effort is rolled too, and what it costs comes off the speed roll:
 // hurrying is work. The caller says for how long, see Action.work: the
-// roll cannot know. Effects that slow the object take their share off
-// it, see Object.Slowed. It does not say whether the object can move at
-// all, see Object.Mobile.
+// roll cannot know. Hurt legs and effects that slow the object take
+// their share off it, see Object.Slowed. It does not say whether the
+// object can move at all, see Object.Mobile.
 // Caller must hold write access to the object. rng must not be nil.
 func (o *Object) Speed(ctx Context, targetID string, effort Requirement, rng *rand.Rand) float64 {
 	left, _ := o.Slowed(ctx)
@@ -765,17 +765,24 @@ func (o *Object) Speed(ctx Context, targetID string, effort Requirement, rng *ra
 	return cmp.Or(speed.Pace, DefaultSpeed().Pace) * stretch(score, ctx.ServerConfig().GetCombatRules().Stretch) * left
 }
 
-// Slowed is the share of its speed the effects on the object leave it
-// right now, see EffectConfig.Slows: 1 with none that slows it, and 0
-// for one held in place, who is not Mobile. Each effect type takes its
-// share off what the others leave. until is the first time an effect
-// that slows it ends, and no time if none does: whoever moves the
-// object works its movement out anew then, see Plane.Move.
+// Slowed is the share of its speed the object has left right now: 1
+// for one that nothing slows, and 0 for one that cannot move, who is
+// not Mobile. The parts that carry its body leave it the share of
+// their use that they still give, see BodyConfig.NeedsCarrying, so a
+// body type with no such part has no speed. Each effect type that
+// slows takes its share off what is left, see EffectConfig.Slows. An
+// object without a body has no legs to lose.
+// until is the first time an effect that slows it ends, and no time if
+// none does: whoever moves the object looks at it again then, see
+// Plane.Slow, and Plane.Move if it could not move.
 func (o *Object) Slowed(ctx Context) (left float64, until time.Time) {
-	if len(o.Unsafe.Effects) == 0 {
-		return 1, time.Time{}
-	}
 	left = 1
+	if cfg, ok := o.bodyConfig(ctx); ok {
+		left, _ = o.carried(cfg)
+	}
+	if len(o.Unsafe.Effects) == 0 {
+		return left, time.Time{}
+	}
 	strongest := o.strongest(ctx, "")
 	// In sorted order: the last digit of a product depends on the
 	// order, and a caller compares what it gets with what it got.
@@ -1333,18 +1340,16 @@ func (e Effect) over(now uint64) bool {
 }
 
 // affect puts an effect on the object under id at a strength, in place
-// of whatever was there under that id, and returns the strength it has:
-// what was asked for, kept between nothing and all of what its type
-// does. Everything in the engine that puts an effect on an object does
-// it here, so that none is stored stronger than that.
-func (o *Object) affect(id string, effect Effect, strength float64) float64 {
-	strength = max(0, min(1, strength))
-	effect.Strength = float32(strength)
+// of whatever was there under that id. The strength it gets is what was
+// asked for, kept between nothing and all of what its type does.
+// Everything in the engine that puts an effect on an object does it
+// here, so that none is stored stronger than that.
+func (o *Object) affect(id string, effect Effect, strength float64) {
+	effect.Strength = float32(max(0, min(1, strength)))
 	if o.Unsafe.Effects == nil {
 		o.Unsafe.Effects = map[string]Effect{}
 	}
 	o.Unsafe.Effects[id] = effect
-	return strength
 }
 
 // open sets a mark on the object as open until the given time. A mark

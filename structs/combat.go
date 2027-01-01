@@ -67,26 +67,17 @@ func (o *Object) Dead() bool {
 	return o.Unsafe.MaxHealth > 0 && o.Unsafe.Health <= 0
 }
 
-// Mobile reports whether the object can move under its own power: it is
-// alive and awake, a part that carries its body works, see
-// BodyPartConfig.Carries, and the effects on it leave it some speed, see
-// Object.Slowed. An object without a body has no such part.
+// Mobile reports whether the object can move under its own power: it
+// has a body, is alive and awake, and has some of its speed left, see
+// Object.Slowed.
 // One that is not mobile stays where it is in a fight, see Plane.Move,
 // and cannot leave it.
 func (o *Object) Mobile(ctx Context) bool {
-	cfg, ok := o.bodyConfig(ctx)
-	if !ok || o.Dead() || o.Unconscious(ctx) {
+	if _, ok := o.bodyConfig(ctx); !ok || o.Dead() || o.Unconscious(ctx) {
 		return false
 	}
-	if left, _ := o.Slowed(ctx); left <= 0 {
-		return false
-	}
-	for partID, part := range cfg.Parts {
-		if part.Carries && o.usable(cfg, partID) {
-			return true
-		}
-	}
-	return false
+	left, _ := o.Slowed(ctx)
+	return left > 0
 }
 
 // Unconscious reports whether the object is alive with a vital part, or its

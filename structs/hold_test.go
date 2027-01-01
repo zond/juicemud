@@ -297,7 +297,7 @@ func TestAHoldThatCanDoNothingTakesNoHold(t *testing.T) {
 // and a server's own of the same name comes first.
 func TestTheBuiltInEffectTypesAreThereOnAnyServer(t *testing.T) {
 	config := NewServerConfig()
-	if got, found := config.GetEffect(Held); !found || got.Slows != 2 || got.Attack != 6 || got.Defence != 6 || len(got.Skills) != 1 || got.Skills["footwork"] != -6 {
+	if got, found := config.GetEffect(Held); !found || got.Slows != 2 || got.Attack != 6 || got.Defence != 6 || len(got.Skills) != 0 {
 		t.Errorf("a server that has set nothing has the effect type %+v, found %v; want the built-in one", got, found)
 	}
 	// The built-in hold holds fast from half strength, on a server
@@ -324,11 +324,11 @@ func TestTheBuiltInEffectTypesAreThereOnAnyServer(t *testing.T) {
 // back.
 func TestNoEffectDoesMoreThanAllOfWhatItsTypeDoes(t *testing.T) {
 	who := fighter("d", 100, nil)
-	if got := who.affect("x", Effect{ConfigID: Held}, 2); got != 1 || who.Unsafe.Effects["x"].Strength != 1 {
-		t.Errorf("an effect put on at 2 has the strength %v, stored %v; want 1", got, who.Unsafe.Effects["x"].Strength)
-	}
-	if got := who.affect("x", Effect{ConfigID: Held}, -1); got != 0 || who.Unsafe.Effects["x"].Strength != 0 {
-		t.Errorf("an effect put on at -1 has the strength %v, want 0", got)
+	for strength, want := range map[float64]float32{2: 1, -1: 0} {
+		who.affect("x", Effect{ConfigID: Held}, strength)
+		if got := who.Unsafe.Effects["x"].Strength; got != want {
+			t.Errorf("an effect put on at %v is stored at the strength %v, want %v", strength, got, want)
+		}
 	}
 
 	ctx := holdContext(time.Unix(1000, 0))

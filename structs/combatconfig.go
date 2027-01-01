@@ -50,8 +50,9 @@ type BodyPartConfig struct {
 	NaturalAttack string
 
 	// Carries means the body moves on this part: a foot, a snake's
-	// belly. A body can move while one such part works, see
-	// Object.Mobile, so a body type without any stays where it is.
+	// belly. A body loses its speed with the use of such parts, see
+	// BodyConfig.NeedsCarrying, so a body type without any stays where
+	// it is.
 	Carries bool
 }
 
@@ -60,6 +61,16 @@ type BodyConfig struct {
 	// Parts maps body part ID to its configuration.
 	// Example: "head", "torso", "leftArm", "rightArm", "leftLeg", "rightLeg"
 	Parts map[string]BodyPartConfig
+
+	// NeedsCarrying is how many of the parts that carry the body, see
+	// BodyPartConfig.Carries, it needs the use of before it moves at
+	// all. What they give beyond that is what it moves by: a horse that
+	// needs 2 of its 4 legs keeps half its speed on three and stands
+	// still on two. A hurt part counts for the share of its use it still
+	// gives. 0 means any use moves the body, and below 0 is read as 0.
+	// A body that needs as many as it has never moves, and so is never
+	// lame either, see Lameness.
+	NeedsCarrying float64 `json:",omitempty"`
 
 	// Dodge is how the body gets out of the way of a blow: the skills, and
 	// a bonus for its size and shape. A body without dodge skills cannot
@@ -140,14 +151,15 @@ type EffectConfig struct {
 	// Skills it is a loss, and below 0 is read as 0.
 	Attack float64 `json:",omitempty"`
 	// Defence is how many levels worse the object parries, blocks and
-	// dodges while the effect lasts, against everybody but the one who
-	// has it in their hands, see Effect.By: whoever holds somebody has
-	// their hands full with it, and it is the others who find the one
-	// held easy to hit. What was thrown is in nobody's hands, and
-	// counts against everybody. It is taken off the skill of the
-	// defence and never takes more than the skill gives: armour, and
-	// what a body stops by its size alone, are as good as they were.
-	// Unlike Skills it is a loss, and below 0 is read as 0.
+	// dodges, and wards off a hold, see Hold.Ward, while the effect
+	// lasts, against everybody but the one who has it in their hands,
+	// see Effect.By: whoever holds somebody has their hands full with
+	// it, and it is the others who find the one held easy to hit. What
+	// was thrown is in nobody's hands, and counts against everybody. It
+	// is taken off the skill of the defence and never takes more than
+	// the skill gives: armour, and what a body stops by its size alone,
+	// are as good as they were. Unlike Skills it is a loss, and below 0
+	// is read as 0.
 	Defence float64 `json:",omitempty"`
 }
 
@@ -158,13 +170,14 @@ const Held = "held"
 // builtinEffects are the built-in effect types, which a server has
 // unless it sets its own of the same name, see ServerConfig.GetEffect.
 // A hold of half strength or more holds fast: one so held stands where
-// they are. At full strength they are as bad at footwork as
-// DefaultLameness makes one whose feet are all but gone, and strike and
-// defend as much worse as that.
+// they are. It lowers no footwork: one who is held fast rolls none, and
+// below that the speed lost is what the hold costs. At full strength
+// they strike and defend as much worse as DefaultLameness makes one
+// with no working foot dodge.
 // It is looked in for every effect on every object, so it is made once,
 // and must not be changed.
 var builtinEffects = map[string]EffectConfig{
-	Held: {Skills: map[string]float64{"footwork": -6}, Slows: 2, Attack: 6, Defence: 6},
+	Held: {Slows: 2, Attack: 6, Defence: 6},
 }
 
 // DamageTypeConfig defines properties of a damage type.
@@ -400,20 +413,19 @@ func DefaultBodyConfigs() map[string]BodyConfig {
 // names the skills that need moving about in one place, whatever the
 // bodies of the world stand on.
 type Lameness struct {
-	// Skills is how many levels each named skill loses when no part that
-	// carries the body works, see BodyPartConfig.Carries. The share lost
-	// before that is the mean of the use the carrying parts have lost,
-	// and the skills lose that share of their levels. A body type with
-	// no such part loses nothing.
+	// Skills is how many levels each named skill loses when the parts
+	// that carry the body leave it no speed, see Object.Slowed. Before
+	// that the skills lose the share of their levels that the body has
+	// lost of its speed to those parts. A body type that never moves,
+	// with no such part or fewer than it needs, loses nothing. Speed is not a skill to list here: it goes by the
+	// same share whatever skills it is rolled with.
 	Skills map[string]float64
 }
 
 // DefaultLameness returns the lameness of a server that has set none. A
-// useless foot of two halves a footwork or dodge roll. Speed is
-// stretched over more levels, see CombatRules.Stretch, so running needs
-// a larger number, which halves the speed for the same foot.
+// useless foot of two halves a footwork or dodge roll.
 func DefaultLameness() Lameness {
-	return Lameness{Skills: map[string]float64{"footwork": 6, "dodge": 6, "running": 60}}
+	return Lameness{Skills: map[string]float64{"footwork": 6, "dodge": 6}}
 }
 
 // DefaultDamageTypes returns the built-in damage type configurations.

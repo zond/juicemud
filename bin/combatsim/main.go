@@ -286,12 +286,10 @@ type blow struct {
 type wish struct {
 	partner *fighter
 	// moves is whether the fighter moves for the partner. mobile is
-	// whether they can: it is in the wish so that one who can no longer
-	// move is stopped at once, by Plane.Move, and not when their time for
-	// it comes. slowed is what effects leave of their speed, see
-	// structs.Object.Slowed, for the same reason.
+	// whether they can: it is in the wish so that one who can move
+	// again is set moving at once, and not when their time for it
+	// comes.
 	fleeing, moves, mobile bool
-	slowed                 float64
 	// distance is the best distance of the main attack of one who does
 	// not flee, and reach how far the partner's weapon reaches. One who
 	// flees is always moving.
@@ -843,9 +841,13 @@ func (b *battle) plan() bool {
 func (b *battle) steer() {
 	all := slices.Concat(b.teams[0], b.teams[1])
 	wishes, footings, due := map[*fighter]wish{}, map[*fighter]structs.Footing{}, map[*fighter]bool{}
+	var changed []*fighter
 	for _, f := range all {
+		if b.plane.Slow(b.ctx, f.object) {
+			changed = append(changed, f)
+		}
 		w := wish{partner: b.partner(f), fleeing: f.fleeing, mobile: f.object.Mobile(b.ctx)}
-		w.slowed, _ = f.object.Slowed(b.ctx)
+		f.wish.mobile = f.wish.mobile && w.mobile
 		if w.partner != nil {
 			footing, moves := f.footing(b.ctx, w.partner, b.distance(f, w.partner))
 			// Not the reach of the footing: that is the distance itself
@@ -857,6 +859,16 @@ func (b *battle) steer() {
 		}
 		wishes[f] = w
 		due[f] = w != f.wish || !f.look.IsZero() && !b.ctx.now.Before(f.look)
+	}
+	// One whose speed has changed, and those who move for them, are
+	// worked out anew, unless footwork decided how they move: a blow
+	// that lands sets no footwork rolling.
+	for _, f := range changed {
+		for _, g := range all {
+			if (g == f || wishes[g].partner == f) && !b.plane.Contested(b.ctx, g.object.Unsafe.ID) {
+				due[g] = true
+			}
+		}
 	}
 	for again := true; again; {
 		again = false
