@@ -114,7 +114,10 @@ this rule is.
   each time a build step in `docs/combat-system.md` is about to be marked
   accepted. Look for rules that do the same job in different ways, rules
   that cannot name their purpose, and text that no longer matches the
-  code. Put what is found in `docs/combat-issues.md`.
+  code. Put what is found in `docs/combat-issues.md`. The agent that
+  directs the work does this review itself, by reading the code and the
+  documents, and does not hand it to a helper: it is the one that has to
+  keep the whole in its head.
 
 ### Go MCP server
 
