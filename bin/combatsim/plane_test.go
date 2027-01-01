@@ -102,9 +102,9 @@ func TestATeamComesOntoThePlaneTogetherAndTheDeadLeaveIt(t *testing.T) {
 	b := newBattle(scenario{A: side{Name: "A"}, B: side{Name: "B"}, Allies: 2, Abreast: 2}, ctx, rand.New(rand.NewPCG(1, 1)), io.Discard)
 	a1, a2, b1, b2 := b.teams[0][0], b.teams[0][1], b.teams[1][0], b.teams[1][1]
 	// Each comes in to fight one who is not on the plane yet.
-	b.enter(ctx, a1.Fighter, b1.Fighter)
-	b.enter(ctx, a2.Fighter, b2.Fighter)
-	b.enter(ctx, b2.Fighter, a2.Fighter)
+	b.enter(ctx, a1.id(), b1.id())
+	b.enter(ctx, a2.id(), b2.id())
+	b.enter(ctx, b2.id(), a2.id())
 	start := structs.DefaultCombatRules().Start
 	apart := func(x, y *fighter) float64 {
 		return b.fight.Plane.Distance(b.ctx, x.Object.Unsafe.ID, y.Object.Unsafe.ID)
@@ -136,7 +136,7 @@ func TestTheTurnSpreadsThoseWhoMoveForTheSameOpponent(t *testing.T) {
 
 	b = mustered(t, scenario{A: person("A", 10), B: person("B", 10), Allies: 3})
 	first, middle, last, target := b.teams[0][0], b.teams[0][1], b.teams[0][2], b.teams[1][0]
-	if target.Wish.Partner != first.Fighter {
+	if target.Wish.Partner != first.id() {
 		t.Fatalf("the target moves for %v, want the first of the three", target.Wish.Partner)
 	}
 	// They came in a third of a radian apart, anticlockwise.
@@ -162,19 +162,19 @@ func TestTheTurnSpreadsThoseWhoMoveForTheSameOpponent(t *testing.T) {
 	last.Fleeing = true
 	turns(map[*fighter]float64{first: 0, middle: math.Pi - apart}, "with the last of three fleeing,")
 	last.Fleeing = false
-	middle.Wish.Partner = nil
+	middle.Wish.Partner = ""
 	turns(map[*fighter]float64{first: 0, last: math.Pi - 2*apart}, "with the middle one of three moving for nobody,")
-	middle.Wish.Partner = target.Fighter
+	middle.Wish.Partner = target.id()
 	// The place in front is where the one the opponent moves for is.
-	target.Wish.Partner = last.Fighter
+	target.Wish.Partner = last.id()
 	turns(map[*fighter]float64{last: 0, first: third + 2*apart, middle: 2*third + apart - 2*math.Pi}, "with the target moving for the last,")
-	target.Wish.Partner = first.Fighter
+	target.Wish.Partner = first.id()
 	// There is no getting round one who has turned to run.
 	target.Turned = true
 	turns(map[*fighter]float64{first: 0, middle: 0, last: 0}, "with the target turned to run,")
 	target.Turned = false
 	// With a target who moves for nobody, the first of the team is in front.
-	target.Wish.Partner = nil
+	target.Wish.Partner = ""
 	turns(map[*fighter]float64{first: 0, middle: third - apart, last: 2*third - 2*apart - 2*math.Pi}, "with the target moving for nobody,")
 
 	// Two against two, each with an opponent of their own: no turn.
@@ -191,7 +191,7 @@ func TestTheTurnSpreadsThoseWhoMoveForTheSameOpponent(t *testing.T) {
 	// In front is whoever the opponent moves for, though they fight
 	// somebody else: one alone on such an opponent goes behind them.
 	b1 := b.of[a1.Wish.Partner]
-	b1.Wish.Partner = a2.Fighter
+	b1.Wish.Partner = a2.id()
 	bearing := func(to *fighter) float64 {
 		way := b.fight.Plane.Way(b.ctx, b1.Object.Unsafe.ID, to.Object.Unsafe.ID)
 		return math.Atan2(way.Y, way.X)
@@ -237,7 +237,7 @@ func TestAttackersOfOneEndUpRoundThem(t *testing.T) {
 			}
 		}
 		// One of them is where the target looks: the one it moves for.
-		if faced := target.Wish.Partner; faced == nil || slices.Contains(b.teams[0], b.of[faced]) && math.Abs(b.turn(b.of[faced])) > 1e-9 {
+		if faced := target.Wish.Partner; faced == "" || slices.Contains(b.teams[0], b.of[faced]) && math.Abs(b.turn(b.of[faced])) > 1e-9 {
 			t.Errorf("%s: after 5 s the one the target moves for is not in front of it", name)
 		}
 	}
@@ -266,7 +266,7 @@ func TestTheOneInFrontStaysAndTheOtherGetsRound(t *testing.T) {
 			f.Wish, f.Look = structs.Wish{}, time.Time{}
 		}
 		b.steer()
-		if one.Wish.Partner != two[0].Fighter || two[0].Wish.Partner != one.Fighter || two[1].Wish.Partner != one.Fighter {
+		if one.Wish.Partner != two[0].id() || two[0].Wish.Partner != one.id() || two[1].Wish.Partner != one.id() {
 			t.Fatalf("%s: the three do not move for each other as the test wants", name)
 		}
 		for _, f := range []*fighter{one, two[0]} {
@@ -395,7 +395,7 @@ func TestOneWhoFleesTakesTheirTurnWhenThePursuerIsWorkedOutFirst(t *testing.T) {
 	b.stand(first, 3)
 	b.stand(second, -3)
 	b.afresh()
-	if runner.Wish.Partner != first.Fighter || first.Wish.Partner != runner.Fighter || !runner.Turned {
+	if runner.Wish.Partner != first.id() || first.Wish.Partner != runner.id() || !runner.Turned {
 		t.Fatalf("the one fleeing and the first pursuer are no pair as the test wants: %+v, %+v", runner.Wish, first.Wish)
 	}
 	if got := b.fight.Plane[runner.Object.Unsafe.ID].Velocity; got.Y < 1 || math.Abs(got.X) > 1e-9 {
@@ -416,17 +416,16 @@ func TestOneWhoFleesFromThreeIsNotWorkedOutOverAndOver(t *testing.T) {
 		b := muster(sc, rand.New(rand.NewPCG(seed, 1)), io.Discard)
 		until := b.ctx.now.Add(time.Minute)
 		for !b.finished() {
-			at := b.fight.Next(b.ctx)
-			if at.IsZero() || at.After(until) {
+			before := b.ctx.now
+			if !b.step(until) {
 				break
 			}
-			if after := at.Sub(b.ctx.now); after > 0 && after < 100*time.Microsecond {
-				quick++
-			}
-			if at.After(b.ctx.now) {
+			if after := b.ctx.now.Sub(before); after > 0 {
 				events++
+				if after < 100*time.Microsecond {
+					quick++
+				}
 			}
-			b.step(until)
 		}
 	}
 	if events < 1000 {

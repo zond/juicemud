@@ -16,7 +16,7 @@ func TestTheFootingOfOneWhoFightsHasTheStrideOfTheirBody(t *testing.T) {
 	body, _ := b.ctx.config.GetBodyConfig(a.Object.Unsafe.BodyConfigID)
 	body.Stride = 5
 	b.ctx.config.SetBodyConfig(a.Object.Unsafe.BodyConfigID, body)
-	footing, _ := a.Footing(b.ctx, other.Fighter, b.distance(a, other))
+	footing, _ := b.footing(a, other, b.distance(a, other))
 	if footing.Stride != 5 || footing.Reach != other.lead().Reach(b.ctx) || footing.Distance != a.Attacks[a.Lead].Distance {
 		t.Errorf("one who fights has the footing %+v, want the body's stride of 5, the opponent's reach of %v and the best distance of their attack", footing, other.lead().Reach(b.ctx))
 	}
@@ -113,14 +113,14 @@ func TestOneWhoRunsIsLookedAtWhenTheyAreCaughtUpWith(t *testing.T) {
 func TestANewOpponentWorksTheMovementOutAnew(t *testing.T) {
 	b := mustered(t, scenario{A: person("A", 10), B: person("B", 10), Abreast: 2})
 	a, first, second := b.teams[0][0], b.teams[1][0], b.teams[1][1]
-	if a.Wish.Partner != first.Fighter {
+	if a.Wish.Partner != first.id() {
 		t.Fatalf("the fighter moves for %v, want the first of the two", a.Wish.Partner)
 	}
 	look := a.Look
 	b.ctx.now = b.ctx.now.Add(time.Millisecond)
 	a.turnTo(a.Lead, second)
 	b.steer()
-	if a.Wish.Partner != second.Fighter || a.Look.Equal(look) || b.fight.Plane[a.Object.Unsafe.ID].Since != b.ctx.now {
+	if a.Wish.Partner != second.id() || a.Look.Equal(look) || b.fight.Plane[a.Object.Unsafe.ID].Since != b.ctx.now {
 		t.Errorf("with a new target the fighter moves for %v, looked at anew %v, set moving %v ago; want the second, at once", b.of[a.Wish.Partner].Name, !a.Look.Equal(look), b.ctx.now.Sub(b.fight.Plane[a.Object.Unsafe.ID].Since))
 	}
 }
@@ -283,12 +283,12 @@ func TestOneWhoFollowsSomebodySlowedInAStruggleIsWorkedOutAnew(t *testing.T) {
 	b := mustered(t, scenario{A: person("A", 10), B: with(person("B", 10), speared), Abreast: 2, Start: 1.9})
 	a := b.teams[0][0]
 	faced, follower := b.teams[1][0], b.teams[1][1]
-	if a.Wish.Partner == follower.Fighter {
+	if a.Wish.Partner == follower.id() {
 		faced, follower = follower, faced
 	}
 	b.ctx.now = b.ctx.now.Add(20 * time.Millisecond)
 	moving := func(f *fighter) bool { return b.fight.Plane.Going(b.ctx, f.Object.Unsafe.ID) != (structs.Point{}) }
-	if !b.fight.Plane.Contested(b.ctx, a.Object.Unsafe.ID) || b.fight.Plane.Contested(b.ctx, follower.Object.Unsafe.ID) || follower.Wish.Partner != a.Fighter || !moving(a) || !moving(follower) {
+	if !b.fight.Plane.Contested(b.ctx, a.Object.Unsafe.ID) || b.fight.Plane.Contested(b.ctx, follower.Object.Unsafe.ID) || follower.Wish.Partner != a.id() || !moving(a) || !moving(follower) {
 		t.Fatalf("want the one in a struggle and moving, and the second opponent moving for them with nothing in the way: the test shows nothing")
 	}
 	other, look := b.fight.Plane[faced.Object.Unsafe.ID], a.Look
@@ -309,12 +309,12 @@ func TestOneWhoFollowsAndIsQuickerAgainIsWorkedOutAnew(t *testing.T) {
 	b := mustered(t, scenario{A: person("A", 10), B: person("B", 10), Abreast: 2, Start: 8})
 	a := b.teams[0][0]
 	follower := b.teams[1][0]
-	if a.Wish.Partner == follower.Fighter {
+	if a.Wish.Partner == follower.id() {
 		follower = b.teams[1][1]
 	}
 	until := b.hold(follower, 0.49, 100*time.Millisecond)
 	b.plan()
-	if follower.Wish.Partner != a.Fighter || b.fight.Plane.Going(b.ctx, follower.Object.Unsafe.ID) == (structs.Point{}) {
+	if follower.Wish.Partner != a.id() || b.fight.Plane.Going(b.ctx, follower.Object.Unsafe.ID) == (structs.Point{}) {
 		t.Fatalf("want the second opponent on their way to the one: the test shows nothing")
 	}
 	b.ctx.now = until

@@ -271,7 +271,7 @@ func TestAHandThatTurnsToAnotherLetsGo(t *testing.T) {
 	first.Object.Unsafe.Effects = held()
 
 	b.plan()
-	if got := a.targets["leftHand"]; got != first || a.Targets["leftHand"] != first.Fighter || len(first.Object.Unsafe.Effects) != 3 {
+	if got := a.targets["leftHand"]; got != first || a.Targets["leftHand"] != first.id() || len(first.Object.Unsafe.Effects) != 3 {
 		t.Errorf("a hand that keeps to %v left the effects %+v on them, want all three", got.Name, first.Object.Unsafe.Effects)
 	}
 	// The first is not worth attacking any more.

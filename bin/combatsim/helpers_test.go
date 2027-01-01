@@ -17,8 +17,7 @@ func (b *battle) plan() bool {
 		if len(b.teams[0]) == 0 || len(b.teams[1]) == 0 {
 			return false
 		}
-		b.order()
-		if len(b.advance()) == 0 {
+		if !b.settle() {
 			return true
 		}
 	}
@@ -26,14 +25,12 @@ func (b *battle) plan() bool {
 
 // strike lands the blow of one part of a fighter now.
 func (b *battle) strike(attacker *fighter, key string) {
-	for _, event := range b.fight.Strike(b.ctx, attacker.Fighter, key, b.rng) {
-		b.saw(event)
-	}
+	b.saw(b.fight.Strike(b.ctx, b.cast, attacker.id(), key, b.rng))
 }
 
 // kill takes a fighter out of the fight as one who died.
 func (b *battle) kill(f *fighter) {
-	b.fight.Leave(f.Fighter)
+	b.fight.Leave(b.cast, f.id())
 	b.bury(f)
 }
 
@@ -44,7 +41,7 @@ func (b *battle) horizon() time.Time {
 	for _, f := range b.all() {
 		blows[f], f.Blows = f.Blows, nil
 	}
-	at := b.fight.Next(b.ctx)
+	at := b.fight.Next(b.ctx, b.cast)
 	for f, was := range blows {
 		f.Blows = was
 	}
@@ -55,7 +52,7 @@ func (b *battle) all() []*fighter {
 	return append(append([]*fighter{}, b.teams[0]...), b.teams[1]...)
 }
 
-func (b *battle) fighters(of []*structs.Fighter) []*fighter {
+func (b *battle) fighters(of []string) []*fighter {
 	var result []*fighter
 	for _, f := range of {
 		result = append(result, b.of[f])
@@ -63,17 +60,17 @@ func (b *battle) fighters(of []*structs.Fighter) []*fighter {
 	return result
 }
 
-func (b *battle) partner(f *fighter) *fighter { return b.of[b.fight.Partner(b.ctx, f.Fighter)] }
+func (b *battle) partner(f *fighter) *fighter { return b.of[b.fight.Partner(b.ctx, b.cast, f.id())] }
 func (b *battle) holding(f *fighter) []*fighter {
-	return b.fighters(b.fight.Holding(b.ctx, f.Fighter))
+	return b.fighters(b.fight.Holding(b.ctx, b.cast, f.id()))
 }
 func (b *battle) pursuers(f *fighter) []*fighter {
-	return b.fighters(b.fight.Pursuers(b.ctx, f.Fighter))
+	return b.fighters(b.fight.Pursuers(b.ctx, b.cast, f.id()))
 }
 func (b *battle) distance(x, y *fighter) float64 {
-	return b.fight.Distance(b.ctx, x.Fighter, y.Fighter)
+	return b.fight.Distance(b.ctx, x.id(), y.id())
 }
-func (b *battle) turn(f *fighter) float64 { return b.fight.Turn(b.ctx, f.Fighter) }
+func (b *battle) turn(f *fighter) float64 { return b.fight.Turn(b.ctx, b.cast, f.id()) }
 
 // lead is the fighter's leading attack.
 func (f *fighter) lead() *structs.Attack {
@@ -88,7 +85,7 @@ func (b *battle) steer() { b.plan() }
 // next is when the fight next needs attention, and whose blow lands
 // then with which part, if one does.
 func (b *battle) next() (time.Time, *fighter, string) {
-	at := b.fight.Next(b.ctx)
+	at := b.fight.Next(b.ctx, b.cast)
 	for _, f := range b.all() {
 		for _, key := range slices.Sorted(maps.Keys(f.Blows)) {
 			if f.Blows[key].Lands.Equal(at) {
@@ -106,7 +103,7 @@ func (b *battle) walked() {
 	for _, f := range b.all() {
 		blows[f], f.Blows = f.Blows, nil
 	}
-	b.advance()
+	b.saw(b.fight.Advance(b.ctx, b.cast, b.rng))
 	for f, was := range blows {
 		f.Blows = was
 	}
@@ -116,10 +113,16 @@ func (b *battle) walked() {
 // had been worked out for it.
 func (f *fighter) turnTo(key string, target *fighter) {
 	f.targets[key] = target
-	f.Aims[key], f.Targets[key] = target.Fighter, target.Fighter
+	f.Aims[key], f.Targets[key] = target.id(), target.id()
 }
 
 // out makes a fighter pass out.
 func out(f *fighter) {
 	f.Object.Unsafe.BodyParts = map[string]structs.BodyPartState{"head": {Damage: 10 * f.Health}}
+}
+
+// footing is what a fighter wants of the distance to an opponent now at
+// distance, and whether they move for them.
+func (b *battle) footing(f, opponent *fighter, distance float64) (structs.Footing, bool) {
+	return b.fight.Footing(b.ctx, b.cast, f.id(), opponent.id(), distance)
 }

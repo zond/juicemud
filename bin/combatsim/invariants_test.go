@@ -344,7 +344,10 @@ func TestAFightStartsAtTheRulesDistanceUnlessTheScenarioSaysOtherwise(t *testing
 	config := structs.NewServerConfig()
 	apart := func(sc scenario) float64 {
 		b := newBattle(sc, &simContext{config: config}, rand.New(rand.NewPCG(1, 1)), io.Discard)
-		return b.distance(b.teams[0][0], b.teams[1][0])
+		x, y := b.teams[0][0], b.teams[1][0]
+		b.enter(b.ctx, x.id(), y.id())
+		b.enter(b.ctx, y.id(), x.id())
+		return b.distance(x, y)
 	}
 	sc := scenario{A: side{Name: "x"}, B: side{Name: "y"}}
 	if got, want := apart(sc), structs.DefaultCombatRules().Start; got != want {
@@ -420,16 +423,14 @@ func TestOneWhoCannotAttackHoldsNobodyInTheFight(t *testing.T) {
 	b := muster(scenario{A: with(person("A", 10), flees), B: with(person("B", 10), flees)}, rand.New(rand.NewPCG(1, 1)), io.Discard)
 	a, other := b.teams[0][0], b.teams[1][0]
 	b.order()
-	went := b.fight.Advance(b.ctx, b.rng)
+	went := b.fight.Settle(b.ctx, b.cast, b.rng)
 	if len(other.Attacks) != 0 {
 		t.Fatalf("one who flees has %v attacks", len(other.Attacks))
 	}
 	if got := b.pursuers(a); len(got) != 0 {
 		t.Errorf("one who flees from one who flees has %v pursuers, want none: nobody is after them", len(got))
 	}
-	for _, event := range went {
-		b.saw(event)
-	}
+	b.saw(went)
 	if b.plan() || b.escaped[0] != 1 {
 		t.Errorf("with nobody after them, %v of team A got away, want the one", b.escaped[0])
 	}
@@ -467,10 +468,10 @@ func TestAnArcherWhoKitesStandsAtTheirBestDistance(t *testing.T) {
 	a, target := b.teams[0][0], b.teams[1][0]
 	best := a.Attacks[a.Lead].Distance
 	// A distance on the plane is a rounding error off: here a little under.
-	if got, moves := a.Footing(b.ctx, target.Fighter, best-1e-9); moves {
+	if got, moves := b.footing(a, target, best-1e-9); moves {
 		t.Errorf("an archer a rounding error inside their best distance backs away: %+v", got)
 	}
-	if _, moves := a.Footing(b.ctx, target.Fighter, best-1); !moves {
+	if _, moves := b.footing(a, target, best-1); !moves {
 		t.Errorf("an archer who kites stands with the target a metre inside their best distance")
 	}
 }
@@ -580,7 +581,7 @@ func TestABlowIsGivenUpForANewTarget(t *testing.T) {
 	out(first)
 	b.put(other, structs.Point{X: b.fight.Plane.At(b.ctx, a.Object.Unsafe.ID).X + 30})
 	b.plan()
-	if got := a.targets[a.Lead]; got != other || a.Targets[a.Lead] != other.Fighter || len(a.Blows) != 0 {
+	if got := a.targets[a.Lead]; got != other || a.Targets[a.Lead] != other.id() || len(a.Blows) != 0 {
 		t.Errorf("after turning to a new target %v blows are on their way", len(a.Blows))
 	}
 }
@@ -744,7 +745,7 @@ func kept(t *testing.T, a side) (b *battle, f, first, other *fighter) {
 	b.stand(first, 5)
 	b.stand(other, 3)
 	f.turnTo(f.Lead, first)
-	f.Wish = structs.Wish{Partner: first.Fighter, Fleeing: f.Fleeing}
+	f.Wish = structs.Wish{Partner: first.id(), Fleeing: f.Fleeing}
 	f.Keep = b.ctx.now.Add(time.Second)
 	return b, f, first, other
 }
@@ -836,7 +837,7 @@ func TestOneWhoStartsToFleeFromTheirTargetKeepsThemForTheirOwnTime(t *testing.T)
 	b.ctx.now = b.ctx.now.Add(100 * time.Millisecond)
 	a.Flees = true
 	b.steer()
-	if a.Wish.Partner != target.Fighter || !a.Wish.Fleeing {
+	if a.Wish.Partner != target.id() || !a.Wish.Fleeing {
 		t.Fatalf("one who starts to flee from their target moves for %v, fleeing %v", a.Wish.Partner, a.Wish.Fleeing)
 	}
 	if want := b.ctx.now.Add(stride(b)); !a.Keep.Equal(want) {
@@ -877,7 +878,7 @@ func TestAPursuerPickedInTheMiddleOfAStepIsKeptForTheirOwnTime(t *testing.T) {
 	// The pursuer who is kept passes out, and pursues nobody.
 	out(first)
 	b.steer()
-	if a.Wish.Partner != other.Fighter {
+	if a.Wish.Partner != other.id() {
 		t.Fatalf("one whose pursuer gave up runs from %v, want the other", a.Wish.Partner)
 	}
 	if a.Look.IsZero() || !a.Keep.Equal(b.ctx.now.Add(stride(b))) || a.Keep.Equal(old) {
@@ -915,7 +916,7 @@ func TestTheFightIsLookedAtWhenThePursuerIsKeptNoLonger(t *testing.T) {
 		t.Errorf("when the time is up and nobody moves, the fight is looked at at %v, want not at all", got)
 	}
 	b.steer()
-	if a.Wish.Partner != other.Fighter {
+	if a.Wish.Partner != other.id() {
 		t.Errorf("when the time is up one who flees runs from %s, want the nearest, %s", b.of[a.Wish.Partner].Name, other.Name)
 	}
 	if got := b.horizon(); got.Equal(b.ctx.now) {
@@ -935,7 +936,7 @@ func TestOneWhoFleesKeepsAPursuerWhoDoesNotMoveForThem(t *testing.T) {
 	if len(p.Targets) < 2 {
 		t.Fatalf("one who attacks with every part aims with %v", p.targets)
 	}
-	if a.Wish.Partner != p.Fighter || b.partner(p) == a || b.partner(p) == nil {
+	if a.Wish.Partner != p.id() || b.partner(p) == a || b.partner(p) == nil {
 		t.Fatalf("one who flees runs from %v, who moves for %v, want from the pursuer, who moves for the other", a.Wish.Partner, b.partner(p))
 	}
 	if a.Look.IsZero() || !a.Keep.Equal(b.ctx.now.Add(stride(b))) {
@@ -1580,7 +1581,7 @@ func TestOneWhoFleesIsHeldByTheFurthestAttackAimedAtThem(t *testing.T) {
 	}
 	reach := pursuer.lead().Reach(b.ctx)
 	b.afresh()
-	footing, _ := a.Footing(b.ctx, pursuer.Fighter, 6)
+	footing, _ := b.footing(a, pursuer, 6)
 	if reach <= 0 || footing.Reach != reach+2 || footing.Distance != reach+2+exit || a.Wish.Reach != reach+2 {
 		t.Fatalf("held by a sword that reaches %v m and an attack that reaches 2 m further, one who flees has a footing for a reach of %v m, wants %v m, and a wish for a reach of %v m",
 			reach, footing.Reach, footing.Distance, a.Wish.Reach)
@@ -1633,8 +1634,8 @@ func TestAnOldTargetHoldsNobody(t *testing.T) {
 	out(pursuer)
 	b.order()
 	b.fight.Changed()
-	b.fight.Advance(b.ctx, b.rng)
-	if pursuer.targets[lead] != a || pursuer.Aims[lead] != a.Fighter {
+	b.fight.Settle(b.ctx, b.cast, b.rng)
+	if pursuer.targets[lead] != a || pursuer.Aims[lead] != a.id() {
 		t.Fatalf("the one who passed out has forgotten whom they aimed at: the test shows nothing")
 	}
 	if got := b.pursuers(a); len(got) != 0 {
@@ -1656,7 +1657,7 @@ func TestOneWhoFleesStillHasTheEffortOfTheirKit(t *testing.T) {
 	if !a.Defences.Effort.Challenge.Skills["stamina"] {
 		t.Errorf("one who flees has the effort %+v, want that of their kit", a.Defences.Effort)
 	}
-	if footing, _ := a.Footing(b.ctx, b.teams[1][0].Fighter, 5); !footing.Effort.Challenge.Skills["stamina"] {
+	if footing, _ := b.footing(a, b.teams[1][0], 5); !footing.Effort.Challenge.Skills["stamina"] {
 		t.Errorf("one who flees moves with the effort %+v, want that of their kit", footing.Effort)
 	}
 }

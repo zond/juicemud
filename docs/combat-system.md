@@ -1221,42 +1221,64 @@ Items do not mend by themselves. Repair is a script adding health.
 ### The fight
 
 The engine runs a fight: the `Fight` in `structs/fight.go`. It has the
-[plane](#distance), the fighters and the blows under way. Whoever runs
-the fight, the server or the simulation, does three things:
+[plane](#distance), and remembers for each fighter whom each part was
+aimed at, the blows under way, where their movement stands and whether
+they were reported clear. All of it names fighters by ID and is plain
+data, so that a fight can be [stored](#restarts). What a fighter
+attacks and defends with is worked out from the fighter each time and
+is not part of it.
 
-- They say who is in it, by adding fighters and taking them out.
-- They keep up to date what each fighter wants: what is in their
-  hands and what they wear, which part is aimed at whom, whether they
-  flee and by what [margin](#fleeing), and a few things more. When
-  they change any of it between two events, they tell the fight so.
+Whoever runs the fight, the server or the simulation, does four
+things:
+
+- They say who is in it, by the ID of each: adding fighters and taking
+  them out.
+- With every call they hand the fight everybody who is in it: the
+  object, what is in their hands and what they wear, which part is
+  aimed at whom, whether they flee and by what [margin](#fleeing), and
+  a few things more. The fight keeps none of that between two calls,
+  so objects can be loaded anew for each. A call that is not handed
+  one of the fight panics: that is a fault in the caller. The one
+  exception is taking a fighter out, which works without that
+  fighter: their object may be deleted or impossible to load. Nothing
+  is then known of what they held, so only their bare hands let go. A
+  hold they had with an item stays until its time is up, or until the
+  caller takes the effect off.
+- They have the fight *settled* after anything has changed: after
+  adding a fighter, taking one out, a change the fight was not told
+  of, a blow landed by hand, and each time the fight has gone on.
+  They say what everybody wants first.
 - They ask the fight when it next needs attention, and at that time
-  have it go on. That is one entry in an event queue. Adding a
-  fighter, taking one out, telling of a change and landing a blow by
-  hand can each make the time earlier: the caller then asks again
-  and drops the entry they had. The answer can be never, when nobody
-  moves and no blow is under way. Then the fight is not to go on
-  until one of those four has been done.
+  have it go on. That is one entry in an event queue. Whatever leaves
+  the fight to be settled can make the time earlier: the caller then
+  settles it, asks again and drops the entry they had. The answer can
+  be never, when nobody moves and no blow is under way.
 
 A fight is not safe to use from two places at once. Asking for the
-time reads the fighters and what they hold and wear. Going on writes
-to them, and so do taking a fighter out and landing a blow: to the
-fighter, to those they aim at and to those who aim at them.
+time reads the fighters and what they hold and wear. Settling and
+going on write to them, and so do taking a fighter out and landing a
+blow: to the fighter, to those they aim at and to those who aim at
+them.
 
-Each time it goes on, the fight does one of two things. If something
-has happened since it was last worked out, it works itself out anew:
-hands [let go](#holds), everybody's attacks are made ready, everybody's
+Settling works the fight out for what is true now: hands
+[let go](#holds), everybody's attacks are made ready, everybody's
 [movement](#distance) is set where it must be, and the blows that can
-begin are begun. Otherwise an event is due: bodies are brought up to
-date, and the blow that is due lands. It returns what happened as
-plain records: a blow that landed or fell short with all that came of
-it, a death by a blow or by bleeding, somebody passing out from a
-blow, and somebody who flees getting [clear](#fleeing). Bleeding is
-only looked at when an event is due: the fight does not yet
+begin are begun. One who was dead when they were added is taken out,
+and one who flees and has got [clear](#fleeing) is said to be. When
+either happens, settling stops there and returns it, so that the
+caller can act first, and is called again. Settling a fight that is
+settled does nothing.
+
+Going on has the next thing happen: bodies are brought up to date,
+and the blow that is due lands. It does nothing in a fight that is
+not settled. Bleeding is only looked at here: the fight does not yet
 [say when somebody will bleed to death](combat-issues.md#11-server-wiring).
-One who was dead when they were added is taken out and reported the
-first time the fight is worked out. The caller turns those
-into text, script events and counts, and changes what the fighters
-want before the fight is worked out again.
+
+Both return what happened as plain records that name fighters by ID:
+a blow that landed or fell short with all that came of it, a death by
+a blow or by bleeding, somebody passing out from a blow, and somebody
+who flees getting clear. The caller turns those into text, script
+events and counts.
 
 Tactics are not the fight's. It picks no targets, does not say when
 anybody flees, and does not say that one who is clear has left: it
@@ -1264,13 +1286,26 @@ takes the dead out itself, and nobody else. Inventories are not its
 own either. The caller takes out of a hand what was thrown, and takes
 away what fell with a part that was cut off.
 
+A fighter comes onto the plane when the fight is settled with them
+aiming at somebody, or somebody at them. Where is for the caller: they
+put the fighter there before, or give the fight a function that does
+so when the time comes. Otherwise, and when that function places
+nobody, it is the starting distance of the [combat rules](#distance)
+from the one they are to fight.
+
 A caller can also ask the fight who a fighter moves for, who holds one
-who flees, how far apart two are, and have a blow land at once.
+who flees, what blows somebody has under way, how far apart two are,
+and have a blow land at once. Two who are not both on the plane are
+endlessly far apart, and asking moves nobody. Who moves for whom, who
+holds whom and a blow landed at once go by what everybody attacked
+with when the fight was last settled. In a fight that was loaded and
+is not yet settled that is nothing: nobody holds anybody, and no blow
+lands.
 
 ### Targets
 
 Each attacking part has its own target, and the blow it has begun if
-any, stored on the fighter. A fighter attacks only with the parts they have chosen to.
+any, kept by [the fight](#the-fight). A fighter attacks only with the parts they have chosen to.
 A plain attack uses one: the main weapon. A script can switch on more parts,
 and aim one of them elsewhere. How a player chooses is not designed; it
 belongs with [stances](#stances), aiming and guarding.
@@ -1390,7 +1425,7 @@ The defender's parry and block are picked when the blow lands, not
 when it begins: which weapon is open can change in between.
 
 Stopping is a change of state, not a cancellation. An event that comes due
-and does not match what the fighter has stored is thrown away.
+and does not match what the fight has stored is thrown away.
 
 When a part's target dies or leaves the fight, that part has no
 target from that moment, and the blow it had begun is given up the
@@ -1404,11 +1439,14 @@ this is not built: it comes with the [server wiring](#build-list).
 
 ### Restarts
 
-Targets and blows under way are saved on the fighters, where each is
-on the [plane](#distance) is saved with the fight, the queue is saved,
-and the game clock resumes where it stopped. None of that storing is
-built: it comes with the [server wiring](#build-list). A fight then
-carries on after a restart with no special code, and nobody heals or bleeds while the server is off.
+Targets, blows under way and where each fighter is on the
+[plane](#distance) are saved with [the fight](#the-fight), which keeps
+them as plain data for that. The queue is saved, and the game clock
+resumes where it stopped. None of that storing is built: it comes with
+the [server wiring](#build-list). A fight that is loaded is settled
+before anything happens in it, which works out anew what everybody
+attacks and defends with. It then carries on after a restart with no
+special code, and nobody heals or bleeds while the server is off.
 
 After a crash, a queued attack can find that the saved fighter does not know
 about it. It is thrown away, and that part stops attacking until the fighter

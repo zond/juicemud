@@ -90,8 +90,7 @@ type Attack struct {
 	Missile bool
 	// MovePenalty is the levels the attack loses for each metre the
 	// attacker has moved since their last attack: a bow shoots badly on
-	// the move. Moved is those metres, which a Fight counts, see
-	// Fighter.Moved.
+	// the move. Moved is those metres, which a Fight counts.
 	MovePenalty float64
 	Moved       float64
 	// Power is the skills rolled against Handling when a blow gets

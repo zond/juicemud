@@ -105,8 +105,9 @@ func worthAttacking(ctx *simContext, enemies []*fighter) []*fighter {
 
 // order says what the fighter wants right now, for the fight to be
 // worked out from: whether they flee, and whom they attack with what.
-// One who has passed out wants what they wanted.
-func (f *fighter) order(ctx *simContext, enemies []*fighter) {
+// One who has passed out wants what they wanted. blows are the blows
+// they have under way.
+func (f *fighter) order(ctx *simContext, enemies []*fighter, blows map[string]structs.Swing) {
 	f.Flees = f.Flees || f.Object.Unsafe.Health <= f.FleeAt*f.Health
 	candidates := worthAttacking(ctx, enemies)
 	if f.Object.Unconscious(ctx) || len(candidates) == 0 {
@@ -117,16 +118,20 @@ func (f *fighter) order(ctx *simContext, enemies []*fighter) {
 	if main, found := f.Object.MainAttack(ctx, every); found && !f.EveryPart {
 		// A blow under way is finished before the fighter changes hands:
 		// a hurt hand can move the lead from one blow to the next.
-		begun, under := f.Blows[f.Lead]
-		if attack, can := every[f.Lead]; under && can && begun.Of(attack) {
-			main = f.Lead
+		begun, under := blows[f.led]
+		if attack, can := every[f.led]; under && can && begun.Of(attack) {
+			main = f.led
 		}
-		keys = []string{main}
+		keys, f.led = []string{main}, main
 	}
-	f.Aims = map[string]*structs.Fighter{}
+	f.Aims = map[string]string{}
 	for n, key := range keys {
-		f.Aims[key] = f.aim(key, candidates, n).Fighter
+		f.Aims[key] = f.aim(key, candidates, n).id()
 	}
+}
+
+func (f *fighter) id() string {
+	return f.Object.Unsafe.ID
 }
 
 // aim returns the target of an attack: the one it has while that one is
@@ -168,14 +173,18 @@ type scenario struct {
 }
 
 // fighter is a side in one running fight: what the scenario says of
-// them, and what the fight is told and knows of them.
+// them, and what the fight is told of them.
 type fighter struct {
 	side
 	*structs.Fighter
+	// Member is what the fight remembers of them. Only the tests use it.
+	*structs.Member
 	// items are what the fighter fights with, by what it is used as.
 	items map[string]*structs.Object
-	// targets is whom each attack was last aimed at.
+	// targets is whom each attack was last aimed at, and led the part
+	// one who attacks with their best weapon alone last did so with.
 	targets map[string]*fighter
+	led     string
 	// team is 0 for A and 1 for B, and slot the fighter's number in it.
 	team, slot int
 }
@@ -314,10 +323,12 @@ type battle struct {
 	out   io.Writer
 	fight *structs.Fight
 	// teams are those still in the fight, and enlisted how many each has
-	// had. of finds the fighter the fight tells of.
+	// had. of finds the fighter the fight tells of by ID, and cast is
+	// what the fight is told of each.
 	teams    [2][]*fighter
 	enlisted [2]int
-	of       map[*structs.Fighter]*fighter
+	of       map[string]*fighter
+	cast     map[string]*structs.Fighter
 	// escaped is how many of each team got away.
 	escaped [2]int
 	result  outcome
@@ -366,7 +377,8 @@ func newBattle(sc scenario, ctx *simContext, rng *rand.Rand, out io.Writer) *bat
 	b := &battle{
 		sc: sc, ctx: ctx, rng: rng, out: out,
 		fight:  structs.NewFight(ctx),
-		of:     map[*structs.Fighter]*fighter{},
+		of:     map[string]*fighter{},
+		cast:   map[string]*structs.Fighter{},
 		result: outcome{StoppedBy: map[string]int{}, Severed: map[string]int{}},
 	}
 	b.fight.Enter = b.enter
@@ -399,8 +411,9 @@ func (b *battle) enlist(team int) *fighter {
 	f := newFighter(b.side(team), team, b.enlisted[team])
 	b.enlisted[team]++
 	b.teams[team] = append(b.teams[team], f)
-	b.of[f.Fighter] = f
-	b.fight.Join(f.Fighter)
+	b.of[f.id()], b.cast[f.id()] = f, f.Fighter
+	b.fight.Join(f.id())
+	f.Member = b.fight.Member(f.id())
 	return f
 }
 
@@ -424,20 +437,20 @@ func (b *battle) run() {
 	}
 }
 
-// step has the fight go on once, at the time it next needs attention.
-// It does nothing and reports false if that is never, or after until.
+// step has the fight go on once: it is settled for what everybody
+// wants now, and if nothing comes of that the next thing happens in
+// it, at its time. It reports false if that time is never, or after
+// until.
 func (b *battle) step(until time.Time) bool {
-	at := b.fight.Next(b.ctx)
+	if b.settle() {
+		return true
+	}
+	at := b.fight.Next(b.ctx, b.cast)
 	if at.IsZero() || at.After(until) {
 		return false
 	}
-	// The fight asks for attention now when it is to be worked out
-	// anew: that is when it reads what everybody wants.
-	if !at.After(b.ctx.now) {
-		b.order()
-	}
 	b.ctx.now = at
-	b.advance()
+	b.saw(b.fight.Advance(b.ctx, b.cast, b.rng))
 	return true
 }
 
@@ -445,25 +458,33 @@ func (b *battle) step(until time.Time) bool {
 func (b *battle) order() {
 	for team, fighters := range b.teams {
 		for _, f := range fighters {
-			f.order(b.ctx, b.teams[1-team])
+			f.order(b.ctx, b.teams[1-team], b.fight.Blows(f.id()))
 		}
 	}
 }
 
-// advance has the fight go on once at the time of the battle, and
-// writes down what happened.
-func (b *battle) advance() []structs.FightEvent {
-	b.result.Duration = b.ctx.now.Sub(b.ctx.start)
-	events := b.fight.Advance(b.ctx, b.rng)
-	for _, event := range events {
-		b.saw(event)
-	}
-	return events
+// settle has everybody say what they want right now and the fight
+// worked out for it. It reports whether something came of that which
+// must be acted on before the fight is settled.
+func (b *battle) settle() bool {
+	b.order()
+	events := b.fight.Settle(b.ctx, b.cast, b.rng)
+	b.saw(events)
+	return len(events) > 0
 }
 
-// saw writes down one thing that happened in the fight, and does what
+// saw writes down what happened in the fight, and does what is the
+// battle's to do about it.
+func (b *battle) saw(events []structs.FightEvent) {
+	b.result.Duration = b.ctx.now.Sub(b.ctx.start)
+	for _, event := range events {
+		b.tell(event)
+	}
+}
+
+// tell writes down one thing that happened in the fight, and does what
 // is the battle's to do about it.
-func (b *battle) saw(event structs.FightEvent) {
+func (b *battle) tell(event structs.FightEvent) {
 	switch e := event.(type) {
 	case structs.Struck:
 		b.struck(e)
@@ -484,7 +505,7 @@ func (b *battle) saw(event structs.FightEvent) {
 		f := b.of[e.Fighter]
 		fmt.Fprintf(b.out, "%7.1fs  %s gets away with %.1f health left.\n", b.result.Duration.Seconds(), f.Name, f.Object.Unsafe.Health)
 		b.escaped[f.team]++
-		b.fight.Leave(f.Fighter)
+		b.fight.Leave(b.cast, f.id())
 		b.dismiss(f)
 	}
 }
@@ -492,6 +513,7 @@ func (b *battle) saw(event structs.FightEvent) {
 // dismiss takes a fighter out of their team.
 func (b *battle) dismiss(gone *fighter) {
 	b.teams[gone.team] = slices.DeleteFunc(b.teams[gone.team], func(f *fighter) bool { return f == gone })
+	delete(b.cast, gone.id())
 }
 
 // bury takes a dead fighter out of their team. One of B is replaced
@@ -546,7 +568,7 @@ func (b *battle) apart() float64 {
 // team who is: the plane cannot know that a team stands together, so
 // the scenario says so. If none of them is, the one they are to fight
 // is the first of the fight, and stands where the plane begins.
-func (b *battle) enter(_ structs.Context, who, toward *structs.Fighter) {
+func (b *battle) enter(_ structs.Context, who, toward string) {
 	f, plane := b.of[who], b.fight.Plane
 	on := func(other *fighter) bool {
 		_, found := plane[other.Object.Unsafe.ID]

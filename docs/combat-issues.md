@@ -937,11 +937,16 @@ the times of blows and looks in a queue of its own.
 Pairs first, then each after the one they move for, with a second pass
 for those in a ring. It works and is hard to follow.
 
-**Asking how far apart two are can put one of them on the plane.**
-`Fight.Distance` brings in a fighter of the fight who is not there
-yet. Nobody is off the plane by the time it matters in the
-simulation, but a question should not move anybody: coming onto the
-plane should be a step of its own.
+**A fighter comes onto the plane when they are first measured.**
+Asking the fight how far apart two are no longer moves anybody. Inside
+the fight it still does: a fighter who is not on the plane comes onto
+it the first time the fight measures the distance to them, in the
+middle of working something else out. Coming onto the plane should be
+a step of its own when the fight is settled. Where they come in is
+asked of a function the caller gives, `Fight.Enter`, because it goes
+by whom they are to fight and who is there already, which is known
+only then. A record that says who is about to come in, returned from
+settling like one who got clear, would do the same with plain data.
 
 **Holds are found by text (step 62).** The ID of a hold is built from
 its type, holder and hand or item in three places, and the fight reads
@@ -954,24 +959,56 @@ things that could be named and tested apart.
 apart are told apart in some places and taken for the same in others,
 see `Within`.
 
-**The fight shows more than a caller needs.** What the fight keeps
-for each fighter is open to read, and to set by mistake: their wish,
-the times they are looked at, whether they have turned. `Fight.Turn`,
-`Fight.Pursuers`, `Fighter.Footing` and `Fight.Strike` are open mainly
-because the simulator's tests look at them. Those tests were written
-against the inside of the simulator; most still reach inside the
-fight through these. Tests of the fight's workings belong beside it,
-and the rest should watch a fight from outside.
+**The simulator's tests reach into the fight.** What the fight
+remembers of each fighter is its own now, in a `Member`, and the
+caller's `Fighter` holds only what the caller says. But `Fight.Member`
+hands the `Member` out, and `Fight.Turn`, `Fight.Pursuers` and
+`Fight.Footing` are open, for the simulator's tests alone. Of its
+100 tests 75 read what is in the `Member` or ask one of the three, and
+35 of those set it to get a fight into a state that is hard to reach: when a fighter
+is next looked at, whom they keep, what they last wished. They are
+tests of the fight's workings that use the simulator's weapons, teams
+and tactics to set a fight up. Tests in `structs` cannot use those,
+and tests in the simulator cannot see what is not open. Each has to be
+thought through again: either it watches the fight from outside, by
+what happens, where people are and what is on them, or it moves beside
+the fight with fighters built by hand. That is a change of its own,
+whose subject is what the tests show. The four then close, and
+`Member` with them.
 
-**The fight cannot be stored.** What it keeps for each fighter is
-spread over the open fields of the `Fighter`, and the fighters point
-at each other in memory. A fight that is to go on after a restart, see
-[Restarts](combat-system.md#restarts), needs it in one struct of its
-own that names fighters by ID, with the objects loaded under lock
-when it goes on. A blow under way already names its item by ID.
+**A fighter put on the plane by hand has walked there.** The fight
+counts how far a fighter has moved since their last attack from where
+it last saw them. One whom the caller puts on the plane, or moves on
+it, was last seen somewhere else, or nowhere, so the way between is
+counted as moved, and spoils an attack that is spoilt by moving. The
+simulator's tests set the place the fight remembers as well. Putting a
+fighter somewhere should be a call on the fight that does both.
 
-**Going on does one of two things.** `Fight.Advance` either works the
-fight out or lands what is due, by whether something has happened
-since. The simulator tells which is next from the time it is given:
-now means working out, and then it says what everybody wants. That
-each call says which it did would be plainer.
+**The fight is stored nowhere yet.** What it remembers names fighters
+by ID and is plain data, and what is worked out anew each time is
+kept apart from it, see [Restarts](combat-system.md#restarts). No code
+stores or loads it: that comes with the server wiring. Two things are
+lost by a restart as it stands, and cost little. A blow that landed in
+the instant the server stopped does not lend its action to the next
+blow with that weapon. And a hand that holds somebody who is out of
+its reach lets go one event late, because letting go reads the attacks
+that were worked out the time before.
+
+**`fight.go` is one long file, and making ready one long function.**
+The file holds the types and calls, the movement and the blows. It
+should be split by those three subjects, as a move of code and nothing
+else. `ready`, which works out what a fighter attacks with and whom,
+does several things in a row and should be split with it.
+
+**The simulator's fighter carries the fight's `Member`.** So that its
+tests can read `f.Blows` or `f.Targets`, the simulator's `fighter`
+embeds the `Member` the fight hands out, beside its own `targets`. It
+goes when the tests are thought through again, see above: until then
+moving the lookup would mean rewriting the same 300 places twice.
+
+**One who leaves without their object keeps their item holds.** A
+fighter whose object is gone can be taken out of the fight, but a hold
+they had with an item cannot be found without knowing the item. It
+stays on the one held until its time is up. The server wiring should
+take such effects off, or holds should be stored in the fight, see
+"Holds are found by text".
