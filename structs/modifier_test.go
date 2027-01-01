@@ -205,3 +205,29 @@ func TestOverworkSpendsEffortWithoutMakingTheRollHarder(t *testing.T) {
 		t.Errorf("overwork without an effort challenge used stamina")
 	}
 }
+
+// The levels several hurt parts take off a skill come out the same
+// every time, whatever order the parts are read in.
+func TestTheSkillsUnderSeveralHurtPartsAreTheSameEveryTime(t *testing.T) {
+	ctx := kitContext()
+	parts := map[string]BodyPartConfig{"body": {HealthFraction: 1, HitWeight: 1}}
+	hurt := map[string]BodyPartState{}
+	for name, levels := range map[string]float64{"one": -0.1, "two": -0.2, "three": -0.3, "four": -0.7, "five": -1.1} {
+		parts[name] = BodyPartConfig{Parent: "body", HealthFraction: 0.1, HitWeight: 1, Impairs: map[string]float64{"lockpicking": levels}}
+		hurt[name] = BodyPartState{Severed: true}
+	}
+	ctx.ServerConfig().SetBodyConfig("spider", BodyConfig{Parts: parts})
+	level := func() float64 {
+		// With no skill of their own, so that nothing rounds the sum of
+		// the parts away.
+		who := fighter("a", 100, nil)
+		who.Unsafe.BodyConfigID, who.Unsafe.BodyParts = "spider", hurt
+		return who.EffectiveSkills(ctx, map[string]bool{"lockpicking": true})
+	}
+	first := level()
+	for range 200 {
+		if got := level(); got != first {
+			t.Fatalf("lockpicking is at %v and then at %v with the same parts hurt", first, got)
+		}
+	}
+}

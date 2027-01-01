@@ -247,7 +247,22 @@ func TestOurOwnRules(t *testing.T) {
 		{"footwork gets the short weapon in", goal, "A dagger, 5 better footwork, B sword", "A dagger, B sword", 0.2, aWins},
 		{"a net keeps one who flees from getting away", goal, "flee: from a sword", "flee: from a sword and a net", 0.1, escapes},
 		{"wrestling helps the one who grabs", goal, "hands: grab and fist, 5 better at wrestling, against both fists", "hands: grab and fist against both fists", 0.1, aWins},
+		{"a grab is worth the fist it takes", goal, "hands: grab and fist against both fists", "hands: grab and fist against grab and fist", -0.1, aWins},
+		{"a grab is worth no more than the fist it takes", goal, "hands: grab and fist against grab and fist", "hands: grab and fist against both fists", -0.1, aWins},
+		{"two hands hold better than one", goal, "hands: both hands grab against both fists", "hands: grab and fist against both fists", 0.05, aWins},
 	})
+}
+
+// TestOneWhoIsHeldIsEasierForTheOthers checks that a hold by one lets
+// the blows of the other land: one who is 3 levels better with their
+// fists beats two who each grab and punch 48% of the time when a hold
+// takes nothing off the defences, and 37% when it takes the 6 levels
+// of the built-in hold.
+func TestOneWhoIsHeldIsEasierForTheOthers(t *testing.T) {
+	const name = "many: both fists, 3 better, against two with a grab and a fist"
+	if got := newResults(t).of(name, aWins); got > 0.42 {
+		t.Errorf("%s: A wins %.0f%%, want under 42%%", name, 100*got)
+	}
 }
 
 // TestANetHelpsAgainstOneWhoStays checks that a net thrown once is worth

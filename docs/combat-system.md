@@ -547,6 +547,8 @@ For parry, dodge and block the amount is a roll of the defender's skill.
   sword 98% of the time.
 - A blow from the side or behind lowers them by up to the
   [behind penalty](#surrounding).
+- One who is [held](#holds) by somebody else than the attacker rolls
+  them lower, down to what no skill at all would give.
 - Every one of these rolls is then lowered by the *defence penalty*, 3
   levels. Stopping a blow is harder than striking one. Without the penalty
   a fighter with several defences is almost never hit; see
@@ -682,7 +684,8 @@ skills that ward it off.
   holder as a parry does, unless the hold was a missile. It recovers
   as its skills recharge, and no weapon in the hand and no hurt hand
   makes it better or worse. [Effort](#effort) lowers it like every
-  defence, and so do a blow from behind, a stance, and being open.
+  defence, and so do a blow from behind, a stance, being open, and
+  being held by somebody else.
   A hold that names no such skills, like a net, has no such roll.
 - It is then dodged as any attack.
 - Nothing is aimed or protected, and the plain damage written on it
@@ -692,7 +695,9 @@ skills that ward it off.
   the time, at that strength. A hold for no time, or of an effect type
   that does not exist, takes no hold.
 - Each weapon of each holder has its own hold on the defender, stored
-  under the effect type, the holder and the item or body part.
+  under the effect type, the holder and the item or body part. The
+  effect of a grip also says who the holder is. What was thrown is in
+  nobody's hands, and its effect names no holder.
 - A hand or an item that holds somebody can hold on or let go. Taking
   hold again while the hold lasts is *holding on*: the hold is then as
   strong as the stronger of the two and lasts as long as the longer.
@@ -722,18 +727,36 @@ skills that ward it off.
   takes its share off what the others leave.
 - The holder is not held.
 
-An effect type says what share of their speed one loses at full
-strength, and which skills change by how many levels. Both go by the
-strength: a hold at half strength takes half of each. A type may be
-written to take more than all of the speed at full strength, and then
-holds in place from a lower strength. The built-in type `held` is
-written to take twice all of it, so it slows at a strength below a
-half and holds in place from there up. It takes 6 levels from footwork
-and from dodge at full strength, which is what a body
-[with no working foot](#hurt-legs) loses.
+An effect type says four things about the one the effect is on, each
+at full strength. A hold at half strength does half of it.
+
+- What share of their speed they lose. A type may be written to take
+  more than all of the speed, and then holds in place from a lower
+  strength.
+- Which skills change by how many levels.
+- How many levels worse their own attacks are, at the holder as at
+  anybody else. One who is held cannot strike properly.
+- How many levels worse they parry, block and dodge, and ward off a
+  hold, against everybody but the holder. Whoever holds somebody has
+  their hands full with it, and it is the others who find the one held
+  easy to hit: the holder's reward is the hold that hurts. An effect
+  with no holder, such as a thrown net, counts against everybody, the
+  thrower too. Of the holds of several, the strongest that is not the
+  attacker's own counts against the attacker. The levels come off the
+  skill of the defence and never take more than the skill gives:
+  armour is as good as it was, and so is what a body stops by its size
+  alone.
+
+The last two are losses: a number below 0 is read as 0, as for the
+speed. The skills are changes, so there a loss is written below 0.
+
+The built-in type `held` takes twice all of the speed, so it slows at
+a strength below a half and holds in place from there up. It takes 6
+levels from footwork, which is what a body
+[with no working foot](#hurt-legs) loses, 6 from the attacks and 6
+from the defences.
 It is built in: a server that has no effect type of that name gets
-this one, and one that has uses its own. One who is held therefore
-also defends worse, against everybody. No effect is read as stronger
+this one, and one that has uses its own. No effect is read as stronger
 than 1, and none takes more than all of the speed.
 
 One with no speed left [cannot move](#distance), like one with no foot
@@ -744,7 +767,7 @@ The built-in `fist` can `grab` as well as `punch`, see
 [Weapons](#weapons): a hold of the `held` type for 3 seconds, made and
 warded off with the `wrestling` skill, from the distance of a punch.
 Warding it off is 5 levels harder, as hard as knocking a punch aside
-with a hand. It hurts above a strength of 0.8, for up to 4
+with a hand. It hurts above a strength of 0.7, for up to 8
 bludgeoning.
 
 Not built: breaking free as an action of its own.
@@ -1551,6 +1574,7 @@ line on what its simulation showed and what changed because of it, under
 | 57 | The simulation no longer looks at every event whether one who flees is out of reach: the look the engine asked for says when | How many more get away? Does anything but fleeing change? | accepted |
 | 58 | An attack that holds: warded off and dodged, slowing by how well it landed. A thrown net as the test | Does a net stop one who flees? Is it worth a hand in a duel? Does any fight without one change? | accepted |
 | 59 | A hand that grabs: whoever runs the fight names the attack a part makes, a hand that holds can hold on or let go, and a hold that takes firmly hurts. The built-in hold holds in place from half strength | Is a grab worth a hand? Does it keep one who flees? Does any fight without one change? | built |
+| 60 | One who is held strikes worse, and defends worse against everybody but the holder. The built-in grab hurts sooner and more | Is an equal wrestler a match for a boxer? Do two hands hold better than one? Does any fight without a hold change? | built |
 | later | The rest of [Not designed yet](#not-designed-yet), one step each | | not started |
 | last | Server wiring: queue, configs, script functions, events, fight text, the perception rule, the new movement rendering, and the wizard documentation | Not simulated; tested through the game | not started |
 
@@ -4060,3 +4084,59 @@ duel is up to 6 levels off one of the two defences for a moment, and
 seldom a wrench, where the punch did damage every time it landed.
 What a hold should give the one who holds is open, see the
 [issues](combat-issues.md).
+
+### Step 60: one who is held strikes and defends worse
+
+One who is held strikes worse, and defends worse against everybody but
+the holder, and the built-in grab hurts sooner and more: see
+[Holds](#holds) for the rule and the numbers. The hold no longer takes
+anything off the dodge against the holder. 2,000 fights each; step 59
+in brackets.
+
+- All 243 rows without a hold are the same to the last digit.
+- An equal wrestler, who grabs with one hand and punches with the
+  other, beats one who punches with both 46.1% of the time (27.3%).
+  With wrestling 5 levels better it is 86.3% (62.8%). Two wrestlers
+  are even, 50.7%.
+- Both hands grabbing is better than one. Against one who punches with
+  both hands it wins 60.0%, with wrestling 5 levels better 99.5%, and
+  against one who grabs and punches 67.8%. No rule says so: two hands
+  try twice as often, so the other is held more of the time and
+  wrenched more often. Letting the strengths of one holder's two hands
+  add up was tried and not built: it added about 5 points to each of
+  the three.
+- Against a sword the wrestler wins 13.2% (9.5%), where two fists win
+  12.2%. A sword and a grab beat a sword and a fist 53.1% (51.1%).
+- Sword and net beat a sword 61.0% (53.5%). A net is in nobody's
+  hands, so the one who threw it finds the one in it as easy to hit as
+  anybody does. With the thrower spared like one who grips it was
+  57.2%, 41.5% getting away from a sword and a net, and 74.8% for one
+  who is 5 levels better against two with both.
+- From a grab and a fist 43.2% get away (46.0%), where two fists let
+  36.6% go. From a sword and a net 36.3% (42.7%), and from two with
+  both 4.8% (5.2%). One who is held in place and fights back now wins
+  0.1% and 0.1% of those fights, where it was 1.1% and 4.3%.
+- One who is 3 levels better with both fists beats two who punch with
+  both hands 24.1% of the time, and two who each grab and punch
+  37.2%. At step 59 the pair that holds lost about half of these
+  fights. The review ran that row with other numbers for the levels
+  the defences lose: none 48.0%, 6 levels 37.2%, 15 levels 27.6%, 20
+  levels 25.0%, 30 levels 22.6%. So the pair that holds is level with
+  the pair that strikes only at about 20 levels, which is not a
+  reasonable number, and it was left at 6, the same as the other
+  numbers of the hold. Each of the two gave up a fist to grab.
+- One who is 5 levels better with a sword beats two swords 82.0% of
+  the time, and two who each have a sword and a net 72.2%.
+- Fleeing from two or three who grab is as before: 19.4%, 15.7%, and
+  7.8% from three with a sword and a grab. The levels the defences
+  lose cannot change these. The review logged 2,000 fights of one
+  fleeing from two with a grab and a fist. Of the 1,611 who were
+  caught, 1,583 were attacked by one pursuer within 3 seconds of the
+  other taking hold. Of the 389 who got away, 15 were ever attacked in
+  reach and 1 was ever held. So who gets away is settled before
+  anybody takes hold, and the hold only makes the end quicker: with
+  the defences losing none, 6 or 30 levels, 19.4% got away each time,
+  and a fight had 0.98, 1.20 and 1.33 critical hits.
+
+Every simulated fight goes on to the death, so nothing here says
+whether one who is held would give up.

@@ -134,6 +134,21 @@ type EffectConfig struct {
 	// less than nothing: above 1 the effect holds in place from a
 	// strength of one over this, and below 0 is read as 0.
 	Slows float64 `json:",omitempty"`
+	// Attack is how many levels worse the object's own attacks are
+	// while the effect lasts: one who is held or tangled cannot strike
+	// properly, at the one who did it or at anybody else. Unlike
+	// Skills it is a loss, and below 0 is read as 0.
+	Attack float64 `json:",omitempty"`
+	// Defence is how many levels worse the object parries, blocks and
+	// dodges while the effect lasts, against everybody but the one who
+	// has it in their hands, see Effect.By: whoever holds somebody has
+	// their hands full with it, and it is the others who find the one
+	// held easy to hit. What was thrown is in nobody's hands, and
+	// counts against everybody. It is taken off the skill of the
+	// defence and never takes more than the skill gives: armour, and
+	// what a body stops by its size alone, are as good as they were.
+	// Unlike Skills it is a loss, and below 0 is read as 0.
+	Defence float64 `json:",omitempty"`
 }
 
 // Held is the name of the built-in effect type for an attack that holds,
@@ -143,12 +158,13 @@ const Held = "held"
 // builtinEffects are the built-in effect types, which a server has
 // unless it sets its own of the same name, see ServerConfig.GetEffect.
 // A hold of half strength or more holds fast: one so held stands where
-// they are. At full strength they are as bad at footwork and dodging as
-// DefaultLameness makes one whose feet are all but gone.
+// they are. At full strength they are as bad at footwork as
+// DefaultLameness makes one whose feet are all but gone, and strike and
+// defend as much worse as that.
 // It is looked in for every effect on every object, so it is made once,
 // and must not be changed.
 var builtinEffects = map[string]EffectConfig{
-	Held: {Skills: map[string]float64{"footwork": -6, "dodge": -6}, Slows: 2},
+	Held: {Skills: map[string]float64{"footwork": -6}, Slows: 2, Attack: 6, Defence: 6},
 }
 
 // DamageTypeConfig defines properties of a damage type.
@@ -502,8 +518,8 @@ func DefaultWeaponConfigs() map[string]WeaponConfig {
 					Skills:         map[string]bool{"wrestling": true},
 					Hold:           Hold{Effect: Held, Time: 3, Ward: map[string]bool{"wrestling": true}},
 					DefencePenalty: map[string]float64{ParryPhase: 5},
-					CriticalShare:  0.8,
-					CriticalDamage: map[string]float64{"bludgeoning": 4},
+					CriticalShare:  0.7,
+					CriticalDamage: map[string]float64{"bludgeoning": 8},
 					Distance:       0.5,
 					Speed:          map[string]bool{"speed": true},
 					Handling:       10,

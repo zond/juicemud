@@ -620,7 +620,11 @@ func (o *Object) skillModifiers(ctx Context) map[string]float64 {
 				modifiers[skill] -= levels * lame
 			}
 		}
-		for partID, part := range cfg.Parts {
+		// Parts here and effects below are added in sorted order, so that
+		// the same wounds and effects always give the same level to the
+		// last digit.
+		for _, partID := range slices.Sorted(maps.Keys(cfg.Parts)) {
+			part := cfg.Parts[partID]
 			if len(part.Impairs) == 0 {
 				continue
 			}
@@ -631,10 +635,11 @@ func (o *Object) skillModifiers(ctx Context) map[string]float64 {
 		}
 	}
 	o.forget(Stamp(ctx.Now()).Uint64())
-	for configID, strength := range o.strongest(ctx) {
+	strongest := o.strongest(ctx, "")
+	for _, configID := range slices.Sorted(maps.Keys(strongest)) {
 		cfg, _ := ctx.ServerConfig().GetEffect(configID)
 		for skill, levels := range cfg.Skills {
-			modifiers[skill] += levels * strength
+			modifiers[skill] += levels * strongest[configID]
 		}
 	}
 	return modifiers

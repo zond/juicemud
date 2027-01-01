@@ -176,20 +176,20 @@ them takes hold.
 hold since step 58, tested with a thrown net. Still to build or
 decide:
 
-- A grab is worth less than a punch (step 59). An equal who grabs
-  with one hand and punches with the other loses to one who punches
-  with both, 27.3%, and only breaks even against one with no wrestling
-  at all, see step 59 in the design document. The hold takes up to 6
-  levels off the dodge for a moment, leaves parry and block alone, and
-  does no damage, and the punch it replaces did. For the user. A
-  candidate: the effect type lowers every defence of the one held, as
-  an opening does, by a number of levels times the strength of the
-  hold.
-- One who flees and is held in place fights back, and does better
-  for it than one who is only slowed: holding in place from half
-  strength let more get away, see step 59. In the simulator one who
-  flees and can move does not strike. Belongs with "a runner who may
-  still strike". For the user.
+- Both hands grabbing may be too good (step 60). Against an equal who
+  punches with both hands it wins 60.0%, and with wrestling 5 levels
+  better 99.5%, see step 60 in the design document. One hand grabbing
+  is about even, 46.1%. For the user: the numbers of the grab and of
+  `held` are placeholders.
+- Two who each grab and punch are still worse against one than two
+  who punch with both hands: the one wins 37.2% against 24.1%. The
+  levels the defences lose close it only at about 20, which is not a
+  reasonable number, see step 60. The simulator cannot run the team
+  the rule is meant for, one who holds beside one who strikes.
+- One who flees and is held in place fights back. Since step 60 they
+  strike worse, and no longer do better for it than one who is only
+  slowed. Whether they should strike at all belongs with "a runner who
+  may still strike". For the user.
 - There is no breaking free. A loose grab taken again keeps a firm
   hold at its full strength for the whole time of the new one, a grab
   that fails costs the hold nothing, and the one held is free only
@@ -203,15 +203,11 @@ decide:
   Belongs with A21 and with letting a fighter choose their lead.
 - Whoever runs the fight must let go for a hand, see Holds in the
   design document. A hold whose holder is dead or gone stays until its
-  time is up if they forget. The engine could ask the holder's state
-  when the hold is read, but an effect names its holder only in its
-  key, and the one held does not know the holder's object.
+  time is up if they forget. A hold says who holds since step 60, so
+  the engine could ask the holder's state when the hold is read, but
+  the one held does not know the holder's object.
 - The hand that strikes lets go when its blow lands, not when it
   begins.
-- One who is held defends worse against everybody, the holder too. It
-  was decided that it should at least be against everybody else. A
-  hold is stored under who holds, so the holder could be spared. That
-  is not built.
 - "Nobody manoeuvres while wrestling": the holder is free to walk
   off. Giving the holder the same effect was tried and made holding a
   loss, because they then defend worse too.
@@ -225,8 +221,8 @@ decide:
   no blow comes from behind them.
 - A shield does not stop a net.
 - The numbers of the test net are placeholders: its pace, time and
-  distances. So are those of the built-in grab: 3 seconds, 5 levels
-  off the warding, hurting above 0.8 for up to 4.
+  distances. So are those of the built-in grab and of `held`, see
+  Holds in the design document.
 - The simulator cannot give the members of a team different gear, so
   "two swords, one of them with a net" cannot be run.
 
@@ -241,10 +237,9 @@ nobody can hold a doorway or be backed into a corner.
 (review, step 57).** It lands on a part and stops there: armour on the
 part, power, how critical it was and wear are all skipped.
 
-**What an effect on a fighter cannot say (review, step 57).** Only a
-hold says who put it there, in the ID it is stored under. Nothing says
-when an effect that does not slow ends, so a caller cannot make an
-event of it.
+**What an effect on a fighter cannot say (review, step 57).** Nothing
+says when an effect that does not slow ends, so a caller cannot make
+an event of it.
 
 **Losing speed is done in two ways (review, step 58).** A hold takes
 a share off the speed itself, whatever skills the server rolls for
@@ -258,10 +253,21 @@ and make "no speed left cannot move" one rule. The numbers move, so it
 needs a simulation.
 
 **Held and lame charge twice for the same thing (review, step 58).**
-`held` takes 6 levels off footwork and dodge because that is what
-useless feet cost, and the two add up: one with no working foot who is
-also held fast dodges 12 levels worse. Either the worse of the two
-should count, or it should be written down why they add.
+`held` takes 6 levels off footwork because that is what useless feet
+cost, and the two add up: one with no working foot who is also held
+fast is 12 levels worse at footwork. Since step 60 the hold takes
+nothing off the dodge skill, so the dodge is charged twice only
+against others than the holder. Either the worse of the two should
+count, or it should be written down why they add.
+
+**An effect makes attacks and defences worse in two ways (step 60).**
+An effect type can list skills to lower, and since step 60 it has a
+number for attacks and one for defences against others. The numbers
+are needed because a skill modifier cannot say "every attack" or
+"against everybody but the holder", but a wizard who wants one who is
+held to dodge worse now has two places to say it. The two are also
+written with different signs: a skill is lowered by a number below 0,
+and the two numbers are losses, where below 0 is read as 0.
 
 **Cover is not modelled (idea).** A missile holds nobody in place, so
 one under arrows just leaves. Something to stay behind would give a

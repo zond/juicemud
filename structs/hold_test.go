@@ -297,7 +297,7 @@ func TestAHoldThatCanDoNothingTakesNoHold(t *testing.T) {
 // and a server's own of the same name comes first.
 func TestTheBuiltInEffectTypesAreThereOnAnyServer(t *testing.T) {
 	config := NewServerConfig()
-	if got, found := config.GetEffect(Held); !found || got.Slows != 2 || got.Skills["dodge"] != -6 || got.Skills["footwork"] != -6 {
+	if got, found := config.GetEffect(Held); !found || got.Slows != 2 || got.Attack != 6 || got.Defence != 6 || len(got.Skills) != 1 || got.Skills["footwork"] != -6 {
 		t.Errorf("a server that has set nothing has the effect type %+v, found %v; want the built-in one", got, found)
 	}
 	// The built-in hold holds fast from half strength, on a server
@@ -495,7 +495,7 @@ func TestOneWhoIsHeldFastCannotMove(t *testing.T) {
 	}
 }
 
-// Held fast, the built-in effect takes six levels off footwork and dodge,
+// Held fast, the effect type of these tests takes six levels off footwork and dodge,
 // and by its strength less.
 func TestTheSkillsOfAnEffectChangeByItsStrength(t *testing.T) {
 	ctx := holdContext(time.Unix(1000, 0))

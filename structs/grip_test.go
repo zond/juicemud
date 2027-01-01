@@ -386,7 +386,7 @@ func TestTheBuiltInFistGrabs(t *testing.T) {
 	if grab.Distance != punch.Distance || grab.DefencePenalty[ParryPhase] != -fist.Parry.Bonus || len(grab.Damage) != 0 {
 		t.Errorf("the grab is made from %v m with %v off the ward and the damage %v; want the %v m of the punch, the %v a hand loses at a parry, and none", grab.Distance, grab.DefencePenalty, grab.Damage, punch.Distance, -fist.Parry.Bonus)
 	}
-	if grab.CriticalShare <= 0.5 || grab.CriticalShare >= 1 || len(grab.CriticalDamage) == 0 {
-		t.Errorf("the grab wrenches for %v above %v, want something above a firm hold", grab.CriticalDamage, grab.CriticalShare)
+	if grab.CriticalShare != 0.7 || !maps.Equal(grab.CriticalDamage, map[string]float64{"bludgeoning": 8}) {
+		t.Errorf("the grab wrenches for %v above %v, want 8 bludgeoning above 0.7", grab.CriticalDamage, grab.CriticalShare)
 	}
 }

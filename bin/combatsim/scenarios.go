@@ -338,6 +338,12 @@ func grabs(s *side) {
 	s.Uses, s.EveryPart = map[string]string{"leftHand": "grab"}, true
 }
 
+// grapples makes both hands of a side grab, so that it hurts only by
+// what a firm hold wrenches.
+func grapples(s *side) {
+	s.Uses, s.EveryPart = map[string]string{"leftHand": "grab", "rightHand": "grab"}, true
+}
+
 func with(s side, change func(*side)) side {
 	change(&s)
 	return s
@@ -510,6 +516,9 @@ func scenarios() []scenario {
 		scenario{Name: "hands: grab and fist against both fists", A: p("A", 10, holding("", ""), grabs), B: p("B", 10, holding("", ""), everyPart)},
 		scenario{Name: "hands: grab and fist, 5 better at wrestling, against both fists", A: p("A", 10, holding("", ""), grabs, wrestling(5)), B: p("B", 10, holding("", ""), everyPart)},
 		scenario{Name: "hands: grab and fist against grab and fist", A: p("A", 10, holding("", ""), grabs), B: p("B", 10, holding("", ""), grabs)},
+		scenario{Name: "hands: both hands grab against both fists", A: p("A", 10, holding("", ""), grapples), B: p("B", 10, holding("", ""), everyPart)},
+		scenario{Name: "hands: both hands grab, 5 better at wrestling, against both fists", A: p("A", 10, holding("", ""), grapples, wrestling(5)), B: p("B", 10, holding("", ""), everyPart)},
+		scenario{Name: "hands: both hands grab against grab and fist", A: p("A", 10, holding("", ""), grapples), B: p("B", 10, holding("", ""), grabs)},
 		scenario{Name: "hands: grab and fist against sword", A: p("A", 10, holding("", ""), grabs), B: p("B", 10, holding("", "sword"))},
 		scenario{Name: "hands: sword and grab against sword and fist", A: p("A", 10, holding("", "sword"), grabs), B: p("B", 10, holding("", "sword"), everyPart)},
 		scenario{Name: "hands: fist against sword", A: p("A", 10, holding("", "")), B: p("B", 10, holding("", "sword"))},
@@ -548,6 +557,9 @@ func scenarios() []scenario {
 		scenario{Name: "many: one slow dagger, 3 better, against two daggers", A: p("A", 13, holding("", "slow dagger")), B: p("B", 10, holding("", "dagger")), Abreast: 2},
 		scenario{Name: "many: two spears against one sword", A: p("A", 10, spearman), B: p("B", 10), Allies: 2},
 		scenario{Name: "many: sword against two fists", A: p("A", 10, holding("", "sword")), B: p("B", 10, holding("", "")), Abreast: 2},
+		scenario{Name: "many: both fists, 3 better, against two with both fists", A: p("A", 13, holding("", ""), everyPart), B: p("B", 10, holding("", ""), everyPart), Abreast: 2},
+		scenario{Name: "many: both fists, 3 better, against two with a grab and a fist", A: p("A", 13, holding("", ""), everyPart), B: p("B", 10, holding("", ""), grabs), Abreast: 2},
+		scenario{Name: "many: one, 5 better, against two with a sword and a net", A: p("A", 15), B: p("B", 10, netted), Abreast: 2},
 		scenario{Name: "many: one dagger of two, 5 better, against two", A: p("A", 15, holding("dagger", "dagger")), B: p("B", 10, holding("", "sword")), Abreast: 2},
 		scenario{Name: "many: two daggers, 5 better, on one of two", A: p("A", 15, holding("dagger", "dagger"), everyPart), B: p("B", 10, holding("", "sword")), Abreast: 2},
 		scenario{Name: "many: two daggers, 5 better, spread over two", A: p("A", 15, holding("dagger", "dagger"), everyPart, spread), B: p("B", 10, holding("", "sword")), Abreast: 2},

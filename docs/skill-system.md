@@ -317,7 +317,8 @@ Modifiers come from three places, and they add up:
   strength, so one of a type stored with a strength of 0 does
   nothing. Effects of one type do not add up: the
   strongest that has not run out counts. Effects of different types
-  do. An effect type can also slow, see
+  do. An effect type can also slow, and make attacks and defences worse
+  without naming their skills, see
   [holds](combat-system.md#holds), which is how an attack puts an
   effect on somebody. An effect that has run out is ignored, and removed
   the next time the object's skills are read or a hold is put on it. An effect whose type is

@@ -776,7 +776,7 @@ func (o *Object) Slowed(ctx Context) (left float64, until time.Time) {
 		return 1, time.Time{}
 	}
 	left = 1
-	strongest := o.strongest(ctx)
+	strongest := o.strongest(ctx, "")
 	// In sorted order: the last digit of a product depends on the
 	// order, and a caller compares what it gets with what it got.
 	for _, configID := range slices.Sorted(maps.Keys(strongest)) {
@@ -800,23 +800,41 @@ func (o *Object) Slowed(ctx Context) (left float64, until time.Time) {
 }
 
 // strongest is the strength of each effect type that is on the object
-// right now. Effects of one type do not add up, whoever put them there:
-// one held by two is held as fast as the firmer of them holds, and when
-// that one lets go, as fast as the other. No strength is read as above
-// 1, however it was stored: everything that goes by the strength of an
+// right now. With the ID of an object in except, the effects that
+// object put there are left out, see EffectConfig.Defence.
+// Effects of one type do not add up, whoever put them there: one held
+// by two is held as fast as the firmer of them holds, and when that one
+// lets go, as fast as the other. No strength is read as above 1,
+// however it was stored: everything that goes by the strength of an
 // effect reads it here.
-func (o *Object) strongest(ctx Context) map[string]float64 {
+func (o *Object) strongest(ctx Context, except string) map[string]float64 {
 	if len(o.Unsafe.Effects) == 0 {
 		return nil
 	}
 	now := Stamp(ctx.Now()).Uint64()
 	result := map[string]float64{}
 	for _, effect := range o.Unsafe.Effects {
-		if effect.ConfigID != "" && !effect.over(now) {
+		if effect.ConfigID != "" && !effect.over(now) && (except == "" || effect.By != except) {
 			result[effect.ConfigID] = max(result[effect.ConfigID], min(1, float64(effect.Strength)))
 		}
 	}
 	return result
+}
+
+// hampered is how many levels the effects on the object take off
+// something they say a number for, see EffectConfig.Attack and
+// EffectConfig.Defence, leaving out the effects that the object with
+// the ID in except put there. Effect types add up.
+func (o *Object) hampered(ctx Context, except string, levels func(EffectConfig) float64) float64 {
+	lost := 0.0
+	strongest := o.strongest(ctx, except)
+	// In sorted order, so that the same effects always cost the same
+	// to the last digit.
+	for _, configID := range slices.Sorted(maps.Keys(strongest)) {
+		cfg, _ := ctx.ServerConfig().GetEffect(configID)
+		lost += max(0, levels(cfg)) * strongest[configID]
+	}
+	return lost
 }
 
 // forget removes the effects on the object that have run out by now.
@@ -1122,6 +1140,7 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 	// takes. It is set below, with the defender's other rolls.
 	tired, overworked := 0.0, 0.0
 	behind := rules.BehindPenalty * (1 - math.Cos(defences.Side)) / 2
+	hampered := defender.hampered(act, attacker.Unsafe.ID, func(cfg EffectConfig) float64 { return cfg.Defence })
 	level := func(p phase) float64 {
 		overworked += p.Overwork
 		// A defence made with the body and not with something held
@@ -1137,14 +1156,21 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 		if len(p.Skills) > 0 {
 			flanked = behind
 		}
-		return p.Bonus + modifier(defences.Stance.defence(p.name), guard) - protectCost - rules.DefencePenalty - a.DefencePenalty[p.name] - p.penalty(act, defender) - tired - open - flanked + defender.effectiveSkills(act, p.Skills, p.Recovery)
+		// Being held takes from what the defender does, and leaves
+		// what stops a blow without them: the size of the body, the
+		// shape of what they hold. So it takes no more than their
+		// skill gives.
+		skill := defender.effectiveSkills(act, p.Skills, p.Recovery)
+		skill -= min(hampered, max(0, skill))
+		return p.Bonus + modifier(defences.Stance.defence(p.name), guard) - protectCost - rules.DefencePenalty - a.DefencePenalty[p.name] - p.penalty(act, defender) - tired - open - flanked + skill
 	}
 
 	// Later phases are levelled only when reached: a level that is not
 	// rolled would forget the skill without using it. The first phase is
 	// always reached, and its level is what the attack skills learn
 	// against, unless an earlier roll of the attacker named them.
-	attackLevel := attacker.EffectiveSkills(act, a.Skills) - a.distancePenalty(rules, distance) - a.MovePenalty*a.Moved - a.Penalty - a.Weapon.worn() - blow.Handicap - blow.Effort +
+	attackLevel := attacker.EffectiveSkills(act, a.Skills) - a.distancePenalty(rules, distance) - a.MovePenalty*a.Moved - a.Penalty - a.Weapon.worn() - blow.Handicap - blow.Effort -
+		attacker.hampered(act, "", func(cfg EffectConfig) float64 { return cfg.Attack }) +
 		a.Stance.attack(act, attacker, defender.Unsafe.ID, rng)
 	aimed, aimCost := aim.roll(act, attacker, defender.Unsafe.ID, a.Handling+a.Penalty, rng)
 	attackLevel -= aimCost
@@ -1225,6 +1251,11 @@ func (a *Attack) hold(ctx Context, attacker, defender *Object, strength float64)
 	defender.forget(Stamp(ctx.Now()).Uint64())
 	id := a.Hold.Effect + a.Weapon.grip(attacker)
 	effect := Effect{ConfigID: a.Hold.Effect, ExpiresAt: Stamp(ctx.Now().Add(a.Hold.Time.Duration())).Uint64()}
+	// What was thrown holds by itself: nobody has their hands full
+	// with it, so it is nobody's, see EffectConfig.Defence.
+	if !a.missile() {
+		effect.By = attacker.Unsafe.ID
+	}
 	took := max(0, min(1, strength))
 	if before, held := defender.Unsafe.Effects[id]; held && before.ConfigID == effect.ConfigID {
 		strength = max(took, float64(before.Strength))
