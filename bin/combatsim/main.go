@@ -177,8 +177,6 @@ type scenario struct {
 type fighter struct {
 	side
 	*structs.Fighter
-	// Member is what the fight remembers of them. Only the tests use it.
-	*structs.Member
 	// items are what the fighter fights with, by what it is used as.
 	items map[string]*structs.Object
 	// targets is whom each attack was last aimed at, and led the part
@@ -413,7 +411,6 @@ func (b *battle) enlist(team int) *fighter {
 	b.teams[team] = append(b.teams[team], f)
 	b.of[f.id()], b.cast[f.id()] = f, f.Fighter
 	b.fight.Join(f.id())
-	f.Member = b.fight.Member(f.id())
 	return f
 }
 

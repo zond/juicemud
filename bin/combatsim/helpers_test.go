@@ -3,6 +3,7 @@ package main
 import (
 	"maps"
 	"slices"
+	"testing"
 	"time"
 
 	"github.com/zond/juicemud/structs"
@@ -23,29 +24,28 @@ func (b *battle) plan() bool {
 	}
 }
 
+// blow lands the blow of one part of a fighter now, and returns what
+// was struck, if anything was.
+func (b *battle) blow(attacker *fighter, key string) (structs.Struck, bool) {
+	events := b.fight.Strike(b.ctx, b.cast, attacker.id(), key, b.rng)
+	b.saw(events)
+	for _, event := range events {
+		if struck, ok := event.(structs.Struck); ok {
+			return struck, true
+		}
+	}
+	return structs.Struck{}, false
+}
+
 // strike lands the blow of one part of a fighter now.
 func (b *battle) strike(attacker *fighter, key string) {
-	b.saw(b.fight.Strike(b.ctx, b.cast, attacker.id(), key, b.rng))
+	b.blow(attacker, key)
 }
 
 // kill takes a fighter out of the fight as one who died.
 func (b *battle) kill(f *fighter) {
 	b.fight.Leave(b.cast, f.id())
 	b.bury(f)
-}
-
-// horizon is when the fight next needs attention if no blow lands
-// first.
-func (b *battle) horizon() time.Time {
-	blows := map[*fighter]map[string]structs.Swing{}
-	for _, f := range b.all() {
-		blows[f], f.Blows = f.Blows, nil
-	}
-	at := b.fight.Next(b.ctx, b.cast)
-	for f, was := range blows {
-		f.Blows = was
-	}
-	return at
 }
 
 func (b *battle) all() []*fighter {
@@ -64,31 +64,56 @@ func (b *battle) partner(f *fighter) *fighter { return b.of[b.fight.Partner(b.ct
 func (b *battle) holding(f *fighter) []*fighter {
 	return b.fighters(b.fight.Holding(b.ctx, b.cast, f.id()))
 }
-func (b *battle) pursuers(f *fighter) []*fighter {
-	return b.fighters(b.fight.Pursuers(b.ctx, b.cast, f.id()))
-}
 func (b *battle) distance(x, y *fighter) float64 {
 	return b.fight.Distance(b.ctx, x.id(), y.id())
 }
-func (b *battle) turn(f *fighter) float64 { return b.fight.Turn(b.ctx, b.cast, f.id()) }
+func (b *battle) blows(f *fighter) map[string]structs.Swing { return b.fight.Blows(f.id()) }
+func (b *battle) place(f *fighter) structs.Place            { return b.fight.Plane[f.id()] }
+func (b *battle) at(f *fighter) structs.Point               { return b.fight.Plane.At(b.ctx, f.id()) }
+func (b *battle) going(f *fighter) structs.Point            { return b.fight.Plane.Going(b.ctx, f.id()) }
+func (b *battle) contested(f *fighter) bool                 { return b.fight.Plane.Contested(b.ctx, f.id()) }
 
-// lead is the fighter's leading attack.
-func (f *fighter) lead() *structs.Attack {
-	attack := f.Attacks[f.Lead]
-	return &attack
+// attacks says a fighter has an attack aimed at another: then they are
+// among those who hold that one. It is only so within the simulator's
+// margin of the attack's reach, and never for a missile.
+func (b *battle) attacks(f, target *fighter) bool {
+	return slices.Contains(b.holding(target), f)
 }
 
-// steer has everybody's movement worked out where it must be. It is
-// done with the rest of the working out.
-func (b *battle) steer() { b.plan() }
+// due is when a fighter's place says their movement is over: when what
+// footwork decided for them ends, or else when they stop. It is no time
+// for one who stands.
+func (b *battle) due(f *fighter) time.Time {
+	place := b.place(f)
+	if !place.Contest.IsZero() {
+		return place.Contest
+	}
+	return place.Until
+}
+
+// leads is the part a fighter leads with, and weapon their leading
+// attack, as what they hold gives them: a fight works both out from the
+// same.
+func (b *battle) leads(f *fighter) string {
+	attacks, _ := f.Object.Kit(b.ctx, f.Held, f.Worn, nil, f.Fighter.Uses)
+	part, _ := f.Object.MainAttack(b.ctx, attacks)
+	return part
+}
+
+func (b *battle) weapon(f *fighter) *structs.Attack {
+	attacks, _ := f.Object.Kit(b.ctx, f.Held, f.Worn, nil, f.Fighter.Uses)
+	attack := attacks[b.leads(f)]
+	return &attack
+}
 
 // next is when the fight next needs attention, and whose blow lands
 // then with which part, if one does.
 func (b *battle) next() (time.Time, *fighter, string) {
 	at := b.fight.Next(b.ctx, b.cast)
 	for _, f := range b.all() {
-		for _, key := range slices.Sorted(maps.Keys(f.Blows)) {
-			if f.Blows[key].Lands.Equal(at) {
+		blows := b.blows(f)
+		for _, key := range slices.Sorted(maps.Keys(blows)) {
+			if blows[key].Lands.Equal(at) {
 				return at, f, key
 			}
 		}
@@ -96,33 +121,55 @@ func (b *battle) next() (time.Time, *fighter, string) {
 	return at, nil, ""
 }
 
-// walked has the fight look at the present with no blow landing.
-func (b *battle) walked() {
-	b.plan()
-	blows := map[*fighter]map[string]structs.Swing{}
-	for _, f := range b.all() {
-		blows[f], f.Blows = f.Blows, nil
+// struckBy plays the fight until a blow of a fighter lands or falls
+// short, and returns it. The fight is not settled after it.
+func (b *battle) struckBy(t *testing.T, attacker *fighter) structs.Struck {
+	t.Helper()
+	for range 1000 {
+		if b.settle() {
+			continue
+		}
+		at := b.fight.Next(b.ctx, b.cast)
+		if at.IsZero() {
+			break
+		}
+		b.ctx.now = at
+		events := b.fight.Advance(b.ctx, b.cast, b.rng)
+		b.saw(events)
+		for _, event := range events {
+			if struck, ok := event.(structs.Struck); ok && struck.Attacker == attacker.id() {
+				return struck
+			}
+		}
 	}
-	b.saw(b.fight.Advance(b.ctx, b.cast, b.rng))
-	for f, was := range blows {
-		f.Blows = was
-	}
+	t.Fatalf("no blow of %s landed or fell short", attacker.Name)
+	return structs.Struck{}
 }
 
-// turnTo has a part of a fighter aimed at a target, as if the fight
-// had been worked out for it.
-func (f *fighter) turnTo(key string, target *fighter) {
+// ran plays the fight to its end, like run, and returns where each
+// fighter was on the plane when they were last on it.
+func (b *battle) ran() map[*fighter]structs.Point {
+	last := map[*fighter]structs.Point{}
+	for !b.finished() {
+		for _, f := range b.all() {
+			if _, on := b.fight.Plane[f.id()]; on {
+				last[f] = b.at(f)
+			}
+		}
+		if !b.step(b.ctx.start.Add(fightLimit)) {
+			break
+		}
+	}
+	return last
+}
+
+// retarget has a part of a fighter aim at a target from when the fight
+// is next worked out.
+func (f *fighter) retarget(key string, target *fighter) {
 	f.targets[key] = target
-	f.Aims[key], f.Targets[key] = target.id(), target.id()
 }
 
 // out makes a fighter pass out.
 func out(f *fighter) {
 	f.Object.Unsafe.BodyParts = map[string]structs.BodyPartState{"head": {Damage: 10 * f.Health}}
-}
-
-// footing is what a fighter wants of the distance to an opponent now at
-// distance, and whether they move for them.
-func (b *battle) footing(f, opponent *fighter, distance float64) (structs.Footing, bool) {
-	return b.fight.Footing(b.ctx, b.cast, f.id(), opponent.id(), distance)
 }

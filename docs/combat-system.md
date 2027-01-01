@@ -281,9 +281,11 @@ stands is for whoever runs the fight to say. If they say nothing, the
 newcomer comes in the start distance of the combat rules from the one
 they are to fight: people who meet are a few steps apart whatever they
 hold, and that distance is 3 metres. In the simulation a team comes in
-side by side, a metre apart, that far from the enemy. A script
-function for placing fighters is planned with the
-[server wiring](#build-list).
+side by side, a metre apart, that far from the enemy. Whoever runs
+the fight can also set a fighter down at a place at any time. That is
+not walking there, so it does not spoil an attack that is
+[spoilt by moving](#missiles). A script function for placing
+fighters is planned with the [server wiring](#build-list).
 
 Where a fighter is on the plane is worked out, not stored again and
 again. Each has a place, a velocity and a time until which they move

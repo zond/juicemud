@@ -48,10 +48,10 @@ type Fighter struct {
 	Drawn bool
 }
 
-// Member is what a Fight remembers of one fighter: what it must have
+// member is what a Fight remembers of one fighter: what it must have
 // stored to go on after a restart, and what it works out anew each time
-// it is settled. Only the Fight writes to it, see Fight.Member.
-type Member struct {
+// it is settled.
+type member struct {
 	memory
 	kit
 }
@@ -80,7 +80,7 @@ type memory struct {
 	// so read what another did before this working out. Keep is until
 	// when one who flees keeps the pursuer they run from, see
 	// Fight.Partner.
-	Wish   Wish
+	Wish   wish
 	Look   time.Time
 	Turned bool
 	Keep   time.Time
@@ -147,9 +147,9 @@ func itemID(item *Object) string {
 	return item.Unsafe.ID
 }
 
-// Wish is what decides how a fighter moves: whom they move for, and
+// wish is what decides how a fighter moves: whom they move for, and
 // how. A fighter's movement is worked out anew when it changes.
-type Wish struct {
+type wish struct {
 	// Partner is the ID of the one the fighter moves for, empty for
 	// nobody.
 	Partner string
@@ -252,7 +252,8 @@ func (GotClear) fightEvent()  {}
 type Fight struct {
 	// Plane is where the fighters are. A fighter comes onto it when the
 	// fight is settled with them aiming at somebody, or somebody at
-	// them, unless whoever runs the fight put them on it before.
+	// them, unless whoever runs the fight put them on it before, see
+	// Put.
 	Plane Plane
 	// Enter, if set, puts a fighter who is not on the plane onto it, to
 	// fight toward, by setting who's place in Plane. Without it, or if
@@ -264,7 +265,7 @@ type Fight struct {
 	// order is the IDs of those in the fight, in the order they joined:
 	// everything is worked out in that order.
 	order   []string
-	members map[string]*Member
+	members map[string]*member
 	began   time.Time
 	// settled is whether nothing has happened since the fight was last
 	// settled.
@@ -273,7 +274,7 @@ type Fight struct {
 
 // NewFight returns a fight that begins now, with nobody in it.
 func NewFight(ctx Context) *Fight {
-	return &Fight{Plane: Plane{}, members: map[string]*Member{}, began: ctx.Now()}
+	return &Fight{Plane: Plane{}, members: map[string]*member{}, began: ctx.Now()}
 }
 
 // Join adds the fighter with an ID to the fight, as one who has done
@@ -284,7 +285,7 @@ func (f *Fight) Join(id string) {
 	if _, found := f.members[id]; found {
 		return
 	}
-	f.members[id] = &Member{
+	f.members[id] = &member{
 		memory: memory{Targets: map[string]string{}, Blows: map[string]Swing{}, Drew: map[string]bool{}},
 		kit:    kit{Attacks: map[string]Attack{}, landed: map[string]landing{}},
 	}
@@ -327,11 +328,25 @@ func (f *Fight) Changed() {
 	f.settled = false
 }
 
+// Put has a fighter of the fight stand at a place on the plane, as one
+// who was set down there: the way from where they were is not counted
+// as moved, see Attack.MovePenalty. A place written to Plane directly
+// is one they have walked to. The fight is then to be settled again.
+// One who is not in the fight has nothing done.
+func (f *Fight) Put(id string, at Point) {
+	remembered := f.members[id]
+	if remembered == nil {
+		return
+	}
+	f.Plane[id], remembered.At = Place{At: at}, at
+	f.settled = false
+}
+
 // combatant is one of the fight during one call: what the caller says of
 // them, and what the Fight remembers.
 type combatant struct {
 	*Fighter
-	*Member
+	*member
 	id string
 }
 
@@ -354,7 +369,7 @@ func (f *Fight) pass(fighters map[string]*Fighter) *pass {
 		if given == nil || given.Object == nil || given.Object.Unsafe.ID != id {
 			panic("structs: the fight was not given " + id + ", who is in it")
 		}
-		x := &combatant{Fighter: given, Member: f.members[id], id: id}
+		x := &combatant{Fighter: given, member: f.members[id], id: id}
 		x.rebind()
 		p.fighters, p.by[id] = append(p.fighters, x), x
 	}
@@ -496,8 +511,8 @@ type due struct {
 // the part that attacks: none for one who is not in the fight. A blow
 // that is given up when the fight is next settled is still among them.
 func (f *Fight) Blows(id string) map[string]Swing {
-	if member := f.members[id]; member != nil {
-		return maps.Clone(member.Blows)
+	if remembered := f.members[id]; remembered != nil {
+		return maps.Clone(remembered.Blows)
 	}
 	return nil
 }
@@ -584,7 +599,9 @@ func (p *pass) enter(ctx Context, who, toward *combatant) {
 }
 
 // Distance is how far apart two fighters are. It is without end to one
-// who is not in the fight, or not yet on the plane.
+// who is not in the fight, or not yet on the plane. It is for whoever
+// runs the fight to tell of, and to pick targets by: who is nearest, and
+// who is in reach.
 func (f *Fight) Distance(ctx Context, x, y string) float64 {
 	for _, id := range []string{x, y} {
 		if _, found := f.Plane[id]; !found || f.members[id] == nil {
@@ -737,8 +754,9 @@ func (p *pass) pursuers(ctx Context, x *combatant) []*combatant {
 // whom they are not yet clear of, see Clear, the nearest first. It goes
 // by what everybody attacked with when the fight was last settled, so
 // in a fight that was loaded it is nobody until the fight is settled.
-// Nobody holds one who is not in the fight. Caller must hold read
-// access to every fighter.
+// Nobody holds one who is not in the fight. It is for whoever runs the
+// fight to say who keeps one who flees from leaving. Caller must hold
+// read access to every fighter.
 func (f *Fight) Holding(ctx Context, fighters map[string]*Fighter, id string) []string {
 	p := f.pass(fighters)
 	if p.by[id] == nil {
@@ -772,6 +790,7 @@ func (p *pass) holding(ctx Context, x *combatant) []*combatant {
 // from either, and their movement would be worked out over and over in
 // one instant. Like Holding it goes by the fight as it was last
 // settled, and is nobody in one that was loaded and not settled since.
+// It is for whoever runs the fight to tell of whom a fighter faces.
 // Caller must hold read access to every fighter.
 func (f *Fight) Partner(ctx Context, fighters map[string]*Fighter, id string) string {
 	p := f.pass(fighters)
@@ -845,7 +864,7 @@ func (p *pass) plan(ctx Context, rng *rand.Rand) []FightEvent {
 
 // steering is the working out of everybody's movement at one time.
 type steering struct {
-	wishes   map[*combatant]Wish
+	wishes   map[*combatant]wish
 	partners map[*combatant]*combatant
 	footings map[*combatant]Footing
 	due      map[*combatant]bool
@@ -862,14 +881,14 @@ func (s steering) mutual(x *combatant) bool {
 // want something else than when it was last worked out, whose speed
 // has changed, or who move for one of these.
 func (p *pass) wishes(ctx Context) steering {
-	s := steering{map[*combatant]Wish{}, map[*combatant]*combatant{}, map[*combatant]Footing{}, map[*combatant]bool{}}
+	s := steering{map[*combatant]wish{}, map[*combatant]*combatant{}, map[*combatant]Footing{}, map[*combatant]bool{}}
 	var changed []*combatant
 	for _, x := range p.fighters {
 		if p.Plane.Slow(ctx, x.Object) {
 			changed = append(changed, x)
 		}
 		partner := p.partner(ctx, x)
-		w := Wish{Fleeing: x.Fleeing, Mobile: x.Object.Mobile(ctx)}
+		w := wish{Fleeing: x.Fleeing, Mobile: x.Object.Mobile(ctx)}
 		x.Wish.Mobile = x.Wish.Mobile && w.Mobile
 		if partner != nil {
 			w.Partner = partner.id
@@ -1160,45 +1179,4 @@ func (p *pass) shed(ctx Context, x *combatant, cut string) {
 			p.letGo(x, part)
 		}
 	}
-}
-
-// Member is what the fight remembers of a fighter, nil for one who is
-// not in it. It is for reading. Nothing but the simulator's tests needs
-// it, and they also set it, to get a fight into a state that is hard to
-// reach: see "How the fight is run" in docs/combat-issues.md.
-func (f *Fight) Member(id string) *Member {
-	return f.members[id]
-}
-
-// Pursuers are the IDs of those who aim at a fighter, the nearest
-// first: that is the one they run from if they flee. Like Member, it is
-// there for the simulator's tests.
-func (f *Fight) Pursuers(ctx Context, fighters map[string]*Fighter, id string) []string {
-	p := f.pass(fighters)
-	return named(p.pursuers(ctx, p.by[id]))
-}
-
-// Footing is what a fighter wants of the distance to an opponent now at
-// distance, and whether they move for them at all, see Footing. Like
-// Member, it is there for the simulator's tests.
-func (f *Fight) Footing(ctx Context, fighters map[string]*Fighter, id, opponent string, distance float64) (Footing, bool) {
-	p := f.pass(fighters)
-	return p.by[id].footing(ctx, p.by[opponent], distance)
-}
-
-// Turn is how far round the one they move for a fighter wants to get
-// now, see Footing.Turn, and 0 for one who moves for nobody. It goes by
-// whom everybody moved for when their movement was last worked out.
-// Like Member, it is there for the simulator's tests.
-func (f *Fight) Turn(ctx Context, fighters map[string]*Fighter, id string) float64 {
-	p := f.pass(fighters)
-	x := p.by[id]
-	if x.Wish.Partner == "" {
-		return 0
-	}
-	partners := map[*combatant]*combatant{}
-	for _, other := range p.fighters {
-		partners[other] = p.by[other.Wish.Partner]
-	}
-	return p.turn(ctx, x, partners)
 }

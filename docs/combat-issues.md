@@ -959,30 +959,12 @@ things that could be named and tested apart.
 apart are told apart in some places and taken for the same in others,
 see `Within`.
 
-**The simulator's tests reach into the fight.** What the fight
-remembers of each fighter is its own now, in a `Member`, and the
-caller's `Fighter` holds only what the caller says. But `Fight.Member`
-hands the `Member` out, and `Fight.Turn`, `Fight.Pursuers` and
-`Fight.Footing` are open, for the simulator's tests alone. Of its
-100 tests 75 read what is in the `Member` or ask one of the three, and
-35 of those set it to get a fight into a state that is hard to reach: when a fighter
-is next looked at, whom they keep, what they last wished. They are
-tests of the fight's workings that use the simulator's weapons, teams
-and tactics to set a fight up. Tests in `structs` cannot use those,
-and tests in the simulator cannot see what is not open. Each has to be
-thought through again: either it watches the fight from outside, by
-what happens, where people are and what is on them, or it moves beside
-the fight with fighters built by hand. That is a change of its own,
-whose subject is what the tests show. The four then close, and
-`Member` with them.
-
-**A fighter put on the plane by hand has walked there.** The fight
-counts how far a fighter has moved since their last attack from where
-it last saw them. One whom the caller puts on the plane, or moves on
-it, was last seen somewhere else, or nowhere, so the way between is
-counted as moved, and spoils an attack that is spoilt by moving. The
-simulator's tests set the place the fight remembers as well. Putting a
-fighter somewhere should be a call on the fight that does both.
+**Four calls are exported ahead of the server wiring.**
+`Fight.Distance`, `Fight.Holding`, `Fight.Partner` and `Fight.Put` are
+exported, and so far only tests call them. The server is expected to:
+to tell how far apart two are, who keeps one who flees from leaving
+and whom a fighter faces, and to set a fighter down at a place. Close
+each that the wiring does not use.
 
 **The fight is stored nowhere yet.** What it remembers names fighters
 by ID and is plain data, and what is worked out anew each time is
@@ -999,12 +981,6 @@ The file holds the types and calls, the movement and the blows. It
 should be split by those three subjects, as a move of code and nothing
 else. `ready`, which works out what a fighter attacks with and whom,
 does several things in a row and should be split with it.
-
-**The simulator's fighter carries the fight's `Member`.** So that its
-tests can read `f.Blows` or `f.Targets`, the simulator's `fighter`
-embeds the `Member` the fight hands out, beside its own `targets`. It
-goes when the tests are thought through again, see above: until then
-moving the lookup would mean rewriting the same 300 places twice.
 
 **One who leaves without their object keeps their item holds.** A
 fighter whose object is gone can be taken out of the fight, but a hold

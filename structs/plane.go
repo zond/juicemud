@@ -503,7 +503,7 @@ func crossing(look, now time.Time, gap, velocity Point, limit float64) time.Time
 // roll.
 //
 // A Fight calls this for a fighter when the time it returned has come,
-// when what the fighter wants has changed, see Wish, when the reach of
+// when what the fighter wants has changed, when the reach of
 // a weapon they are up against has, when the fighter can move again,
 // when the one they move for was set moving anew by someone else, and
 // when Plane.Slow says so. A new Footing.Turn alone is no reason to: it

@@ -82,11 +82,11 @@ func TestANetIsThrownOnce(t *testing.T) {
 		if item, found := thrower.Held[hand]; found {
 			t.Errorf("%s: the hand still holds %v", name, item.Unsafe.WeaponConfigID)
 		}
-		if attack, found := thrower.Attacks[hand]; !found || attack.Hold.Effect != "" || attack.Weapon.Item != nil {
-			t.Errorf("%s: the hand attacks with %+v, found %v; want its fist", name, attack, found)
-		}
-		if _, begun := thrower.Blows[hand]; begun && thrower.Blows[hand].With != "" {
+		if begun, found := b.blows(thrower)[hand]; found && begun.With != "" {
 			t.Errorf("%s: a blow with the net is still on its way", name)
+		}
+		if struck, did := b.blow(thrower, hand); !did || struck.Attack.Hold.Effect != "" || struck.Attack.Weapon.Item != nil {
+			t.Errorf("%s: the hand strikes with %+v, struck %v; want its fist", name, struck.Attack, did)
 		}
 	}
 }
@@ -95,16 +95,19 @@ func TestANetIsThrownOnce(t *testing.T) {
 // hold is over.
 func TestOneWhoFleesAndIsHeldFastFleesAgainWhenItIsOver(t *testing.T) {
 	b := mustered(t, scenario{A: with(person("A", 10), fleer), B: person("B", 10), Start: 5})
-	a := b.teams[0][0]
+	a, other := b.teams[0][0], b.teams[1][0]
+	if b.attacks(a, other) {
+		t.Fatalf("one who flees attacks: the test shows nothing")
+	}
 	until := b.hold(a, 1, 10*time.Second)
 	b.plan()
-	if a.Fleeing || !a.Flees {
-		t.Fatalf("held fast, fleeing is %v and flees %v; want one who would and cannot", a.Fleeing, a.Flees)
+	if !b.attacks(a, other) || !a.Flees || b.going(a) != (structs.Point{}) {
+		t.Fatalf("held fast, they attack %v, flee %v and go %+v; want one who would flee and cannot, and fights on where they are", b.attacks(a, other), a.Flees, b.going(a))
 	}
 	b.ctx.now = until
 	b.plan()
-	if !a.Fleeing || b.fight.Plane[a.Object.Unsafe.ID].Velocity == (structs.Point{}) {
-		t.Errorf("when the hold is over fleeing is %v and they go %+v, want them on their way", a.Fleeing, b.fight.Plane[a.Object.Unsafe.ID].Velocity)
+	if b.attacks(a, other) || b.going(a) == (structs.Point{}) {
+		t.Errorf("when the hold is over they attack %v and go %+v, want them on their way", b.attacks(a, other), b.going(a))
 	}
 }
 
@@ -125,8 +128,8 @@ func TestANetThatFallsShortIsGoneToo(t *testing.T) {
 	if item, found := thrower.Held[hand]; found {
 		t.Errorf("the hand still holds %v after a throw that fell short", item.Unsafe.WeaponConfigID)
 	}
-	if attack, found := thrower.Attacks[hand]; !found || attack.Hold.Effect != "" || attack.Weapon.Item != nil {
-		t.Errorf("the hand attacks with %+v, found %v; want its fist", attack, found)
+	if struck, did := b.blow(thrower, hand); !did || struck.Attack.Hold.Effect != "" || struck.Attack.Weapon.Item != nil {
+		t.Errorf("the hand strikes with %+v, struck %v; want its fist", struck.Attack, did)
 	}
 }
 
@@ -143,11 +146,16 @@ func TestSeveralEffectsThatSlowDoNotWorkTheMovementOutAnew(t *testing.T) {
 		a.Object.Unsafe.Effects[name] = structs.Effect{ConfigID: name, Strength: 0.32 + 0.23*float32(i)}
 	}
 	b.plan()
-	place, look := b.fight.Plane[a.Object.Unsafe.ID], a.Look
+	place := b.place(a)
+	next, _, _ := b.next()
+	if place.Velocity == (structs.Point{}) {
+		t.Fatalf("the runner stands: %+v; the test shows nothing", place)
+	}
 	for range 200 {
 		b.plan()
-		if got := b.fight.Plane[a.Object.Unsafe.ID]; got != place || !a.Look.Equal(look) {
-			t.Fatalf("with nothing changed the runner goes %+v and is looked at %v, was %+v and %v", got, a.Look, place, look)
+		at, _, _ := b.next()
+		if got := b.place(a); got != place || !at.Equal(next) {
+			t.Fatalf("with nothing changed the runner goes %+v and the fight needs attention at %v, was %+v and %v", got, at, place, next)
 		}
 	}
 }
@@ -158,8 +166,8 @@ func TestOneWhoIsHeldIsSlowedAtOnce(t *testing.T) {
 	b := mustered(t, scenario{A: with(person("A", 10), fleer), B: person("B", 10), Start: 5})
 	a := b.teams[0][0]
 	b.ctx.now = b.ctx.now.Add(50 * time.Millisecond)
-	if got := b.fight.Plane[a.Object.Unsafe.ID]; got.Velocity == (structs.Point{}) || !b.ctx.now.Before(a.Look) {
-		t.Fatalf("the runner goes %+v and is looked at %v from now, want them on their way and not due: the test shows nothing", got.Velocity, a.Look.Sub(b.ctx.now))
+	if got := b.fight.Plane[a.Object.Unsafe.ID]; got.Velocity == (structs.Point{}) || !b.ctx.now.Before(b.due(a)) {
+		t.Fatalf("the runner goes %+v for %v more, want them on their way and not due: the test shows nothing", got.Velocity, b.due(a).Sub(b.ctx.now))
 	}
 	b.hold(a, 1, time.Minute)
 	b.plan()
@@ -176,8 +184,8 @@ func TestTheFightIsLookedAtWhenAHoldEnds(t *testing.T) {
 	a := b.teams[0][0]
 	until := b.hold(a, 1, 10*time.Second)
 	b.plan()
-	if got := b.fight.Plane[a.Object.Unsafe.ID]; got.Velocity != (structs.Point{}) || !a.Look.IsZero() {
-		t.Fatalf("one held fast goes %+v and is looked at again at %v, want them standing with no time to look at", got.Velocity, a.Look)
+	if got := b.fight.Plane[a.Object.Unsafe.ID]; got.Velocity != (structs.Point{}) || !b.due(a).IsZero() {
+		t.Fatalf("one held fast goes %+v until %v, want them standing with no time to look at", got.Velocity, b.due(a))
 	}
 	// The time the pursuer is kept for comes first, and changes nothing.
 	for events := 0; b.ctx.now.Before(until); events++ {
@@ -216,10 +224,18 @@ func wrestler(name string) side {
 
 // A hand that is said to grab holds, beside the fist that leads.
 func TestAHandThatGrabsHoldsBesideTheFistThatLeads(t *testing.T) {
-	b := mustered(t, scenario{A: wrestler("A"), B: person("B", 10)})
+	// Each hand goes for its own opponent: the one a fighter moves for
+	// is the target of the attack they lead with.
+	b := mustered(t, scenario{A: with(wrestler("A"), func(s *side) { s.Spread = true }), B: person("B", 10), Abreast: 2})
 	a := b.teams[0][0]
-	if grab, punch := a.Attacks["leftHand"], a.Attacks["rightHand"]; grab.Hold.Effect != structs.Held || punch.Hold.Effect != "" || len(punch.Damage) == 0 || a.Lead != "rightHand" {
-		t.Errorf("the left hand makes %+v and the right %+v, led by %q; want a grab beside a punch that leads", grab, punch, a.Lead)
+	led := b.partner(a)
+	left, grabbed := b.blow(a, "leftHand")
+	right, punched := b.blow(a, "rightHand")
+	if grab, punch := left.Attack, right.Attack; !grabbed || !punched || grab.Hold.Effect != structs.Held || punch.Hold.Effect != "" || len(punch.Damage) == 0 {
+		t.Errorf("the left hand strikes with %+v and the right with %+v; want a grab beside a punch", grab, punch)
+	}
+	if left.Defender == right.Defender || led == nil || led.id() != right.Defender {
+		t.Errorf("the left hand grabs %s and the right punches %s, and the fighter moves for %v; want for the one of two that the fist is for", left.Defender, right.Defender, led)
 	}
 }
 
@@ -229,20 +245,12 @@ func TestAGrabThatWrenchesIsABlowThatLanded(t *testing.T) {
 	master := func(s *side) { s.Skills["wrestling"] = 60 }
 	b := mustered(t, scenario{A: with(wrestler("A"), master), B: person("B", 10), Start: 0.5})
 	a, other := b.teams[0][0], b.teams[1][0]
-	for range 40 {
-		at, f, key := b.next()
-		b.ctx.now = at
-		if f == nil {
-			b.plan()
-			continue
-		}
-		if f != a || key != "leftHand" {
-			delete(f.Blows, key)
-			continue
-		}
-		b.strike(a, key)
-		break
+	grab, begun := b.blows(a)["leftHand"]
+	if !begun {
+		t.Fatalf("a wrestler in reach has begun %+v, want a grab with the left hand", b.blows(a))
 	}
+	b.ctx.now = grab.Lands
+	b.strike(a, "leftHand")
 	if _, held := other.Object.Unsafe.Effects[structs.Held+"/A/leftHand"]; !held || other.Object.Unsafe.Health >= other.Health {
 		t.Fatalf("after the grab of a master the other has the effects %+v and health %v of %v, want them held and hurt", other.Object.Unsafe.Effects, other.Object.Unsafe.Health, other.Health)
 	}
@@ -271,7 +279,7 @@ func TestAHandThatTurnsToAnotherLetsGo(t *testing.T) {
 	first.Object.Unsafe.Effects = held()
 
 	b.plan()
-	if got := a.targets["leftHand"]; got != first || a.Targets["leftHand"] != first.id() || len(first.Object.Unsafe.Effects) != 3 {
+	if got := a.targets["leftHand"]; got != first || a.Aims["leftHand"] != first.id() || len(first.Object.Unsafe.Effects) != 3 {
 		t.Errorf("a hand that keeps to %v left the effects %+v on them, want all three", got.Name, first.Object.Unsafe.Effects)
 	}
 	// The first is not worth attacking any more.

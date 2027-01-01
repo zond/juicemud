@@ -135,7 +135,8 @@ func TestAFightDrivenFromItsOwnTimesIsFoughtToTheEnd(t *testing.T) {
 func TestOneWhoBleedsToDeathIsTakenOutAndNoBlowLands(t *testing.T) {
 	ctx, fight, cast, _, b := brawl(t)
 	rng := fightRng()
-	fight.Plane["a"], fight.Plane["b"] = Place{}, Place{At: Point{X: 0.5}}
+	fight.Put("a", Point{})
+	fight.Put("b", Point{X: 0.5})
 	settled(t, ctx, fight, cast, rng)
 	if mine, theirs := fight.Blows("a"), fight.Blows("b"); len(mine) != 1 || len(theirs) != 1 {
 		t.Fatalf("two in reach of each other have begun %d and %d blows", len(mine), len(theirs))
@@ -190,7 +191,8 @@ func TestOneWhoIsHeldAgainIsReportedClearAgain(t *testing.T) {
 	settled(t, ctx, fight, cast, rng)
 	// The pursuer is put next to them, and then far off again.
 	for _, at := range []float64{0.5, 50} {
-		fight.Plane["a"], fight.Plane["b"] = Place{}, Place{At: Point{X: at}}
+		fight.Put("a", Point{})
+		fight.Put("b", Point{X: at})
 		fight.Changed()
 		got := fight.Settle(ctx, cast, rng)
 		if clear := len(got) == 1; clear != (at == 50) {
@@ -202,7 +204,8 @@ func TestOneWhoIsHeldAgainIsReportedClearAgain(t *testing.T) {
 func TestAChangeIsWorkedOutAtOnce(t *testing.T) {
 	ctx, fight, cast, a, _ := brawl(t)
 	rng := fightRng()
-	fight.Plane["a"], fight.Plane["b"] = Place{}, Place{At: Point{X: 0.5}}
+	fight.Put("a", Point{})
+	fight.Put("b", Point{X: 0.5})
 	settled(t, ctx, fight, cast, rng)
 	if got := fight.Blows("a"); len(got) != 1 {
 		t.Fatalf("one in reach of their target has begun %d blows", len(got))
@@ -241,7 +244,7 @@ func TestAPartThatTurnsToAnotherLetsGoAndGivesUpItsBlow(t *testing.T) {
 	fight.Join("c")
 	a.Uses = map[string]string{"rightHand": "grab"}
 	for id, at := range map[string]float64{"a": 0, "b": 0.5, "c": -0.5} {
-		fight.Plane[id] = Place{At: Point{X: at}}
+		fight.Put(id, Point{X: at})
 	}
 	settled(t, ctx, fight, cast, rng)
 	hold, holding := Held+"/a/rightHand", "holding/rightHand/on/b"
@@ -272,7 +275,8 @@ func TestAPartThatTurnsToAnotherLetsGoAndGivesUpItsBlow(t *testing.T) {
 func TestOneWhoLeavesLetsGo(t *testing.T) {
 	ctx, fight, cast, a, b := brawl(t)
 	a.Uses = map[string]string{"rightHand": "grab"}
-	fight.Plane["a"], fight.Plane["b"] = Place{}, Place{At: Point{X: 0.5}}
+	fight.Put("a", Point{})
+	fight.Put("b", Point{X: 0.5})
 	settled(t, ctx, fight, cast, fightRng())
 	b.Object.Unsafe.Effects = map[string]Effect{Held + "/a/rightHand": {ConfigID: Held, Strength: 0.3}}
 	fight.Leave(cast, "a")
@@ -284,7 +288,8 @@ func TestOneWhoLeavesLetsGo(t *testing.T) {
 func TestStrikeLandsABlowNow(t *testing.T) {
 	ctx, fight, cast, _, _ := brawl(t)
 	rng := fightRng()
-	fight.Plane["a"], fight.Plane["b"] = Place{}, Place{At: Point{X: 0.5}}
+	fight.Put("a", Point{})
+	fight.Put("b", Point{X: 0.5})
 	settled(t, ctx, fight, cast, rng)
 	me := fight.members["a"]
 	me.Moved = 3
@@ -298,7 +303,7 @@ func TestStrikeLandsABlowNow(t *testing.T) {
 	}
 	// From out of reach it falls short, and is a blow all the same.
 	settled(t, ctx, fight, cast, rng)
-	fight.Plane["b"] = Place{At: Point{X: 30}}
+	fight.Put("b", Point{X: 30})
 	got = fight.Strike(ctx, cast, "a", "rightHand", rng)
 	if struck := got[0].(Struck); len(got) != 1 || !struck.Result.OutOfReach || struck.Distance != 30 {
 		t.Errorf("a blow from 30 m gave %+v, want one that fell short", got)
@@ -309,7 +314,8 @@ func TestWhatWasReadyBeforeTheFightLandsAtOnce(t *testing.T) {
 	ctx, fight, cast, a, _ := brawl(t)
 	rng := fightRng()
 	a.Drawn = true
-	fight.Plane["a"], fight.Plane["b"] = Place{}, Place{At: Point{X: 0.5}}
+	fight.Put("a", Point{})
+	fight.Put("b", Point{X: 0.5})
 	settled(t, ctx, fight, cast, rng)
 	if got := fight.Blows("a")["rightHand"]; !got.Lands.Equal(ctx.now) || got.Took != 0 {
 		t.Fatalf("the first blow of one who came ready lands %v from now", got.Lands.Sub(ctx.now))
@@ -353,7 +359,7 @@ func TestThoseWhoAimAtOneWhoFleesHoldThemUntilTheyAreClear(t *testing.T) {
 	fight.Join("c")
 	a.Flees, a.Margin = true, 10
 	for id, at := range map[string]float64{"a": 0, "b": 3, "c": -2} {
-		fight.Plane[id] = Place{At: Point{X: at}}
+		fight.Put(id, Point{X: at})
 	}
 	settled(t, ctx, fight, cast, fightRng())
 	r := fight.pass(cast)
@@ -364,7 +370,7 @@ func TestThoseWhoAimAtOneWhoFleesHoldThemUntilTheyAreClear(t *testing.T) {
 		t.Errorf("one who flees runs from %v, fleeing %v, with %d attacks; want from the nearest, attacking nobody", got, a.Fleeing, len(a.Attacks))
 	}
 	// Far enough from one of them, only the other holds them.
-	fight.Plane["b"] = Place{At: Point{X: 30}}
+	fight.Put("b", Point{X: 30})
 	if got := fight.Holding(ctx, cast, "a"); len(got) != 1 || got[0] != "c" {
 		t.Errorf("30 m from the one and 2 m from the other, one who flees is held by %v", got)
 	}
@@ -372,7 +378,8 @@ func TestThoseWhoAimAtOneWhoFleesHoldThemUntilTheyAreClear(t *testing.T) {
 
 // fistsApart puts the two brawlers of a brawl where each reaches the other.
 func fistsApart(fight *Fight) {
-	fight.Plane["a"], fight.Plane["b"] = Place{}, Place{At: Point{X: 0.5}}
+	fight.Put("a", Point{})
+	fight.Put("b", Point{X: 0.5})
 }
 
 func TestAFightWithNothingToDoNeverNeedsAttention(t *testing.T) {
@@ -421,7 +428,7 @@ func TestOneWhoJoinsAgainHasDoneNothingInTheFight(t *testing.T) {
 	ctx.now = ctx.now.Add(time.Second)
 	fight.Advance(ctx, cast, rng)
 	was := fight.members["a"]
-	if was.Moved == 0 || was.Wish == (Wish{}) || was.Keep.IsZero() {
+	if was.Moved == 0 || was.Wish == (wish{}) || was.Keep.IsZero() {
 		t.Fatalf("one who ran for a second has moved %v m, wishes %+v and keeps until %v: the test shows nothing", was.Moved, was.Wish, was.Keep)
 	}
 	// One who is in the fight and joins stays as they are.
@@ -437,7 +444,7 @@ func TestOneWhoJoinsAgainHasDoneNothingInTheFight(t *testing.T) {
 	}
 	fight.Leave(cast, "a")
 	fight.Join("a")
-	if now := fight.members["a"]; now.Moved != 0 || now.Wish != (Wish{}) || !now.Look.IsZero() || !now.Keep.IsZero() || now.Turned || now.Fleeing || now.Lead != "" || now.At != (Point{}) || now.Clear {
+	if now := fight.members["a"]; now.Moved != 0 || now.Wish != (wish{}) || !now.Look.IsZero() || !now.Keep.IsZero() || now.Turned || now.Fleeing || now.Lead != "" || now.At != (Point{}) || now.Clear {
 		t.Errorf("one who joined again is left with %+v from before", *now)
 	}
 	if !a.Flees || a.Margin != 1 || a.Aims["rightHand"] != "b" || a.Object == nil {
@@ -537,7 +544,8 @@ func TestOneWhoIsClearAndStaysIsHeldAnewAtTheMargin(t *testing.T) {
 	ctx, fight, cast, a, _ := brawl(t)
 	rng := fightRng()
 	a.Flees, a.Margin = true, 5
-	fight.Plane["a"], fight.Plane["b"] = Place{}, Place{At: Point{X: 50}}
+	fight.Put("a", Point{})
+	fight.Put("b", Point{X: 50})
 	if got := fight.Settle(ctx, cast, rng); len(got) != 1 {
 		t.Fatalf("one who flees 50 m off: %+v happened, want that they got clear", got)
 	}
@@ -570,7 +578,7 @@ func TestOneWhoFleesKeepsAPursuerWhoMovesForSomebodyElse(t *testing.T) {
 	a.Flees, a.Margin = true, 10
 	place := func(at map[string]float64) {
 		for id, x := range at {
-			fight.Plane[id] = Place{At: Point{X: x}}
+			fight.Put(id, Point{X: x})
 		}
 		fight.Changed()
 		settled(t, ctx, fight, cast, fightRng())
@@ -718,7 +726,7 @@ func TestACallThatIsNotGivenOneOfTheFightPanics(t *testing.T) {
 	// Others may be given with them, and are no part of the fight.
 	cast["c"] = brawler("c")
 	settled(t, ctx, fight, cast, fightRng())
-	if _, there := fight.Plane["c"]; there || fight.Member("c") != nil {
+	if _, there := fight.Plane["c"]; there || fight.members["c"] != nil {
 		t.Errorf("one who was given and is not in the fight is on the plane: %v, or remembered", there)
 	}
 }
@@ -765,9 +773,9 @@ func restarted(t *testing.T, fight *Fight) *Fight {
 	if err := json.Unmarshal(data, &now); err != nil {
 		t.Fatal(err)
 	}
-	loaded := &Fight{Plane: now.Plane, Enter: fight.Enter, order: now.Order, began: now.Began, members: map[string]*Member{}}
+	loaded := &Fight{Plane: now.Plane, Enter: fight.Enter, order: now.Order, began: now.Began, members: map[string]*member{}}
 	for id, memory := range now.Members {
-		loaded.members[id] = &Member{memory: memory, kit: kit{landed: map[string]landing{}}}
+		loaded.members[id] = &member{memory: memory, kit: kit{landed: map[string]landing{}}}
 	}
 	return loaded
 }
@@ -1022,8 +1030,8 @@ func TestOneWhoseObjectIsGoneCanLeave(t *testing.T) {
 			without["b"] = gone
 		}
 		fight.Leave(without, "b")
-		if fight.Member("b") != nil || len(a.Object.Unsafe.Effects) != 0 || fight.members["a"].Targets["rightHand"] != "" {
-			t.Errorf("%s, the one held left: they are remembered: %v, and the holder has the effects %+v and aims at %q", name, fight.Member("b") != nil, a.Object.Unsafe.Effects, fight.members["a"].Targets["rightHand"])
+		if fight.members["b"] != nil || len(a.Object.Unsafe.Effects) != 0 || fight.members["a"].Targets["rightHand"] != "" {
+			t.Errorf("%s, the one held left: they are remembered: %v, and the holder has the effects %+v and aims at %q", name, fight.members["b"] != nil, a.Object.Unsafe.Effects, fight.members["a"].Targets["rightHand"])
 		}
 		settled(t, ctx, fight, without, rng)
 
@@ -1037,8 +1045,8 @@ func TestOneWhoseObjectIsGoneCanLeave(t *testing.T) {
 			without["a"] = gone
 		}
 		fight.Leave(without, "a")
-		if fight.Member("a") != nil || len(b.Object.Unsafe.Effects) != 0 {
-			t.Errorf("%s, the holder left: they are remembered: %v, and the one held has the effects %+v", name, fight.Member("a") != nil, b.Object.Unsafe.Effects)
+		if fight.members["a"] != nil || len(b.Object.Unsafe.Effects) != 0 {
+			t.Errorf("%s, the holder left: they are remembered: %v, and the one held has the effects %+v", name, fight.members["a"] != nil, b.Object.Unsafe.Effects)
 		}
 		settled(t, ctx, fight, without, rng)
 	}
