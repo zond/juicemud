@@ -890,7 +890,7 @@ type Effect struct {
     ConfigID string
     ExpiresAt uint64
     Strength float32
-    By string
+    Spares string
 }
 
 // Reserved Ids - Effect
@@ -906,7 +906,7 @@ func (effect *Effect) size(id uint16) (s int) {
     s += bstd.SizeString(effect.ConfigID) + 2
     s += bstd.SizeUint64() + 2
     s += bstd.SizeFloat32() + 2
-    s += bstd.SizeString(effect.By) + 2
+    s += bstd.SizeString(effect.Spares) + 2
 
     if id > 255 {
         s += 5
@@ -921,7 +921,7 @@ func (effect *Effect) SizePlain() (s int) {
     s += bstd.SizeString(effect.ConfigID)
     s += bstd.SizeUint64()
     s += bstd.SizeFloat32()
-    s += bstd.SizeString(effect.By)
+    s += bstd.SizeString(effect.Spares)
     return
 }
 
@@ -940,7 +940,7 @@ func (effect *Effect) marshal(tn int, b []byte, id uint16) (n int) {
     n = bgenimpl.MarshalTag(n, b, bgenimpl.Fixed32, 3)
     n = bstd.MarshalFloat32(n, b, effect.Strength)
     n = bgenimpl.MarshalTag(n, b, bgenimpl.Bytes, 4)
-    n = bstd.MarshalString(n, b, effect.By)
+    n = bstd.MarshalString(n, b, effect.Spares)
 
     n += 2
     b[n-2] = 1
@@ -954,7 +954,7 @@ func (effect *Effect) MarshalPlain(tn int, b []byte) (n int) {
     n = bstd.MarshalString(n, b, effect.ConfigID)
     n = bstd.MarshalUint64(n, b, effect.ExpiresAt)
     n = bstd.MarshalFloat32(n, b, effect.Strength)
-    n = bstd.MarshalString(n, b, effect.By)
+    n = bstd.MarshalString(n, b, effect.Spares)
     return n
 }
 
@@ -1013,7 +1013,7 @@ func (effect *Effect) unmarshal(tn int, b []byte, r []uint16, id uint16) (n int,
         return
     }
     if ok {
-        if n, effect.By, err = bstd.UnmarshalString(n, b); err != nil {
+        if n, effect.Spares, err = bstd.UnmarshalString(n, b); err != nil {
             return
         }
     }
@@ -1033,7 +1033,7 @@ func (effect *Effect) UnmarshalPlain(tn int, b []byte) (n int, err error) {
     if n, effect.Strength, err = bstd.UnmarshalFloat32(n, b); err != nil {
         return
     }
-    if n, effect.By, err = bstd.UnmarshalString(n, b); err != nil {
+    if n, effect.Spares, err = bstd.UnmarshalString(n, b); err != nil {
         return
     }
     return

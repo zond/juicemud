@@ -19,7 +19,7 @@ func holdContext(now time.Time) *testContext {
 // heldBy is where the hold of a fighter with no weapon is kept on whoever
 // they hold.
 func heldBy(holder string) string {
-	return Held + "/" + holder
+	return Held + "/" + holder + "/"
 }
 
 // testNet is thrown with the sword skill and holds for ten seconds. It is
@@ -269,7 +269,7 @@ func TestTakingHoldAgainIsHoldingOn(t *testing.T) {
 	net.Unsafe.ID = "net"
 	throwAt(t, defender, "a", net, now.Add(time.Second), 10, 0.5)
 	throwAt(t, defender, "b", nil, now.Add(time.Second), 10, 0.5)
-	for _, id := range []string{heldBy("a"), heldBy("a") + "/net", heldBy("b")} {
+	for _, id := range []string{heldBy("a"), heldBy("a") + "net", heldBy("b")} {
 		if _, found := defender.Unsafe.Effects[id]; !found || len(defender.Unsafe.Effects) != 3 {
 			t.Errorf("the effects are %+v, want one under %q among three", defender.Unsafe.Effects, id)
 		}
@@ -297,8 +297,11 @@ func TestAHoldThatCanDoNothingTakesNoHold(t *testing.T) {
 // and a server's own of the same name comes first.
 func TestTheBuiltInEffectTypesAreThereOnAnyServer(t *testing.T) {
 	config := NewServerConfig()
-	if got, found := config.GetEffect(Held); !found || got.Slows != 2 || got.Attack != 6 || got.Defence != 6 || len(got.Skills) != 0 {
+	if got, found := config.GetEffect(Held); !found || got.Slows != 2 || got.Attack != 6 || got.Defence != 9 || len(got.Skills) != 0 {
 		t.Errorf("a server that has set nothing has the effect type %+v, found %v; want the built-in one", got, found)
+	}
+	if got, found := config.GetEffect(Holding); !found || got.Slows != 0 || got.Attack != 0 || got.Defence != 6 || len(got.Skills) != 0 {
+		t.Errorf("a server that has set nothing has the effect type %+v for one who holds, found %v; want the built-in one", got, found)
 	}
 	// The built-in hold holds fast from half strength, on a server
 	// that has set nothing.

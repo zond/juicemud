@@ -370,7 +370,7 @@ func TestWhatIsThrownIsAMissile(t *testing.T) {
 	}
 }
 
-// The built-in fist can grab: a hold of the built-in type for three
+// The built-in fist can grab: a hold of the built-in types for six
 // seconds at the distance of a punch, fought off by wrestling as hard as
 // a punch is knocked aside by a hand.
 func TestTheBuiltInFistGrabs(t *testing.T) {
@@ -380,13 +380,13 @@ func TestTheBuiltInFistGrabs(t *testing.T) {
 	if !found || fist.Default != "punch" {
 		t.Fatalf("the fist has the attacks %v and the default %q, want a grab beside the punch it makes when none is named", fist.Attacks, fist.Default)
 	}
-	if grab.Hold.Effect != Held || grab.Hold.Time != 3 || !maps.Equal(grab.Hold.Ward, map[string]bool{"wrestling": true}) || !maps.Equal(grab.Skills, map[string]bool{"wrestling": true}) {
-		t.Errorf("the grab is %+v, want a built-in hold of 3 s made and warded off by wrestling", grab)
+	if grab.Hold.Effect != Held || grab.Hold.Holder != Holding || grab.Hold.Time != 6 || !maps.Equal(grab.Hold.Ward, map[string]bool{"wrestling": true}) || !maps.Equal(grab.Skills, map[string]bool{"wrestling": true}) {
+		t.Errorf("the grab is %+v, want a built-in hold of 6 s made and warded off by wrestling", grab)
 	}
 	if grab.Distance != punch.Distance || grab.DefencePenalty[ParryPhase] != -fist.Parry.Bonus || len(grab.Damage) != 0 {
 		t.Errorf("the grab is made from %v m with %v off the ward and the damage %v; want the %v m of the punch, the %v a hand loses at a parry, and none", grab.Distance, grab.DefencePenalty, grab.Damage, punch.Distance, -fist.Parry.Bonus)
 	}
-	if grab.CriticalShare != 0.7 || !maps.Equal(grab.CriticalDamage, map[string]float64{"bludgeoning": 8}) {
-		t.Errorf("the grab wrenches for %v above %v, want 8 bludgeoning above 0.7", grab.CriticalDamage, grab.CriticalShare)
+	if grab.CriticalShare != 0.8 || !maps.Equal(grab.CriticalDamage, map[string]float64{"bludgeoning": 8}) {
+		t.Errorf("the grab wrenches for %v above %v, want 8 bludgeoning above 0.8", grab.CriticalDamage, grab.CriticalShare)
 	}
 }

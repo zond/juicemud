@@ -578,8 +578,16 @@ func (o *Object) EffectiveSkills(ctx Context, skills map[string]bool) float64 {
 // effectiveSkills is EffectiveSkills for a use with its own recovery time,
 // see Skill.rechargeCoeff. It must be followed by roll with the same recovery.
 func (o *Object) effectiveSkills(ctx Context, skills map[string]bool, recovery SkillDuration) float64 {
+	level, _ := o.modifiedSkills(ctx, skills, recovery)
+	return level
+}
+
+// modifiedSkills is effectiveSkills, and with it how many of those
+// levels are there because of what changes the skills right now, see
+// skillModifiers: below 0 if that has lowered them.
+func (o *Object) modifiedSkills(ctx Context, skills map[string]bool, recovery SkillDuration) (level, modified float64) {
 	if len(skills) == 0 {
-		return 0
+		return 0, 0
 	}
 
 	sum := 0.0
@@ -602,9 +610,10 @@ func (o *Object) effectiveSkills(ctx Context, skills map[string]bool, recovery S
 		}
 		skill.LastUsedAt, skill.LastBase = use.lastUsedAt, use.lastBase
 		sum += skill.chargedPracticalLevel(ctx, recovery) + modifiers[name]
+		modified += modifiers[name]
 	}
 
-	return sum / float64(len(skills))
+	return sum / float64(len(skills)), modified / float64(len(skills))
 }
 
 // skillModifiers is how many levels each skill is changed by right now: by

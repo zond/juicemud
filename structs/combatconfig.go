@@ -151,33 +151,39 @@ type EffectConfig struct {
 	// Skills it is a loss, and below 0 is read as 0.
 	Attack float64 `json:",omitempty"`
 	// Defence is how many levels worse the object parries, blocks and
-	// dodges, and wards off a hold, see Hold.Ward, while the effect
-	// lasts, against everybody but the one who has it in their hands,
-	// see Effect.By: whoever holds somebody has their hands full with
-	// it, and it is the others who find the one held easy to hit. What
-	// was thrown is in nobody's hands, and counts against everybody. It
-	// is taken off the skill of the defence and never takes more than
-	// the skill gives: armour, and what a body stops by its size alone,
-	// are as good as they were. Unlike Skills it is a loss, and below 0
-	// is read as 0.
+	// dodges blows while the effect lasts, against everybody but the
+	// one the effect spares, see Effect.Spares. A hold is warded off
+	// and dodged as well as without it: one who is held is easier to
+	// hit, not easier to take hold of. It is one of the things that
+	// make a defender do less, which together never take more than
+	// the skill of the defence gives, see Attack.Resolve: armour, and
+	// what a body stops by its size alone, are as good as they were.
+	// Unlike Skills it is a loss, and below 0 is read as 0.
 	Defence float64 `json:",omitempty"`
 }
 
 // Held is the name of the built-in effect type for an attack that holds,
-// see Hold.
-const Held = "held"
+// see Hold, and Holding of the one for whoever does the holding, see
+// Hold.Holder.
+const (
+	Held    = "held"
+	Holding = "holding"
+)
 
 // builtinEffects are the built-in effect types, which a server has
 // unless it sets its own of the same name, see ServerConfig.GetEffect.
 // A hold of half strength or more holds fast: one so held stands where
 // they are. It lowers no footwork: one who is held fast rolls none, and
-// below that the speed lost is what the hold costs. At full strength
-// they strike and defend as much worse as DefaultLameness makes one
-// with no working foot dodge.
+// below that the speed lost is what the hold costs. One who holds
+// defends worse against everybody else, by enough that holding one of
+// several enemies is a risk and not a shelter, see step 62 in
+// docs/combat-system.md. They are not slowed: a hold that is too far
+// to reach is let go, see Gear.LetGo.
 // It is looked in for every effect on every object, so it is made once,
 // and must not be changed.
 var builtinEffects = map[string]EffectConfig{
-	Held: {Slows: 2, Attack: 6, Defence: 6},
+	Held:    {Slows: 2, Attack: 6, Defence: 9},
+	Holding: {Defence: 6},
 }
 
 // DamageTypeConfig defines properties of a damage type.
@@ -528,9 +534,9 @@ func DefaultWeaponConfigs() map[string]WeaponConfig {
 				// wrenches something.
 				"grab": {
 					Skills:         map[string]bool{"wrestling": true},
-					Hold:           Hold{Effect: Held, Time: 3, Ward: map[string]bool{"wrestling": true}},
+					Hold:           Hold{Effect: Held, Time: 6, Ward: map[string]bool{"wrestling": true}, Holder: Holding},
 					DefencePenalty: map[string]float64{ParryPhase: 5},
-					CriticalShare:  0.7,
+					CriticalShare:  0.8,
 					CriticalDamage: map[string]float64{"bludgeoning": 8},
 					Distance:       0.5,
 					Speed:          map[string]bool{"speed": true},

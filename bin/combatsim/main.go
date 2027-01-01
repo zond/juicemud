@@ -260,6 +260,9 @@ type scenario struct {
 	// Allies is how many of A fight, and Abreast how many of B fight at
 	// once. Zero is one.
 	Allies, Abreast int
+	// Mate, if set, is every second fighter of B: a team of two kinds,
+	// as one who holds and one who strikes.
+	Mate *side
 	// Line is how many of B there are in all. A fresh one steps up when one
 	// dies, while A keeps its wounds and tiredness. Zero is no more than
 	// fight at once.
@@ -545,6 +548,9 @@ func fight(sc scenario, rng *rand.Rand, out io.Writer) outcome {
 }
 
 func (b *battle) side(team int) side {
+	if team == 1 && b.sc.Mate != nil && b.enlisted[1]%2 == 1 {
+		return *b.sc.Mate
+	}
 	return []side{b.sc.A, b.sc.B}[team]
 }
 
@@ -817,6 +823,25 @@ func (b *battle) array() bool {
 	return false
 }
 
+// loosen has every hand let go of one it holds who is further off than
+// its hold reaches, see structs.Gear.LetGo: nobody walks off with a
+// grip on somebody who stays. What was thrown is in no hand. It is
+// done when the fight is planned, so a hold ends at the first event
+// after the two are out of reach and not as they get there.
+func (b *battle) loosen() {
+	for _, f := range slices.Concat(b.teams[0], b.teams[1]) {
+		for key, attack := range f.attacks {
+			target := f.targets[key]
+			if attack.Hold.Effect == "" || attack.Missile || attack.Thrown || !slices.Contains(b.teams[target.team], target) {
+				continue
+			}
+			if !attack.Reaches(b.ctx, b.distance(f, target)) {
+				f.letGo(key)
+			}
+		}
+	}
+}
+
 // plan brings the fight up to date after an event: who fights whom, how
 // everybody moves, and which blows begin. It reports whether both teams
 // are still there.
@@ -825,6 +850,7 @@ func (b *battle) plan() bool {
 		if len(b.teams[0]) == 0 || len(b.teams[1]) == 0 {
 			return false
 		}
+		b.loosen()
 		if !b.array() {
 			break
 		}

@@ -312,7 +312,8 @@ Modifiers come from three places, and they add up:
 - **Temporary effects.** An object stores effects in a map, keyed by an ID
   the caller picks. Each names an *effect type* from the server config and
   the game time it runs out; 0 is never. It also has a strength from 0
-  to 1, and more is read as 1. The effect type lists skills and
+  to 1, and more is read as 1, and it can name one object that it
+  spares, see [holds](combat-system.md#holds). The effect type lists skills and
   levels, and the effect changes each skill by its levels times its
   strength, so one of a type stored with a strength of 0 does
   nothing. Effects of one type do not add up: the
@@ -328,7 +329,8 @@ Modifiers come from three places, and they add up:
   [parried](combat-system.md#phases). IDs that start with the name of
   an effect type and a slash are taken too: a hold is stored under its
   effect type, the ID of the holder and the ID of the item or the name
-  of the body part that holds, with slashes between. Scripts cannot add or remove effects yet; that is planned.
+  of the body part that holds, with slashes between. IDs that start
+  with `holding/` are taken for what holding does to the holder. Scripts cannot add or remove effects yet; that is planned.
 
 ## Skill vs Skill Comparison
 

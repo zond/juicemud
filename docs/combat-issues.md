@@ -177,16 +177,9 @@ them takes hold.
 hold since step 58, tested with a thrown net. Still to build or
 decide:
 
-- Both hands grabbing may be too good (step 60). Against an equal who
-  punches with both hands it wins 60.0%, and with wrestling 5 levels
-  better 99.5%, see step 60 in the design document. One hand grabbing
-  is about even, 46.1%. For the user: the numbers of the grab and of
-  `held` are placeholders.
-- Two who each grab and punch are still worse against one than two
-  who punch with both hands: the one wins 37.2% against 24.1%. The
-  levels the defences lose close it only at about 20, which is not a
-  reasonable number, see step 60. The simulator cannot run the team
-  the rule is meant for, one who holds beside one who strikes.
+- Both hands grabbing with wrestling 5 levels better wins 98.5%
+  against one who punches with both hands, see
+  [where the numbers miss the targets](#12-tuning-against-the-guesses).
 - One who flees and is held in place turns and fights back; one who
   is only slowed still counts as fleeing and does not. Since step 59
   the built-in hold holds in place from half strength, so the step
@@ -204,22 +197,18 @@ decide:
 - A hand that holds somebody still parries with its fist.
 - Whoever runs the fight must let go for a hand, see Holds in the
   design document. A hold whose holder is dead or gone stays until its
-  time is up if they forget. A hold says who holds since step 60, so
-  the engine could ask the holder's state when the hold is read, but
-  the one held does not know the holder's object.
+  time is up if they forget, and so does a hold that no longer
+  reaches. The ID of the holder is in the key of the hold, but the one
+  held does not know the holder's object, so the engine cannot ask.
+- What holding does to the holder is ended by letting go. If a script
+  takes the hold off the one held some other way, the holder stays
+  exposed until its time is up.
 - The hand that strikes lets go when its blow lands, not when it
   begins.
-- "Nobody manoeuvres while wrestling": the holder is free to walk
-  off. Giving the holder the same effect was tried and made holding a
-  loss, because they then defend worse too.
 - One who has turned to run and is held quite still faces no way, so
   no blow comes from behind them.
 - A shield does not stop a net.
-- The numbers of the test net are placeholders: its pace, time and
-  distances. So are those of the built-in grab and of `held`, see
-  Holds in the design document.
-- The simulator cannot give the members of a team different gear, so
-  "two swords, one of them with a net" cannot be run.
+- The pace and the distances of the test net are placeholders.
 
 **A58. Nobody is in anybody's way (step 54).** The plane has places
 and no bodies. A fighter walks through another to get round a third,
@@ -238,9 +227,9 @@ an event of it.
 
 **An effect makes attacks and defences worse in two ways (step 60).**
 An effect type can list skills to lower, and since step 60 it has a
-number for attacks and one for defences against others. The numbers
-are needed because a skill modifier cannot say "every attack" or
-"against everybody but the holder", but a wizard who wants one who is
+number for attacks and one for defences. The numbers are needed
+because a skill modifier cannot say "every attack" or "against
+everybody but the one it spares", but a wizard who wants one who is
 held to dodge worse now has two places to say it. The two are also
 written with different signs: a skill is lowered by a number below 0,
 and the two numbers are losses, where below 0 is read as 0.
@@ -401,24 +390,6 @@ Condition, too few hands, tiredness and handicaps each lower a
 different set of rolls, with no written reason. Wear and bleeding have
 gaps of the same kind. For load see A49.
 
-**What a defender loses has three rules (review, steps 55 and 60).**
-Being held takes at most what the skill of the defence gives. A blow
-from behind takes its penalty in full, but only if the phase has
-skills: a dodge with a bonus and no skills, as a crate has, loses
-nothing. The opening after a parry, tiredness, a stance, the cost of
-protecting and lameness always take theirs, also off a bonus alone,
-though the design says such a defender gets the bonus alone. The
-level a dodge is rolled at, by dodge skill and size bonus:
-
-| Skill / bonus | Free | Held | Behind | Lame | Lame and held |
-|---|---|---|---|---|---|
-| 0 / 11 | 11 | 11 | 8 | 5 | 5 |
-| 3 / 11 | 14 | 11 | 11 | 8 | 8 |
-| 10 / 0 | 10 | 4 | 7 | 4 | 0 |
-
-Candidate: add up every loss that is about what the defender does,
-and take at most what the skill gives. To be trialled as step 62.
-
 **Critical damage ignores what armour did to its own damage type
 (review, step 55).** How critical a hit is comes from all the force
 left, and all the critical damage is then added whatever its type. A
@@ -441,10 +412,23 @@ protection.
   though it is now rolled when the blow begins, beside its time.
 - What the handicaps cost lowers the attack and its time, not its
   power.
-- Being held lowers attack, parry, block, dodge and the warding off
-  of a hold, but not speed of the blow, power or aim. A blow from
-  behind lowers parry, block and dodge. No reason is written for
-  what either leaves out.
+- Being held lowers attack, parry, block and dodge, and the warding
+  off of a hold of another effect type, but not speed of the blow,
+  power or aim. Holding somebody lowers parry, block, dodge and the
+  warding off of a hold by anybody but the one held. A blow from
+  behind lowers parry, block and dodge. A reason is written only for
+  a hold not counting against its own type.
+- What a defender loses to tiredness, an opening, a blow from behind
+  and an effect takes no more than the skill gives since step 62. A
+  stance, what protecting costs, the defence penalty, what the weapon
+  of the attacker takes off and what the defender's own gear costs
+  are outside that, and can take from a bonus. They are choices or
+  properties of the things, not the defender doing less, but no test
+  says a stance may eat a size bonus on purpose.
+- If the skill of a defence is below nothing before it is lowered, as
+  a parry deep in recovery, nothing is taken from it, and that
+  includes what lowered the skill itself: such a parry is rolled as if
+  its fighter were not lame.
 
 **The rules for hurt parts do not share a shape (review, step 51).**
 Four rules lower rolls for a hurt body, each its own way:
@@ -583,12 +567,14 @@ gone. Also, the speed scaled is the one the fighter had, and a loser
 who gave ground slower than they could is slowed all the same. Outside
 a struggle neither holds: the movement is worked out again.
 
-**Being held is not what the research on wrestling found (step 60).**
-In the [figures](combat-targets.md#wrestling-and-unarmed-fighting)
-being held cuts the number and the power of a fighter's blows more
-than their accuracy, and the holder's own blows land more easily on
-the one they hold. As built, one who is held strikes as often and as
-hard but less surely, and the holder's blows gain nothing.
+**Being held cuts accuracy where the research found fewer and weaker
+blows (step 60).** In the
+[figures](combat-targets.md#wrestling-and-unarmed-fighting) being
+held cuts the number and the power of a fighter's blows more than
+their accuracy. As built, one who is held strikes as often and as hard
+but less surely. Their harm done with each blow is down 56% with a
+fist, just short of the 60 to 80% measured, and it gets there another
+way.
 
 **A body's speed falls in a straight line with its legs (step 61).**
 A person on one foot keeps half their speed, which is generous for
@@ -808,6 +794,52 @@ arms, which we do not model.
 wielding.** It was 51% until step 44, when the off hand stopped moving
 the fighter. Whether 10 levels of using both hands should make up for
 the sword's reach is a guess either way.
+
+**Where holds miss the targets (step 62).** The numbers and how each
+is counted are in step 62 of the design document, the targets in
+[combat-targets.md](combat-targets.md).
+
+- Unarmed against a sword: 12.2% with fists and 18.4% with a grab and
+  a fist, for a target of 3 to 10%. A hold helps more against a sword
+  than it should. The fists alone are above the target too, so this is
+  also about reach and bare hands against a blade.
+- Getting away from one who grabs is as likely as from one who
+  punches, 40.4% against 37.0%, where the target is half as likely.
+  The grab reaches no further than a punch, so one who has a step's
+  lead is out of reach of both. A net does it: 46.9% against 56.5%
+  from a sword alone.
+- One who is held does 56% less harm with each blow, for a target of
+  60 to 80% less. The attack levels `held` takes, 6, were not tuned in
+  step 62: more would also move who wins, which is on target.
+- A grab takes hold of one who knows no wrestling in 44% of tries on
+  one who is free, for a target of 50 to 65%. On a trained defender it
+  is 34%, for 35 to 40%.
+- A blow lands 1.36 times as often on one who is held, for a target of
+  about 1.5 times.
+- A grab takes in 50% of tries on one who is already held, against 34%
+  on one who is free. No rule says so: the held one's blows are warded
+  off more, and each leaves them open. Whether that is wanted is for
+  the user.
+- Two unarmed against one equal won 99.9% in a trial, where the
+  target is 85 to 95%. No fight in the table measures it: there the
+  one is 3 levels better, and the two win 71 to 76%.
+- Both hands that grab with wrestling 5 better win 98.5%, above the 85
+  to 95% of a grab and a fist.
+- A wrestler whose grab never takes loses more than the research says,
+  because a hand that grabs never punches in the simulator. Choosing
+  the attack of a hand by what it would do is not built.
+- Both hands that grab lose to fists, 45.1%. No figure was found for
+  it; the research only says that holding and striking together is
+  what wins.
+- The bow against a sword from 30 m, 73.8%, is above 50 to 70% since
+  step 61, and sword against dagger is B14 above.
+
+`held` takes 9 levels off the defences and `holding` 6. The first was
+set so that a grab and a fist beats fists by what the research says.
+The second was set so that a lone holder among two enemies wins a
+quarter less often than one who strikes, which is a judgement with no
+figure behind it. The built-in grab and the test net are set to the
+same targets: see Holds in the design document.
 
 **Numbers to look at again.**
 

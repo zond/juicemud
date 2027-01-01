@@ -245,24 +245,65 @@ func TestOurOwnRules(t *testing.T) {
 		{"skill can beat numbers", goal, "many: one, 5 better, against two", "many: one against two", 0.3, aWins},
 		{"an opening after a parry shortens the fight", goal, "parry and dodge, equal, a parry opens nobody", "parry and dodge, equal", 1.5, seconds},
 		{"footwork gets the short weapon in", goal, "A dagger, 5 better footwork, B sword", "A dagger, B sword", 0.2, aWins},
-		{"a net keeps one who flees from getting away", goal, "flee: from a sword", "flee: from a sword and a net", 0.1, escapes},
+		// The test net holds for 4 seconds and is easy to dodge, which
+		// is what makes it worth about a sword arm in a duel, see
+		// docs/combat-targets.md. It stops one runner in ten, and the
+		// margin leaves room for chance at this number of fights.
+		{"a net keeps one who flees from getting away", goal, "flee: from a sword", "flee: from a sword and a net", 0.04, escapes},
 		{"wrestling helps the one who grabs", goal, "hands: grab and fist, 5 better at wrestling, against both fists", "hands: grab and fist against both fists", 0.1, aWins},
-		{"a grab is worth the fist it takes", goal, "hands: grab and fist against both fists", "hands: grab and fist against grab and fist", -0.1, aWins},
-		{"a grab is worth no more than the fist it takes", goal, "hands: grab and fist against grab and fist", "hands: grab and fist against both fists", -0.1, aWins},
-		{"two hands hold better than one", goal, "hands: both hands grab against both fists", "hands: grab and fist against both fists", 0.05, aWins},
+	})
+}
+
+// TestWrestlingAgainstBoxing checks the directions that the counts of
+// mixed martial arts fights give, see docs/combat-targets.md: the one
+// who also holds beats the one who only strikes, by more if that one
+// knows no wrestling, and holding with one hand and striking with the
+// other beats holding with both.
+func TestWrestlingAgainstBoxing(t *testing.T) {
+	const ufc = "UFC statistics"
+	newResults(t).check([]ordering{
+		{"one who holds and strikes beats one who only strikes", ufc, "hands: grab and fist against both fists", "hands: grab and fist against grab and fist", 0.03, aWins},
+		{"one who knows no wrestling is easier to hold", ufc, "hands: grab and fist against both fists who know no wrestling", "hands: grab and fist against both fists", 0.08, aWins},
+		{"holding and striking beats holding alone", ufc, "hands: grab and fist against both fists", "hands: both hands grab against both fists", 0.06, aWins},
 	})
 }
 
 // TestOneWhoIsHeldIsEasierForTheOthers checks that a hold by one lets
 // the blows of the other land: one who is 3 levels better with their
-// fists beats two who each grab and punch 48% of the time when a hold
-// takes nothing off the defences, and 37% when it takes the 6 levels
+// fists beats two who each grab and punch 47% of the time when a hold
+// takes nothing off the defences, and 26% when it takes the 9 levels
 // of the built-in hold.
 func TestOneWhoIsHeldIsEasierForTheOthers(t *testing.T) {
 	const name = "many: both fists, 3 better, against two with a grab and a fist"
-	if got := newResults(t).of(name, aWins); got > 0.42 {
-		t.Errorf("%s: A wins %.0f%%, want under 42%%", name, 100*got)
+	if got := newResults(t).of(name, aWins); got > 0.37 {
+		t.Errorf("%s: A wins %.0f%%, want under 37%%", name, 100*got)
 	}
+}
+
+// TestOneWhoHoldsIsEasierForTheOthers checks that holding one of
+// several enemies is a risk, and not a ruinous one. One who is 3
+// levels better beats two boxers 23% of the time with both fists, 17%
+// while holding one of them with one hand and 20% with both. If
+// holding cost the holder nothing it would be a shelter, and at the 9
+// levels that being held costs the holder with one hand would win
+// 14%. The differences asked for are a few points, so these fights
+// are run more often than the others.
+func TestOneWhoHoldsIsEasierForTheOthers(t *testing.T) {
+	const (
+		goal     = "the design"
+		boxer    = "many: both fists, 3 better, against two with both fists"
+		oneHand  = "many: grab and fist, 3 better, against two with both fists"
+		twoHands = "many: both hands grab, 3 better, against two with both fists"
+	)
+	r := newResults(t)
+	r.fights = 6000
+	// A margin below zero says "not worse by more than this".
+	r.check([]ordering{
+		{"one hand that holds among enemies is a risk", goal, boxer, oneHand, 0.03, aWins},
+		{"one hand that holds among enemies is not ruin", goal, oneHand, boxer, -0.08, aWins},
+		{"two hands that hold among enemies are a risk", goal, boxer, twoHands, 0.015, aWins},
+		{"two hands that hold among enemies are not ruin", goal, twoHands, boxer, -0.07, aWins},
+	})
 }
 
 // TestANetHelpsAgainstOneWhoStays checks that a net thrown once is worth

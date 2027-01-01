@@ -159,6 +159,14 @@ type Hold struct {
 	// it like every defence. Without any the hold can only be dodged,
 	// as a thrown net.
 	Ward map[string]bool
+	// Holder names the effect type the attacker gets for as long and as
+	// strongly as the defender gets Effect: one who holds somebody has
+	// their hands full with it. What it takes off their defences, see
+	// EffectConfig.Defence, does not count against the one they hold.
+	// Without one, or with one that is not known, holding costs the
+	// holder nothing. Nor does it for a missile or what is thrown,
+	// whatever is named here: a net in the air holds by itself.
+	Holder string
 }
 
 // Defence is one way a defender takes force out of an attack.
@@ -807,21 +815,21 @@ func (o *Object) Slowed(ctx Context) (left float64, until time.Time) {
 }
 
 // strongest is the strength of each effect type that is on the object
-// right now. With the ID of an object in except, the effects that
-// object put there are left out, see EffectConfig.Defence.
+// right now. With the ID of an object in against, the effects that
+// spare that object are left out, see Effect.Spares.
 // Effects of one type do not add up, whoever put them there: one held
 // by two is held as fast as the firmer of them holds, and when that one
 // lets go, as fast as the other. No strength is read as above 1,
 // however it was stored: everything that goes by the strength of an
 // effect reads it here.
-func (o *Object) strongest(ctx Context, except string) map[string]float64 {
+func (o *Object) strongest(ctx Context, against string) map[string]float64 {
 	if len(o.Unsafe.Effects) == 0 {
 		return nil
 	}
 	now := Stamp(ctx.Now()).Uint64()
 	result := map[string]float64{}
 	for _, effect := range o.Unsafe.Effects {
-		if effect.ConfigID != "" && !effect.over(now) && (except == "" || effect.By != except) {
+		if effect.ConfigID != "" && !effect.over(now) && (against == "" || effect.Spares != against) {
 			result[effect.ConfigID] = max(result[effect.ConfigID], min(1, float64(effect.Strength)))
 		}
 	}
@@ -829,17 +837,18 @@ func (o *Object) strongest(ctx Context, except string) map[string]float64 {
 }
 
 // hampered is how many levels the effects on the object take off
-// something they say a number for, see EffectConfig.Attack and
-// EffectConfig.Defence, leaving out the effects that the object with
-// the ID in except put there. Effect types add up.
-func (o *Object) hampered(ctx Context, except string, levels func(EffectConfig) float64) float64 {
+// something: levels says how many an effect type takes, by its name
+// and what it is, see EffectConfig.Attack and EffectConfig.Defence.
+// The effects that spare the object with the ID in against are left
+// out. Effect types add up.
+func (o *Object) hampered(ctx Context, against string, levels func(string, EffectConfig) float64) float64 {
 	lost := 0.0
-	strongest := o.strongest(ctx, except)
+	strongest := o.strongest(ctx, against)
 	// In sorted order, so that the same effects always cost the same
 	// to the last digit.
 	for _, configID := range slices.Sorted(maps.Keys(strongest)) {
 		cfg, _ := ctx.ServerConfig().GetEffect(configID)
-		lost += max(0, levels(cfg)) * strongest[configID]
+		lost += max(0, levels(configID, cfg)) * strongest[configID]
 	}
 	return lost
 }
@@ -1147,29 +1156,35 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 	// takes. It is set below, with the defender's other rolls.
 	tired, overworked := 0.0, 0.0
 	behind := rules.BehindPenalty * (1 - math.Cos(defences.Side)) / 2
-	hampered := defender.hampered(act, attacker.Unsafe.ID, func(cfg EffectConfig) float64 { return cfg.Defence })
+	hampered := defender.hampered(act, attacker.Unsafe.ID, func(effect string, cfg EffectConfig) float64 {
+		// A hold does not make itself easier to take again: if it
+		// did, holds of a type would feed themselves.
+		if holds && effect == a.Hold.Effect {
+			return 0
+		}
+		return cfg.Defence
+	})
 	level := func(p phase) float64 {
 		overworked += p.Overwork
-		// A defence made with the body and not with something held
-		// is worse while the fighter is open, see Opened. What is
-		// held has its own opening, in its penalty.
-		open := 0.0
-		if on, _ := p.Gear.opened(defender); on == nil && awake {
-			open = defender.opening(act, Opened)
+		fixed := p.Bonus + modifier(defences.Stance.defence(p.name), guard) - protectCost - rules.DefencePenalty - a.DefencePenalty[p.name] - p.worn()
+		// Everything that makes the defender do less against the blow
+		// takes from what they do, and together no more than their skill
+		// gives: what stops a blow without them, the size of the body and
+		// the shape of what they hold, is as good as it was. So a body
+		// that does nothing to stop the blow loses nothing. What has
+		// lowered the skill itself, as hurt legs do, is counted with
+		// the rest. Recovering from the last parry is not among them:
+		// a weapon that is elsewhere stops nothing by its shape either.
+		skill, modified := defender.modifiedSkills(act, p.Skills, p.Recovery)
+		lowered := max(0, -modified)
+		whole := skill + lowered
+		// What is held has an opening of its own, and a defence made
+		// with the body has the fighter's, see Opened.
+		open := defender.opening(act, Opened)
+		if on, mark := p.opened(defender); on != nil {
+			open = on.opening(act, mark)
 		}
-		// A body that does nothing to stop the blow is as hard to hit
-		// from anywhere.
-		flanked := 0.0
-		if len(p.Skills) > 0 {
-			flanked = behind
-		}
-		// Being held takes from what the defender does, and leaves
-		// what stops a blow without them: the size of the body, the
-		// shape of what they hold. So it takes no more than their
-		// skill gives.
-		skill := defender.effectiveSkills(act, p.Skills, p.Recovery)
-		skill -= min(hampered, max(0, skill))
-		return p.Bonus + modifier(defences.Stance.defence(p.name), guard) - protectCost - rules.DefencePenalty - a.DefencePenalty[p.name] - p.penalty(act, defender) - tired - open - flanked + skill
+		return fixed + whole - min(hampered+behind+open+tired+lowered, max(0, whole))
 	}
 
 	// Later phases are levelled only when reached: a level that is not
@@ -1177,7 +1192,7 @@ func (a *Attack) Resolve(act *Action, attacker, defender *Object, defences Defen
 	// always reached, and its level is what the attack skills learn
 	// against, unless an earlier roll of the attacker named them.
 	attackLevel := attacker.EffectiveSkills(act, a.Skills) - a.distancePenalty(rules, distance) - a.MovePenalty*a.Moved - a.Penalty - a.Weapon.worn() - blow.Handicap - blow.Effort -
-		attacker.hampered(act, "", func(cfg EffectConfig) float64 { return cfg.Attack }) +
+		attacker.hampered(act, "", func(_ string, cfg EffectConfig) float64 { return cfg.Attack }) +
 		a.Stance.attack(act, attacker, defender.Unsafe.ID, rng)
 	aimed, aimCost := aim.roll(act, attacker, defender.Unsafe.ID, a.Handling+a.Penalty, rng)
 	attackLevel -= aimCost
@@ -1256,13 +1271,8 @@ func (a *Attack) hold(ctx Context, attacker, defender *Object, strength float64)
 		return 0
 	}
 	defender.forget(Stamp(ctx.Now()).Uint64())
-	id := a.Hold.Effect + a.Weapon.grip(attacker)
+	id := a.Weapon.grip(a.Hold.Effect, attacker)
 	effect := Effect{ConfigID: a.Hold.Effect, ExpiresAt: Stamp(ctx.Now().Add(a.Hold.Time.Duration())).Uint64()}
-	// What was thrown holds by itself: nobody has their hands full
-	// with it, so it is nobody's, see EffectConfig.Defence.
-	if !a.missile() {
-		effect.By = attacker.Unsafe.ID
-	}
 	took := max(0, min(1, strength))
 	if before, held := defender.Unsafe.Effects[id]; held && before.ConfigID == effect.ConfigID {
 		strength = max(took, float64(before.Strength))
@@ -1271,6 +1281,14 @@ func (a *Attack) hold(ctx Context, attacker, defender *Object, strength float64)
 		}
 	}
 	defender.affect(id, effect, strength)
+	// What an earlier hold of the hand did to the holder does not
+	// outlast it, if this one names nothing.
+	holding := a.Weapon.holding(defender)
+	if _, known := ctx.ServerConfig().GetEffect(a.Hold.Holder); known && !a.missile() {
+		attacker.affect(holding, Effect{ConfigID: a.Hold.Holder, ExpiresAt: effect.ExpiresAt, Spares: defender.Unsafe.ID}, strength)
+	} else {
+		delete(attacker.Unsafe.Effects, holding)
+	}
 	return took
 }
 
@@ -1294,38 +1312,65 @@ func (a *Attack) lock(ctx Context, attacker, defender *Object, cfg BodyConfig, r
 	}
 }
 
-// grip is what the ID of every hold ends in that a holder has on
-// somebody with the gear: the holder and the item, or for a natural
-// weapon the part.
-func (g Gear) grip(holder *Object) string {
-	switch {
-	case g.Item != nil:
-		return "/" + holder.Unsafe.ID + "/" + g.Item.Unsafe.ID
-	case g.Part != "":
-		return "/" + holder.Unsafe.ID + "/" + g.Part
+// escapeID makes a name safe as one part of the ID of an effect, whose
+// parts have slashes between them.
+var escapeID = strings.NewReplacer("%", "%25", "/", "%2F")
+
+// hand is what the gear is called in the ID of an effect: the item, or
+// for a natural weapon the part.
+func (g Gear) hand() string {
+	if g.Item != nil {
+		return escapeID.Replace(g.Item.Unsafe.ID)
 	}
-	return "/" + holder.Unsafe.ID
+	return escapeID.Replace(g.Part)
+}
+
+// grip is the ID of the hold of an effect type that a holder has on
+// somebody with the gear: the type, the holder and the gear.
+func (g Gear) grip(effect string, holder *Object) string {
+	return effect + "/" + escapeID.Replace(holder.Unsafe.ID) + "/" + g.hand()
+}
+
+// holding is the ID of the effect on one who holds held with the gear,
+// see Hold.Holder. There is one, whatever its type: a hand or an item
+// has one hold on somebody at most. It has one part more than the ID
+// of a hold, so that it is never taken for a hold on the holder by
+// the one they hold.
+func (g Gear) holding(held *Object) string {
+	return Holding + "/" + g.hand() + "/on/" + escapeID.Replace(held.Unsafe.ID)
 }
 
 // LetGo ends the hold the holder has on held with the gear, of
 // whatever effect type. Attack.Resolve does it for the one attacked.
 // Whoever runs the fight does it when the hand turns to somebody else,
 // picks something up or puts down what it held, is lost, or simply
-// lets go, and when the holder passes out or dies: the engine does not
-// know whom a hand was last used on, nor which hand an item is in, and
-// a hold is kept under the item, or under the part for a bare hand.
-// Caller must hold write access to held.
+// lets go, when the holder passes out, and when either of the two
+// dies or is gone: the engine does not know whom a hand was last used on, nor which
+// hand an item is in, and a hold is kept under the item, or under the
+// part for a bare hand. They also do it when the two are further
+// apart than the attack that holds reaches, see Attack.Reaches: the
+// engine keeps no distances. Until they do, what holding did to the
+// holder stays, see Hold.Holder. Caller must hold write access to
+// both.
 func (g Gear) LetGo(holder, held *Object) {
 	g.release(holder, held, "")
 }
 
 // release ends the holds the holder has on held with the gear, but for
-// one of the effect type to keep.
+// one of the effect type to keep, and with the last of them what
+// holding it did to the holder, see Hold.Holder.
 func (g Gear) release(holder, held *Object, keep string) {
-	grip := g.grip(holder)
+	kept := false
 	maps.DeleteFunc(held.Unsafe.Effects, func(id string, effect Effect) bool {
-		return effect.ConfigID != "" && effect.ConfigID != keep && strings.HasSuffix(id, grip)
+		if effect.ConfigID == "" || id != g.grip(effect.ConfigID, holder) {
+			return false
+		}
+		kept = kept || effect.ConfigID == keep
+		return effect.ConfigID != keep
 	})
+	if !kept {
+		delete(holder.Unsafe.Effects, g.holding(held))
+	}
 }
 
 // Opened is the ID of the effect on a fighter whose blow was parried, and

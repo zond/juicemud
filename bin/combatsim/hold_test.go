@@ -312,3 +312,64 @@ func TestAHandThatNoLongerAttacksLetsGo(t *testing.T) {
 		}
 	}
 }
+
+// A hand lets go of one it holds who is further off than its hold
+// reaches, and of nobody in reach. What was thrown holds by itself,
+// however far its thrower is.
+func TestAHandLetsGoOfOneOutOfItsReach(t *testing.T) {
+	for name, tc := range map[string]struct {
+		a     side
+		apart float64
+		stays bool
+	}{
+		"a grip in reach":     {wrestler("A"), 0.9, true},
+		"a grip out of reach": {wrestler("A"), 1.5, false},
+		"a net far off":       {with(person("A", 10), netted), 60, true},
+	} {
+		b := mustered(t, scenario{A: tc.a, B: person("B", 10)})
+		a, held := b.teams[0][0], b.teams[1][0]
+		b.put(a, structs.Point{})
+		b.put(held, structs.Point{X: tc.apart})
+		key := structs.Held + "/A/leftHand"
+		if item := a.held["leftHand"]; item != nil {
+			key = structs.Held + "/A/" + item.Unsafe.ID
+		}
+		const holding = "holding/leftHand/on/B"
+		held.object.Unsafe.Effects = map[string]structs.Effect{key: {ConfigID: structs.Held, Strength: 0.3}}
+		a.object.Unsafe.Effects = map[string]structs.Effect{holding: {ConfigID: structs.Holding, Strength: 0.3, Spares: "B"}}
+		b.plan()
+		_, grips := held.object.Unsafe.Effects[key]
+		_, exposed := a.object.Unsafe.Effects[holding]
+		// The net put nothing on its thrower, so what is there stays.
+		if grips != tc.stays || exposed != tc.stays {
+			t.Errorf("%s: the hold is there %v and what holding does to the holder %v, want both %v", name, grips, exposed, tc.stays)
+		}
+	}
+}
+
+// One who is dead is nowhere, and no hand that still has them as its
+// target puts them back by asking how far off they are.
+func TestAHandDoesNotAskHowFarOffTheDeadAre(t *testing.T) {
+	b := mustered(t, scenario{A: wrestler("A"), B: person("B", 10), Abreast: 2})
+	a, dead := b.teams[0][0], b.teams[1][0]
+	if a.targets["leftHand"] != dead {
+		t.Fatalf("the left hand is on %v, want the first of the two", a.targets["leftHand"])
+	}
+	b.bury(dead)
+	b.loosen()
+	if _, there := b.plane[dead.object.Unsafe.ID]; there {
+		t.Errorf("after the one the hand was on died, they are on the plane again")
+	}
+}
+
+// A team with a mate has every second fighter of the other kind.
+func TestEverySecondOfATeamIsTheMate(t *testing.T) {
+	b := mustered(t, scenario{A: person("A", 10), B: wrestler("B"), Mate: mate(person("B", 10)), Abreast: 3})
+	var grabs []bool
+	for _, f := range b.teams[1] {
+		grabs = append(grabs, f.Uses["leftHand"] == "grab")
+	}
+	if !slices.Equal(grabs, []bool{true, false, true}) {
+		t.Errorf("of three with a mate, those who grab are %v; want the first and the third", grabs)
+	}
+}
