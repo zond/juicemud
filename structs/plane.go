@@ -70,9 +70,10 @@ func (p Place) velocity(now time.Time) Point {
 // least on which distances between many fighters agree with each other,
 // and on which one can be surrounded.
 //
-// Whoever runs the fight puts a fighter on the plane by setting their
-// place, and takes out one who leaves. The plane knows no sides: where a
-// newcomer comes in is for them to say.
+// A fighter is put on the plane by setting their place, and one who
+// leaves is taken out. A Fight does both, see Fight.Enter and
+// Fight.Leave. The plane knows no sides: where a newcomer comes in is
+// for whoever runs the fight to say.
 type Plane map[string]Place
 
 // At is where a fighter on the plane is now.
@@ -149,12 +150,12 @@ func (p Plane) uncontest(id string) {
 // The speed scaled is the one they had, also when that was less than
 // they could do, to go with a slower opponent.
 //
-// Whoever runs the fight calls it for everybody when speeds may have
-// changed. For one it reports, they then have Plane.Move work out anew
-// the movement of that fighter and of those who move for them, but not
-// of any of these whose movement is Contested: what footwork decided
-// stands until its time is up, though one of the two no longer moves as
-// they did then.
+// A Fight calls it for everybody each time it is worked out. For one
+// it reports, the Fight then has Plane.Move work out anew the movement
+// of that fighter and of those who move for them, but not of any of
+// these whose movement is Contested: what footwork decided stands
+// until its time is up, though one of the two no longer moves as they
+// did then.
 func (p Plane) Slow(ctx Context, o *Object) bool {
 	place, on := p[o.Unsafe.ID]
 	if !on || place.velocity(ctx.Now()) == (Point{}) {
@@ -501,14 +502,14 @@ func crossing(look, now time.Time, gap, velocity Point, limit float64) time.Time
 // who does either rolls their effort, and what it costs comes off their
 // roll.
 //
-// Whoever runs the fight calls this for a fighter when the time it
-// returned has come, when what the fighter wants has changed, when the
-// reach of a weapon they are up against has, when the fighter can move
-// again, when the one they move for was set moving anew by someone
-// else, and when Plane.Slow says so. A new Footing.Turn alone is no
-// reason to: it is read when the movement is worked out anyway. They
-// should not let a fighter switch opponents in the middle of a step
-// without need: each call can roll footwork.
+// A Fight calls this for a fighter when the time it returned has come,
+// when what the fighter wants has changed, see Wish, when the reach of
+// a weapon they are up against has, when the fighter can move again,
+// when the one they move for was set moving anew by someone else, and
+// when Plane.Slow says so. A new Footing.Turn alone is no reason to: it
+// is read when the movement is worked out anyway. Whoever runs the
+// fight should not let a fighter switch opponents in the middle of a
+// step without need: each call can roll footwork.
 // Both must be on the plane. Caller must hold write access to both
 // objects. rng must not be nil.
 func (p Plane) Move(act *Action, a, b *Object, mine Footing, other *Footing, rng *rand.Rand) time.Time {
@@ -686,9 +687,8 @@ func struggle(act *Action, a, b *mover, axis Point, distance float64, now, look 
 
 // When is the next time after now that two on the plane are at distance
 // from each other, as they are moving now, and whether there is one.
-// Whoever runs the fight uses it to look again when a target comes into
-// reach, without looking in between. The answer holds until either is
-// set moving anew.
+// A Fight uses it to look again when a target comes into reach, without
+// looking in between. The answer holds until either is set moving anew.
 func (p Plane) When(ctx Context, a, b string, distance float64) (time.Time, bool) {
 	now := ctx.Now()
 	pa, pb := p[a], p[b]

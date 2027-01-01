@@ -195,11 +195,11 @@ decide:
   taken again and warded off should break the hold, breaking free by
   warding, is for the user.
 - A hand that holds somebody still parries with its fist.
-- Whoever runs the fight must let go for a hand, see Holds in the
-  design document. A hold whose holder is dead or gone stays until its
-  time is up if they forget, and so does a hold that no longer
-  reaches. The ID of the holder is in the key of the hold, but the one
-  held does not know the holder's object, so the engine cannot ask.
+- A hold is ended by the fight, see Holds in the design document.
+  Outside a fight nothing lets go: a hold whose holder is dead or
+  gone then stays until its time is up. The ID of the holder is in
+  the key of the hold, but the one held does not know the holder's
+  object, so the engine cannot ask.
 - What holding does to the holder is ended by letting go. If a script
   takes the hold off the one held some other way, the holder stays
   exposed until its time is up.
@@ -637,24 +637,14 @@ out of the hand. Where the item goes is not decided: on the ground,
 or on the one it holds. Picking a net up again, and whether one in a
 net carries it away, belong here too.
 
-**Telling the plane of a change of speed (step 61).** Whoever runs
-the fight calls `Plane.Slow` for everybody when speeds may have
-changed, and works out the movement again for those it names and
-those who move for them, unless footwork decided theirs. The simulator
-does it after every event. A server has to do the same after each blow
-and when an effect that slows ends.
-
-**A32. What the caller of the engine must do is not written in one
-place (review).** Each duty is said where it belongs: in the comments
-of `Kit`, `Attack.Begin`, `Footing` and `Defences.Side`, and in the
-design doc. No one place lists them. Not stated anywhere: `Resolve`
-settles only the defender; which weapon sets `Footing.Reach` when the
-opponent who does not flee holds several (the simulator takes the
-main attack); that the blow under way
-is finished before the lead changes hands. The simulator also decides
-that an archer stands still, which the engine or the design should
-own, and leaves out the condition a worn item loses when it covers
-both sides of a cut.
+**A32. What is left of the caller's duties (review).** What whoever
+runs a fight must do is now written on `Fight` and `Fighter` in
+`structs/fight.go`, and the engine does the rest. Still the caller's
+and easy to miss: a blow under way is finished before the lead changes
+hands, which the simulator does when it says whom each part aims at;
+a hand that holds somebody lets go before it picks something up; and
+the condition a worn item loses when it covers both sides of a cut,
+which the simulator leaves out.
 
 **Healing is not worked out before a part is read.** A part's use and
 its skill modifiers are read from stored damage without first working
@@ -664,10 +654,18 @@ body whenever it reads it, which needs write access for what is now a
 read.
 
 **Bleeding to death is not an event.** The engine cannot say when a
-body will bleed out, so whoever runs the fight only finds out when
-something else happens. In the simulator two who cannot move and
-cannot reach each other end with no result, though one may be bleeding
-to death. A server needs the time for its queue.
+body will bleed out or pass out from its wounds, so the fight only
+finds out when something else happens, see `Fight.Next`. With nobody
+moving and no blow under way the fight says it never needs attention
+again, and one at no health is never reported dead. In the simulator
+two who cannot move and cannot reach each other end with no result,
+though one may be bleeding to death. Passing out is reported only for
+a blow. The fix is the rule for all such things: health is a smooth
+function of time, so the time it reaches nothing, or a vital part
+does, is worked out ahead, given by `Fight.Next`, and checked again
+when it comes. It belongs with stage 2 of the fight, see
+[How the fight is run](#14-how-the-fight-is-run), or the server
+wiring at the latest.
 
 **A12. Set values and filled-in values share one struct (review).** An
 attack holds what a wizard writes next to what the kit overwrites for the
@@ -896,3 +894,84 @@ are not simulated.
   (review).
 - No fight-level test yet for protecting, multi targeting, a shield's
   load, or gear lasting a sensible number of fights (review).
+
+## 14. How the fight is run
+
+The engine has run the fight since the `Fight` was built, see
+[The fight](combat-system.md#the-fight). That was a move of what the
+simulator did, with no change to any fight: the whole table came out
+the same. What was known to be wrong or clumsy was moved as it was,
+and is listed here.
+
+**A healing leg has movement worked out at every event (step 61).**
+The share of their speed a fighter has left changes all the time while
+a leg heals. Each time the fight is worked out it finds the share
+changed, and works out anew the movement of that fighter and of those
+who move for them, unless footwork decided theirs.
+
+**A brief slowing cuts the way won short (step 61).** One who is
+slowed goes slower for the time they had, and one who gets their speed
+back goes quicker for less time. So after a slowing that came and went
+they stop short of where they were going, and stand until their
+movement is next worked out. They should keep the place they were
+going to.
+
+**A firm hold rolls footwork again (step 61).** Whether a fighter can
+move is part of what they want, so being held fast, and being free
+again, each have the movement of the pair worked out anew, with a new
+footwork roll in the middle of a step.
+
+**Changes of speed are looked for, not told (step 61).** The fight
+asks the plane about everybody's speed each time it is worked out. A
+blow that wounds a leg, a hold that takes and an effect that ends are
+events the engine makes itself: it could act on each when it happens.
+
+**Everything is made ready at every event.** Each time the fight is
+worked out, every fighter's kit is worked out by the simulator
+and again by the fight, every distance asked several times, and the
+next time found by going through every fighter and every attack. The
+fight knows what an event changed and could redo only that, and keep
+the times of blows and looks in a queue of its own.
+
+**The order movement is worked out in is two loops with flags.**
+Pairs first, then each after the one they move for, with a second pass
+for those in a ring. It works and is hard to follow.
+
+**Asking how far apart two are can put one of them on the plane.**
+`Fight.Distance` brings in a fighter of the fight who is not there
+yet. Nobody is off the plane by the time it matters in the
+simulation, but a question should not move anybody: coming onto the
+plane should be a step of its own.
+
+**Holds are found by text (step 62).** The ID of a hold is built from
+its type, holder and hand or item in three places, and the fight reads
+which it is from what the hand holds at the time it lets go.
+
+**`Plane.Move` and `Attack.Resolve` are too long.** Each does several
+things that could be named and tested apart.
+
+**Distances are compared exactly.** Two distances a rounding error
+apart are told apart in some places and taken for the same in others,
+see `Within`.
+
+**The fight shows more than a caller needs.** What the fight keeps
+for each fighter is open to read, and to set by mistake: their wish,
+the times they are looked at, whether they have turned. `Fight.Turn`,
+`Fight.Pursuers`, `Fighter.Footing` and `Fight.Strike` are open mainly
+because the simulator's tests look at them. Those tests were written
+against the inside of the simulator; most still reach inside the
+fight through these. Tests of the fight's workings belong beside it,
+and the rest should watch a fight from outside.
+
+**The fight cannot be stored.** What it keeps for each fighter is
+spread over the open fields of the `Fighter`, and the fighters point
+at each other in memory. A fight that is to go on after a restart, see
+[Restarts](combat-system.md#restarts), needs it in one struct of its
+own that names fighters by ID, with the objects loaded under lock
+when it goes on. A blow under way already names its item by ID.
+
+**Going on does one of two things.** `Fight.Advance` either works the
+fight out or lands what is due, by whether something has happened
+since. The simulator tells which is next from the time it is given:
+now means working out, and then it says what everybody wants. That
+each call says which it did would be plainer.

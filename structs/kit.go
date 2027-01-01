@@ -202,11 +202,12 @@ func (o *Object) weaponSources(ctx Context, cfg BodyConfig, held map[string]*Obj
 // loses a hand keeps a two-handed sword in the other, at that penalty.
 // Hurt legs add to the penalty of each weapon by what it says they cost
 // it, see WeaponConfig.LamePenalty.
-// What is held in or worn on such a part still counts as load: callers
-// take away what fell with a part that was cut off.
+// What is held in or worn on such a part still counts as load: whoever
+// keeps the fighter's things takes away what fell with a part that was
+// cut off.
 //
-// The best parry and block depend on what is open right now, so callers
-// work the defences out when a blow lands, not before.
+// The best parry and block depend on what is open right now, so the
+// defences are worked out when a blow lands, not before: a Fight does.
 func (o *Object) Kit(ctx Context, held map[string]*Object, worn map[string][]Armour, aims, uses map[string]string) (attacks map[string]Attack, defences Defences) {
 	attacks = map[string]Attack{}
 	defences.Armour = worn

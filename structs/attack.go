@@ -90,7 +90,8 @@ type Attack struct {
 	Missile bool
 	// MovePenalty is the levels the attack loses for each metre the
 	// attacker has moved since their last attack: a bow shoots badly on
-	// the move. Moved is those metres, set by whoever runs the fight.
+	// the move. Moved is those metres, which a Fight counts, see
+	// Fighter.Moved.
 	MovePenalty float64
 	Moved       float64
 	// Power is the skills rolled against Handling when a blow gets
@@ -445,8 +446,8 @@ type Defences struct {
 	// Side is how far round the defender the blow comes from, in radians
 	// from straight in front of them, and 0 for one who faces no way.
 	// From the side or behind it is harder to parry, dodge and block,
-	// see CombatRules.BehindPenalty. Whoever runs the fight sets it for
-	// each blow, see Side.
+	// see CombatRules.BehindPenalty. A Fight sets it for each blow, see
+	// Side.
 	Side float64
 }
 
@@ -568,8 +569,8 @@ func Quality(score float64) float64 {
 }
 
 // Blow is an attack that has begun and not yet landed, see Attack.Begin.
-// Whoever runs the fight keeps it until the blow lands and hands it to
-// Attack.Resolve.
+// A Fight keeps it until the blow lands and hands it to Attack.Resolve,
+// see Swing.
 type Blow struct {
 	// Took is the time from the start of the blow until it lands.
 	Took time.Duration
@@ -598,7 +599,7 @@ type Blow struct {
 // A blow is begun when the weapon is free and the target in reach, see
 // Attack.Reaches: nobody swings at someone they cannot touch. It lands
 // when its time is up, wherever the target is by then, see
-// Attack.Resolve, unless whoever runs the fight gives it up: a blow of
+// Attack.Resolve, unless it is given up, which a Fight does: a blow of
 // one who passes out, flees, takes another weapon or target, or can no
 // longer attack with the part or the weapon.
 // Caller must hold write access to the attacker. rng must not be nil.
@@ -632,12 +633,11 @@ func (o *Object) Footing(ctx Context, distance float64) Footing {
 // the reach the object turns and runs. Clear of the opponent, see
 // Clear, it wants them no nearer than they are. The margin is how much
 // room whoever runs the fight wants between the two before the object
-// is free to go. The
-// reach is 0 for an opponent who aims no weapon in the hand at the
-// object, or flees too: they hold nobody. Which way it goes from
-// several is for whoever runs the fight to say, see Escape. It does not
-// say whether the object can move, see Object.Mobile: one that cannot
-// does not get away.
+// is free to go, see Fighter.Margin. The reach is 0 for an opponent who
+// aims no weapon in the hand at the object, or flees too: they hold
+// nobody. Which way it goes from several a Fight says, see Escape. It
+// does not say whether the object can move, see Object.Mobile: one
+// that cannot does not get away.
 func (o *Object) Retreating(ctx Context, distance, reach, margin float64) Footing {
 	footing := o.Footing(ctx, distance)
 	footing.Reach, footing.Flees = reach, true
@@ -663,12 +663,12 @@ type Footing struct {
 	// struggle, see BodyConfig.Stride. With none it is DefaultStride.
 	Stride float64
 	// Effort is rolled when the fighter struggles or moves, and its cost
-	// comes off their roll. Whoever runs the fight sets it to the effort
-	// of the fighter's kit, see Defences.Effort.
+	// comes off their roll. A Fight sets it to the effort of the
+	// fighter's kit, see Defences.Effort.
 	Effort Requirement
 	// Reach is how far the opponent's weapon reaches, see Attack.Reach,
 	// and 0 if they have none to hand. Inside it the fighter is pressed,
-	// see Plane.Move. Whoever runs the fight sets it.
+	// see Plane.Move. A Fight sets it.
 	Reach float64
 	// Flees says the fighter is getting out of the fight. One who flees
 	// does not attack, so their own weapon is in nobody's way.
@@ -681,8 +681,7 @@ type Footing struct {
 	// they give ground straight back. Their turn must be no more than
 	// a quarter either way, as Escape gives it: further round leads
 	// back towards the opponent. Any other walks round the opponent to
-	// there. See Plane.Move. Whoever runs the fight sets it, see Flank
-	// and Escape.
+	// there. See Plane.Move. A Fight sets it, see Flank and Escape.
 	Turn float64
 }
 
@@ -730,8 +729,8 @@ func (f Footing) Turned(distance float64) bool {
 // concerned, who is now at distance and whose weapon has the given
 // reach: out of the reach and margin metres beyond, see
 // Object.Retreating. An opponent with no reach holds nobody, as one who
-// only shoots: the fighter is clear of them anywhere. Whoever runs the
-// fight asks it of everyone who aims at the fighter, and has them run
+// only shoots: the fighter is clear of them anywhere. A Fight asks it of
+// everyone who aims at the fighter, see Fight.Holding, and has them run
 // from one they are not clear of.
 func Clear(distance, reach, margin float64) bool {
 	return reach <= 0 || distance > Within(reach, distance) && distance >= Within(reach+margin, distance)
@@ -950,8 +949,7 @@ func (a *Attack) Reaches(ctx Context, distance float64) bool {
 
 // Reach is how far away, in metres, the attack is in the way of someone
 // who wants to get closer: its Range, and nowhere for a missile. Getting
-// around it takes footwork: whoever runs the fight sets Footing.Reach
-// from this.
+// around it takes footwork: Footing.Reach is set from this.
 func (a *Attack) Reach(ctx Context) float64 {
 	if a.missile() {
 		return 0
@@ -1342,16 +1340,16 @@ func (g Gear) holding(held *Object) string {
 
 // LetGo ends the hold the holder has on held with the gear, of
 // whatever effect type. Attack.Resolve does it for the one attacked.
-// Whoever runs the fight does it when the hand turns to somebody else,
-// picks something up or puts down what it held, is lost, or simply
-// lets go, when the holder passes out, and when either of the two
-// dies or is gone: the engine does not know whom a hand was last used on, nor which
-// hand an item is in, and a hold is kept under the item, or under the
-// part for a bare hand. They also do it when the two are further
-// apart than the attack that holds reaches, see Attack.Reaches: the
-// engine keeps no distances. Until they do, what holding did to the
-// holder stays, see Hold.Holder. Caller must hold write access to
-// both.
+// A Fight does it when the hand turns to somebody else or attacks no
+// longer: it is aimed at nobody, it is lost, or its holder passes out,
+// flees, dies or leaves the fight. It also does it when the one held
+// is out of the fight, and when the two are further apart than the
+// attack that holds reaches, see Attack.Reaches. A hold is kept under
+// the item, or under the part for a bare hand, and the Fight reads
+// which that is from what the hand holds now: whoever has a hand pick
+// something up or put down what it held does it first. Until it is
+// done, what holding did to the holder stays, see Hold.Holder. Caller
+// must hold write access to both.
 func (g Gear) LetGo(holder, held *Object) {
 	g.release(holder, held, "")
 }

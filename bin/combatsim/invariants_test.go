@@ -5,6 +5,7 @@ import (
 	"io"
 	"math"
 	"math/rand/v2"
+	"slices"
 	"testing"
 	"time"
 
@@ -341,13 +342,16 @@ func TestAimingIsATrade(t *testing.T) {
 
 func TestAFightStartsAtTheRulesDistanceUnlessTheScenarioSaysOtherwise(t *testing.T) {
 	config := structs.NewServerConfig()
-	x, y := newFighter(side{Name: "x"}, 0, 0), newFighter(side{Name: "y"}, 1, 0)
-	b := &battle{ctx: &simContext{config: config}, plane: structs.Plane{}}
-	if got, want := b.distance(x, y), structs.DefaultCombatRules().Start; got != want {
+	apart := func(sc scenario) float64 {
+		b := newBattle(sc, &simContext{config: config}, rand.New(rand.NewPCG(1, 1)), io.Discard)
+		return b.distance(b.teams[0][0], b.teams[1][0])
+	}
+	sc := scenario{A: side{Name: "x"}, B: side{Name: "y"}}
+	if got, want := apart(sc), structs.DefaultCombatRules().Start; got != want {
 		t.Errorf("a fight started at %v m, want the %v of the combat rules", got, want)
 	}
-	b.sc.Start, b.plane = 30, structs.Plane{}
-	if got := b.distance(x, y); got != 30 {
+	sc.Start = 30
+	if got := apart(sc); got != 30 {
 		t.Errorf("a fight in a scenario that starts at 30 m started at %v m", got)
 	}
 }
@@ -363,8 +367,8 @@ func mustered(t *testing.T, sc scenario) *battle {
 
 // put puts a fighter at a place on the plane, standing.
 func (b *battle) put(f *fighter, at structs.Point) {
-	b.plane[f.object.Unsafe.ID] = structs.Place{At: at}
-	f.at = at
+	b.fight.Plane[f.Object.Unsafe.ID] = structs.Place{At: at}
+	f.At = at
 }
 
 // stand puts a fighter that far up the X axis of the plane, standing.
@@ -386,7 +390,7 @@ func TestOneWhoFleesIsGoneWhenEverybodyIsFarEnoughAway(t *testing.T) {
 	if b.plan() {
 		t.Errorf("the fight goes on after the only one of a team got away")
 	}
-	if _, found := b.plane[a.object.Unsafe.ID]; found || b.escaped[0] != 1 || len(b.teams[0]) != 0 {
+	if _, found := b.fight.Plane[a.Object.Unsafe.ID]; found || b.escaped[0] != 1 || len(b.teams[0]) != 0 {
 		t.Errorf("one with everybody 100 m off: on the plane %v, escaped %v, team %v", found, b.escaped[0], b.teams[0])
 	}
 }
@@ -395,18 +399,18 @@ func TestOneWhoHasBegunToFleeDoesNotTurnBack(t *testing.T) {
 	sc := scenario{A: with(person("A", 10), func(s *side) { s.FleeAt = 0.5 }), B: person("B", 10)}
 	b := mustered(t, sc)
 	a := b.teams[0][0]
-	if a.fleeing || len(a.attacks) == 0 {
-		t.Fatalf("one at full health who flees at half flees %v and has %v attacks", a.fleeing, len(a.attacks))
+	if a.Fleeing || len(a.Attacks) == 0 {
+		t.Fatalf("one at full health who flees at half flees %v and has %v attacks", a.Fleeing, len(a.Attacks))
 	}
-	a.object.Unsafe.Health = 4
+	a.Object.Unsafe.Health = 4
 	b.plan()
-	if !a.fleeing || len(a.attacks) != 0 {
-		t.Fatalf("one at 4 of 10 health who flees at half flees %v and has %v attacks", a.fleeing, len(a.attacks))
+	if !a.Fleeing || len(a.Attacks) != 0 {
+		t.Fatalf("one at 4 of 10 health who flees at half flees %v and has %v attacks", a.Fleeing, len(a.Attacks))
 	}
-	a.object.Unsafe.Health = 10
+	a.Object.Unsafe.Health = 10
 	b.plan()
-	if !a.fleeing || len(a.attacks) != 0 {
-		t.Errorf("one who fled and is whole again flees %v and has %v attacks, want still fleeing", a.fleeing, len(a.attacks))
+	if !a.Fleeing || len(a.Attacks) != 0 {
+		t.Errorf("one who fled and is whole again flees %v and has %v attacks, want still fleeing", a.Fleeing, len(a.Attacks))
 	}
 }
 
@@ -415,12 +419,16 @@ func TestOneWhoCannotAttackHoldsNobodyInTheFight(t *testing.T) {
 	// Each is the other's target, 3 m apart, and neither attacks.
 	b := muster(scenario{A: with(person("A", 10), flees), B: with(person("B", 10), flees)}, rand.New(rand.NewPCG(1, 1)), io.Discard)
 	a, other := b.teams[0][0], b.teams[1][0]
-	b.array()
-	if len(other.attacks) != 0 {
-		t.Fatalf("one who flees has %v attacks", len(other.attacks))
+	b.order()
+	went := b.fight.Advance(b.ctx, b.rng)
+	if len(other.Attacks) != 0 {
+		t.Fatalf("one who flees has %v attacks", len(other.Attacks))
 	}
 	if got := b.pursuers(a); len(got) != 0 {
 		t.Errorf("one who flees from one who flees has %v pursuers, want none: nobody is after them", len(got))
+	}
+	for _, event := range went {
+		b.saw(event)
 	}
 	if b.plan() || b.escaped[0] != 1 {
 		t.Errorf("with nobody after them, %v of team A got away, want the one", b.escaped[0])
@@ -431,25 +439,25 @@ func TestAShotForgetsTheMovingBeforeIt(t *testing.T) {
 	archer := with(person("A", 10), holding("bow", "bow"))
 	b := mustered(t, scenario{A: archer, B: person("B", 10), Start: 30})
 	a := b.teams[0][0]
-	a.moved = 3
-	b.strike(a, a.main)
-	if a.moved != 0 {
-		t.Errorf("an archer who shot has still moved %v m since their last shot", a.moved)
+	a.Moved = 3
+	b.strike(a, a.Lead)
+	if a.Moved != 0 {
+		t.Errorf("an archer who shot has still moved %v m since their last shot", a.Moved)
 	}
 }
 
 func TestABlowThatFallsShortWasStillMade(t *testing.T) {
 	b := mustered(t, scenario{A: person("A", 10), B: person("B", 10), Start: 1})
 	a, target := b.teams[0][0], b.teams[1][0]
-	if len(a.blows) != 1 {
-		t.Fatalf("a swordsman a metre from their target has begun %v blows", len(a.blows))
+	if len(a.Blows) != 1 {
+		t.Fatalf("a swordsman a metre from their target has begun %v blows", len(a.Blows))
 	}
 	// The target is out of reach by the time the blow lands.
-	b.stand(target, b.plane.At(b.ctx, a.object.Unsafe.ID).X+30)
-	a.moved = 3
-	b.strike(a, a.main)
-	if len(a.blows) != 0 || a.moved != 0 || b.result.Attacks != 0 {
-		t.Errorf("after a blow that fell short: %v blows on the way, %v m moved, %v attacks that could land", len(a.blows), a.moved, b.result.Attacks)
+	b.stand(target, b.fight.Plane.At(b.ctx, a.Object.Unsafe.ID).X+30)
+	a.Moved = 3
+	b.strike(a, a.Lead)
+	if len(a.Blows) != 0 || a.Moved != 0 || b.result.Attacks != 0 {
+		t.Errorf("after a blow that fell short: %v blows on the way, %v m moved, %v attacks that could land", len(a.Blows), a.Moved, b.result.Attacks)
 	}
 }
 
@@ -457,12 +465,12 @@ func TestAnArcherWhoKitesStandsAtTheirBestDistance(t *testing.T) {
 	archer := with(person("A", 10), func(s *side) { holding("bow", "bow")(s); s.Kites = true })
 	b := mustered(t, scenario{A: archer, B: person("B", 10), Start: 30})
 	a, target := b.teams[0][0], b.teams[1][0]
-	best := a.attacks[a.main].Distance
+	best := a.Attacks[a.Lead].Distance
 	// A distance on the plane is a rounding error off: here a little under.
-	if got, moves := a.footing(b.ctx, target, best-1e-9); moves {
+	if got, moves := a.Footing(b.ctx, target.Fighter, best-1e-9); moves {
 		t.Errorf("an archer a rounding error inside their best distance backs away: %+v", got)
 	}
-	if _, moves := a.footing(b.ctx, target, best-1); !moves {
+	if _, moves := a.Footing(b.ctx, target.Fighter, best-1); !moves {
 		t.Errorf("an archer who kites stands with the target a metre inside their best distance")
 	}
 }
@@ -471,10 +479,10 @@ func TestOneWhoStandsToShootIsNotMoved(t *testing.T) {
 	archer := with(person("A", 10), holding("bow", "bow"))
 	b := mustered(t, scenario{A: archer, B: person("B", 10), Start: 30})
 	a, target := b.teams[0][0], b.teams[1][0]
-	if got := b.plane[a.object.Unsafe.ID]; got.Velocity != (structs.Point{}) || !a.look.IsZero() {
-		t.Errorf("an archer with the target in reach moves: %+v, to be looked at %v", got, a.look)
+	if got := b.fight.Plane[a.Object.Unsafe.ID]; got.Velocity != (structs.Point{}) || !a.Look.IsZero() {
+		t.Errorf("an archer with the target in reach moves: %+v, to be looked at %v", got, a.Look)
 	}
-	if got := b.plane[target.object.Unsafe.ID]; got.Velocity == (structs.Point{}) || target.look.IsZero() {
+	if got := b.fight.Plane[target.Object.Unsafe.ID]; got.Velocity == (structs.Point{}) || target.Look.IsZero() {
 		t.Errorf("a swordsman 30 m from an archer stands: %+v", got)
 	}
 }
@@ -483,10 +491,10 @@ func TestABlowBeginsWhenTheTargetComesIntoReach(t *testing.T) {
 	both := with(person("A", 10), func(s *side) { holding("", "sword")(s); s.EveryPart = true })
 	b := mustered(t, scenario{A: both, B: person("B", 10), Start: 10})
 	a, target := b.teams[0][0], b.teams[1][0]
-	if len(a.blows) != 0 {
-		t.Fatalf("one 10 m from their target has begun %v blows", len(a.blows))
+	if len(a.Blows) != 0 {
+		t.Fatalf("one 10 m from their target has begun %v blows", len(a.Blows))
 	}
-	for len(a.blows) == 0 {
+	for len(a.Blows) == 0 {
 		at, _, _ := b.next()
 		if at.IsZero() {
 			t.Fatalf("nothing more happens, and no blow has begun")
@@ -494,13 +502,13 @@ func TestABlowBeginsWhenTheTargetComesIntoReach(t *testing.T) {
 		b.ctx.now = at
 		b.plan()
 	}
-	sword := a.attacks[a.main]
+	sword := a.Attacks[a.Lead]
 	if got, want := b.distance(a, target), sword.Range(b.ctx); structs.Within(want, got) != got {
 		t.Errorf("the first blow began %v m from the target, want at the edge of the sword's reach, %v", got, want)
 	}
 	// The fist beside the sword is still out of reach, and waits.
-	if _, begun := a.blows[a.main]; !begun || len(a.blows) != 1 {
-		t.Errorf("at the edge of the sword's reach the blows begun are %v, want the sword's alone", a.blows)
+	if _, begun := a.Blows[a.Lead]; !begun || len(a.Blows) != 1 {
+		t.Errorf("at the edge of the sword's reach the blows begun are %v, want the sword's alone", a.Blows)
 	}
 }
 
@@ -508,12 +516,12 @@ func TestAnArrowOnTheStringIsLoosedAtOnce(t *testing.T) {
 	archer := with(person("A", 10), func(s *side) { holding("bow", "bow")(s); s.Drawn = true })
 	b := mustered(t, scenario{A: archer, B: person("B", 10), Start: 30})
 	a := b.teams[0][0]
-	if got := a.blows[a.main]; !got.lands.Equal(b.ctx.start) {
-		t.Fatalf("the first shot with an arrow on the string lands %v after the start", got.lands.Sub(b.ctx.start))
+	if got := a.Blows[a.Lead]; !got.Lands.Equal(b.ctx.start) {
+		t.Fatalf("the first shot with an arrow on the string lands %v after the start", got.Lands.Sub(b.ctx.start))
 	}
-	b.strike(a, a.main)
+	b.strike(a, a.Lead)
 	b.plan()
-	if got := a.blows[a.main]; !got.lands.After(b.ctx.start) {
+	if got := a.Blows[a.Lead]; !got.Lands.After(b.ctx.start) {
 		t.Errorf("the second shot lands at once too")
 	}
 }
@@ -522,50 +530,58 @@ func TestAnArrowOnTheStringIsLoosedAtOnce(t *testing.T) {
 // a minute.
 func (b *battle) moving(f *fighter, at, speed float64) {
 	b.stand(f, at)
-	place := b.plane[f.object.Unsafe.ID]
+	place := b.fight.Plane[f.Object.Unsafe.ID]
 	place.Velocity, place.Since, place.Until = structs.Point{X: speed}, b.ctx.now, b.ctx.now.Add(time.Minute)
-	b.plane[f.object.Unsafe.ID] = place
+	b.fight.Plane[f.Object.Unsafe.ID] = place
 }
 
 func TestOneWhoseWeaponChangesMovesToItsDistanceAndGivesUpTheBlow(t *testing.T) {
 	b := mustered(t, scenario{A: person("A", 10), B: person("B", 10), Start: 1.2})
 	a := b.teams[0][0]
-	if got := b.plane[a.object.Unsafe.ID]; got.Velocity != (structs.Point{}) || len(a.blows) != 1 {
-		t.Fatalf("a swordsman at their distance moves at %v m/s and has begun %v blows", got.Velocity, len(a.blows))
+	if got := b.fight.Plane[a.Object.Unsafe.ID]; got.Velocity != (structs.Point{}) || len(a.Blows) != 1 {
+		t.Fatalf("a swordsman at their distance moves at %v m/s and has begun %v blows", got.Velocity, len(a.Blows))
 	}
 	// The hand now holds a dagger, which does not reach from here.
-	a.held["rightHand"] = &structs.Object{Unsafe: &structs.ObjectDO{ID: "A's dagger", Health: weaponHealth, MaxHealth: weaponHealth, BodyConfigID: "object", WeaponConfigID: "dagger"}}
+	a.Held["rightHand"] = &structs.Object{Unsafe: &structs.ObjectDO{ID: "A's dagger", Health: weaponHealth, MaxHealth: weaponHealth, BodyConfigID: "object", WeaponConfigID: "dagger"}}
 	b.plan()
-	dagger := a.attacks[a.main]
-	if a.main != "rightHand" || dagger.Weapon.Item != a.held["rightHand"] || dagger.Reaches(b.ctx, 1.2) {
-		t.Fatalf("with a dagger in the hand the main attack is %q, %+v", a.main, dagger)
+	dagger := a.Attacks[a.Lead]
+	if a.Lead != "rightHand" || dagger.Weapon.Item != a.Held["rightHand"] || dagger.Reaches(b.ctx, 1.2) {
+		t.Fatalf("with a dagger in the hand the main attack is %q, %+v", a.Lead, dagger)
 	}
 	// The two now want different distances inside the reach of the
 	// sword, so it comes to footwork: that is looked at again.
-	if a.look.IsZero() || a.wish.distance != dagger.Distance {
-		t.Errorf("the movement of one whose sword became a dagger was not worked out anew: wants %v m, looked at %v", a.wish.distance, a.look)
+	if a.Look.IsZero() || a.Wish.Distance != dagger.Distance {
+		t.Errorf("the movement of one whose sword became a dagger was not worked out anew: wants %v m, looked at %v", a.Wish.Distance, a.Look)
 	}
-	if len(a.blows) != 0 {
-		t.Errorf("the blow begun with the sword is still on its way for the dagger: %+v", a.blows)
+	if len(a.Blows) != 0 {
+		t.Errorf("the blow begun with the sword is still on its way for the dagger: %+v", a.Blows)
 	}
 }
 
 func TestABlowIsGivenUpForANewTarget(t *testing.T) {
 	b := mustered(t, scenario{A: person("A", 10), B: person("B", 10), Abreast: 2, Start: 1})
 	a := b.teams[0][0]
-	first := a.targets[a.main]
-	if len(a.blows) != 1 {
-		t.Fatalf("a swordsman a metre from their target has begun %v blows", len(a.blows))
+	first := a.targets[a.Lead]
+	if len(a.Blows) != 1 {
+		t.Fatalf("a swordsman a metre from their target has begun %v blows", len(a.Blows))
 	}
-	if kept := a.aim(a.main, b.teams[1], 0); kept != first || len(a.blows) != 1 {
+	begun := a.Blows[a.Lead]
+	b.ctx.now = b.ctx.now.Add(time.Millisecond)
+	b.plan()
+	if a.targets[a.Lead] != first || a.Blows[a.Lead] != begun {
 		t.Errorf("aiming again at a target still worth attacking gave it or the blow up")
 	}
 	other := b.teams[1][0]
 	if other == first {
 		other = b.teams[1][1]
 	}
-	if got := a.aim(a.main, []*fighter{other}, 0); got != other || len(a.blows) != 0 {
-		t.Errorf("after turning to a new target %v blows are on their way", len(a.blows))
+	// The first is not worth attacking any more, and the other is out
+	// of reach, so that no new blow begins.
+	out(first)
+	b.put(other, structs.Point{X: b.fight.Plane.At(b.ctx, a.Object.Unsafe.ID).X + 30})
+	b.plan()
+	if got := a.targets[a.Lead]; got != other || a.Targets[a.Lead] != other.Fighter || len(a.Blows) != 0 {
+		t.Errorf("after turning to a new target %v blows are on their way", len(a.Blows))
 	}
 }
 
@@ -583,18 +599,18 @@ func TestTheNextBlowBeginsInTheActionOfTheLanding(t *testing.T) {
 	b.ctx.config.SetWeaponConfig("sword", cfg)
 	b.plan()
 	a := b.teams[0][0]
-	first := a.blows[a.main]
+	first := a.Blows[a.Lead]
 	if first.Took == 0 {
 		t.Fatalf("no blow has begun")
 	}
-	b.ctx.now = first.lands
-	b.strike(a, a.main)
+	b.ctx.now = first.Lands
+	b.strike(a, a.Lead)
 	if !b.plan() {
 		t.Fatalf("the fight was over after one blow")
 	}
 	// In an action of its own the speed roll finds the skill spent, and
 	// the blow takes many times as long.
-	if second := a.blows[a.main]; second.Took == 0 || second.Took > 3*first.Took {
+	if second := a.Blows[a.Lead]; second.Took == 0 || second.Took > 3*first.Took {
 		t.Errorf("the first blow took %v and the next, begun as it landed, %v", first.Took, second.Took)
 	}
 }
@@ -613,7 +629,7 @@ func TestTheFightIsLookedAtWhenATargetComesToADistanceThatMatters(t *testing.T) 
 		"one who stands to shoot, when the target leaves their range": {
 			a: with(person("A", 10), bow),
 			set: func(b *battle, a, _ *fighter) float64 {
-				bow := a.attacks[a.main]
+				bow := a.Attacks[a.Lead]
 				return bow.Range(b.ctx) - 10
 			},
 			speed: 5,
@@ -621,7 +637,7 @@ func TestTheFightIsLookedAtWhenATargetComesToADistanceThatMatters(t *testing.T) 
 		// The target is 10 m beyond the best distance, and comes at 5 m/s.
 		"one who kites, when the target comes to their best distance": {
 			a:     with(person("A", 10), kiter),
-			set:   func(b *battle, a, _ *fighter) float64 { return a.attacks[a.main].Distance + 10 },
+			set:   func(b *battle, a, _ *fighter) float64 { return a.Attacks[a.Lead].Distance + 10 },
 			speed: -5,
 		},
 	} {
@@ -629,7 +645,7 @@ func TestTheFightIsLookedAtWhenATargetComesToADistanceThatMatters(t *testing.T) 
 		a, target := b.teams[0][0], b.teams[1][0]
 		// Nobody's movement is to be worked out for a long time, and
 		// one who flees keeps their pursuer as long.
-		a.look, target.look, a.keep = later(b), later(b), later(b)
+		a.Look, target.Look, a.Keep = later(b), later(b), later(b)
 		b.stand(a, 0)
 		b.moving(target, c.set(b, a, target), c.speed)
 		if got, want := b.horizon().Sub(b.ctx.now), 2*time.Second; got < want || got > want+time.Millisecond {
@@ -645,10 +661,13 @@ func chain(t *testing.T) (b *battle, a, bb, c, d *fighter) {
 	t.Helper()
 	b = mustered(t, scenario{A: person("A", 10), B: person("B", 10), Allies: 2, Abreast: 2})
 	a, c, bb, d = b.teams[0][0], b.teams[0][1], b.teams[1][0], b.teams[1][1]
-	a.targets[a.main], bb.targets[bb.main], c.targets[c.main], d.targets[d.main] = bb, c, d, c
+	a.turnTo(a.Lead, bb)
+	bb.turnTo(bb.Lead, c)
+	c.turnTo(c.Lead, d)
+	d.turnTo(d.Lead, c)
 	for f, at := range map[*fighter]float64{a: 0, bb: -1.2, c: 0, d: 30} {
 		b.stand(f, at)
-		f.wish, f.look, f.blows = wish{}, time.Time{}, map[string]blow{}
+		f.Wish, f.Look, f.Blows = structs.Wish{}, time.Time{}, map[string]structs.Swing{}
 	}
 	return b, a, bb, c, d
 }
@@ -657,7 +676,7 @@ func TestEverybodyIsWorkedOutAfterTheOneTheyMoveFor(t *testing.T) {
 	b, a, bb, c, d := chain(t)
 	b.steer()
 	speed := func(f *fighter) float64 {
-		velocity := b.plane[f.object.Unsafe.ID].Velocity
+		velocity := b.fight.Plane[f.Object.Unsafe.ID].Velocity
 		if velocity.Y != 0 {
 			t.Errorf("%s, in a row along the X axis, moves at %+v, off it", f.Name, velocity)
 		}
@@ -682,16 +701,16 @@ func TestOneWhoMovesForSomebodySetMovingAnewIsWorkedOutAnew(t *testing.T) {
 	b.steer()
 	// Only C's time has come. B moves for C, and A for B.
 	later := b.ctx.now.Add(30 * time.Second)
-	a.look, bb.look, c.look = later, later, b.ctx.now
+	a.Look, bb.Look, c.Look = later, later, b.ctx.now
 	b.steer()
-	if bb.look.Equal(later) || a.look.Equal(later) {
-		t.Errorf("when C was set moving anew, B was worked out anew: %v, and A: %v", !bb.look.Equal(later), !a.look.Equal(later))
+	if bb.Look.Equal(later) || a.Look.Equal(later) {
+		t.Errorf("when C was set moving anew, B was worked out anew: %v, and A: %v", !bb.Look.Equal(later), !a.Look.Equal(later))
 	}
 	// With nobody's time come, nobody is worked out.
-	a.look, bb.look, c.look = later, later, later
-	c.targets[c.main].look = later
+	a.Look, bb.Look, c.Look = later, later, later
+	c.targets[c.Lead].Look = later
 	b.steer()
-	if !bb.look.Equal(later) || !a.look.Equal(later) || !c.look.Equal(later) {
+	if !bb.Look.Equal(later) || !a.Look.Equal(later) || !c.Look.Equal(later) {
 		t.Errorf("with nothing changed and nobody's time come, somebody was worked out anew")
 	}
 }
@@ -700,18 +719,18 @@ func TestWalkingIsCountedAsMoving(t *testing.T) {
 	b := mustered(t, scenario{A: person("A", 10), B: person("B", 10), Start: 30})
 	a := b.teams[0][0]
 	b.moving(a, 0, 2)
-	a.moved = 1
+	a.Moved = 1
 	b.ctx.now = b.ctx.now.Add(time.Second)
 	b.walked()
-	if math.Abs(a.moved-3) > 1e-9 || math.Abs(a.at.X-2) > 1e-9 || a.at.Y != 0 {
-		t.Errorf("one who had moved 1 m and walks for a second at 2 m/s has moved %v m and is at %v, want 3 and 2", a.moved, a.at)
+	if math.Abs(a.Moved-3) > 1e-9 || math.Abs(a.At.X-2) > 1e-9 || a.At.Y != 0 {
+		t.Errorf("one who had moved 1 m and walks for a second at 2 m/s has moved %v m and is at %v, want 3 and 2", a.Moved, a.At)
 	}
 	// Across both axes it is the way gone that counts.
-	b.plane[a.object.Unsafe.ID] = structs.Place{At: a.at, Velocity: structs.Point{X: 3, Y: -4}, Since: b.ctx.now, Until: b.ctx.now.Add(time.Minute)}
+	b.fight.Plane[a.Object.Unsafe.ID] = structs.Place{At: a.At, Velocity: structs.Point{X: 3, Y: -4}, Since: b.ctx.now, Until: b.ctx.now.Add(time.Minute)}
 	b.ctx.now = b.ctx.now.Add(time.Second)
 	b.walked()
-	if want := (structs.Point{X: 5, Y: -4}); math.Abs(a.moved-8) > 1e-9 || math.Abs(a.at.X-want.X) > 1e-9 || math.Abs(a.at.Y-want.Y) > 1e-9 {
-		t.Errorf("after a second more at 3 m/s one way and 4 m/s the other they have moved %v m and are at %+v, want 8 and %+v", a.moved, a.at, want)
+	if want := (structs.Point{X: 5, Y: -4}); math.Abs(a.Moved-8) > 1e-9 || math.Abs(a.At.X-want.X) > 1e-9 || math.Abs(a.At.Y-want.Y) > 1e-9 {
+		t.Errorf("after a second more at 3 m/s one way and 4 m/s the other they have moved %v m and are at %+v, want 8 and %+v", a.Moved, a.At, want)
 	}
 }
 
@@ -724,9 +743,9 @@ func kept(t *testing.T, a side) (b *battle, f, first, other *fighter) {
 	b.stand(f, 0)
 	b.stand(first, 5)
 	b.stand(other, 3)
-	f.targets[f.main] = first
-	f.wish = wish{partner: first, fleeing: f.fleeing}
-	f.keep = b.ctx.now.Add(time.Second)
+	f.turnTo(f.Lead, first)
+	f.Wish = structs.Wish{Partner: first.Fighter, Fleeing: f.Fleeing}
+	f.Keep = b.ctx.now.Add(time.Second)
 	return b, f, first, other
 }
 
@@ -745,7 +764,7 @@ func TestOneWhoFleesKeepsThePursuerTheyRunFromUntilTheTimeIsUp(t *testing.T) {
 	if got := b.partner(a); got != first {
 		t.Errorf("one who flees turns to %s in the middle of a step, want to keep %s", got.Name, first.Name)
 	}
-	b.ctx.now = a.keep
+	b.ctx.now = a.Keep
 	if got := b.partner(a); got != other {
 		t.Errorf("when the time is up one who flees runs from %s, want the nearest, %s", got.Name, other.Name)
 	}
@@ -755,26 +774,26 @@ func TestAnOpponentWhoIsNoneAnyMoreIsNotKept(t *testing.T) {
 	// The pursuer who is kept stops pursuing: they have nothing to
 	// attack with.
 	b, a, first, other := kept(t, with(person("A", 10), fleer))
-	first.attacks = nil
+	first.Attacks = nil
 	if got := b.partner(a); got != other {
 		t.Errorf("one who flees keeps running from %s, who pursues no longer", got.Name)
 	}
 	// They aim at somebody else.
 	b, a, first, other = kept(t, with(person("A", 10), fleer))
-	clear(first.targets)
+	clear(first.Targets)
 	if got := b.partner(a); got != other {
 		t.Errorf("one who flees keeps running from %s, who aims at them no longer", got.Name)
 	}
 	// They die. One who flees has only the living for pursuers, and one
 	// who does not takes a new target.
 	b, a, first, other = kept(t, with(person("A", 10), fleer))
-	b.bury(first)
+	b.kill(first)
 	if got := b.partner(a); got != other {
 		t.Errorf("one who flees keeps running from %s, who is dead", got.Name)
 	}
 	b, a, first, other = kept(t, person("A", 10))
-	b.bury(first)
-	a.targets[a.main] = other
+	b.kill(first)
+	a.turnTo(a.Lead, other)
 	if got := b.partner(a); got != other {
 		t.Errorf("one whose opponent died keeps moving for %s", got.Name)
 	}
@@ -787,7 +806,7 @@ func TestOneWhoTakesANewTargetMovesForItAtOnce(t *testing.T) {
 	if got := b.partner(a); got != first {
 		t.Fatalf("one who fights moves for %s, want their target, %s", got.Name, first.Name)
 	}
-	a.targets[a.main] = other
+	a.turnTo(a.Lead, other)
 	if got := b.partner(a); got != other {
 		t.Errorf("one who takes a new target in the middle of a step moves for %s, want the new target, %s", got.Name, other.Name)
 	}
@@ -798,7 +817,7 @@ func TestOneWhoStartsToFleePicksAnew(t *testing.T) {
 	if got := b.partner(a); got != first {
 		t.Fatalf("one who fights moves for %s, want their target", got.Name)
 	}
-	a.fleeing = true
+	a.Fleeing = true
 	if got := b.partner(a); got != other {
 		t.Errorf("one who starts to flee runs from %s, want the nearest pursuer, %s, and not the target they fought", got.Name, other.Name)
 	}
@@ -810,18 +829,18 @@ func TestOneWhoStartsToFleePicksAnew(t *testing.T) {
 func TestOneWhoStartsToFleeFromTheirTargetKeepsThemForTheirOwnTime(t *testing.T) {
 	b := mustered(t, scenario{A: person("A", 10), B: person("B", 10), Start: 10})
 	a, target := b.teams[0][0], b.teams[1][0]
-	old := a.keep
+	old := a.Keep
 	if !old.Equal(b.ctx.now.Add(stride(b))) {
 		t.Fatalf("one set running at their target has the time %v kept, want a step from now", old)
 	}
 	b.ctx.now = b.ctx.now.Add(100 * time.Millisecond)
-	a.fleeing = true
+	a.Flees = true
 	b.steer()
-	if a.wish.partner != target || !a.wish.fleeing {
-		t.Fatalf("one who starts to flee from their target moves for %v, fleeing %v", a.wish.partner, a.wish.fleeing)
+	if a.Wish.Partner != target.Fighter || !a.Wish.Fleeing {
+		t.Fatalf("one who starts to flee from their target moves for %v, fleeing %v", a.Wish.Partner, a.Wish.Fleeing)
 	}
-	if want := b.ctx.now.Add(stride(b)); !a.keep.Equal(want) {
-		t.Errorf("one who starts to flee from their target keeps them until %v, want their own time, %v, and not what was left of %v", a.keep, want, old)
+	if want := b.ctx.now.Add(stride(b)); !a.Keep.Equal(want) {
+		t.Errorf("one who starts to flee from their target keeps them until %v, want their own time, %v, and not what was left of %v", a.Keep, want, old)
 	}
 }
 
@@ -829,23 +848,23 @@ func TestAPursuerIsKeptForAStep(t *testing.T) {
 	b := mustered(t, scenario{A: with(person("A", 10), fleer), B: person("B", 10), Start: 10})
 	a := b.teams[0][0]
 	until := b.ctx.now.Add(stride(b))
-	if !a.keep.Equal(until) {
-		t.Fatalf("one set running keeps their pursuer until %v, want a step from now, %v", a.keep, until)
+	if !a.Keep.Equal(until) {
+		t.Fatalf("one set running keeps their pursuer until %v, want a step from now, %v", a.Keep, until)
 	}
 	// Worked out anew before the time is up, with the same pursuer,
 	// they keep them no longer for it.
 	b.ctx.now = b.ctx.now.Add(100 * time.Millisecond)
-	a.look = b.ctx.now
+	a.Look = b.ctx.now
 	b.steer()
-	if !a.keep.Equal(until) {
-		t.Errorf("worked out anew in the middle of a step, one keeps their pursuer until %v, want still %v", a.keep, until)
+	if !a.Keep.Equal(until) {
+		t.Errorf("worked out anew in the middle of a step, one keeps their pursuer until %v, want still %v", a.Keep, until)
 	}
 	// When it is up, the next working out sets a new time.
 	b.ctx.now = until
-	a.look = b.ctx.now
+	a.Look = b.ctx.now
 	b.steer()
-	if want := until.Add(stride(b)); !a.keep.Equal(want) {
-		t.Errorf("worked out when the time was up, one keeps their pursuer until %v, want a step more, %v", a.keep, want)
+	if want := until.Add(stride(b)); !a.Keep.Equal(want) {
+		t.Errorf("worked out when the time was up, one keeps their pursuer until %v, want a step more, %v", a.Keep, want)
 	}
 }
 
@@ -854,14 +873,15 @@ func TestAPursuerIsKeptForAStep(t *testing.T) {
 // of the old time.
 func TestAPursuerPickedInTheMiddleOfAStepIsKeptForTheirOwnTime(t *testing.T) {
 	b, a, first, other := kept(t, with(person("A", 10), fleer))
-	old := a.keep
-	clear(first.targets)
+	old := a.Keep
+	// The pursuer who is kept passes out, and pursues nobody.
+	out(first)
 	b.steer()
-	if a.wish.partner != other {
-		t.Fatalf("one whose pursuer gave up runs from %v, want the other", a.wish.partner)
+	if a.Wish.Partner != other.Fighter {
+		t.Fatalf("one whose pursuer gave up runs from %v, want the other", a.Wish.Partner)
 	}
-	if a.look.IsZero() || !a.keep.Equal(b.ctx.now.Add(stride(b))) || a.keep.Equal(old) {
-		t.Errorf("a pursuer picked with %v left of the old time is kept for %v, want a step, %v", old.Sub(b.ctx.now), a.keep.Sub(b.ctx.now), stride(b))
+	if a.Look.IsZero() || !a.Keep.Equal(b.ctx.now.Add(stride(b))) || a.Keep.Equal(old) {
+		t.Errorf("a pursuer picked with %v left of the old time is kept for %v, want a step, %v", old.Sub(b.ctx.now), a.Keep.Sub(b.ctx.now), stride(b))
 	}
 }
 
@@ -871,32 +891,32 @@ func TestTheFightIsLookedAtWhenThePursuerIsKeptNoLonger(t *testing.T) {
 	b, a, first, other := kept(t, with(person("A", 10), fleer))
 	later := b.ctx.now.Add(time.Minute)
 	for _, f := range []*fighter{a, first, other} {
-		f.look, f.blows = later, map[string]blow{}
+		f.Look, f.Blows = later, map[string]structs.Swing{}
 	}
-	if got := b.horizon(); !got.Equal(a.keep) {
-		t.Fatalf("with everybody looked at in a minute, the fight is looked at after %v, want when the pursuer is kept no longer, %v", got.Sub(b.ctx.now), a.keep.Sub(b.ctx.now))
+	if got := b.horizon(); !got.Equal(a.Keep) {
+		t.Fatalf("with everybody looked at in a minute, the fight is looked at after %v, want when the pursuer is kept no longer, %v", got.Sub(b.ctx.now), a.Keep.Sub(b.ctx.now))
 	}
 	// Also with nothing else to look at.
 	for _, f := range []*fighter{a, first, other} {
-		f.look = time.Time{}
+		f.Look = time.Time{}
 	}
-	if got := b.horizon(); !got.Equal(a.keep) {
+	if got := b.horizon(); !got.Equal(a.Keep) {
 		t.Errorf("with nobody moving, the fight is looked at at %v, want when the pursuer is kept no longer", got)
 	}
 	// One who does not flee keeps nobody, and has no such time.
-	a.fleeing = false
+	a.Fleeing = false
 	if got := b.horizon(); !got.IsZero() {
 		t.Errorf("one who fights has a time to be looked at for the opponent they keep: %v", got.Sub(b.ctx.now))
 	}
-	a.fleeing = true
+	a.Fleeing = true
 	// A time that is up is nothing to look at again.
-	b.ctx.now = a.keep
+	b.ctx.now = a.Keep
 	if got := b.horizon(); !got.IsZero() {
 		t.Errorf("when the time is up and nobody moves, the fight is looked at at %v, want not at all", got)
 	}
 	b.steer()
-	if a.wish.partner != other {
-		t.Errorf("when the time is up one who flees runs from %s, want the nearest, %s", a.wish.partner.Name, other.Name)
+	if a.Wish.Partner != other.Fighter {
+		t.Errorf("when the time is up one who flees runs from %s, want the nearest, %s", b.of[a.Wish.Partner].Name, other.Name)
 	}
 	if got := b.horizon(); got.Equal(b.ctx.now) {
 		t.Errorf("the fight is looked at again at the time that is up")
@@ -907,20 +927,19 @@ func TestTheFightIsLookedAtWhenThePursuerIsKeptNoLonger(t *testing.T) {
 // than the one they lead with may aim at them. The one fleeing keeps
 // them all the same.
 func TestOneWhoFleesKeepsAPursuerWhoDoesNotMoveForThem(t *testing.T) {
-	pursuer := with(person("B", 10), func(s *side) { holding("", "sword")(s); s.EveryPart = true })
-	b := mustered(t, scenario{A: with(person("A", 10), fleer), B: pursuer, Start: 10})
+	// The pursuer's fist goes for the first of two who flee, and the
+	// sword they lead with for the second.
+	pursuer := with(person("B", 10), func(s *side) { holding("", "sword")(s); s.EveryPart, s.Spread = true, true })
+	b := mustered(t, scenario{A: with(person("A", 10), fleer), B: pursuer, Allies: 2, Start: 10})
 	a, p := b.teams[0][0], b.teams[1][0]
-	if len(p.targets) < 2 {
+	if len(p.Targets) < 2 {
 		t.Fatalf("one who attacks with every part aims with %v", p.targets)
 	}
-	delete(p.targets, p.main)
-	a.wish, a.keep, a.look = wish{}, time.Time{}, time.Time{}
-	b.steer()
-	if a.wish.partner != p || b.partner(p) != nil {
-		t.Fatalf("one who flees runs from %v, who moves for %v, want from the pursuer, who moves for nobody", a.wish.partner, b.partner(p))
+	if a.Wish.Partner != p.Fighter || b.partner(p) == a || b.partner(p) == nil {
+		t.Fatalf("one who flees runs from %v, who moves for %v, want from the pursuer, who moves for the other", a.Wish.Partner, b.partner(p))
 	}
-	if a.look.IsZero() || !a.keep.Equal(b.ctx.now.Add(stride(b))) {
-		t.Errorf("one who flees from a pursuer who does not move for them keeps them for %v, want a step, %v", a.keep.Sub(b.ctx.now), stride(b))
+	if a.Look.IsZero() || !a.Keep.Equal(b.ctx.now.Add(stride(b))) {
+		t.Errorf("one who flees from a pursuer who does not move for them keeps them for %v, want a step, %v", a.Keep.Sub(b.ctx.now), stride(b))
 	}
 }
 
@@ -929,8 +948,8 @@ func TestOneWhoFleesKeepsAPursuerWhoDoesNotMoveForThem(t *testing.T) {
 func TestOneWhoFleesKeepsTheirPursuerOnEitherSide(t *testing.T) {
 	b := mustered(t, scenario{A: person("A", 10), B: with(person("B", 10), fleer), Start: 10})
 	runner := b.teams[1][0]
-	if runner.look.IsZero() || !runner.keep.Equal(b.ctx.now.Add(stride(b))) {
-		t.Errorf("one who flees on the second side keeps their pursuer for %v, want a step, %v", runner.keep.Sub(b.ctx.now), stride(b))
+	if runner.Look.IsZero() || !runner.Keep.Equal(b.ctx.now.Add(stride(b))) {
+		t.Errorf("one who flees on the second side keeps their pursuer for %v, want a step, %v", runner.Keep.Sub(b.ctx.now), stride(b))
 	}
 }
 
@@ -939,16 +958,18 @@ func TestOneWhoFleesKeepsTheirPursuerOnEitherSide(t *testing.T) {
 func TestAChangeOfTheOpponentsReachWorksTheMovementOutAnew(t *testing.T) {
 	b := mustered(t, scenario{A: person("A", 10), B: person("B", 10), Start: 1.2})
 	a, other := b.teams[0][0], b.teams[1][0]
-	if got, want := a.wish.reach, other.reach(b.ctx); got != want || want <= 0 {
+	if got, want := a.Wish.Reach, other.lead().Reach(b.ctx); got != want || want <= 0 {
 		t.Fatalf("one whose movement was worked out against a sword that reaches %v m has it for a reach of %v", want, got)
 	}
 	// The same attack from the same distance, but in nobody's way.
-	attack := other.attacks[other.main]
+	cfg, _ := b.ctx.config.GetWeaponConfig("sword")
+	attack := cfg.Attacks[cfg.Default]
 	attack.Missile = true
-	other.attacks[other.main] = attack
+	cfg.Attacks = map[string]structs.Attack{cfg.Default: attack}
+	b.ctx.config.SetWeaponConfig("sword", cfg)
 	b.steer()
-	if a.wish.reach != 0 {
-		t.Errorf("when the opponent's weapon reaches nowhere any more, the movement is still worked out for a reach of %v", a.wish.reach)
+	if a.Wish.Reach != 0 {
+		t.Errorf("when the opponent's weapon reaches nowhere any more, the movement is still worked out for a reach of %v", a.Wish.Reach)
 	}
 }
 
@@ -959,21 +980,21 @@ func TestAChangeOfTheOpponentsReachWorksTheMovementOutAnew(t *testing.T) {
 func TestAHairAtTheEdgeOfAReachDoesNotWorkTheMovementOutAnew(t *testing.T) {
 	b := mustered(t, scenario{A: with(person("A", 10), fleer), B: person("B", 10)})
 	a, pursuer := b.teams[0][0], b.teams[1][0]
-	reach := pursuer.reach(b.ctx)
+	reach := pursuer.lead().Reach(b.ctx)
 	b.stand(a, 0)
 	b.stand(pursuer, reach+5e-7)
 	// Put there by hand, they crossed no edge that anything looked at.
 	b.afresh()
-	look, wish := a.look, a.wish
-	if want := b.ctx.now.Add(b.ctx.config.GetCombatRules().Step.Duration()); !look.Equal(want) || a.turned {
-		t.Fatalf("one who flees with the pursuer a hair past the edge of the reach is looked at after %v, turned %v, want footwork for a step", look.Sub(b.ctx.now), a.turned)
+	look, wish := a.Look, a.Wish
+	if want := b.ctx.now.Add(b.ctx.config.GetCombatRules().Step.Duration()); !look.Equal(want) || a.Turned {
+		t.Fatalf("one who flees with the pursuer a hair past the edge of the reach is looked at after %v, turned %v, want footwork for a step", look.Sub(b.ctx.now), a.Turned)
 	}
 	b.ctx.now = b.ctx.now.Add(time.Millisecond / 2)
 	b.stand(pursuer, reach-0.002)
 	b.steer()
-	if !a.look.Equal(look) || !pursuer.look.Equal(look) || a.wish != wish {
+	if !a.Look.Equal(look) || !pursuer.Look.Equal(look) || a.Wish != wish {
 		t.Errorf("half a millisecond on, 2 mm inside the reach, the two are worked out anew: looked at %v and %v after the first time, wish %+v, was %+v",
-			a.look.Sub(look), pursuer.look.Sub(look), a.wish, wish)
+			a.Look.Sub(look), pursuer.Look.Sub(look), a.Wish, wish)
 	}
 }
 
@@ -983,25 +1004,25 @@ func TestABlowUnderWayIsFinishedBeforeTheFighterChangesHands(t *testing.T) {
 	bare := holding("", "")
 	b := mustered(t, scenario{A: with(person("A", 10), bare), B: with(person("B", 10), bare), Start: 0.5})
 	a := b.teams[0][0]
-	if _, begun := a.blows["leftHand"]; a.main != "leftHand" || len(a.blows) != 1 || !begun {
-		t.Fatalf("a boxer in reach leads with %q and has begun %+v, want one blow with the left", a.main, a.blows)
+	if _, begun := a.Blows["leftHand"]; a.Lead != "leftHand" || len(a.Blows) != 1 || !begun {
+		t.Fatalf("a boxer in reach leads with %q and has begun %+v, want one blow with the left", a.Lead, a.Blows)
 	}
-	begun := a.blows["leftHand"]
-	a.object.Unsafe.BodyParts = map[string]structs.BodyPartState{"leftHand": {Damage: 0.01}}
-	fresh, _ := a.object.Kit(b.ctx, a.held, a.worn, nil, nil)
-	if lead, _ := a.object.MainAttack(b.ctx, fresh); lead != "rightHand" || len(fresh) != 2 {
+	begun := a.Blows["leftHand"]
+	a.Object.Unsafe.BodyParts = map[string]structs.BodyPartState{"leftHand": {Damage: 0.01}}
+	fresh, _ := a.Object.Kit(b.ctx, a.Held, a.Worn, nil, nil)
+	if lead, _ := a.Object.MainAttack(b.ctx, fresh); lead != "rightHand" || len(fresh) != 2 {
 		t.Fatalf("with the left hand scratched the lead is %q of %v attacks; the check below shows nothing", lead, len(fresh))
 	}
 
 	b.plan()
-	if got, under := a.blows["leftHand"]; a.main != "leftHand" || !under || got != begun || len(a.blows) != 1 {
-		t.Errorf("with a blow under way the lead is %q and the blows %+v, want the left hand and its blow kept", a.main, a.blows)
+	if got, under := a.Blows["leftHand"]; a.Lead != "leftHand" || !under || got != begun || len(a.Blows) != 1 {
+		t.Errorf("with a blow under way the lead is %q and the blows %+v, want the left hand and its blow kept", a.Lead, a.Blows)
 	}
 
-	delete(a.blows, "leftHand")
+	delete(a.Blows, "leftHand")
 	b.plan()
-	if _, begun := a.blows["rightHand"]; a.main != "rightHand" || len(a.blows) != 1 || !begun {
-		t.Errorf("with the blow done the lead is %q and the blows %+v, want the right hand and a blow begun with it", a.main, a.blows)
+	if _, begun := a.Blows["rightHand"]; a.Lead != "rightHand" || len(a.Blows) != 1 || !begun {
+		t.Errorf("with the blow done the lead is %q and the blows %+v, want the right hand and a blow begun with it", a.Lead, a.Blows)
 	}
 }
 
@@ -1011,23 +1032,23 @@ func TestTheParryIsPickedAsTheBlowLands(t *testing.T) {
 	twin := holding("sword", "sword")
 	b := mustered(t, scenario{A: person("A", 10), B: with(person("B", 10), twin), Start: 1})
 	a, d := b.teams[0][0], b.teams[1][0]
-	blow, begun := a.blows[a.main]
-	best := d.defences.Parry.Item
+	blow, begun := a.Blows[a.Lead]
+	best := d.Defences.Parry.Item
 	if !begun || best == nil {
-		t.Fatalf("at the start: blow begun %v, the defender parries with %+v", begun, d.defences.Parry.Gear)
+		t.Fatalf("at the start: blow begun %v, the defender parries with %+v", begun, d.Defences.Parry.Gear)
 	}
 	// The better sword was parried a moment ago and is back before the
 	// blow lands.
 	best.Unsafe.Effects = map[string]structs.Effect{structs.Opened: {ExpiresAt: structs.Stamp(b.ctx.now.Add(blow.Took / 2)).Uint64()}}
 	b.plan()
-	if d.defences.Parry.Item == best {
+	if d.Defences.Parry.Item == best {
 		t.Fatalf("with one sword open the defender still means to parry with it; the check below shows nothing")
 	}
 
-	b.ctx.now = blow.lands
-	b.strike(a, a.main)
+	b.ctx.now = blow.Lands
+	b.strike(a, a.Lead)
 
-	if d.defences.Parry.Item != best {
+	if d.Defences.Parry.Item != best {
 		t.Errorf("the blow was parried with the sword that was open when it began, want the one free again as it landed")
 	}
 }
@@ -1042,35 +1063,35 @@ func TestOneWhoLosesAHandShedsWhatWasOnIt(t *testing.T) {
 	}
 	b := mustered(t, scenario{A: with(person("A", 10), guarded), B: person("B", 10), Effort: effort})
 	a := b.teams[0][0]
-	_, light := a.object.Kit(b.ctx, map[string]*structs.Object{"rightHand": a.held["rightHand"]}, nil, nil, nil)
-	laden := a.defences.Effort.Challenge.Level
-	if a.held["leftHand"] == nil || len(a.worn["leftHand"]) == 0 || laden <= light.Effort.Challenge.Level {
+	_, light := a.Object.Kit(b.ctx, map[string]*structs.Object{"rightHand": a.Held["rightHand"]}, nil, nil, nil)
+	laden := a.Defences.Effort.Challenge.Level
+	if a.Held["leftHand"] == nil || len(a.Worn["leftHand"]) == 0 || laden <= light.Effort.Challenge.Level {
 		t.Fatalf("with shield and mail on the left hand the effort level is %v, and %v with the sword alone", laden, light.Effort.Challenge.Level)
 	}
 
 	// The arm goes, and the hand with it.
-	a.object.Unsafe.BodyParts = map[string]structs.BodyPartState{"leftArm": {Severed: true}}
+	a.Object.Unsafe.BodyParts = map[string]structs.BodyPartState{"leftArm": {Severed: true}}
 	b.land(a, structs.AttackResult{Part: "leftArm", Severed: true})
 	b.plan()
 
-	if a.held["leftHand"] != nil || len(a.worn["leftHand"]) != 0 || a.held["rightHand"] == nil {
-		t.Errorf("after losing the arm: holds %v and wears %v, want the sword alone", a.held, a.worn)
+	if a.Held["leftHand"] != nil || len(a.Worn["leftHand"]) != 0 || a.Held["rightHand"] == nil {
+		t.Errorf("after losing the arm: holds %v and wears %v, want the sword alone", a.Held, a.Worn)
 	}
-	if got, want := a.defences.Effort.Challenge.Level, light.Effort.Challenge.Level; got != want {
+	if got, want := a.Defences.Effort.Challenge.Level, light.Effort.Challenge.Level; got != want {
 		t.Errorf("after losing the arm the effort level is %v, want %v: the sword alone", got, want)
 	}
 
 	// A weapon for two hands stays in the hand that is left.
 	great := mustered(t, scenario{A: with(person("A", 10), holding("greatsword", "greatsword")), B: person("B", 10)})
 	g := great.teams[0][0]
-	blade := g.held["rightHand"]
-	if blade == nil || g.held["leftHand"] != blade {
-		t.Fatalf("the greatsword is held as %v, want one item in both hands", g.held)
+	blade := g.Held["rightHand"]
+	if blade == nil || g.Held["leftHand"] != blade {
+		t.Fatalf("the greatsword is held as %v, want one item in both hands", g.Held)
 	}
-	g.object.Unsafe.BodyParts = map[string]structs.BodyPartState{"leftHand": {Severed: true}}
+	g.Object.Unsafe.BodyParts = map[string]structs.BodyPartState{"leftHand": {Severed: true}}
 	great.land(g, structs.AttackResult{Part: "leftHand", Severed: true})
-	if _, held := g.held["leftHand"]; held || g.held["rightHand"] != blade {
-		t.Errorf("after losing a hand the greatsword is held as %v, want it in the right hand alone", g.held)
+	if _, held := g.Held["leftHand"]; held || g.Held["rightHand"] != blade {
+		t.Errorf("after losing a hand the greatsword is held as %v, want it in the right hand alone", g.Held)
 	}
 }
 
@@ -1080,8 +1101,8 @@ func TestAStandingOpponentIsAttackedBeforeOneWhoHasPassedOut(t *testing.T) {
 	b := mustered(t, scenario{A: person("A", 10), B: person("B", 10), Abreast: 2})
 	down, up := b.teams[1][0], b.teams[1][1]
 	out := func(f *fighter) {
-		f.object.Unsafe.BodyParts = map[string]structs.BodyPartState{"head": {Damage: 10}}
-		if !f.object.Unconscious(b.ctx) || f.object.Dead() {
+		f.Object.Unsafe.BodyParts = map[string]structs.BodyPartState{"head": {Damage: 10}}
+		if !f.Object.Unconscious(b.ctx) || f.Object.Dead() {
 			t.Fatalf("%s with a disabled head is not out, or is dead", f.Name)
 		}
 	}
@@ -1109,7 +1130,7 @@ func TestThoseWithoutFootworkWalkUpAndFight(t *testing.T) {
 	b := reshaped(scenario{A: person("A", 10), B: person("B", 10)}, func(body *structs.BodyConfig) { body.Footwork = nil })
 	b.plan()
 	for _, f := range []*fighter{b.teams[0][0], b.teams[1][0]} {
-		if got := b.plane[f.object.Unsafe.ID]; got.Velocity == (structs.Point{}) {
+		if got := b.fight.Plane[f.Object.Unsafe.ID]; got.Velocity == (structs.Point{}) {
 			t.Errorf("%s, without footwork and 3 m from their target, stands: %+v", f.Name, got)
 		}
 	}
@@ -1136,15 +1157,15 @@ func TestOneWhoFleesRollsTheFootworkOfTheirBody(t *testing.T) {
 		b := reshaped(sc, func(body *structs.BodyConfig) { body.Footwork = c.footwork })
 		b.plan()
 		a, pursuer := b.teams[0][0], b.teams[1][0]
-		if a.look.IsZero() || !a.look.Equal(pursuer.look) {
-			t.Errorf("%s: one who flees in reach of the pursuer is to be looked at %v and the pursuer %v, want one time for the pair", name, a.look, pursuer.look)
+		if a.Look.IsZero() || !a.Look.Equal(pursuer.Look) {
+			t.Errorf("%s: one who flees in reach of the pursuer is to be looked at %v and the pursuer %v, want one time for the pair", name, a.Look, pursuer.Look)
 		}
 		for _, f := range []*fighter{a, pursuer} {
-			if got := f.object.Unsafe.Skills["footwork"].LastUsedAt != 0; got != c.rolled {
+			if got := f.Object.Unsafe.Skills["footwork"].LastUsedAt != 0; got != c.rolled {
 				t.Errorf("%s: %s rolled footwork in the struggle: %v, want %v", name, f.Name, got, c.rolled)
 			}
 		}
-		if c.footwork["dodge"] && a.object.Unsafe.Skills["dodge"].LastUsedAt == 0 {
+		if c.footwork["dodge"] && a.Object.Unsafe.Skills["dodge"].LastUsedAt == 0 {
 			t.Errorf("%s: one who flees did not roll the skills their body names for footwork", name)
 		}
 	}
@@ -1157,20 +1178,20 @@ func noFeet(s *side) { s.Hurt = map[string]float32{"leftFoot": 100, "rightFoot":
 func TestOneWithoutFeetStandsAndTheOpponentPicksTheDistance(t *testing.T) {
 	b := mustered(t, scenario{A: person("A", 10), B: with(person("B", 10), noFeet)})
 	a, rooted := b.teams[0][0], b.teams[1][0]
-	if rooted.object.Mobile(b.ctx) {
+	if rooted.Object.Mobile(b.ctx) {
 		t.Fatalf("one with both feet disabled can move")
 	}
-	if got := b.plane[rooted.object.Unsafe.ID]; got.Velocity != (structs.Point{}) {
+	if got := b.fight.Plane[rooted.Object.Unsafe.ID]; got.Velocity != (structs.Point{}) {
 		t.Errorf("one without feet moves: %+v", got)
 	}
-	place := b.plane[a.object.Unsafe.ID]
+	place := b.fight.Plane[a.Object.Unsafe.ID]
 	if place.Velocity == (structs.Point{}) || place.Until.IsZero() {
 		t.Fatalf("the opponent of one without feet does not come: %+v", place)
 	}
 	// They are looked at on the way, at the edge of the reach of the one
 	// who cannot move, and go on from there.
 	for range 3 {
-		if place = b.plane[a.object.Unsafe.ID]; place.Velocity == (structs.Point{}) {
+		if place = b.fight.Plane[a.Object.Unsafe.ID]; place.Velocity == (structs.Point{}) {
 			break
 		}
 		b.ctx.now = place.Until
@@ -1179,19 +1200,19 @@ func TestOneWithoutFeetStandsAndTheOpponentPicksTheDistance(t *testing.T) {
 	if place.Velocity != (structs.Point{}) {
 		t.Fatalf("the opponent of one without feet is still moving after three looks: %+v", place)
 	}
-	if got, want := b.distance(a, rooted), a.attacks[a.main].Distance; math.Abs(got-want) > 1e-3 {
+	if got, want := b.distance(a, rooted), a.Attacks[a.Lead].Distance; math.Abs(got-want) > 1e-3 {
 		t.Errorf("the opponent of one without feet stops %v m off, want their best distance, %v", got, want)
 	}
 	for n := range 30 {
 		b := muster(scenario{A: person("A", 10), B: with(person("B", 10), noFeet)}, rand.New(rand.NewPCG(1, uint64(n))), io.Discard)
-		was := b.plane[b.teams[1][0].object.Unsafe.ID].At
+		was := b.fight.Plane[b.teams[1][0].Object.Unsafe.ID].At
 		fighters := []*fighter{b.teams[0][0], b.teams[1][0]}
 		b.run()
-		if got := fighters[1].at; got != was {
+		if got := fighters[1].At; got != was {
 			t.Errorf("fight %d: one without feet went from %v to %v", n, was, got)
 		}
 		for _, f := range fighters {
-			if got := f.object.Unsafe.Skills["footwork"]; got.LastUsedAt != 0 {
+			if got := f.Object.Unsafe.Skills["footwork"]; got.LastUsedAt != 0 {
 				t.Errorf("fight %d: %s rolled footwork in a fight with one who cannot move", n, f.Name)
 			}
 		}
@@ -1221,7 +1242,7 @@ func TestOneWithoutFeetDoesNotGetAway(t *testing.T) {
 
 // lame disables both of a fighter's feet in the middle of a fight.
 func lame(f *fighter) {
-	f.object.Unsafe.BodyParts = map[string]structs.BodyPartState{"leftFoot": {Damage: 100}, "rightFoot": {Damage: 100}}
+	f.Object.Unsafe.BodyParts = map[string]structs.BodyPartState{"leftFoot": {Damage: 100}, "rightFoot": {Damage: 100}}
 }
 
 // One who can no longer move is stopped when it happens, not when their
@@ -1229,16 +1250,16 @@ func lame(f *fighter) {
 func TestOneWhoLosesTheirFeetOnTheWayStopsAtOnce(t *testing.T) {
 	b := mustered(t, scenario{A: person("A", 10), B: person("B", 10), Start: 30})
 	a := b.teams[0][0]
-	if got := b.plane[a.object.Unsafe.ID]; got.Velocity == (structs.Point{}) {
+	if got := b.fight.Plane[a.Object.Unsafe.ID]; got.Velocity == (structs.Point{}) {
 		t.Fatalf("a swordsman 30 m from their target stands: %+v", got)
 	}
 	b.ctx.now = b.ctx.now.Add(50 * time.Millisecond)
-	if !b.ctx.now.Before(a.look) {
+	if !b.ctx.now.Before(a.Look) {
 		t.Fatalf("the swordsman is due to be looked at already: the test shows nothing")
 	}
 	lame(a)
 	b.plan()
-	if got := b.plane[a.object.Unsafe.ID]; got.Velocity != (structs.Point{}) {
+	if got := b.fight.Plane[a.Object.Unsafe.ID]; got.Velocity != (structs.Point{}) {
 		t.Errorf("one who lost both feet 50 ms ago still moves: %+v", got)
 	}
 }
@@ -1248,17 +1269,17 @@ func TestOneWhoLosesTheirFeetOnTheWayStopsAtOnce(t *testing.T) {
 func TestOneWhoFleesAndLosesTheirFeetFightsOn(t *testing.T) {
 	b := mustered(t, scenario{A: with(person("A", 10), fleer), B: person("B", 10)})
 	a := b.teams[0][0]
-	if got := b.plane[a.object.Unsafe.ID]; !a.fleeing || got.Velocity == (structs.Point{}) || len(a.attacks) != 0 {
-		t.Fatalf("one who flees: fleeing %v, moving %+v, %d attacks", a.fleeing, got, len(a.attacks))
+	if got := b.fight.Plane[a.Object.Unsafe.ID]; !a.Fleeing || got.Velocity == (structs.Point{}) || len(a.Attacks) != 0 {
+		t.Fatalf("one who flees: fleeing %v, moving %+v, %d attacks", a.Fleeing, got, len(a.Attacks))
 	}
 	b.ctx.now = b.ctx.now.Add(50 * time.Millisecond)
 	lame(a)
 	b.plan()
-	if got := b.plane[a.object.Unsafe.ID]; got.Velocity != (structs.Point{}) {
+	if got := b.fight.Plane[a.Object.Unsafe.ID]; got.Velocity != (structs.Point{}) {
 		t.Errorf("one who fled and lost both feet still moves: %+v", got)
 	}
-	if a.fleeing || len(a.attacks) == 0 {
-		t.Errorf("one who fled and lost both feet: fleeing %v, %d attacks, want to fight on", a.fleeing, len(a.attacks))
+	if a.Fleeing || len(a.Attacks) == 0 {
+		t.Errorf("one who fled and lost both feet: fleeing %v, %d attacks, want to fight on", a.Fleeing, len(a.Attacks))
 	}
 }
 
@@ -1274,11 +1295,11 @@ func TestOneWithoutFeetWhoWouldFleeStaysAndStrikesBack(t *testing.T) {
 		if b.escaped[0] != 0 {
 			t.Errorf("fight %d: one without feet got away from an opponent 25 m off", seed)
 		}
-		if got := a.object.Unsafe.Skills["sword"]; got.LastUsedAt != 0 {
+		if got := a.Object.Unsafe.Skills["sword"]; got.LastUsedAt != 0 {
 			struck++
 		}
 		// Both bleeding to death at once is an end too.
-		if b.result.Winner == "" && !(a.object.Dead() && opponent.object.Dead()) {
+		if b.result.Winner == "" && !(a.Object.Dead() && opponent.Object.Dead()) {
 			t.Errorf("fight %d: no winner after %v", seed, b.result.Duration)
 		}
 	}
@@ -1300,15 +1321,15 @@ func TestAnArrowOnTheStringCostsNoEffort(t *testing.T) {
 	archer := with(person("A", 10), func(s *side) { holding("bow", "bow")(s); s.Drawn = true })
 	b := mustered(t, winded(scenario{A: archer, B: person("B", 10), Start: 30}))
 	a := b.teams[0][0]
-	if got := a.blows[a.main]; !got.lands.Equal(b.ctx.start) || got.Effort != 0 {
-		t.Fatalf("the first shot lands %v after the start and effort costs it %v", got.lands.Sub(b.ctx.start), got.Effort)
+	if got := a.Blows[a.Lead]; !got.Lands.Equal(b.ctx.start) || got.Effort != 0 {
+		t.Fatalf("the first shot lands %v after the start and effort costs it %v", got.Lands.Sub(b.ctx.start), got.Effort)
 	}
-	if got := a.object.Unsafe.Skills["stamina"]; got.LastUsedAt != 0 {
+	if got := a.Object.Unsafe.Skills["stamina"]; got.LastUsedAt != 0 {
 		t.Errorf("the arrow on the string was work: stamina is %+v", got)
 	}
-	b.strike(a, a.main)
+	b.strike(a, a.Lead)
 	b.plan()
-	if got := a.object.Unsafe.Skills["stamina"]; got.LastUsedAt == 0 {
+	if got := a.Object.Unsafe.Skills["stamina"]; got.LastUsedAt == 0 {
 		t.Errorf("drawing the second arrow was no work")
 	}
 }
@@ -1331,14 +1352,14 @@ func TestTwoWithoutFootworkAreWorkedOutAsAPair(t *testing.T) {
 	b := footless(muster(scenario{A: spear, B: dagger}, rand.New(rand.NewPCG(1, 1)), io.Discard))
 	b.plan()
 	a, d := b.teams[0][0], b.teams[1][0]
-	if a.look.IsZero() || !a.look.Equal(d.look) {
-		t.Fatalf("the two are to be looked at %v and %v, want one time for the pair", a.look, d.look)
+	if a.Look.IsZero() || !a.Look.Equal(d.Look) {
+		t.Fatalf("the two are to be looked at %v and %v, want one time for the pair", a.Look, d.Look)
 	}
 	// The spear stops at its best distance, and does not rush past it.
 	then := *b.ctx
-	then.now = a.look
-	best := a.attacks[a.main].Distance
-	if got := b.plane.Distance(&then, a.object.Unsafe.ID, d.object.Unsafe.ID); math.Abs(got-best) > 1e-3 {
+	then.now = a.Look
+	best := a.Attacks[a.Lead].Distance
+	if got := b.fight.Plane.Distance(&then, a.Object.Unsafe.ID, d.Object.Unsafe.ID); math.Abs(got-best) > 1e-3 {
 		t.Errorf("the two are looked at again %v m apart, want the spear's best distance, %v", got, best)
 	}
 }
@@ -1412,7 +1433,7 @@ func TestOneWhoFleesIsGoneTwentyMetresOutOfReach(t *testing.T) {
 	} {
 		b := mustered(t, scenario{A: with(person("A", 10), fleer), B: c.pursuer})
 		a, pursuer := b.teams[0][0], b.teams[1][0]
-		if got, want := pursuer.holds(b.ctx, a), c.clear-0.2-exit; got < want-1e-9 || got > want+1e-9 {
+		if got, want := pursuer.lead().Reach(b.ctx), c.clear-0.2-exit; got < want-1e-9 || got > want+1e-9 {
 			t.Fatalf("a %s is in the way of one who flees for %v m, want %v", name, got, want)
 		}
 		b.stand(a, 0)
@@ -1430,7 +1451,7 @@ func TestOneWhoFleesIsGoneTwentyMetresOutOfReach(t *testing.T) {
 // archer gives a fighter of a battle a bow in both hands.
 func archer(f *fighter) {
 	bow := &structs.Object{Unsafe: &structs.ObjectDO{ID: f.Name + "'s bow", Health: weaponHealth, MaxHealth: weaponHealth, BodyConfigID: "object", WeaponConfigID: "bow"}}
-	f.held = map[string]*structs.Object{"leftHand": bow, "rightHand": bow}
+	f.Held = map[string]*structs.Object{"leftHand": bow, "rightHand": bow}
 }
 
 // A missile holds nobody: one who flees from archers only is free to go
@@ -1448,8 +1469,8 @@ func TestOneWhoFleesFromArchersIsFreeAtOnce(t *testing.T) {
 		if !b.plan() || b.escaped[0] != 0 {
 			t.Fatalf("%s: one who flees from an archer and a swordsman was gone at once", name)
 		}
-		if got := first.holds(b.ctx, a); got != 0 || len(b.pursuers(a)) != 2 {
-			t.Fatalf("%s: the archer holds for %v m and %v aim at the one who flees, want 0 and 2", name, got, len(b.pursuers(a)))
+		if got := b.holding(a); slices.Contains(got, first) || len(b.pursuers(a)) != 2 {
+			t.Fatalf("%s: the archer holds the one who flees: %v, and %v aim at them; want not, and 2", name, slices.Contains(got, first), len(b.pursuers(a)))
 		}
 		archer(second)
 		if b.plan() || b.escaped[0] != 1 {
@@ -1469,7 +1490,7 @@ func TestOneWhoFleesRunsFromTheSwordAndNotTheBow(t *testing.T) {
 		b.stand(a, 0)
 		b.stand(bowman, 19)
 		b.stand(sword, at)
-		a.keep = time.Time{}
+		a.Keep = time.Time{}
 		if !b.plan() {
 			t.Fatalf("%s: the fight is over before it began", name)
 		}
@@ -1481,7 +1502,7 @@ func TestOneWhoFleesRunsFromTheSwordAndNotTheBow(t *testing.T) {
 		}
 		// Away from the swordsman, which on the other side is towards
 		// the archer.
-		if got := b.plane[a.object.Unsafe.ID].Velocity; got.X*at >= 0 || got.Y != 0 {
+		if got := b.fight.Plane[a.Object.Unsafe.ID].Velocity; got.X*at >= 0 || got.Y != 0 {
 			t.Errorf("%s: with the swordsman at %v m up the X axis, one who flees goes at %+v m/s, want straight away from them", name, at, got)
 		}
 		b.run()
@@ -1497,20 +1518,20 @@ func TestOneWhoFleesRunsFromTheSwordAndNotTheBow(t *testing.T) {
 func TestOneWhoFleesRunsFromThePursuerWhoStillHoldsThem(t *testing.T) {
 	b := mustered(t, scenario{A: with(person("A", 10), fleer), B: with(person("B", 10), noFeet), Abreast: 2})
 	a, dagger, spear := b.teams[0][0], b.teams[1][0], b.teams[1][1]
-	dagger.held = map[string]*structs.Object{"rightHand": {Unsafe: &structs.ObjectDO{ID: "B's dagger", Health: weaponHealth, MaxHealth: weaponHealth, BodyConfigID: "object", WeaponConfigID: "dagger"}}}
+	dagger.Held = map[string]*structs.Object{"rightHand": {Unsafe: &structs.ObjectDO{ID: "B's dagger", Health: weaponHealth, MaxHealth: weaponHealth, BodyConfigID: "object", WeaponConfigID: "dagger"}}}
 	long := &structs.Object{Unsafe: &structs.ObjectDO{ID: "B's spear", Health: weaponHealth, MaxHealth: weaponHealth, BodyConfigID: "object", WeaponConfigID: "spear"}}
-	spear.held = map[string]*structs.Object{"leftHand": long, "rightHand": long}
+	spear.Held = map[string]*structs.Object{"leftHand": long, "rightHand": long}
 	place := func(at float64) {
 		b.stand(a, at)
 		b.stand(dagger, 19)
 		b.stand(spear, 19.5)
-		a.keep = time.Time{}
+		a.Keep = time.Time{}
 		if !b.plan() {
 			t.Fatalf("with the one who flees at %v m the fight is over", at)
 		}
 	}
 	place(0)
-	short, far := dagger.holds(b.ctx, a), spear.holds(b.ctx, a)
+	short, far := dagger.lead().Reach(b.ctx), spear.lead().Reach(b.ctx)
 	if short <= 0 || far < short+1 {
 		t.Fatalf("the dagger holds one who flees for %v m and the spear for %v m, want the spear a metre more", short, far)
 	}
@@ -1526,8 +1547,8 @@ func TestOneWhoFleesRunsFromThePursuerWhoStillHoldsThem(t *testing.T) {
 	if got := b.partner(a); got != spear {
 		t.Fatalf("clear of the dagger and not of the spear, one who flees runs from %v, want the one with the spear", got.Name)
 	}
-	if got := b.plane[a.object.Unsafe.ID]; got.Velocity == (structs.Point{}) || a.look.IsZero() {
-		t.Errorf("clear of the dagger and not of the spear, one who flees stands: %+v, looked at again: %v", got, !a.look.IsZero())
+	if got := b.fight.Plane[a.Object.Unsafe.ID]; got.Velocity == (structs.Point{}) || a.Look.IsZero() {
+		t.Errorf("clear of the dagger and not of the spear, one who flees stands: %+v, looked at again: %v", got, !a.Look.IsZero())
 	}
 	place(0)
 	b.run()
@@ -1540,32 +1561,41 @@ func TestOneWhoFleesRunsFromThePursuerWhoStillHoldsThem(t *testing.T) {
 // pursuer's main attack: they run for its reach, and when it is aimed at
 // them no longer their movement is worked out anew.
 func TestOneWhoFleesIsHeldByTheFurthestAttackAimedAtThem(t *testing.T) {
-	b := mustered(t, scenario{A: with(person("A", 10), fleer), B: person("B", 10)})
+	// The pursuer leads with a sword, and has in the other hand a pike:
+	// a sword that does less and is made for 2 m further off.
+	armed := with(person("B", 10), func(s *side) { holding("pike", "sword")(s); s.EveryPart = true })
+	b := muster(scenario{A: with(person("A", 10), fleer), B: armed}, rand.New(rand.NewPCG(1, 1)), io.Discard)
+	pike, _ := b.ctx.config.GetWeaponConfig("sword")
+	long := pike.Attacks[pike.Default]
+	long.Distance += 2
+	long.Damage = map[string]float64{"slashing": 1}
+	pike.Attacks = map[string]structs.Attack{pike.Default: long}
+	b.ctx.config.SetWeaponConfig("pike", pike)
 	a, pursuer := b.teams[0][0], b.teams[1][0]
+	b.plan()
 	b.stand(a, 0)
 	b.stand(pursuer, 6)
-	reach := pursuer.reach(b.ctx)
-	long := pursuer.attacks[pursuer.main]
-	long.Distance += 2
-	pursuer.attacks["off"], pursuer.targets["off"] = long, a
-	b.steer()
-	footing, _ := a.footing(b.ctx, pursuer, 6)
-	if reach <= 0 || footing.Reach != reach+2 || footing.Distance != reach+2+exit || a.wish.reach != reach+2 {
+	if pursuer.Lead != "rightHand" || len(pursuer.Attacks) != 2 {
+		t.Fatalf("the pursuer leads with the %s of %v attacks, want with the sword of two", pursuer.Lead, len(pursuer.Attacks))
+	}
+	reach := pursuer.lead().Reach(b.ctx)
+	b.afresh()
+	footing, _ := a.Footing(b.ctx, pursuer.Fighter, 6)
+	if reach <= 0 || footing.Reach != reach+2 || footing.Distance != reach+2+exit || a.Wish.Reach != reach+2 {
 		t.Fatalf("held by a sword that reaches %v m and an attack that reaches 2 m further, one who flees has a footing for a reach of %v m, wants %v m, and a wish for a reach of %v m",
-			reach, footing.Reach, footing.Distance, a.wish.reach)
+			reach, footing.Reach, footing.Distance, a.Wish.Reach)
 	}
 	// Out of both reaches before and after: turning is not what changes.
-	look, turned := a.look, a.turned
-	delete(pursuer.attacks, "off")
-	delete(pursuer.targets, "off")
+	look, turned := a.Look, a.Turned
+	delete(pursuer.Held, "leftHand")
 	b.ctx.now = b.ctx.now.Add(time.Millisecond)
 	if !b.ctx.now.Before(look) {
 		t.Fatalf("the one who flees is due to be looked at already: the test shows nothing")
 	}
 	b.steer()
-	if a.wish.reach != reach || a.turned != turned || !turned || a.look.Equal(look) {
+	if a.Wish.Reach != reach || a.Turned != turned || !turned || a.Look.Equal(look) {
 		t.Errorf("when the long attack is gone, the wish is for a reach of %v m, want %v; turned %v, was %v; looked at anew: %v",
-			a.wish.reach, reach, a.turned, turned, !a.look.Equal(look))
+			a.Wish.Reach, reach, a.Turned, turned, !a.Look.Equal(look))
 	}
 }
 
@@ -1575,16 +1605,16 @@ func TestOneWhoFleesIsHeldByTheFurthestAttackAimedAtThem(t *testing.T) {
 func TestOneWhoFleesIsLetGoWhenTheirRunHasTakenThemClear(t *testing.T) {
 	b := mustered(t, scenario{A: with(person("A", 10), fleer), B: with(person("B", 10), noFeet), Start: 5})
 	a, pursuer := b.teams[0][0], b.teams[1][0]
-	if len(b.holding(a)) != 1 || a.look.IsZero() {
-		t.Fatalf("5 m from a swordsman, one who flees is held by %v and looked at again: %v", len(b.holding(a)), !a.look.IsZero())
+	if len(b.holding(a)) != 1 || a.Look.IsZero() {
+		t.Fatalf("5 m from a swordsman, one who flees is held by %v and looked at again: %v", len(b.holding(a)), !a.Look.IsZero())
 	}
-	clear := pursuer.holds(b.ctx, a) + exit
+	clear := pursuer.lead().Reach(b.ctx) + exit
 	b.run()
 	if b.escaped[0] != 1 || b.result.Duration > time.Minute {
 		t.Fatalf("one who flees from a swordsman who cannot follow: %v got away, after %v", b.escaped[0], b.result.Duration)
 	}
 	// They went at the moment they were clear, and no further.
-	if got := math.Hypot(a.at.X-pursuer.at.X, a.at.Y-pursuer.at.Y); got < clear || got > clear+0.01 {
+	if got := math.Hypot(a.At.X-pursuer.At.X, a.At.Y-pursuer.At.Y); got < clear || got > clear+0.01 {
 		t.Errorf("one who flees was let go %v m from the swordsman, want at %v m", got, clear)
 	}
 }
@@ -1597,7 +1627,16 @@ func TestAnOldTargetHoldsNobody(t *testing.T) {
 	if got := b.pursuers(a); len(got) != 1 {
 		t.Fatalf("one who flees from a swordsman has %v pursuers: the test shows nothing", len(got))
 	}
-	pursuer.targets = map[string]*fighter{"a part that attacked once": a}
+	// The pursuer passes out: they attack no longer, and the target of
+	// their sword is left from when they did.
+	lead := pursuer.Lead
+	out(pursuer)
+	b.order()
+	b.fight.Changed()
+	b.fight.Advance(b.ctx, b.rng)
+	if pursuer.targets[lead] != a || pursuer.Aims[lead] != a.Fighter {
+		t.Fatalf("the one who passed out has forgotten whom they aimed at: the test shows nothing")
+	}
 	if got := b.pursuers(a); len(got) != 0 {
 		t.Errorf("one whose attacks aim at nobody is a pursuer of the one an old target names")
 	}
@@ -1611,13 +1650,13 @@ func TestAnOldTargetHoldsNobody(t *testing.T) {
 func TestOneWhoFleesStillHasTheEffortOfTheirKit(t *testing.T) {
 	b := mustered(t, winded(scenario{A: with(person("A", 10), fleer), B: person("B", 10), Start: 5}))
 	a := b.teams[0][0]
-	if !a.fleeing || len(a.attacks) != 0 {
-		t.Fatalf("the one who flees flees %v and has %v attacks", a.fleeing, len(a.attacks))
+	if !a.Fleeing || len(a.Attacks) != 0 {
+		t.Fatalf("the one who flees flees %v and has %v attacks", a.Fleeing, len(a.Attacks))
 	}
-	if !a.defences.Effort.Challenge.Skills["stamina"] {
-		t.Errorf("one who flees has the effort %+v, want that of their kit", a.defences.Effort)
+	if !a.Defences.Effort.Challenge.Skills["stamina"] {
+		t.Errorf("one who flees has the effort %+v, want that of their kit", a.Defences.Effort)
 	}
-	if footing, _ := a.footing(b.ctx, b.teams[1][0], 5); !footing.Effort.Challenge.Skills["stamina"] {
+	if footing, _ := a.Footing(b.ctx, b.teams[1][0].Fighter, 5); !footing.Effort.Challenge.Skills["stamina"] {
 		t.Errorf("one who flees moves with the effort %+v, want that of their kit", footing.Effort)
 	}
 }

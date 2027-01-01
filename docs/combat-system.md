@@ -275,10 +275,12 @@ an attack. It holds between the limits too: a reach and a wanted
 distance that close are the same place, wherever the two fighters
 start from.
 
-Whoever runs the fight puts each fighter on the plane. The plane knows
-no sides, so where a newcomer stands is for them to say. People who
-meet are a few steps apart whatever they hold: the combat rules have a
-start distance of 3 metres for that. In the simulation a team comes in
+[The fight](#the-fight) brings a fighter onto the plane when they
+first take a target. The plane knows no sides, so where a newcomer
+stands is for whoever runs the fight to say. If they say nothing, the
+newcomer comes in the start distance of the combat rules from the one
+they are to fight: people who meet are a few steps apart whatever they
+hold, and that distance is 3 metres. In the simulation a team comes in
 side by side, a metre apart, that far from the enemy. A script
 function for placing fighters is planned with the
 [server wiring](#build-list).
@@ -292,8 +294,8 @@ moment a target comes into reach can be put in the
 
 A fighter moves for one opponent: the target of their main attack, or
 if they [flee](#fleeing) the nearest pursuer they are not
-[clear](#fleeing) of. Whoever runs the fight picks that opponent, and
-should let one who flees [keep theirs](#fleeing) for a step. One who
+[clear](#fleeing) of. One who flees [keeps theirs](#fleeing) for a
+step. One who
 does not flee wants that opponent at the best distance of their main
 attack. Their other attacks are made from wherever that leaves them. Two *contest* a
 distance when each is the one the other moves for. Their movement is
@@ -466,9 +468,7 @@ place beside an opponent who moves for somebody else goes with that
 opponent as far as they are quick enough.
 
 Nobody tries to get round an opponent who has turned to
-[run](#fleeing): the pursuers go after them. Whoever runs the fight
-says which way each fighter wants to get round; the simulation does it
-as told here.
+[run](#fleeing): the pursuers go after them.
 
 A fighter faces the one they move for, and one who has turned to
 [run](#fleeing) faces the way they run. A blow from anywhere else comes
@@ -484,9 +484,8 @@ an arrow shot after them.
 
 Only what the defender does to stop the blow is lowered, see
 [Phases](#phases). A body's dodge bonus is the same from anywhere: one
-who is out, or a crate, is not hit more easily from behind. Whoever runs the
-fight says for each blow how far round it comes from. One who moves
-for nobody faces no way, and no blow at them is lowered.
+who is out, or a crate, is not hit more easily from behind. One who
+moves for nobody faces no way, and no blow at them is lowered.
 
 ### Missiles
 
@@ -510,7 +509,8 @@ A missile can also be the weapon itself, *thrown*: a net, bolas, a
 javelin. What is thrown is always a missile. Such an attack is made once. Whether it lands or not, the item
 is then out of the hand, and the hand is free for what it can do
 empty. The engine does not keep what is in a hand, so whoever runs the
-fight takes the item out of it when the blow has been resolved.
+fight takes the item out of it when [the fight](#the-fight) tells them
+of the blow.
 
 Ammunition, where a thrown weapon ends up and shooting into another
 room are for scripts and the server wiring, and not built.
@@ -748,19 +748,20 @@ who holds.
   first, whether it then lands or not: nobody punches with the hand
   they hold with. A hold of another effect type is another attack, so
   a hand or an item has one hold on somebody at most.
-- Whoever runs the fight lets go for a hand that turns to somebody
-  else, picks something up or puts down what it held, is lost, or
-  simply lets go, and for one whose holder passes out or dies. The
-  engine does not know whom a hand was last used on, nor which hand an
-  item is in: the hold of a bare hand is stored under the hand, and is
-  not ended by a blow with what the hand has since picked up. They
-  also let go for a hand whose hold no longer reaches: nobody walks
-  off with a grip on somebody who stays, and the engine keeps no
-  distances. What was thrown is in no hand and holds however far off
-  its thrower is. The simulation lets go for a hand that no longer
-  attacks: its holder has passed out, died or turned to run, or the
-  hand is cut off. They also let go of one who has died or is gone:
-  until they do, the holder stays under what holding does.
+- [The fight](#the-fight) lets go for a hand that turns to somebody
+  else or no longer attacks: it is aimed at nobody, it is cut off, or
+  its holder has passed out, turned to run, died or left. It lets go
+  of one who has died or left the fight, at that moment: nothing is
+  written to them afterwards. It also lets go for a hand whose hold
+  no longer reaches: nobody walks off with a grip on somebody who
+  stays. This is done when the fight is worked out, so at the first
+  event after the two are out of reach. What was thrown is in no hand
+  and holds however far off its thrower is.
+- The hold of a bare hand is stored under the hand, and that of an
+  item under the item. It is not ended by a blow with what the hand
+  has since picked up, and the fight reads which it is from what the
+  hand holds now. So whoever has a hand pick something up, or put
+  down what it held, lets go for it first.
 - A hold that takes at a strength above the attack's
   [critical share](#critical-hits) also *hurts*, as a joint lock does.
   It does the attack's critical damage, by how far above the share it
@@ -1096,7 +1097,7 @@ An object is a weapon if it names a weapon type. A weapon type has a map of
 *attacks*, keyed by name, and one of them is named as the default. A dagger
 has `stab` and `throw`; a rifle has `shoot` and `butt`.
 
-Whoever runs the fight says which attack a body part makes with what it
+Whoever runs [the fight](#the-fight) says which attack a body part makes with what it
 holds, or with its natural weapon. A part with none named makes the
 default. A name the weapon does not have is no attack: the weapon then
 only defends. What is held in two hands goes by the first of them, in
@@ -1172,8 +1173,9 @@ them, and a pointer to something no longer there is ignored and cleaned up.
 ### When a part is severed
 
 - A held item stays held if a remaining part holds it, with the missing-hand
-  penalty. Otherwise it falls to the room. Whoever runs the fight takes
-  it from the fighter: until then its load still counts. What a
+  penalty. Otherwise it falls to the room. Whoever runs
+  [the fight](#the-fight) takes it from the fighter when they are told
+  of the blow: until then its load still counts. What a
   disabled part holds or wears stays on the body, and so does its load.
 - A worn item that covers only lost parts falls to the room.
 - A worn item that covers parts on both sides of the cut stays worn and
@@ -1215,6 +1217,55 @@ block or protect. It stays held or worn.
 Items do not mend by themselves. Repair is a script adding health.
 
 ## Running a fight
+
+### The fight
+
+The engine runs a fight: the `Fight` in `structs/fight.go`. It has the
+[plane](#distance), the fighters and the blows under way. Whoever runs
+the fight, the server or the simulation, does three things:
+
+- They say who is in it, by adding fighters and taking them out.
+- They keep up to date what each fighter wants: what is in their
+  hands and what they wear, which part is aimed at whom, whether they
+  flee and by what [margin](#fleeing), and a few things more. When
+  they change any of it between two events, they tell the fight so.
+- They ask the fight when it next needs attention, and at that time
+  have it go on. That is one entry in an event queue. Adding a
+  fighter, taking one out, telling of a change and landing a blow by
+  hand can each make the time earlier: the caller then asks again
+  and drops the entry they had. The answer can be never, when nobody
+  moves and no blow is under way. Then the fight is not to go on
+  until one of those four has been done.
+
+A fight is not safe to use from two places at once. Asking for the
+time reads the fighters and what they hold and wear. Going on writes
+to them, and so do taking a fighter out and landing a blow: to the
+fighter, to those they aim at and to those who aim at them.
+
+Each time it goes on, the fight does one of two things. If something
+has happened since it was last worked out, it works itself out anew:
+hands [let go](#holds), everybody's attacks are made ready, everybody's
+[movement](#distance) is set where it must be, and the blows that can
+begin are begun. Otherwise an event is due: bodies are brought up to
+date, and the blow that is due lands. It returns what happened as
+plain records: a blow that landed or fell short with all that came of
+it, a death by a blow or by bleeding, somebody passing out from a
+blow, and somebody who flees getting [clear](#fleeing). Bleeding is
+only looked at when an event is due: the fight does not yet
+[say when somebody will bleed to death](combat-issues.md#11-server-wiring).
+One who was dead when they were added is taken out and reported the
+first time the fight is worked out. The caller turns those
+into text, script events and counts, and changes what the fighters
+want before the fight is worked out again.
+
+Tactics are not the fight's. It picks no targets, does not say when
+anybody flees, and does not say that one who is clear has left: it
+takes the dead out itself, and nobody else. Inventories are not its
+own either. The caller takes out of a hand what was thrown, and takes
+away what fell with a part that was cut off.
+
+A caller can also ask the fight who a fighter moves for, who holds one
+who flees, how far apart two are, and have a blow land at once.
 
 ### Targets
 
@@ -1258,13 +1309,14 @@ decide.
 
 One who flees works their way out of the reach of every hand weapon
 aimed at them, where they are [pressed](#distance), and then on by a
-*margin* that whoever runs the fight asks for. A [missile](#missiles)
+*margin* that whoever runs [the fight](#the-fight) asks for. A [missile](#missiles)
 presses nobody: one under arrows can leave, and is shot at on the way.
 They are *clear* of an opponent when they are the margin beyond the
 reach of the hand weapons that opponent aims at them, and at any
 distance if the opponent aims only missiles. They are *free to go*
-when they are clear of everyone who aims at them. The engine says whether they are clear of an
-opponent. What happens then is for scripts: they take an exit, or
+when they are clear of everyone who aims at them. [The fight](#the-fight)
+says when they are, once, and then stops before it goes on, so that
+they can be taken out first. What happens then is for scripts: they take an exit, or
 run on. Planned for the wiring: trying to leave a room in a fight is
 fleeing, the margin comes from the room, and the exit is taken when
 the fighter is clear of everyone. The simulation has no rooms and asks
@@ -1287,12 +1339,12 @@ length. It never leads towards the pursuer they are getting away
 from: a quarter turn from straight away is the most they turn, and
 they turn that far when no gap within it is better.
 
-One who flees should keep the pursuer they run from for a step at the
+One who flees keeps the pursuer they run from for a step at the
 least, while they are not clear of that one: between two pursuers who
 is nearest changes with every step back from either, and their
-movement would be worked out over and over in one instant. The
-simulation does so, until their movement is first worked out after
-the step. The way they go is picked each time it is worked out.
+movement would be worked out over and over in one instant. They keep
+them until their movement is first worked out after the step. The way
+they go is picked each time it is worked out.
 
 - Inside the reach of the pursuer's weapon it takes footwork, their
   footwork skills against the pursuer's, and a win is a share of a
@@ -1340,15 +1392,15 @@ when it begins: which weapon is open can change in between.
 Stopping is a change of state, not a cancellation. An event that comes due
 and does not match what the fighter has stored is thrown away.
 
-When a part's target is dead or gone, that part stops. This is
-checked when its blow comes due, so nobody has to search for a dead
-fighter's attackers.
+When a part's target dies or leaves the fight, that part has no
+target from that moment, and the blow it had begun is given up the
+next time the fight is worked out.
 
-Working out a blow does not know about the queue. The functions take
-the fighters, the time and a source of randomness, and return a record
-of what happened, or the time to look again. The server calls them from
-the queue. The simulation calls them from a plain loop. Settling a body
-is one more function of the same kind.
+[The fight](#the-fight) does not know about the queue. It takes the
+time and a source of randomness, and returns what happened, and on
+request the time to look again. The server will call it from the
+queue. The simulation calls it from a plain loop. The server side of
+this is not built: it comes with the [server wiring](#build-list).
 
 ### Restarts
 
@@ -1666,17 +1718,18 @@ line on what its simulation showed and what changed because of it, under
   weapon type and what each part holds, but nothing in the server sets them
   yet, and targets and blows under way per part are not stored.
 - `structs/plane.go` has the plane the fighters are on and how they
-  move on it. The caller keeps one for each fight, puts fighters on it
-  and takes them off, decides who contests a distance, says which way
-  each wants to get round an opponent or run from several, and has
-  each fighter's movement worked out when it is time.
-- Body types name the skills for footwork, and the stride. The engine says when one who flees is clear of an
-  opponent, and the caller asks it of everyone who aims at them.
-  The caller also tells each working out of movement how far the
-  other's weapon reaches, keeps
-  each blow from when it begins until it lands, and tells each blow how
-  far the attacker has moved and how far round the defender it comes
-  from.
+  move on it.
+- `structs/fight.go` has [the fight](#the-fight): it keeps the plane,
+  brings fighters onto it and takes them off, decides who contests a
+  distance and which way each wants to get round an opponent or run
+  from several, has each fighter's movement worked out when it is
+  time, and begins and lands the blows.
+- Body types name the skills for footwork, and the stride. The fight
+  says when one who flees is clear of everyone who aims at them. It
+  also tells each working out of movement how far the other's weapon
+  reaches, keeps each blow from when it begins until it lands, and
+  tells each blow how far the attacker has moved and how far round the
+  defender it comes from.
 - Skill modifiers are in `structs/structs.go`. An object can store
   temporary effects. The engine adds the mark after a parried blow and
   the effects of a [hold](#holds), and two effect types are built in,
@@ -1687,7 +1740,10 @@ line on what its simulation showed and what changed because of it, under
 - Stances are in `structs/attack.go`, and an object can store the name of
   its stance. No stance is built in. The time to take a stance can be
   rolled, but nothing uses it yet.
-- `bin/combatsim` runs the scenarios in `bin/combatsim/scenarios.go`:
+- `bin/combatsim` runs the scenarios in `bin/combatsim/scenarios.go`.
+  It is a caller of [the fight](#the-fight): it sets up the fighters,
+  says where they come in, whom they attack and when they flee, and
+  counts and writes down what the fight returns.
 
   ```sh
   go run ./bin/combatsim -logs /tmp/fights

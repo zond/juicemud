@@ -23,29 +23,29 @@ func TestABlowComesFromAsFarRoundAsItsAttackerStandsFromTheOneFaced(t *testing.T
 	} {
 		b := mustered(t, scenario{A: with(person("A", 10), hardy), B: with(person("B", 10), hardy), Abreast: 2})
 		one, two := b.teams[0][0], b.teams[1]
-		best := two[0].attacks[two[0].main].Distance
+		best := two[0].Attacks[two[0].Lead].Distance
 		b.stand(one, 0)
 		b.stand(two[0], best)
 		b.put(two[1], structs.Point{X: best * math.Cos(c.turn), Y: best * math.Sin(c.turn)})
-		one.targets[one.main] = two[0]
+		one.turnTo(one.Lead, two[0])
 		for _, f := range append(two, one) {
-			f.wish, f.look = wish{}, time.Time{}
+			f.Wish, f.Look = structs.Wish{}, time.Time{}
 		}
 		b.steer()
 		if b.partner(one) != two[0] || b.partner(two[0]) != one || b.partner(two[1]) != one {
 			t.Fatalf("%s: the three do not move for each other as the test wants", name)
 		}
-		b.strike(two[1], two[1].main)
-		if got := one.defences.Side; math.Abs(got-c.want) > 1e-9 {
+		b.strike(two[1], two[1].Lead)
+		if got := one.Defences.Side; math.Abs(got-c.want) > 1e-9 {
 			t.Errorf("%s: the blow of the one not faced comes from %v round, want %v", name, got, c.want)
 		}
 		// What one blow came from is nothing to the next.
-		b.strike(two[0], two[0].main)
-		if got := one.defences.Side; got != 0 {
+		b.strike(two[0], two[0].Lead)
+		if got := one.Defences.Side; got != 0 {
 			t.Errorf("%s: the blow of the one faced comes from %v round, want 0", name, got)
 		}
-		b.strike(one, one.main)
-		if got := two[0].defences.Side; got != 0 {
+		b.strike(one, one.Lead)
+		if got := two[0].Defences.Side; got != 0 {
 			t.Errorf("%s: a blow at one who faces its attacker comes from %v round, want 0", name, got)
 		}
 		if b.result.Attacks != 3 {
@@ -63,13 +63,13 @@ func TestOneWhoHasTurnedToRunFacesTheWayTheyGo(t *testing.T) {
 	b.stand(first, 3)
 	b.stand(second, -3)
 	b.afresh()
-	if runner.wish.partner != first || !runner.turned || b.partner(runner) != first {
-		t.Fatalf("the one fleeing has not turned to run from the first pursuer as the test wants: %+v, turned %v", runner.wish, runner.turned)
+	if runner.Wish.Partner != first.Fighter || !runner.Turned || b.partner(runner) != first {
+		t.Fatalf("the one fleeing has not turned to run from the first pursuer as the test wants: %+v, turned %v", runner.Wish, runner.Turned)
 	}
-	id := runner.object.Unsafe.ID
+	id := runner.Object.Unsafe.ID
 	side := func(attacker *fighter) float64 {
-		b.strike(attacker, attacker.main)
-		return runner.defences.Side
+		b.strike(attacker, attacker.Lead)
+		return runner.Defences.Side
 	}
 	// Between two up and down the X axis they go up the Y axis.
 	for _, pursuer := range []*fighter{first, second} {
@@ -86,9 +86,9 @@ func TestOneWhoHasTurnedToRunFacesTheWayTheyGo(t *testing.T) {
 		"a little off from the one": {structs.Point{X: -5 * math.Cos(0.3), Y: -5 * math.Sin(0.3)}, math.Pi - 0.3, 0.3},
 		"nowhere":                   {structs.Point{}, 0, 0},
 	} {
-		place := b.plane[id]
+		place := b.fight.Plane[id]
 		place.Velocity, place.Since, place.Until = c.going, b.ctx.now, b.ctx.now.Add(time.Second)
-		b.plane[id] = place
+		b.fight.Plane[id] = place
 		if got := side(first); math.Abs(got-c.fromFirst) > 1e-9 {
 			t.Errorf("running %s: the blow of the first pursuer comes from %v round, want %v", name, got, c.fromFirst)
 		}
@@ -107,18 +107,18 @@ func TestOneWhoBacksAwayFacesThePursuer(t *testing.T) {
 	b.stand(first, 0.8)
 	b.put(second, structs.Point{Y: 1})
 	b.afresh()
-	if runner.wish.partner != first || runner.turned || b.partner(runner) != first {
-		t.Fatalf("the one fleeing does not back away from the first pursuer as the test wants: %+v", runner.wish)
+	if runner.Wish.Partner != first.Fighter || runner.Turned || b.partner(runner) != first {
+		t.Fatalf("the one fleeing does not back away from the first pursuer as the test wants: %+v", runner.Wish)
 	}
-	if going := b.plane.Going(b.ctx, runner.object.Unsafe.ID); going.X >= 0 {
+	if going := b.fight.Plane.Going(b.ctx, runner.Object.Unsafe.ID); going.X >= 0 {
 		t.Fatalf("the one fleeing goes %+v, want away from the pursuer up the X axis", going)
 	}
-	b.strike(first, first.main)
-	if got := runner.defences.Side; got != 0 {
+	b.strike(first, first.Lead)
+	if got := runner.Defences.Side; got != 0 {
 		t.Errorf("the blow of the pursuer backed away from comes from %v round, want 0", got)
 	}
-	b.strike(second, second.main)
-	if got := runner.defences.Side; math.Abs(got-math.Pi/2) > 1e-9 {
+	b.strike(second, second.Lead)
+	if got := runner.Defences.Side; math.Abs(got-math.Pi/2) > 1e-9 {
 		t.Errorf("the blow of the pursuer beside them comes from %v round, want a quarter turn", got)
 	}
 }
@@ -130,13 +130,13 @@ func TestABlowAtOneWhoMovesForNobodyComesFromNowhere(t *testing.T) {
 	b.stand(one, 0)
 	b.stand(two[0], 1)
 	b.stand(two[1], -1)
-	clear(one.targets)
+	clear(one.Targets)
 	if b.partner(one) != nil {
 		t.Fatalf("the one without a target moves for %v", b.partner(one).Name)
 	}
 	for _, attacker := range two {
-		b.strike(attacker, attacker.main)
-		if got := one.defences.Side; got != 0 {
+		b.strike(attacker, attacker.Lead)
+		if got := one.Defences.Side; got != 0 {
 			t.Errorf("the blow of %s at one who moves for nobody comes from %v round, want 0", attacker.Name, got)
 		}
 	}
