@@ -336,6 +336,37 @@ func TestLiveTypeHashProcDelete(t *testing.T) {
 	})
 }
 
+// TestLiveTypeHashProcKeepsHookOfKnownObject tests that a Proc that hands
+// back the object it found leaves the object's hook alone: others read
+// the hook with no lock as they let go of the object. Only the race
+// detector sees the fault.
+func TestLiveTypeHashProcKeepsHookOfKnownObject(t *testing.T) {
+	WithLiveTypeHash(t, func(lh *LiveTypeHash[Live, *Live]) {
+		to := &Live{Unsafe: &LiveDO{}}
+		to.Unsafe.ID = "prockeeptest"
+		if err := lh.Set(to); err != nil {
+			t.Fatal(err)
+		}
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			for range 1000 {
+				to.SetS("a")
+			}
+		}()
+		for range 1000 {
+			if err := lh.Proc([]LProc[Live, *Live]{
+				lh.LProc("prockeeptest", func(k string, v *Live) (*Live, error) {
+					return v, nil
+				}),
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		<-done
+	})
+}
+
 func TestLiveTypeHashDeletePreventsRewrite(t *testing.T) {
 	WithLiveTypeHash(t, func(lh *LiveTypeHash[Live, *Live]) {
 		// Create and flush an object

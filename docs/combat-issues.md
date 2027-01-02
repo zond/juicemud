@@ -596,17 +596,41 @@ little (review).
 
 ## 10. Looking and challenges, outside combat
 
-**The server rolls skills without holding the object (review, step
-57).** A skill roll writes to the object: it stores the use, trains
-and forgets, and removes effects that have run out. The engine's
-functions say the caller must hold write access. Nothing in `game/`
-that looks or detects does: `Filter`, `CheckWithDetails`, `emit`,
-`Detections` and `Observers` roll for a viewer they hold no lock on,
-and events and connections run side by side. Two goroutines that
-detect for one viewer at once stop the whole server with a
-concurrent map write (run by the reviewer). What such a roll trains
-is also saved only if something else later locks the object. To fix
-before anything else outside combat: it can take down a server today.
+**A getter's copy goes one level deep.** The locked getters of an
+object return copies of its maps and lists, because the caller reads
+them after the lock is let go while others write: skill rolls write
+the skill map, moving, creating and removing objects write the content
+map, and script setters write descriptions, exits and skills. The copy
+is of the map or list itself. What its entries point to is still
+shared: the descriptions of an exit, the tags of a callback. That is
+safe only as long as nobody writes to such inner memory in place. Today
+nobody does: a script setter decodes into a new value and swaps it in,
+and rolls and moves store whole entries. Code that is added later and
+writes `object.Unsafe.Exits[0].Descriptions[0].Short` under the lock
+would bring the fault back, and a read that is torn so can crash, not
+only show a wrong name. The rule is not checked by anything but the
+race detector.
+
+**Each getter call copies.** `GetContent` of a room with a thousand
+things in it copies a thousand entries on every call. Nothing measured
+says it matters yet. Code that needs one entry in a loop should get the
+map once.
+
+**A script that looks around as it loads hangs (review).** A script
+that calls `emitToLocation(getLocation(), 'x', {})` at top level, outside
+a callback, never finishes its first run: loading the neighbourhood
+refreshes the same object, and `run` takes the object's script lock a
+second time. The same call inside a callback works.
+
+**Two saves at once can store the older state (review).** `Flush` in
+`storage/dbm/dbm.go` takes its list of changed objects under a lock but
+copies and writes them after letting go. Two calls that overlap can
+write in either order, so the older copy can be the one that stays.
+
+**A save that fails is not tried again (review).** `Flush` empties its
+list of changed objects before it writes. If the write fails, the list
+is gone: those objects are saved only when something changes them
+again.
 
 **Looking is many uses of a skill, not one action (review).** Each
 hidden description is its own check. With a recharge on perception the

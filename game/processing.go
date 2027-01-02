@@ -2,6 +2,7 @@ package game
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log"
 	"os"
@@ -51,17 +52,51 @@ func addGetter(name string, source any, mutex RWMutex, callbacks js.Callbacks) {
 func addGetSetPair(name string, source any, mutex RWMutex, callbacks js.Callbacks) {
 	addGetter(name, source, mutex, callbacks)
 	callbacks[fmt.Sprintf("set%s", name)] = func(rc *js.RunContext, info *v8go.FunctionCallbackInfo) *v8go.Value {
-		mutex.Lock()
-		defer mutex.Unlock()
 		args := info.Args()
 		if len(args) != 1 {
 			return rc.Throw("function takes 1 argument, not %+v", args)
 		}
-		if err := rc.Copy(source, args[0]); err != nil {
-			return rc.Throw("trying to copy %v to a %v: %v", args[0], reflect.TypeOf(source), err)
+		// The lock is held for the write alone. Anything that reads the
+		// given value can run the script: its toJSON here, its toString
+		// if it is put in a message. A script that then reads this object
+		// waits for a lock its own call holds.
+		text, err := v8go.JSONStringify(rc.Context(), args[0])
+		if err != nil {
+			return rc.Throw("trying to serialize the argument of set%s: %v", name, err)
+		}
+		// null is also what undefined and NaN become. Decoded, it would
+		// quietly empty the value: an object with no source path can
+		// never run again to repair itself.
+		if text == "" || text == "null" {
+			return rc.Throw("set%s needs a value that can be written as JSON and is not null", name)
+		}
+		if err := replace(source, mutex, []byte(text)); err != nil {
+			return rc.Throw("trying to copy %.200s to a %v: %v", text, reflect.TypeOf(source), err)
 		}
 		return nil
 	}
+}
+
+// replace decodes JSON into a new value and, holding mutex, puts it where
+// source points. Decoding into the old value would write to memory that
+// a getter has handed out, see the getters in structs/decorated.go: what
+// they return is safe to read only because nothing it points to is
+// written again.
+func replace(source any, mutex RWMutex, text []byte) error {
+	fresh := reflect.New(reflect.TypeOf(source).Elem())
+	if err := goccy.Unmarshal(text, fresh.Interface()); err != nil {
+		return juicemud.WithStack(err)
+	}
+	// A number too large for its field decodes to infinity, which no
+	// getter can hand back to a script. goccy writes it out as +Inf;
+	// the standard library refuses it.
+	if _, err := json.Marshal(fresh.Interface()); err != nil {
+		return juicemud.WithStack(err)
+	}
+	mutex.Lock()
+	defer mutex.Unlock()
+	reflect.ValueOf(source).Elem().Set(fresh.Elem())
+	return nil
 }
 
 func (g *Game) emitJSON(ctx context.Context, at structs.Timestamp, id string, name string, json string) error {

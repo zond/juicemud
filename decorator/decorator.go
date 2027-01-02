@@ -207,7 +207,7 @@ func main() {
 						).Id(fmt.Sprintf("Get%s", field.Name())).Params().Id(claRegexp.ReplaceAllString(field.Type().String(), "")).Block(
 							jen.Id("v").Dot("RLock").Call(),
 							jen.Defer().Id("v").Dot("RUnlock").Call(),
-							jen.Return(jen.Id("v").Dot("Unsafe").Dot(field.Name())),
+							jen.Return(shared(field.Type(), jen.Id("v").Dot("Unsafe").Dot(field.Name()))),
 						)
 						f.Func().Params(
 							jen.Id("v").Op("*").Id(backendName),
@@ -227,4 +227,20 @@ func main() {
 	if err := f.Save(*out); err != nil {
 		log.Panic(err)
 	}
+}
+
+// shared returns the code a getter returns a field of a type with. A
+// map or a slice is returned as a copy: the getter lets go of the lock
+// as it returns, and the caller would go on reading memory that whoever
+// takes the lock next writes to. The copy is one level deep: what its
+// elements point to is still shared, and must be replaced, never written
+// in place.
+func shared(t types.Type, value *jen.Statement) *jen.Statement {
+	switch t.Underlying().(type) {
+	case *types.Map:
+		return jen.Qual("maps", "Clone").Call(value)
+	case *types.Slice:
+		return jen.Qual("slices", "Clone").Call(value)
+	}
+	return value
 }

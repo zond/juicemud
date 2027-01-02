@@ -169,7 +169,7 @@ func (a *Action) work(who *Object, skills map[string]bool, lasting time.Duration
 		if use.rolled {
 			skill.LastBase = use.left(a.ServerConfig().GetSkillConfig(name))
 			skill.LastUsedAt = uint64(max(now, use.until))
-			who.Unsafe.Skills[name] = skill
+			who.storeSkill(name, skill)
 		}
 	}
 }
@@ -369,10 +369,25 @@ func (e *Event) CreateKey() {
 // Returns positive for success (score = 10 * log10(yourRoll / challengeRoll)), negative for failure.
 // Uses uniform roll comparison - both sides roll in [0, 10^(level/10)], at MaxLevel at most.
 // If rng is nil, generates one internally using multiSkillRng.
-// If rng is provided, uses it (allows CheckWithDetails to continue the sequence for blame).
 // Updates skill state (LastUsedAt, LastBase) and applies learning if enabled.
-// IMPORTANT: Caller must hold write access to the challenger (modifies Skills).
+//
+// It takes write access to the challenger for the roll, so what the roll
+// stored is saved when it is done. IMPORTANT: Caller must not hold the
+// challenger, in any way: the lock is not re-entrant. Code that holds
+// it, as all of combat does, rolls through what it holds instead.
 func (c *Challenge) Check(ctx Context, challenger *Object, targetID string, rng *rand.Rand) float64 {
+	if !c.HasChallenge() {
+		return 1
+	}
+	challenger.Lock()
+	defer challenger.Unlock()
+	return c.check(ctx, challenger, targetID, rng)
+}
+
+// check is Check for a caller that holds write access to the challenger.
+// A given rng is used on, which lets CheckWithDetails continue the
+// sequence for blame.
+func (c *Challenge) check(ctx Context, challenger *Object, targetID string, rng *rand.Rand) float64 {
 	if !c.HasChallenge() {
 		return 1 // No challenge means automatic success (positive score)
 	}
@@ -398,12 +413,19 @@ func (c *Challenge) Check(ctx Context, challenger *Object, targetID string, rng 
 
 // CheckWithDetails is like Check but also returns the name of a blamed skill on failure.
 // Blame is probabilistic, weighted by inverse effective level (weaker skills blamed more often).
+// Like Check it takes write access to the challenger: caller must not
+// hold them.
 func (c *Challenge) CheckWithDetails(ctx Context, challenger *Object, targetID string) (float64, string) {
+	if !c.HasChallenge() {
+		return 1, ""
+	}
+	challenger.Lock()
+	defer challenger.Unlock()
 	// Generate RNG once, use for both check and blame
 	rng := multiSkillRng(ctx, c.Skills, challenger.Unsafe.ID, targetID)
 
 	act := Act(ctx)
-	score := c.Check(act, challenger, targetID, rng)
+	score := c.check(act, challenger, targetID, rng)
 	if score > 0 {
 		return score, ""
 	}
@@ -453,11 +475,12 @@ func (c *Challenge) CheckWithDetails(ctx Context, challenger *Object, targetID s
 
 // quality rolls the challenge and returns how well it went, from 0 to 1,
 // see Quality. A challenge without skills counts as an even roll.
+// Caller must hold write access to the challenger.
 func (c *Challenge) quality(ctx Context, challenger *Object, targetID string, rng *rand.Rand) float64 {
 	if !c.HasChallenge() {
 		return 0.5
 	}
-	return Quality(c.Check(ctx, challenger, targetID, rng))
+	return Quality(c.check(ctx, challenger, targetID, rng))
 }
 
 // HasChallenge returns true if the challenge has any skills defined.
@@ -525,6 +548,7 @@ func (d Descriptions) matches(pattern string, foldCase bool) bool {
 // This includes descriptions with no challenge (always visible) and
 // descriptions where the viewer overcomes the challenge.
 // Returns nil if no descriptions are visible.
+// It rolls for the viewer, see Challenge.Check: caller must not hold them.
 func (d Descriptions) Detect(ctx Context, viewer *Object, targetID string) []Description {
 	var result []Description
 	for _, desc := range d {
@@ -582,6 +606,16 @@ func (o *Object) effectiveSkills(ctx Context, skills map[string]bool, recovery S
 	return level
 }
 
+// storeSkill writes a skill of the object. An object built in Go, and
+// not loaded from storage, may have no map for them yet. Caller must
+// hold write access to the object.
+func (o *Object) storeSkill(name string, skill Skill) {
+	if o.Unsafe.Skills == nil {
+		o.Unsafe.Skills = map[string]Skill{}
+	}
+	o.Unsafe.Skills[name] = skill
+}
+
 // modifiedSkills is effectiveSkills, and with it how many of those
 // levels are there because of what changes the skills right now, see
 // skillModifiers: below 0 if that has lowered them.
@@ -606,7 +640,7 @@ func (o *Object) modifiedSkills(ctx Context, skills map[string]bool, recovery Sk
 		if !use.forgot {
 			use.forgot = true
 			skill.Practical = float32(skill.practicalPostForget(ctx))
-			o.Unsafe.Skills[name] = skill
+			o.storeSkill(name, skill)
 		}
 		skill.LastUsedAt, skill.LastBase = use.lastUsedAt, use.lastBase
 		sum += skill.chargedPracticalLevel(ctx, recovery) + modifiers[name]
@@ -702,7 +736,7 @@ func (o *Object) roll(ctx Context, skills map[string]bool, target string, precom
 		skill.LastBase = use.left(ctx.ServerConfig().GetSkillConfig(name))
 		skill.LastUsedAt = uint64(max(at.Nanoseconds(), use.until))
 
-		o.Unsafe.Skills[name] = skill
+		o.storeSkill(name, skill)
 	}
 
 	return roll
@@ -710,6 +744,8 @@ func (o *Object) roll(ctx Context, skills map[string]bool, target string, precom
 
 // Filter returns a copy with only descriptions and exits the viewer can perceive.
 // Multiple descriptions may be included if the viewer overcomes challenges for multiple descriptions.
+// The object is copied under its read lock and the copy is filtered. It
+// rolls for the viewer, see Challenge.Check: caller must not hold them.
 func (o *Object) Filter(ctx Context, viewer *Object) (*Object, error) {
 	cpy, err := Clone(o)
 	if err != nil {
@@ -913,6 +949,7 @@ type LocationEmit struct {
 
 // Observers yields each object in the location that passes the given challenge.
 // Objects with the same ID as targetID are excluded (you can't observe yourself).
+// It rolls for each of them, see Challenge.Check: caller must hold none.
 func (l *Location) Observers(ctx Context, targetID string, challenge Challenge) iter.Seq[*Object] {
 	return func(yield func(*Object) bool) {
 		for viewer := range l.All() {

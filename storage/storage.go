@@ -482,36 +482,6 @@ func (s *Storage) EachSourceObject(ctx context.Context, path string) iter.Seq2[s
 	}
 }
 
-// ChangeSource updates the source path for an object.
-// PRECONDITION: Caller must have exclusive access to the object (typically via holding its lock
-// or being the only goroutine accessing it).
-func (s *Storage) ChangeSource(ctx context.Context, obj *structs.Object, newSourcePath string) error {
-	if obj.PostUnlock == nil {
-		return errors.Errorf("can't set source of an object unknown to storage: %+v", obj)
-	}
-
-	oldSourcePath := obj.GetSourcePath()
-	if oldSourcePath == "" {
-		return errors.Errorf("can't change the source of an object that doesn't have a source: %+v", obj)
-	}
-
-	s.sourceObjectsMu.Lock()
-	defer s.sourceObjectsMu.Unlock()
-
-	if err := s.sourceObjects.SubSet(newSourcePath, obj.Unsafe.ID, nil); err != nil {
-		return juicemud.WithStack(err)
-	}
-
-	obj.SetSourcePath(newSourcePath)
-	obj.SetSourceModTime(0)
-
-	if err := s.objects.Flush(); err != nil {
-		return juicemud.WithStack(err)
-	}
-
-	return juicemud.WithStack(s.sourceObjects.SubDel(oldSourcePath, obj.Unsafe.ID))
-}
-
 // ErrCircularContainer is returned when trying to move an object into itself or
 // into something contained within it, which would create a containment cycle.
 var ErrCircularContainer = errors.New("cannot move object into itself or its contents")

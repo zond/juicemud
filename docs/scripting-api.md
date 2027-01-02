@@ -55,6 +55,23 @@ Write to this object's debug console, which wizards read with `/debug`.
 | `getMovement()` / `setMovement(m)` | How this object's moves are shown. See [Movement](#movement). |
 | `getSourcePath()` / `setSourcePath(path)` | The script file running this object. |
 
+A setter replaces the whole value and keeps nothing of the old one:
+
+| Call | What is left |
+|---|---|
+| `setSkills({climbing: {...}})` | Only `climbing`. Every skill not named is dropped. |
+| `setDescriptions([...])`, `setExits([...])` | Only the entries given, and in each only the fields given. |
+| `setMovement({Verb: 'hops'})` | `Active` is `false`. |
+| `setMovement({Active: true})` | `Verb` is empty. |
+
+To change one thing, get the value, change it and set it. The two calls are
+not one step: what a roll did to the skills in between (a new skill, training,
+the time a skill was last used) is undone by the set.
+
+A setter refuses `null`, `undefined`, `NaN` and anything that cannot be
+written as JSON, and keeps the old value. To empty a value, set `{}`, `[]`
+or `''`.
+
 There are no setters for location and content. Use `moveObject`.
 
 ### `getNeighbourhood()`

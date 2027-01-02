@@ -304,13 +304,20 @@ func (l *LiveTypeHash[T, S]) runFlushLoop(ctx context.Context) {
 	}
 }
 
-// updated marks an object as dirty. Called via PostUnlock from user code
-// after the object's own mutex is released, so stageMutex is never held here.
-func (l *LiveTypeHash[T, S]) updated(t *T) {
-	l.updatesMutex.Lock()
-	defer l.updatesMutex.Unlock()
-	id := S(t).GetID()
-	l.updates[id] = true
+// updated returns the PostUnlock hook that marks the object stored under
+// id as dirty. It is called from user code after the object's own mutex
+// is released, so stageMutex is never held there.
+//
+// The hook must not touch the object, which is why the key is bound
+// here: whoever unlocks several objects runs the hook of one while still
+// holding the next, and a caller that holds an object may be waiting for
+// updatesMutex. Reading the ID under updatesMutex then never returns.
+func (l *LiveTypeHash[T, S]) updated(id string) func(*T) {
+	return func(*T) {
+		l.updatesMutex.Lock()
+		defer l.updatesMutex.Unlock()
+		l.updates[id] = true
+	}
 }
 
 // SetIfMissing adds a value only if the key doesn't exist.
@@ -345,7 +352,7 @@ func (l *LiveTypeHash[T, S]) SetIfMissing(t *T) error {
 func (l *LiveTypeHash[T, S]) setNOLOCK(t *T) error {
 	id := S(t).GetID()
 
-	S(t).SetPostUnlock(l.updated)
+	S(t).SetPostUnlock(l.updated(id))
 	l.stage[id] = t
 	return juicemud.WithStack(l.hash.Set(id, t, true))
 }
@@ -399,6 +406,10 @@ func (l *LiveTypeHash[T, S]) Proc(procs []LProc[T, S]) error {
 		key    string
 		newVal *T
 		delete bool
+		// known is true if newVal is the object that was already there.
+		// It has its hook, and the hook must not be written again: others
+		// read it with no lock, as they let go of the object.
+		known bool
 	}
 	changes := make([]change, len(procs))
 
@@ -413,7 +424,7 @@ func (l *LiveTypeHash[T, S]) Proc(procs []LProc[T, S]) error {
 		if err != nil {
 			return juicemud.WithStack(err)
 		}
-		changes[i] = change{key: proc.K, newVal: newV, delete: newV == nil}
+		changes[i] = change{key: proc.K, newVal: newV, delete: newV == nil, known: newV == foundV}
 	}
 
 	// Apply all changes (none applied if any proc.F returned an error above)
@@ -426,7 +437,9 @@ func (l *LiveTypeHash[T, S]) Proc(procs []LProc[T, S]) error {
 			l.deletes[c.key] = true
 			delete(l.updates, c.key)
 		} else {
-			S(c.newVal).SetPostUnlock(l.updated)
+			if !c.known {
+				S(c.newVal).SetPostUnlock(l.updated(c.key))
+			}
 			l.stage[c.key] = c.newVal
 			l.updates[c.key] = true
 			delete(l.deletes, c.key) // In case it was previously marked for deletion
@@ -456,7 +469,7 @@ func (l *LiveTypeHash[T, S]) getNOLOCK(k string) (*T, error) {
 		return nil, err
 	}
 
-	S(res).SetPostUnlock(l.updated)
+	S(res).SetPostUnlock(l.updated(k))
 	l.stage[k] = res
 
 	return res, nil

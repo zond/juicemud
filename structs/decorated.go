@@ -3,6 +3,8 @@ package structs
 
 import (
 	gojson "github.com/goccy/go-json"
+	"maps"
+	"slices"
 	"sync"
 )
 
@@ -154,7 +156,7 @@ func (v *Object) SetLocation(p string) {
 func (v *Object) GetContent() map[string]bool {
 	v.RLock()
 	defer v.RUnlock()
-	return v.Unsafe.Content
+	return maps.Clone(v.Unsafe.Content)
 }
 func (v *Object) SetContent(p map[string]bool) {
 	v.Lock()
@@ -164,7 +166,7 @@ func (v *Object) SetContent(p map[string]bool) {
 func (v *Object) GetCallbacks() map[string]map[string]bool {
 	v.RLock()
 	defer v.RUnlock()
-	return v.Unsafe.Callbacks
+	return maps.Clone(v.Unsafe.Callbacks)
 }
 func (v *Object) SetCallbacks(p map[string]map[string]bool) {
 	v.Lock()
@@ -174,7 +176,7 @@ func (v *Object) SetCallbacks(p map[string]map[string]bool) {
 func (v *Object) GetDescriptions() []Description {
 	v.RLock()
 	defer v.RUnlock()
-	return v.Unsafe.Descriptions
+	return slices.Clone(v.Unsafe.Descriptions)
 }
 func (v *Object) SetDescriptions(p []Description) {
 	v.Lock()
@@ -184,7 +186,7 @@ func (v *Object) SetDescriptions(p []Description) {
 func (v *Object) GetExits() []Exit {
 	v.RLock()
 	defer v.RUnlock()
-	return v.Unsafe.Exits
+	return slices.Clone(v.Unsafe.Exits)
 }
 func (v *Object) SetExits(p []Exit) {
 	v.Lock()
@@ -204,7 +206,7 @@ func (v *Object) SetLearning(p bool) {
 func (v *Object) GetSkills() map[string]Skill {
 	v.RLock()
 	defer v.RUnlock()
-	return v.Unsafe.Skills
+	return maps.Clone(v.Unsafe.Skills)
 }
 func (v *Object) SetSkills(p map[string]Skill) {
 	v.Lock()
@@ -254,7 +256,7 @@ func (v *Object) SetBodyConfigID(p string) {
 func (v *Object) GetBodyParts() map[string]BodyPartState {
 	v.RLock()
 	defer v.RUnlock()
-	return v.Unsafe.BodyParts
+	return maps.Clone(v.Unsafe.BodyParts)
 }
 func (v *Object) SetBodyParts(p map[string]BodyPartState) {
 	v.Lock()
@@ -264,7 +266,7 @@ func (v *Object) SetBodyParts(p map[string]BodyPartState) {
 func (v *Object) GetWounds() []Wound {
 	v.RLock()
 	defer v.RUnlock()
-	return v.Unsafe.Wounds
+	return slices.Clone(v.Unsafe.Wounds)
 }
 func (v *Object) SetWounds(p []Wound) {
 	v.Lock()
@@ -304,7 +306,7 @@ func (v *Object) SetWeaponConfigID(p string) {
 func (v *Object) GetHeld() map[string]string {
 	v.RLock()
 	defer v.RUnlock()
-	return v.Unsafe.Held
+	return maps.Clone(v.Unsafe.Held)
 }
 func (v *Object) SetHeld(p map[string]string) {
 	v.Lock()
@@ -324,7 +326,7 @@ func (v *Object) SetStanceConfigID(p string) {
 func (v *Object) GetAimedParts() map[string]bool {
 	v.RLock()
 	defer v.RUnlock()
-	return v.Unsafe.AimedParts
+	return maps.Clone(v.Unsafe.AimedParts)
 }
 func (v *Object) SetAimedParts(p map[string]bool) {
 	v.Lock()
@@ -344,7 +346,7 @@ func (v *Object) SetAimStrength(p float32) {
 func (v *Object) GetProtectedParts() map[string]bool {
 	v.RLock()
 	defer v.RUnlock()
-	return v.Unsafe.ProtectedParts
+	return maps.Clone(v.Unsafe.ProtectedParts)
 }
 func (v *Object) SetProtectedParts(p map[string]bool) {
 	v.Lock()
@@ -364,7 +366,7 @@ func (v *Object) SetProtectStrength(p float32) {
 func (v *Object) GetEffects() map[string]Effect {
 	v.RLock()
 	defer v.RUnlock()
-	return v.Unsafe.Effects
+	return maps.Clone(v.Unsafe.Effects)
 }
 func (v *Object) SetEffects(p map[string]Effect) {
 	v.Lock()

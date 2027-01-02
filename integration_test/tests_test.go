@@ -5302,3 +5302,120 @@ func TestWaitForPromptIgnoresNotificationPrompt(t *testing.T) {
 		t.Fatalf("should wait for the command's own prompt: %q", output)
 	}
 }
+
+// TestSetterTakesValueWithToJSON tests that a setter reads what it is
+// given before it takes the object: a toJSON that reads the same object
+// would otherwise wait for it forever. It also tests that a setter
+// replaces what was there and keeps none of it.
+func TestSetterTakesValueWithToJSON(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping integration test in short mode")
+	}
+
+	tc := wizardClient
+	ts := testServer
+
+	if _, err := tc.enterIsolatedRoom(ts, "setterToJSON"); err != nil {
+		t.Fatalf("failed to enter isolated room: %v", err)
+	}
+
+	sourcePath := uniqueSourcePath("setter_tojson")
+	source := `setDescriptions([{Short: 'brass lamp', Long: 'It is lit.'}]);
+setDescriptions([{toJSON() { return {Short: getDescriptions()[0].Short + ' (seen)'}; }}]);
+`
+	if err := ts.WriteSource(sourcePath, source); err != nil {
+		t.Fatalf("failed to create %s: %v", sourcePath, err)
+	}
+	if _, err := tc.createObject(sourcePath); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if _, found := tc.waitForObject("*brass lamp (seen)*", defaultWaitTimeout); !found {
+		t.Fatal("the setter did not take a value whose toJSON reads the object")
+	}
+	output, ok := tc.sendCommand("/inspect '*brass lamp (seen)*'", defaultWaitTimeout)
+	if !ok {
+		t.Fatalf("/inspect did not complete: %q", output)
+	}
+	if strings.Contains(output, "It is lit.") {
+		t.Fatalf("the setter kept part of the old value: %q", output)
+	}
+}
+
+// TestSetterRefusesValueWithToString tests that a setter that refuses
+// what it is given does not read it while it holds the object: the
+// value's toString may read the same object.
+func TestSetterRefusesValueWithToString(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping integration test in short mode")
+	}
+
+	tc := wizardClient
+	ts := testServer
+
+	if _, err := tc.enterIsolatedRoom(ts, "setterToString"); err != nil {
+		t.Fatalf("failed to enter isolated room: %v", err)
+	}
+
+	sourcePath := uniqueSourcePath("setter_tostring")
+	source := `setDescriptions([{Short: 'iron lamp'}]);
+try {
+	setDescriptions({toString() { return getDescriptions()[0].Short; }});
+} catch (e) {
+	setDescriptions([{Short: 'iron lamp (refused)'}]);
+}
+`
+	if err := ts.WriteSource(sourcePath, source); err != nil {
+		t.Fatalf("failed to create %s: %v", sourcePath, err)
+	}
+	if _, err := tc.createObject(sourcePath); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if _, found := tc.waitForObject("*iron lamp (refused)*", defaultWaitTimeout); !found {
+		t.Fatal("the setter did not refuse a value that is not a list and go on")
+	}
+}
+
+// TestSetterRefusesNull tests that a setter refuses null, and what
+// cannot be written as JSON and read back, and keeps the old value: taken, null would
+// empty the value, and an object with no source path never runs again.
+func TestSetterRefusesNull(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping integration test in short mode")
+	}
+
+	tc := wizardClient
+	ts := testServer
+
+	if _, err := tc.enterIsolatedRoom(ts, "setterNull"); err != nil {
+		t.Fatalf("failed to enter isolated room: %v", err)
+	}
+
+	sourcePath := uniqueSourcePath("setter_null")
+	source := `setSkills({ringing: {Practical: 10}});
+setMovement({Active: true, Verb: 'sways'});
+const loop = {};
+loop.self = loop;
+let refused = 0;
+const refuse = (set, value) => { try { set(value); } catch (e) { refused++; } };
+for (const set of [setSourcePath, setSkills, setMovement, setLearning, setDescriptions]) {
+	refuse(set, null);
+}
+refuse(setSkills, undefined);
+refuse(setSkills, NaN);
+refuse(setSkills, loop);
+refuse(setSkills, {toJSON() { throw new Error('no'); }});
+refuse(setSkills, {ringing: {Practical: 1e39}});
+const kept = getSourcePath() && getSkills().ringing.Practical == 10 && getMovement().Verb == 'sways';
+setDescriptions([{Short: 'brass bell (' + refused + ' refused, ' + (kept ? 'kept' : 'lost') + ')'}]);
+`
+	if err := ts.WriteSource(sourcePath, source); err != nil {
+		t.Fatalf("failed to create %s: %v", sourcePath, err)
+	}
+	if _, err := tc.createObject(sourcePath); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if _, found := tc.waitForObject("*brass bell (10 refused, kept)*", defaultWaitTimeout); !found {
+		output, _ := tc.waitForObject("*brass bell*", defaultWaitTimeout)
+		t.Fatalf("setters should refuse null and what is not JSON, and keep the old value: %q", output)
+	}
+}

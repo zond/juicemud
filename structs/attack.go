@@ -606,7 +606,7 @@ func (a *Attack) Begin(act *Action, attacker *Object, targetID string, rng *rand
 	blow := Blow{Handicap: a.handicap(act, attacker, targetID, rng)}
 	score := 0.0
 	if speed := (Challenge{Skills: a.Speed, Level: float32(a.Handling)}); speed.HasChallenge() {
-		score = speed.Check(act, attacker, targetID, rng)
+		score = speed.check(act, attacker, targetID, rng)
 	}
 	blow.Took = time.Duration(float64(a.Pace.Duration()) / stretch(score-blow.Handicap-a.Penalty, act.ServerConfig().GetCombatRules().Stretch))
 	blow.Effort = a.Effort.cost(act, attacker, targetID, rng)
@@ -766,7 +766,7 @@ func (o *Object) Speed(ctx Context, targetID string, effort Requirement, rng *ra
 	speed := ctx.ServerConfig().GetSpeed()
 	score := -effort.cost(ctx, o, targetID, rng)
 	if speed.HasChallenge() {
-		score += speed.Check(ctx, o, targetID, rng)
+		score += speed.check(ctx, o, targetID, rng)
 	}
 	return cmp.Or(speed.Pace, DefaultSpeed().Pace) * stretch(score, ctx.ServerConfig().GetCombatRules().Stretch) * left
 }
@@ -931,7 +931,7 @@ func (a *Attack) power(ctx Context, attacker *Object, targetID string, rng *rand
 		return 1
 	}
 	challenge := Challenge{Skills: a.Power, Level: float32(a.Handling)}
-	return stretch(challenge.Check(ctx, attacker, targetID, rng)-a.Penalty, ctx.ServerConfig().GetCombatRules().PowerStretch)
+	return stretch(challenge.check(ctx, attacker, targetID, rng)-a.Penalty, ctx.ServerConfig().GetCombatRules().PowerStretch)
 }
 
 // Range is the furthest distance, in metres, the attack can be made

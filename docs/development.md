@@ -95,7 +95,10 @@ It produces two files per package, which you must never edit by hand:
 
 - `schema.go`: the binary encoding.
 - `decorated.go`: a wrapper type with a lock and locked getters and setters,
-  made by `decorator/decorator.go`.
+  made by `decorator/decorator.go`. A getter of a map or a list returns a
+  copy, one level deep, so the caller can read it after the lock is let go.
+  What the entries point to is still shared: replace such things whole,
+  never write into them.
 
 Saved data has no version number. Only add fields with new numbers; never
 reuse or renumber existing ones, or existing worlds will not load.

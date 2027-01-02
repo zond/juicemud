@@ -91,6 +91,8 @@ Generates a uniform roll and handles side effects. Returns a value for compariso
 - `EffectiveSkills` persists forgetting to Practical
 - `Roll` updates `LastUsedAt` which affects future forgetting/recharge calculations
 
+Both write to the object, so the caller must hold its lock. `Challenge.Check` and `CheckWithDetails` take the lock themselves for the roll, and the object is saved when they let go: call them only for an object you do not hold, or they never return.
+
 ## Actions
 
 Something done in one go can take several rolls. A blow in a fight rolls
@@ -385,7 +387,7 @@ Returns true if the challenge has any skills defined. Used to detect "no challen
 
 Tests the challenger's skills against the challenge difficulty. Returns score (positive = success).
 
-If `rng` is nil, generates one internally. If provided, uses it (allows `CheckWithDetails` to continue the sequence for blame).
+If `rng` is nil, generates one internally. If provided, uses it.
 
 ### `CheckWithDetails(ctx Context, challenger *Object, targetID string) (float64, string)`
 
